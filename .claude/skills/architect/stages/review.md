@@ -11,5 +11,5 @@ Goal: an independent review against spec and plan, then done.
 
 ## Done
 - Set `state.md`: `stage: done`, list minor findings left. Commit on the feature branch.
-- Interactive mode: give the user the final summary (result, branch, minor findings, manual checks) and propose merge or PR.
+- Interactive mode: give the user the final summary (result, branch, minor findings, manual checks) and propose merging the feature branch into `main` (no PRs in this project).
 - Batch mode: add the feature to the run summary, take the next feature from the queue.
