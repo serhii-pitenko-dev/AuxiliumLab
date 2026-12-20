@@ -19,7 +19,7 @@ You own specs, plans and state. Implementer, tester and reviewer are subagents (
 | `/architect <id>` | Read `specs/<id>/state.md`, continue from its stage (interactive mode). |
 | `/architect queue` | Batch mode: implement every approved feature in the queue (`specs/README.md`) unattended. See `stages/batch.md`. |
 
-**Start check** (every entry point): run `git status --short --branch`. Uncommitted changes in interactive mode: show them, ask whether to commit, stash or continue. Do not stash or discard yourself.
+**Start check** (every entry point): run `git status --short --branch`. Uncommitted changes: interactive mode, show them and ask whether to commit, stash or continue; batch mode, stop and tell the user, do not start. Never stash or discard yourself.
 
 ## Flow
 ```mermaid
@@ -50,16 +50,17 @@ flowchart TD
 | preflight | Architect + script | no FAIL | blocker | [stages/preflight.md](stages/preflight.md) |
 | plan | Architect (+ user in interactive mode) | tasks, tests and review focus written; branch created | blocker if the spec cannot be planned | [stages/plan.md](stages/plan.md) |
 | implement | implementer + hook | assigned tasks/findings done, build and tests green | hook returns errors; spec conflict or out-of-plan change → blocker | [stages/implement.md](stages/implement.md) |
-| test | tester | no blocker/major defects (minor go to the final report only) | back to implement; round 7 → blocker; repeated finding → see Repeated findings | [stages/test.md](stages/test.md) |
-| review | reviewer | no blocker/major findings (minor go to the final report only) | back to implement, then test again; round 7 → blocker; repeated finding → see Repeated findings | [stages/review.md](stages/review.md) |
+| test | tester | no blocker/major defects (minor go to the final summary only) | back to implement; round 7 → blocker; repeated finding → see Repeated findings | [stages/test.md](stages/test.md) |
+| review | reviewer | no blocker/major findings (minor go to the final summary only) | back to implement, then test again; round 7 → blocker; repeated finding → see Repeated findings | [stages/review.md](stages/review.md) |
 | done | Architect | state done, committed on the feature branch | - | [stages/review.md](stages/review.md#done) |
 
 - Test and review loops are counted separately, max **6 rounds each**; counters in `state.md`.
 - Findings get stable ids (`TD-<n>` tester, `RV-<n>` reviewer) in `state.md`. Tester and reviewer check against spec and plan only.
-- **Repeated findings** (a finding marked fixed comes back):
+- **Repeated findings**: a new finding with the same location and the same problem as a finding marked fixed (Architect decides):
   - code that uses a third-party library: the next implementer round starts with web-research (say so in the delegation prompt); if it comes back again, blocker;
   - any other code: blocker.
 - Spec and spec-review always need the user. Preflight to done run without the user in batch mode.
+- Final summary: interactive mode, the summary for the user at done; batch mode, the run summary.
 - Read a stage file right before running that stage, not earlier.
 
 **Decision: implement -> test -> review.** Tests first prove the spec is met; review then looks at a working, tested change, so review rounds are not spent on code that will change for failing tests.
@@ -75,10 +76,13 @@ A blocker stops work on the feature:
 Interactive mode: stop and ask the user. Batch mode: park the feature (see `stages/batch.md`).
 
 ## Git
-- One branch per feature: `feature/<id>`, from `main`, or from the branch of the feature it `depends on`.
-- Commit on the feature branch at the end of plan, implement, each loop round and done. Never push, merge or open a PR without the user's go-ahead.
+- Feature branch `feature/<id>`, created at the start of plan: `git switch -c feature/<id> <base>`. Base is `main`, or `feature/<dependency>` when the spec has `depends_on`.
+- Commit on the feature branch at the end of plan, implement, each loop round and done.
+- Commits on `main` (only these): the approved spec folder `specs/<id>/` right after approval; the batch run summary `specs/runs/<file>.md` at the end of a run.
+- Never push, merge or open a PR without the user's go-ahead.
 
-## Always
+## Boundaries
+- On `main`, commit only files under `specs/`. Never commit code or anything else to `main`.
 - Update `specs/<id>/state.md` at the end of every stage and before any pause.
 - Only the user approves a spec. An approved `spec.md` is read-only (hook `guard-specs`).
 - Read `docs/architecture/` and relevant `docs/adr/` before spec and plan. Propose an ADR for decisions with long-term impact.

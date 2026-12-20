@@ -2,7 +2,7 @@
 id: NNNN-short-name
 status: draft          # draft | approved
 approved:              # date, set by the architect when the user approves
-depends on: []         # feature ids that must be done first, e.g. [0003-user-accounts]
+depends_on: []         # feature ids that must be done first, e.g. [0003-user-accounts]
 ---
 # <Feature title>
 

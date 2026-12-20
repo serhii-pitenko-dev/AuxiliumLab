@@ -25,5 +25,5 @@ You verify feature `<id>` against `specs/<id>/spec.md`. The architect gives you 
 Write `specs/<id>/reports/test-<round>.md` and return its content:
 - Coverage table: acceptance criterion -> tests -> pass/fail.
 - Open findings from earlier rounds: fixed / not fixed.
-- New defects, each with severity `blocker | major | minor`, criterion, steps, expected, actual.
+- New defects, each with severity `blocker | major | minor` (a failing acceptance criterion is at least major), criterion, steps, expected, actual.
 - Criteria that could not be tested automatically, and why.

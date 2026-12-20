@@ -8,4 +8,5 @@ Goal: an independent review of the spec by ChatGPT, done manually by the user.
 4. Under each finding: `Decision: accepted | rejected | needs user` and a one-line reason. Verify claims; do not accept by default.
 5. Resolve `needs user` items with the user, apply accepted changes to `spec.md`.
 6. Ask the user to approve. On approval set `status: approved`, `approved: <date>` in the front matter.
-7. Set `state.md` to `preflight`. Interactive mode: continue now or later; batch mode picks it up from the queue.
+7. Commit the folder `specs/<id>/` on `main` (switch to `main` first if needed): `Approve spec <id>`.
+8. Set `state.md` to `preflight`. Interactive mode: continue now or later; batch mode picks it up from the queue.

@@ -2,7 +2,7 @@
 
 Goal: what to implement, test and review, so subagents do not guess.
 
-1. Create the feature branch `feature/<id>` from `main`, or from `feature/<dependency>` if the spec `depends on` one.
+1. Create the feature branch (see Git in SKILL.md).
 2. Write `specs/<id>/plan.md` from `templates/plan.md`:
    - implementation tasks by layer (`T-1`...): files/areas, acceptance criteria served, dependencies;
    - test tasks mapped to acceptance criteria;

@@ -1,19 +1,19 @@
 # Stage: preflight
 
-Goal: the environment is ready before unattended work starts.
+Goal: the environment is ready before work on the feature starts.
 
 1. Run `pwsh -NoProfile -File .claude/skills/architect/scripts/preflight.ps1`.
-2. Each check prints `OK`, `WARN` or `FAIL`:
+2. Each check prints `OK`, `WARN` or `FAIL`. Any `FAIL` is a blocker: in interactive mode do the action below and re-run; in batch mode park the feature.
 
-| Check | FAIL means | Action |
+| Check | FAIL means | Action (interactive mode) |
 |---|---|---|
-| git | uncommitted changes | interactive: show `git status --short`, ask; batch: blocker |
+| git | uncommitted changes | show `git status --short`, ask whether to commit or stash |
 | docker | daemon not reachable | ask the user to start Docker Desktop |
 | database | container not running | ask the user to start it (command TBD) |
 | ports | a required port is taken | show the owning process, ask the user |
-| web | (WARN only) no internet access | continue; research is impossible, note it in `state.md` and the run summary |
-| playwright | a test project uses Playwright but browsers are not installed | ask the user to install them (command in the output). Do not install yourself |
-| build | solution does not build on the base branch | blocker: fix before new work |
+| playwright | a test project uses Playwright but browsers are not installed | ask the user to install them (command in the output); do not install yourself |
+| build | solution does not build on the base branch | tell the user; fix before new work |
 
-3. `WARN (not configured)` is expected until the item exists (database container, ports, Playwright test project, solution); mention it and continue.
-4. Any `FAIL` is a blocker (see SKILL.md). All `OK`/`WARN`: record the result in `state.md`, move to `plan`.
+3. `web: WARN` (no internet access): continue, but research is impossible; note it in `state.md` (and the run summary in batch mode).
+4. `WARN (not configured)` is expected until the item exists (database container, ports, Playwright test project, solution); mention it and continue.
+5. No `FAIL`: record the result in `state.md`, move to `plan`.

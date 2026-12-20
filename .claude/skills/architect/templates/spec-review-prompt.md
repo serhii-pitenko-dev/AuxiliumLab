@@ -14,8 +14,8 @@ Review the specification below. Find:
 4. Scope problems: hidden extra work, unclear boundaries.
 5. Unstated assumptions that could change the design.
 
-Rules:
-- Number each finding R-1, R-2, ...
+Answer format:
+- Number each finding SR-1, SR-2, ...
 - For each: section, problem, why it matters, concrete suggested change.
 - Mark severity: blocker / major / minor.
 - Do not rewrite the whole spec. Do not praise. If a section has no issues, skip it.
