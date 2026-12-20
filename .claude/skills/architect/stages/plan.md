@@ -8,5 +8,6 @@ Goal: what to implement, test and review, so subagents do not guess.
    - test tasks mapped to acceptance criteria;
    - review focus: risky areas, ADRs that apply;
    - every new package, project reference or migration, named explicitly.
+   - every integration with its protocol and contract, chosen per the integration policy ADR. A case the policy does not cover: interactive mode, ask the user; batch mode, blocker.
 3. Interactive mode: review the plan with the user. Batch mode: no approval, but nothing outside the spec.
 4. Commit, set `state.md` to `implement`.

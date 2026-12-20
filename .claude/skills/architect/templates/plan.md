@@ -8,6 +8,11 @@ Spec: `spec.md` (approved <date>). Branch: `feature/NNNN-short-name` from `<base
 ## New packages, project references, migrations
 - None / list each with reason. Anything not listed here is out of plan.
 
+## Integrations
+| Integration | Protocol | Contract (.proto file / endpoint) |
+|---|---|---|
+| None / ... | HTTP / gRPC | ... |
+
 ## Implementation tasks (implementer)
 | Id | Area | Task | Files | Serves | Depends on |
 |---|---|---|---|---|---|
