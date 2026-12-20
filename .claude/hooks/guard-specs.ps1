@@ -1,4 +1,4 @@
-# PreToolUse (Edit|Write|MultiEdit): block changes to an approved specs/<id>/spec.md.
+# PreToolUse (Edit|Write|MultiEdit): block changes to an approved specs/<feature>/spec.md.
 # Requires PowerShell 7 (pwsh).
 # A spec is approved when its front matter contains "status: approved".
 # Exit 2 blocks the tool call; stderr is returned to the model.

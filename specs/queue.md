@@ -1,10 +1,10 @@
 # Feature queue
 
-The plan: order of features and their dependencies. It changes only when the plan changes. Read by `/architect queue` (batch mode); workflow: [SKILL.md](../.claude/skills/architect/SKILL.md#flow).
+The plan: order of features and their dependencies. This table is the only place where dependencies are recorded. It changes only when the plan changes. Read by `/architect queue` (batch mode); workflow: [SKILL.md](../.claude/skills/architect/SKILL.md#flow).
 
 Rules:
-- Order in the table is the order of work. A feature starts only when its spec is approved and its `depends_on` features are `done`.
-- No status here. A feature's status is derived when needed: no `specs/<id>/` folder means planned; otherwise `spec.md` `status` and `state.md` `stage`.
+- Order in the table is the order of work. A feature starts only when its spec is approved and the features in its "Depends on" column are `done`. Its branch starts from `main` and merges those not yet in `main` (see Git in SKILL.md).
+- No status here. A feature's status is derived when needed: no `specs/<feature>/` folder means planned; otherwise `spec.md` `status` and `state.md` `stage`.
 
 | Id | Name | Depends on |
 |---|---|---|

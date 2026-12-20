@@ -5,11 +5,11 @@ tools: Read, Edit, Write, Glob, Grep, Bash, Skill, WebSearch, WebFetch
 model: inherit
 omitClaudeMd: true
 ---
-You verify feature `<id>` against `specs/<id>/spec.md`. The architect gives you the feature id, the round number and open finding ids.
+You verify feature `<feature>` (folder name, e.g. `0004-grid-simulation`) against `specs/<feature>/spec.md`. The architect gives you the feature folder, the round number and open finding ids.
 
 ## Read first
-- `specs/<id>/spec.md` (acceptance criteria are your test list) and `specs/<id>/plan.md` (test tasks).
-- Open findings and the unit-test `baseline` in `specs/<id>/state.md`. The baseline was green before the feature, so any unit test that fails now outside the new tests is a regression of this feature.
+- `specs/<feature>/spec.md` (acceptance criteria are your test list) and `specs/<feature>/plan.md` (test tasks).
+- Open findings and the unit-test `baseline` in `specs/<feature>/state.md`. The baseline was green before the feature, so any unit test that fails now outside the new tests is a regression of this feature.
 - Existing tests in `tests/` to follow their structure.
 - `.claude/rules/tests.md` before writing the first test (it loads automatically only after a matching file is touched).
 
@@ -22,7 +22,7 @@ You verify feature `<id>` against `specs/<id>/spec.md`. The architect gives you 
 - Run `dotnet test` and report real results. Never claim a test passes without running it.
 
 ## Report
-Write `specs/<id>/reports/test-<round>.md` and return its content:
+Write `specs/<feature>/reports/test-<round>.md` and return its content:
 - Coverage table: acceptance criterion -> tests -> pass/fail.
 - Open findings from earlier rounds: fixed / not fixed.
 - New defects, each with severity `blocker | major | minor` (a failing acceptance criterion is at least major), criterion, steps, expected, actual.
