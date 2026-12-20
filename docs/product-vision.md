@@ -15,9 +15,9 @@ AiSandBox is a non-commercial, extensible platform for researching, training, ru
 ## Capabilities
 - **Brains**, for example: Random, A*, Scripted; trained models; external AI providers.
 - **Environments**, for example: a configurable grid where actors look for an exit; enemies to avoid; several actors, each with its own brain (multi-agent); resource management; strategic decisions; selected third-party open-source games through adapters.
-- **Runs and statistics:** series of episodes, large batch runs, following the progress of a series, statistics and comparison of brains.
+- **Runs and statistics:** a single episode watched live in the UI, step by step; series of episodes and large batch runs, followed by their overall progress; statistics and comparison of brains.
 - **Training and models:** training runs; trained model versions saved with their training settings and results; an evaluation series that runs a saved version without further training; comparison of results across versions.
-- **Recording and replay:** the user chooses which episodes are recorded; a recording is viewed step by step without asking the brain to decide again; aggregate results are kept even when detailed recording is off.
+- **Recording and replay:** the user sets the conditions under which an episode is recorded, and only matching episodes are saved; a recording is viewed step by step without asking the brain to decide again; aggregate results are kept even when detailed recording is off.
 - **UI:** configure runs, follow them, inspect results and recordings.
 - **Integration:** connect compatible external brains and environments, such as AI providers and games.
 
