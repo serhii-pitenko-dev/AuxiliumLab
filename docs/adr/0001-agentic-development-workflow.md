@@ -14,7 +14,7 @@ Agent context must stay small and role-specific; critical rules must hold even w
 - Area rules (`.claude/rules/`) load by `paths:`. Path rules load only after the first touch of a matching file (verified 2026-12-19), so agents read the relevant rule before their first write.
 - Each feature lives in `specs/NNNN-short-name/` with `spec.md`, `plan.md`, `state.md`, `reports/`.
 - Specs get an external review by ChatGPT (manual), exchanged through git-ignored files in `.review/` and recorded in `reports/spec-review.md` with a decision per finding.
-- Hooks enforce what must always hold: `guard-specs` (approved spec is read-only), `verify-build` (sends the implementer back while the build or unit tests are red, up to 3 times; then the Architect re-checks and a still-red build is a blocker).
+- Hooks enforce what must always hold: `guard-specs` (approved spec is read-only for Edit/Write; a change through Bash is not caught yet, see `stages/batch.md`), `verify-build` (sends the implementer back while the build or unit tests are red, up to 3 times; then the Architect re-checks and a still-red build is a blocker).
 - No further agents until a real feature shows a need (an ML agent is deferred).
 - Rules contain only project-specific decisions, conventions where reasonable people differ, and TBD placeholders. Test: "would you tell this to an experienced .NET developer new to this project?" New rules are added after an agent actually got something wrong.
 - General correctness (async misuse, missing CancellationToken, nullability) is enforced by analyzers through the build, not by rules. TODO: once the solution exists, enable analyzers (e.g. CA2016, Microsoft.VisualStudio.Threading VSTHRD rules) as build errors so `verify-build` catches them.

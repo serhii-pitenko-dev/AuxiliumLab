@@ -1,5 +1,6 @@
 # AuxiliumLab
 
+Repository AuxiliumLab; the product built here is AiSandBox (projects `AiSandBox.*`).
 Main-session context. Subagents do not get this file (`omitClaudeMd: true`); their rules live in `.claude/agents/<role>.md`.
 Keep under 100 lines.
 
@@ -7,11 +8,11 @@ Keep under 100 lines.
 - Backend: .NET 11 modular monolith of bounded contexts (ADR 0002, 0003): MVC controllers, plain handler classes (no MediatR) split into commands and queries (lightweight CQRS, ADR 0004), FluentValidation, Serilog + OpenTelemetry.
 - Database: PostgreSQL, EF Core Code First, one schema and `DbContext` per context; migrations in `AiSandBox.Migrations` (ADR 0003).
 - Frontend: Blazor WebAssembly; UI internal architecture and component library: TBD (ADR, before feature 0005, UI).
-- ML: Python training; model inference in-process (ONNX) vs Docker: TBD (ADR).
+- ML: training stack TBD (Python with Stable-Baselines3 proposed); model inference in-process (ONNX) vs model service in Docker: TBD (ADR).
 
 ## Repository map
 - `src/AiSandBox.Simulation`, `src/AiSandBox.Decision`, `src/AiSandBox.Statistics`: bounded contexts (`Contracts/` and one DI module class public; `Domain/`, `Application/`, `Infrastructure/` internal)
-- `src/AiSandBox.Integrations.AI`: AI brain over gRPC
+- `src/AiSandBox.Integrations.AI`: AI brain that calls a trained model (not created yet; how it plugs into Decision and the protocol are TBD, gRPC to a model service proposed)
 - `src/AiSandBox.Host`: the only external door (API, SignalR, DI); `src/AiSandBox.Api.Contracts`: DTOs for the UI
 - `src/AiSandBox.SharedKernel`: `AppException`, `ErrorCodes`, event bus interfaces, basic value objects; minimal, no dependencies
 - `src/AiSandBox.Web`: UI; `src/AiSandBox.Migrations`: migrations of all contexts, runner, SQL scripts, seeds, views

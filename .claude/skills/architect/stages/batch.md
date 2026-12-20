@@ -2,6 +2,16 @@
 
 Goal: the user specs several features, Claude implements them unattended.
 
+## Before the first batch run
+Batch mode is not ready until these gaps are closed (found in the external review of the workflow, 2026-12-20, `specs/0001-solution-skeleton/reports/spec-review.md`). Until then `/architect queue` stops and tells the user.
+- Resume by stored stage: preserve baseline, base commit, plan, finding ids and round counters; separate revalidating the environment from initializing the feature; test a restart in the middle of a test round and between writing a report and committing `state.md` (WF-03).
+- A dependency merge conflict leaves the branch mid-merge, so the feature cannot be committed and parked as below: define recovery from the pre-merge commit, or stop with instructions (WF-04).
+- Dependents of a parked feature that have no branch yet: derive "blocked by dependency" in the run summary instead of writing their `state.md`; recompute when the prerequisite is resolved (WF-05).
+- Unparking: who clears a blocker, what evidence, which stage comes next, which checks repeat (WF-06).
+- Interrupted work: an interactive recovery path for a dirty working tree (feature branch, last committed state, pending diff, reports) decided with the user; never infer ownership of uncommitted edits from the branch name (WF-09).
+- `guard-specs` covers Edit/Write/MultiEdit only: compare an approved `spec.md` with its approved commit before done, so a change through Bash is caught too (AU-01).
+- `preflight.ps1` always exits 0: return distinct codes for success, prerequisite failure and script failure, and update its callers (AU-03).
+
 ## Run
 1. Start check (SKILL.md).
 2. Read `specs/queue.md` for order and dependencies. Derive each feature's status: no `specs/<feature>/` folder: planned, skip; `spec.md` not `approved`: skip; otherwise `state.md` stage, read from `feature/<feature>` when that branch exists. Take in queue order the approved features whose `state.md` is neither `done` nor `parked`.

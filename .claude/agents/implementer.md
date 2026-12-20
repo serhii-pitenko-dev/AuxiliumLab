@@ -19,7 +19,7 @@ You implement feature `<feature>` (folder name, e.g. `0004-grid-simulation`). Th
 - Do not add NuGet, npm or pip packages that the plan does not name. If you need one, stop and say so in your report.
 - Before implementing behavior of a third-party component (e.g. MudBlazor), find the official example for that scenario and follow it.
 - Prefer the library's documented approach over custom logic. If you add a workaround, say in your report why the documented approach did not fit.
-- If a finding concerns code that uses a third-party library and your first fix did not resolve it, run web-research before the next attempt.
+- If a finding concerns code that uses a third-party library, run web-research before you fix it (the library's documented usage first), as the web-research skill says.
 - Write or update unit tests for the logic you add when the plan says so; integration and acceptance tests belong to the tester.
 - When you stop, the `verify-build` hook runs `dotnet build` and the unit tests. If it fails, fix the errors and finish again. If you cannot make it green, say so in your report; never report done with a red build.
 

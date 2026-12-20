@@ -1,7 +1,7 @@
 # State: NNNN-short-name
 
 stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress    # in progress | waiting for user | waiting for external review | parked
+status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name, from main plus merged dependency branches
 base commit:           # HEAD after the dependency merges; the reviewer diffs against it
@@ -16,6 +16,10 @@ updated: <date>
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+
+## Manual checks
+| AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
+|---|---|---|
 
 ## Blocker
 - None / reason, stage, what the user must decide.

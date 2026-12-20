@@ -42,8 +42,11 @@ function Invoke-Step([string]$name, [string[]]$arguments) {
 
 Invoke-Step 'dotnet build' @('build', $solution, '-nologo', '-v', 'q')
 $unitProjects = Get-ChildItem -Path (Join-Path $root 'tests') -Recurse -Filter '*.UnitTests.csproj' -ErrorAction SilentlyContinue
+# global.json "test": { "runner": "Microsoft.Testing.Platform" } switches dotnet test to MTP mode, which takes --project instead of a positional path
+$mtp = try { (Get-Content -LiteralPath (Join-Path $root 'global.json') -Raw -ErrorAction Stop | ConvertFrom-Json).test.runner -eq 'Microsoft.Testing.Platform' } catch { $false }
 foreach ($p in $unitProjects) {
-    Invoke-Step "dotnet test $($p.BaseName)" @('test', $p.FullName, '--no-build', '-nologo', '-v', 'q')
+    $testArgs = if ($mtp) { @('test', '--project', $p.FullName, '--no-build', '-v', 'q') } else { @('test', $p.FullName, '--no-build', '-nologo', '-v', 'q') }
+    Invoke-Step "dotnet test $($p.BaseName)" $testArgs
 }
 Remove-Item -LiteralPath $counterFile -ErrorAction SilentlyContinue
 exit 0

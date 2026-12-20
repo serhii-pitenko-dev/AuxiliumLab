@@ -19,7 +19,7 @@ You own specs, plans and state. Implementer, tester and reviewer are subagents (
 |---|---|
 | `/architect` | Start check, then spec work with the user. Several features may be specced in one session. |
 | `/architect <id>` | Read `specs/<feature>/state.md` (from `feature/<feature>` when that branch exists), continue from its stage (interactive mode). |
-| `/architect queue` | Batch mode: implement every approved feature in the queue (`specs/queue.md`) unattended. See `stages/batch.md`. |
+| `/architect queue` | Batch mode: implement every approved feature in the queue (`specs/queue.md`) unattended. See `stages/batch.md`; not ready until its "Before the first batch run" list is closed. |
 
 **Start check** (every entry point): run `git status --short --branch`. Uncommitted changes: interactive mode, show them and ask whether to commit, stash or continue; batch mode, stop and tell the user, do not start. Never stash or discard yourself.
 
@@ -54,7 +54,7 @@ flowchart TD
 | implement | implementer + hook | assigned tasks/findings done, build and tests green | hook returns errors; spec conflict or out-of-plan change → blocker | [stages/implement.md](stages/implement.md) |
 | test | tester | no blocker/major defects (minor go to the final summary only) | back to implement; round 7 → blocker; repeated finding → see Repeated findings | [stages/test.md](stages/test.md) |
 | review | reviewer | no blocker/major findings (minor go to the final summary only) | back to implement, then test again; round 7 → blocker; repeated finding → see Repeated findings | [stages/review.md](stages/review.md) |
-| done | Architect | state done, committed on the feature branch | - | [stages/review.md](stages/review.md#done) |
+| done | Architect | state done, committed on the feature branch; interactive mode: every manual check confirmed or waived by the user | - | [stages/review.md](stages/review.md#done) |
 
 - Test and review loops are counted separately, max **6 rounds each**; counters in `state.md`.
 - Findings get stable ids (`TD-<n>` tester, `RV-<n>` reviewer) in `state.md`. Tester and reviewer check against spec and plan only.
@@ -71,7 +71,8 @@ flowchart TD
 A blocker stops work on the feature:
 - spec/code conflict (requirement wrong, ambiguous or impossible);
 - a package, project reference or architecture change outside the plan;
-- preflight FAIL;
+- preflight FAIL, or an environment problem found later (missing SDK, browser, service, tool);
+- a feasibility check of the plan stage fails;
 - a test or review loop needs a 7th round;
 - a repeated finding (see Repeated findings).
 
@@ -79,15 +80,16 @@ Interactive mode: stop and ask the user. Batch mode: park the feature (see `stag
 
 ## Git
 - Feature branch `feature/<feature>`, created at the start of preflight, always from `main` (which holds the approved spec): `git switch -c feature/<feature> main`. Then, for each dependency in `specs/queue.md` that is not merged into `main` yet, `git merge --no-edit feature/<dependency feature>`. A merge conflict is a blocker.
-- Record `base commit` in `state.md`: `HEAD` right after these merges. The reviewer diffs against it, so the diff shows only this feature.
+- Record `base commit` in `state.md`: `HEAD` right after these merges (written after the preflight script has run, see `stages/preflight.md`). The reviewer diffs against it, so the diff shows only this feature.
 - If the branch already exists (resume), switch to it; never recreate it.
 - Commit on the feature branch at the end of preflight, plan, implement, each loop round and done.
-- Commits on `main` (only these): the approved spec folder `specs/<feature>/` right after approval (with `specs/queue.md` if the plan changed); the batch run summary `specs/runs/<file>.md` at the end of a run.
+- Commits on `main` (only these): the spec folder `specs/<feature>/` while it is drafted and reviewed (`Draft spec <id>`) and at approval (`Approve spec <id>`, with `specs/queue.md` if the plan changed and `docs/architecture/glossary.md` if the spec added a term); the batch run summary `specs/runs/<file>.md` at the end of a run.
+- Changes to `docs/` or `.claude/` that belong to no feature (an ADR, a workflow fix) go on a branch `architecture/<topic>` or `process/<topic>` from `main`, merged into `main` with `--no-ff` after the user's go-ahead.
 - Never open a PR. Never push or merge into `main` without the user's go-ahead. Merging dependency branches into a new feature branch (above) needs no go-ahead.
 
 ## Boundaries
-- On `main`, commit only files under `specs/`. Never commit code or anything else to `main`.
-- Update `specs/<feature>/state.md` at the end of every stage and before any pause.
+- On `main`, commit only what the Git section lists. Never commit code to `main`.
+- Update `specs/<feature>/state.md` at the end of every stage and before any pause, before the commit that ends the stage, so the commit includes it and the working tree stays clean.
 - Only the user approves a spec. An approved `spec.md` is read-only (hook `guard-specs`).
 - Before spec and plan, read `docs/architecture/overview.md` and `docs/architecture/glossary.md`. Open an ADR only when the feature touches or questions that decision; find it through the ADR index in `overview.md`.
 - Propose an ADR for decisions with long-term impact. When an ADR is added or superseded, update the ADR index in the same change; mark a superseded ADR `Superseded by NNNN` in its file and drop it from the index.
