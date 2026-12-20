@@ -25,6 +25,10 @@ We need clear boundaries that agents can follow and reviewers can check, without
   3. Statistics and the in-process event bus are thread-safe: events from many episodes arrive concurrently.
   4. The degree of parallelism is configurable: Random and A* are CPU-bound, the AI brain is bound by the capacity of the model service.
   The concrete mechanism (for example `Parallel.ForEachAsync`) is a plan detail.
+- **A series runs in a background worker, never inside an HTTP request.** The request queues the series and returns a `seriesId` immediately; progress and results go to the UI over SignalR; a series can be cancelled (`CancellationToken`). Responsibilities:
+  - Host accepts the request, hosts the background worker and relays progress.
+  - `Simulation.Application` orchestrates the series: parallel episodes, seeds, decision sessions, events, saving.
+  - `Simulation.Domain` holds the rules: world building, step, end conditions.
 
 Structure, flow and diagrams: `docs/architecture/overview.md`. Terms: `docs/architecture/glossary.md`.
 
@@ -46,3 +50,4 @@ Structure, flow and diagrams: `docs/architecture/overview.md`. Terms: `docs/arch
 - Database.
 - .NET version.
 - ML inference: in-process ONNX vs model service in Docker.
+- Background worker mechanism: hosted service, queue type, queue persistence, behavior on restart.

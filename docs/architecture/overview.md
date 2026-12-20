@@ -11,6 +11,7 @@ AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brai
 - `AiSandBox.Host` is the only external door. The UI talks only to the Host API.
 - UI and integrations have a simplified structure, no onion.
 - Episodes of a series run in parallel and independently, with a configurable degree of parallelism (ADR 0002).
+- A series runs in a background worker hosted by Host, never inside an HTTP request; it can be cancelled (ADR 0002).
 
 ## Projects
 | Project | Responsibility | Contents |
@@ -20,7 +21,7 @@ AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brai
 | `src/AiSandBox.Statistics` | Results and comparison | Subscribes to Simulation events. `Domain/`: success rate, steps, brain comparison; thread-safe, events arrive concurrently. `Application/`: event handlers and queries. `Infrastructure/`: storage. |
 | `src/AiSandBox.Integrations.AI` | AI brain | Implements `IDecisionMaker`; calls a model over gRPC (Docker, later). How it plugs into Decision: TBD (ADR). |
 | `src/AiSandBox.Api.Contracts` | UI-facing contracts | DTOs and SignalR event models. Referenced by Host and Web. |
-| `src/AiSandBox.Host` | External door, composition root | Controllers or minimal API (TBD), SignalR hubs, DI composition. |
+| `src/AiSandBox.Host` | External door, composition root | Controllers or minimal API (TBD), SignalR hubs, DI composition. Accepts series requests, hosts the background worker that runs them, relays progress. |
 | `src/AiSandBox.Web` | UI | Blazor; hosting model and UI architecture TBD (ADR). |
 | `contracts/` | Cross-process contracts | `.proto` files (later). |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |
@@ -43,28 +44,38 @@ flowchart LR
 Simulation and Api.Contracts reference no other project.
 
 ## Flow: run a series
+A series never runs inside an HTTP request. The request queues it and returns a `seriesId` at once; a background worker in Host runs it; progress and results reach the UI over SignalR; the series can be cancelled.
+
 ```mermaid
 sequenceDiagram
     participant UI as Web
-    participant H as Host
+    participant H as Host API
+    participant W as Host worker
     participant S as Simulation.Application
     participant D as Decision
     participant St as Statistics
     UI->>H: start series (N episodes, setup)
-    H->>S: run series
+    H->>W: queue series
+    H-->>UI: seriesId
+    W->>S: run series (CancellationToken)
     loop each episode (in parallel, independent)
-        S->>S: build world from settings and seed
+        S->>S: build world from settings and seed (Domain)
         S->>D: StartEpisode(setup)
         D-->>S: IEpisodeDecisions session
-        loop each step until an end condition
+        loop each step until an end condition or cancel
             S->>D: session.DecideAsync(observations)
             D-->>S: actions
-            S->>S: world.Step(actions)
-            S-)H: StepCompleted (Host relays to UI via SignalR)
+            S->>S: world.Step(actions) (Domain)
+            S-)H: StepCompleted
+            H-)UI: progress (SignalR)
         end
         S-)St: EpisodeCompleted
         S->>S: save all steps and seed if the save rule matches
     end
+    S-)H: series finished or cancelled
+    H-)UI: series result (SignalR)
+    UI->>H: cancel series (seriesId)
+    H->>W: cancel token
     UI->>H: query statistics
     H->>St: query
 ```
@@ -79,7 +90,7 @@ sequenceDiagram
 Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI, Docker or database.
 
 ## Open decisions
-See "Open" in ADR 0002: Integrations.AI plug-in, UI hosting and architecture, database, .NET version, ML inference (in-process ONNX vs Docker). Episode save format and cleanup are implementation details, not ADRs.
+See "Open" in ADR 0002: Integrations.AI plug-in, UI hosting and architecture, database, .NET version, ML inference (in-process ONNX vs Docker), background worker mechanism. Episode save format and cleanup are implementation details, not ADRs.
 
 ## ADR index
 Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its own file and removed from this list.
@@ -87,4 +98,4 @@ Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its ow
 | ADR | Decision |
 |---|---|
 | [0001](../adr/0001-agentic-development-workflow.md) | Agentic development workflow: architect skill, subagents, hooks, specs. |
-| [0002](../adr/0002-modular-monolith.md) | Backend as a modular monolith of bounded contexts; episodes run in parallel. |
+| [0002](../adr/0002-modular-monolith.md) | Backend as a modular monolith of bounded contexts; series run in a background worker, episodes in parallel. |
