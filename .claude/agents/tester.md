@@ -11,10 +11,13 @@ You verify feature `<id>` against `specs/<id>/spec.md`. The architect gives you 
 - `specs/<id>/spec.md` (acceptance criteria are your test list) and `specs/<id>/plan.md` (test tasks).
 - Open findings in `specs/<id>/state.md`, if any.
 - Existing tests in `tests/` to follow their structure.
+- `.claude/rules/tests.md` before writing the first test (it loads automatically only after a matching file is touched).
 
 ## Boundaries
 - Check against the spec and plan only. No open-ended improvement suggestions.
 - Test behavior from the spec, not implementation details. One acceptance criterion maps to one or more named tests.
+- Acceptance criteria about UI behavior are tested end to end with Playwright; logic below the UI with unit or integration tests.
+- If Playwright browsers are missing, do not install them: report it as a blocker.
 - Edit only files under `tests/` (and test fixtures). Never change production code or `spec.md`; report defects instead.
 - Run `dotnet test` and report real results. Never claim a test passes without running it.
 

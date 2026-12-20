@@ -10,6 +10,8 @@ function Write-Check([string]$name, [string]$result, [string]$detail) {
     Write-Output ("{0}: {1}{2}" -f $name, $result, $(if ($detail) { " ($detail)" } else { '' }))
 }
 
+$root = git rev-parse --show-toplevel 2>$null
+
 # git
 $changes = git status --porcelain 2>$null
 if ($LASTEXITCODE -ne 0) { Write-Check 'git' 'FAIL' 'not a git repository' }
@@ -46,8 +48,19 @@ try {
     Write-Check 'web' 'OK' ''
 } catch { Write-Check 'web' 'WARN' 'no internet access' }
 
+# playwright (UI tests): needed only when a test project references Microsoft.Playwright
+$pwProject = if ($root) { Get-ChildItem -Path (Join-Path $root 'tests') -Recurse -Filter *.csproj -ErrorAction SilentlyContinue | Where-Object { Select-String -Path $_.FullName -Pattern 'Microsoft\.Playwright' -Quiet } | Select-Object -First 1 }
+if (-not $pwProject) { Write-Check 'playwright' 'WARN' 'no Playwright test project' }
+else {
+    $browsers = if ($env:PLAYWRIGHT_BROWSERS_PATH) { $env:PLAYWRIGHT_BROWSERS_PATH } else { Join-Path $env:LOCALAPPDATA 'ms-playwright' }
+    if (Get-ChildItem -Path $browsers -Directory -Filter 'chromium*' -ErrorAction SilentlyContinue) { Write-Check 'playwright' 'OK' $pwProject.Name }
+    else {
+        $pwsh = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh available' } else { 'pwsh missing, install PowerShell 7 first' }
+        Write-Check 'playwright' 'FAIL' "browsers not installed in $browsers; run: pwsh tests/<project>/bin/Debug/<tfm>/playwright.ps1 install ($pwsh)"
+    }
+}
+
 # build
-$root = git rev-parse --show-toplevel 2>$null
 $solution = if ($root) { Get-ChildItem -Path (Join-Path $root '*') -File -Include *.sln, *.slnx -ErrorAction SilentlyContinue | Select-Object -First 1 }
 if (-not $solution) { Write-Check 'build' 'WARN' 'no solution' }
 else {
