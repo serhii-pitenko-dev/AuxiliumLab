@@ -2,7 +2,7 @@
 
 Goal: what to implement, test and review, so subagents do not guess.
 
-1. Create the feature branch (see Git in SKILL.md).
+1. Interactive mode: on `main`, set the feature's status in `specs/queue.md` to `in-progress` and commit it. Then create the feature branch (see Git in SKILL.md).
 2. Write `specs/<id>/plan.md` from `templates/plan.md`:
    - implementation tasks by context and layer (see `docs/architecture/overview.md`) (`T-1`...): files, acceptance criteria served, dependencies;
    - test tasks mapped to acceptance criteria;

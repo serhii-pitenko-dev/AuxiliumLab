@@ -99,7 +99,7 @@ sequenceDiagram
 - No shared mutable state between episodes: each has its own world, RNG and decision session.
 
 ## First iteration
-Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI. Feature order: the queue in `specs/README.md`.
+Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI. Feature order: `specs/queue.md`.
 
 ## Open decisions
 See "Still open" in ADR 0003: Integrations.AI plug-in, UI internal architecture, ML inference (in-process ONNX vs Docker). Episode save format, cleanup and the worker mechanism are implementation details, not ADRs.

@@ -17,7 +17,7 @@ You own specs, plans and state. Implementer, tester and reviewer are subagents (
 |---|---|
 | `/architect` | Start check, then spec work with the user. Several features may be specced in one session. |
 | `/architect <id>` | Read `specs/<id>/state.md`, continue from its stage (interactive mode). |
-| `/architect queue` | Batch mode: implement every approved feature in the queue (`specs/README.md`) unattended. See `stages/batch.md`. |
+| `/architect queue` | Batch mode: implement every approved feature in the queue (`specs/queue.md`) unattended. See `stages/batch.md`. |
 
 **Start check** (every entry point): run `git status --short --branch`. Uncommitted changes: interactive mode, show them and ask whether to commit, stash or continue; batch mode, stop and tell the user, do not start. Never stash or discard yourself.
 
@@ -78,7 +78,8 @@ Interactive mode: stop and ask the user. Batch mode: park the feature (see `stag
 ## Git
 - Feature branch `feature/<id>`, created at the start of plan: `git switch -c feature/<id> <base>`. Base is `main`, or `feature/<dependency>` when the spec has `depends_on`.
 - Commit on the feature branch at the end of plan, implement, each loop round and done.
-- Commits on `main` (only these): the approved spec folder `specs/<id>/` right after approval; the batch run summary `specs/runs/<file>.md` at the end of a run.
+- Commits on `main` (only these): the approved spec folder `specs/<id>/` right after approval; the batch run summary `specs/runs/<file>.md` at the end of a run; `specs/queue.md`.
+- `specs/queue.md` is edited only on `main`. Update its `status` when it changes: `specced` at spec, `approved` in the approval commit, `in-progress` before the feature branch is created at plan, `done` at done, `parked` when parked. Batch mode updates all statuses of the run once, in the run summary commit. On a feature branch with nothing uncommitted: switch to `main`, commit `specs/queue.md` alone, switch back.
 - Never push, merge or open a PR without the user's go-ahead.
 
 ## Boundaries

@@ -11,5 +11,6 @@ Goal: an independent review against spec and plan, then done.
 
 ## Done
 - Set `state.md`: `stage: done`, list minor findings left. Commit on the feature branch.
+- Interactive mode: set the feature's status in `specs/queue.md` to `done` on `main` (see Git in SKILL.md).
 - Interactive mode: give the user the final summary (result, branch, minor findings, manual checks) and propose merge or PR.
 - Batch mode: add the feature to the run summary, take the next feature from the queue.
