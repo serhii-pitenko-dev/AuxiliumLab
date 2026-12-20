@@ -8,4 +8,4 @@ Goal: a spec the user agrees with, ready for external review. Several features m
 3. Discuss with the user: problem, scope, out of scope, constraints, dependencies on other features. Ask, do not guess.
 4. Write `specs/<id>/spec.md` from `templates/spec.md`, `status: draft`. Fill `depends_on` with feature ids this one needs.
 5. Acceptance criteria must be testable: given / when / then, one behavior each, `AC-1`, `AC-2`...
-6. Iterate until the user agrees. In `specs/queue.md` on `main`, add the feature at its place in the order (or find it) with status `specced` and its `depends_on`; set `state.md` to `spec-review`.
+6. Iterate until the user agrees. If the feature is new to the plan, add it to `specs/queue.md` at its place in the order with its `depends_on`. Set `state.md` to `spec-review`.

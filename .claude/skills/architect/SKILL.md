@@ -78,8 +78,7 @@ Interactive mode: stop and ask the user. Batch mode: park the feature (see `stag
 ## Git
 - Feature branch `feature/<id>`, created at the start of plan: `git switch -c feature/<id> <base>`. Base is `main`, or `feature/<dependency>` when the spec has `depends_on`.
 - Commit on the feature branch at the end of plan, implement, each loop round and done.
-- Commits on `main` (only these): the approved spec folder `specs/<id>/` right after approval; the batch run summary `specs/runs/<file>.md` at the end of a run; `specs/queue.md`.
-- `specs/queue.md` is edited only on `main`. Update its `status` when it changes: `specced` at spec, `approved` in the approval commit, `in-progress` before the feature branch is created at plan, `done` at done, `parked` when parked. Batch mode updates all statuses of the run once, in the run summary commit. On a feature branch with nothing uncommitted: switch to `main`, commit `specs/queue.md` alone, switch back.
+- Commits on `main` (only these): the approved spec folder `specs/<id>/` right after approval (with `specs/queue.md` if the plan changed); the batch run summary `specs/runs/<file>.md` at the end of a run.
 - Never push, merge or open a PR without the user's go-ahead.
 
 ## Boundaries

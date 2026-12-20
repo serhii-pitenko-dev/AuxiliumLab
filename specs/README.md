@@ -1,6 +1,6 @@
 # Specs
 
-Process: see the [development workflow](../.claude/skills/architect/SKILL.md#flow). Order and status of features: [queue.md](queue.md).
+Process: see the [development workflow](../.claude/skills/architect/SKILL.md#flow). Order of features: [queue.md](queue.md).
 
 One folder per feature: `NNNN-short-name/` (4-digit id from `queue.md`, kebab-case), created by `/architect`.
 

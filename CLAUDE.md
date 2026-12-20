@@ -17,7 +17,7 @@ Keep under 100 lines.
 - `src/AiSandBox.Web`: UI; `src/AiSandBox.Migrations`: migrations of all contexts, runner, SQL scripts, seeds, views
 - `contracts/`: `.proto` files; `tests/AiSandBox.<Context>.UnitTests`: unit tests; `ml/`: training code
 - `docs/architecture/`: `overview.md` (structure, dependencies, flow), `glossary.md` (terms); `docs/adr/`: decisions
-- `specs/queue.md`: feature order and status; `specs/<NNNN-short-name>/`: one folder per feature: `spec.md`, `plan.md`, `state.md`, `reports/`
+- `specs/queue.md`: feature order and dependencies; `specs/<NNNN-short-name>/`: one folder per feature: `spec.md`, `plan.md`, `state.md`, `reports/`
 - `.claude/`: how we work: agents, rules, skills, hooks
 
 ## Workflow
