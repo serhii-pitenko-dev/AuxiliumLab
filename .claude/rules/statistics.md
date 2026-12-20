@@ -1,0 +1,10 @@
+---
+paths:
+  - "src/AiSandBox.Statistics/**"
+---
+# Statistics context
+
+- References only `AiSandBox.Simulation` `Contracts/`.
+- Gets data only from Simulation events (`StepCompleted`, `EpisodeCompleted`) over the in-process event bus. Never calls Simulation.
+- `Domain/` aggregates success rate, steps and brain comparison; `Application/` has event handlers and queries.
+- Event bus implementation and storage: TBD (ADR).

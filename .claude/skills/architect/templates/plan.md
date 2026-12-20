@@ -14,7 +14,7 @@ Spec: `spec.md` (approved <date>). Branch: `feature/NNNN-short-name` from `<base
 | None / ... | HTTP / gRPC | ... |
 
 ## Implementation tasks (implementer)
-| Id | Area | Task | Files | Serves | Depends on |
+| Id | Context / layer | Task | Files | Serves | Depends on |
 |---|---|---|---|---|---|
 | T-1 | ... | ... | ... | AC-1 | - |
 

@@ -4,20 +4,20 @@ Main-session context. Subagents do not get this file (`omitClaudeMd: true`); the
 Keep under 100 lines.
 
 ## Stack
-Not decided yet; see `docs/architecture/` and `docs/adr/` once agreed.
-- Backend: .NET (version, web framework, data access): TBD (decided in architecture ADR).
-- Database (PostgreSQL is the default for new projects): TBD (decided in architecture ADR).
-- Frontend (Blazor WebAssembly proposed, UI library TBD): TBD (decided in architecture ADR).
-- ML (Python training, ONNX hand-off proposed): TBD (decided in architecture ADR).
+- Backend: .NET modular monolith of bounded contexts (ADR 0002). .NET version: TBD (ADR).
+- Database: TBD (ADR; PostgreSQL is the default for new projects).
+- Frontend: Blazor; hosting model (Server vs WebAssembly) and UI library: TBD (ADR).
+- ML: Python training; model inference in-process (ONNX) vs Docker: TBD (ADR).
 
 ## Repository map
-- `src/` application projects (names TBD; rule `paths:` are empty until agreed)
-- `tests/` test projects
-- `ml/` training code
-- `docs/architecture/` what the system is and why (`overview.md`, `layers.md`)
-- `docs/adr/` architecture decisions
-- `specs/<NNNN-short-name>/` one folder per feature: `spec.md`, `plan.md`, `state.md`, `reports/`
-- `.claude/` how we work: agents, rules, skills, hooks
+- `src/AiSandBox.Simulation`, `src/AiSandBox.Decision`, `src/AiSandBox.Statistics`: bounded contexts (`Contracts/` public; `Domain/`, `Application/`, `Infrastructure/` internal)
+- `src/AiSandBox.Integrations.AI`: AI brain over gRPC
+- `src/AiSandBox.Host`: the only external door (API, SignalR, DI); `src/AiSandBox.Api.Contracts`: DTOs for the UI
+- `src/AiSandBox.Web`: UI
+- `contracts/`: `.proto` files; `tests/AiSandBox.<Context>.UnitTests`: unit tests; `ml/`: training code
+- `docs/architecture/`: `overview.md` (structure, dependencies, flow), `glossary.md` (terms); `docs/adr/`: decisions
+- `specs/<NNNN-short-name>/`: one folder per feature: `spec.md`, `plan.md`, `state.md`, `reports/`
+- `.claude/`: how we work: agents, rules, skills, hooks
 
 ## Workflow
 - Development workflow: [.claude/skills/architect/SKILL.md](.claude/skills/architect/SKILL.md#flow) (single source).
@@ -27,4 +27,6 @@ Not decided yet; see `docs/architecture/` and `docs/adr/` once agreed.
 
 ## Invariants
 - Spec is the source of truth for behavior; code and tests follow the spec, not the other way round.
-- Architecture invariants (layering, dependency direction, database): TBD (decided in architecture ADR).
+- A context references another context only through its `Contracts/`, never its internals.
+- `Domain/` does not depend on `Infrastructure/` or on external libraries.
+- All randomness in logic comes from the episode-seeded RNG (no `Random.Shared`, `Guid.NewGuid()`, `DateTime.Now`).

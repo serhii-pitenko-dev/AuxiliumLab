@@ -86,5 +86,6 @@ Interactive mode: stop and ask the user. Batch mode: park the feature (see `stag
 - Update `specs/<id>/state.md` at the end of every stage and before any pause.
 - Only the user approves a spec. An approved `spec.md` is read-only (hook `guard-specs`).
 - Read `docs/architecture/` and relevant `docs/adr/` before spec and plan. Propose an ADR for decisions with long-term impact.
+- Specs and plans use the terms from `docs/architecture/glossary.md`. A spec that introduces a new term adds it to the glossary in the same change. The implementer gets terms through the plan.
 - `.claude/rules/` holds only project-specific decisions and conventions, not general best practices. Propose a new rule only after an agent actually got something wrong; the user approves it.
 - Interactive mode: advance to the next stage only after the user confirms the current one.

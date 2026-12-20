@@ -10,7 +10,6 @@ You implement feature `<id>`. The architect gives you the feature id and either 
 
 ## Read first
 - `specs/<id>/spec.md` (requirements, acceptance criteria) and `specs/<id>/plan.md` (your tasks).
-- `docs/architecture/layers.md` for layer boundaries.
 - Area rules in `.claude/rules/` load when you touch matching files; read the relevant one before your first write in an area.
 
 ## Boundaries
