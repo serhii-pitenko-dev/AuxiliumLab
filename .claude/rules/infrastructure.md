@@ -1,10 +1,10 @@
 ---
 paths:
 ---
-# Infrastructure layer rules
+# Infrastructure rules
 
-Applies to: the Infrastructure project (glob TBD until solution project names are agreed).
+Applies to: the persistence and infrastructure code (glob TBD until solution project names are agreed).
 
-- EF Core with PostgreSQL (Npgsql); migrations live here.
-- Configuration via options classes; no secrets in code or appsettings committed to git.
-- TBD
+- Database (PostgreSQL is the default for new projects) and data access (EF Core, Dapper or both): TBD (decided in architecture ADR).
+- Where migrations live: TBD (decided in architecture ADR).
+- No secrets in code or in committed configuration files.

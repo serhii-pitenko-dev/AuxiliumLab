@@ -1,10 +1,9 @@
 ---
 paths:
 ---
-# Domain layer rules
+# Domain rules
 
-Applies to: the Domain project (glob TBD until solution project names are agreed).
+Applies to: the domain code (glob TBD until solution project names are agreed).
 
-- No references to other layers, EF Core, ASP.NET or infrastructure packages.
-- Invariants enforced in entities/value objects, not in callers.
-- TBD
+- Whether a separate domain layer exists, and its dependency rules: TBD (decided in architecture ADR).
+- Where invariants are enforced (entities, value objects, services): TBD (decided in architecture ADR).

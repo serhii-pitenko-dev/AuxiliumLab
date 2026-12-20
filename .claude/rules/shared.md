@@ -7,6 +7,6 @@ Applies to: all C# code under src/ (glob TBD until solution project names are ag
 
 - Nullable reference types on; no `!` suppression without a comment.
 - Async all the way; pass `CancellationToken`; no `.Result`/`.Wait()`.
-- Feature-based folders inside each layer.
 - No new packages without a plan entry.
-- TBD: naming, logging, error-handling conventions.
+- Code organization (feature folders, layers or other): TBD (decided in architecture ADR).
+- Naming, logging, error handling (exceptions vs result types): TBD (decided in architecture ADR).

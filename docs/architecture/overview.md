@@ -9,10 +9,10 @@ TBD: what the application does and for whom.
 TBD: users, external systems, data flows (C4 context diagram).
 
 ## Building blocks
-TBD: solution projects and their responsibilities. See `layers.md` for layer rules.
+TBD: solution projects and their responsibilities. See `layers.md`.
 
 ## Cross-cutting concerns
-TBD: authentication, configuration, logging/observability, error handling, persistence (PostgreSQL), ML inference (ONNX).
+TBD: authentication, configuration, logging/observability, error handling, persistence, ML inference.
 
 ## Decisions
 See `docs/adr/`.

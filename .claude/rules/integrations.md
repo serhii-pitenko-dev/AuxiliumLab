@@ -3,8 +3,7 @@ paths:
 ---
 # Integrations rules
 
-Applies to: the Integrations project (glob TBD until solution project names are agreed).
+Applies to: code that calls external services (glob TBD until solution project names are agreed).
 
-- External services (gRPC, HTTP) behind interfaces defined in Application.
+- Protocols (gRPC, HTTP) and where their interfaces are defined: TBD (decided in architecture ADR).
 - Timeouts, retries and cancellation explicit for every outbound call.
-- TBD

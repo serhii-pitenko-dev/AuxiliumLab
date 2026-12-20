@@ -5,7 +5,7 @@ paths:
 
 Applies to: ml/** (glob TBD until solution project names are agreed).
 
-- Training code in Python; separate training, inference and evaluation.
-- Models exported to ONNX for .NET inference; record input/output shapes with the model.
+- Training language and frameworks (Python, Stable-Baselines3 proposed): TBD (decided in architecture ADR).
+- Model hand-off to .NET (ONNX proposed): TBD (decided in architecture ADR).
+- Separate training, inference and evaluation.
 - Reproducibility: fixed seeds, pinned dependencies, run config saved next to results.
-- TBD: frameworks (e.g. Stable-Baselines3), environment management.

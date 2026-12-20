@@ -4,9 +4,11 @@ Main-session context. Subagents do not get this file (`omitClaudeMd: true`); the
 Keep under 100 lines.
 
 ## Stack
-- Backend: .NET (version TBD), ASP.NET Core, EF Core, PostgreSQL.
-- Frontend: Blazor WebAssembly (UI library TBD, MudBlazor proposed).
-- ML: Python (TBD), models exported to ONNX for .NET inference.
+Not decided yet; see `docs/architecture/` and `docs/adr/` once agreed.
+- Backend: .NET (version, web framework, data access): TBD (decided in architecture ADR).
+- Database (PostgreSQL is the default for new projects): TBD (decided in architecture ADR).
+- Frontend (Blazor WebAssembly proposed, UI library TBD): TBD (decided in architecture ADR).
+- ML (Python training, ONNX hand-off proposed): TBD (decided in architecture ADR).
 
 ## Commands
 - Build: `dotnet build` (solution file TBD)
@@ -30,7 +32,5 @@ Keep under 100 lines.
 - An approved `spec.md` is read-only for Claude (hook `guard-specs`). Only the user changes its status.
 
 ## Invariants
-- Dependencies point inward: Domain <- Application <- Infrastructure / Web. See `docs/architecture/layers.md`.
 - Spec is the source of truth for behavior; code and tests follow the spec, not the other way round.
-- PostgreSQL is the only relational database.
-- TBD
+- Architecture invariants (layering, dependency direction, database): TBD (decided in architecture ADR).

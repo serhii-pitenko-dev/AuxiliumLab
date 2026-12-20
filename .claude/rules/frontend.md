@@ -1,11 +1,11 @@
 ---
 paths:
 ---
-# Frontend (Blazor WASM) rules
+# Frontend rules
 
-Applies to: the Web project (glob TBD until solution project names are agreed).
+Applies to: the UI project (glob TBD until solution project names are agreed).
 
-- Prefer native Blazor/C#; JavaScript interop only with a clear reason.
-- UI library: TBD (MudBlazor proposed). Use its components before custom ones.
-- Components call the API through typed clients; no business logic in components.
-- TBD
+- UI framework and hosting model (Blazor WebAssembly proposed): TBD (decided in architecture ADR).
+- UI component library (MudBlazor proposed): TBD (decided in architecture ADR).
+- Prefer native Blazor/C#; JavaScript interop only with a clear reason (applies if Blazor is chosen).
+- How components talk to the backend and where UI logic lives: TBD (decided in architecture ADR).

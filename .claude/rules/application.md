@@ -1,10 +1,10 @@
 ---
 paths:
 ---
-# Application layer rules
+# Application rules
 
-Applies to: the Application project (glob TBD until solution project names are agreed).
+Applies to: the application/use-case code (glob TBD until solution project names are agreed).
 
-- Use cases as handlers; validation with validators (library TBD, MediatR + FluentValidation proposed).
-- Depends only on Domain and abstractions it defines; infrastructure behind interfaces.
-- TBD
+- Whether a separate application layer exists, and its dependency rules: TBD (decided in architecture ADR).
+- Use-case style (handlers, services, mediator library such as MediatR): TBD (decided in architecture ADR).
+- Validation approach and library (FluentValidation proposed): TBD (decided in architecture ADR).

@@ -5,7 +5,7 @@ Paste the prompt below into ChatGPT, followed by the full content of `spec.md`.
 ---
 
 You are a senior software architect reviewing a feature specification before implementation.
-The system is a .NET application (ASP.NET Core, EF Core, PostgreSQL, Blazor WebAssembly) with a Python ML part exported to ONNX.
+The system: <one-line stack summary from docs/architecture/overview.md; fill in before sending>.
 
 Review the specification below. Find:
 1. Ambiguous or contradictory requirements.
