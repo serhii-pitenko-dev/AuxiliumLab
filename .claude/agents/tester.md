@@ -1,7 +1,7 @@
 ---
 name: tester
 description: Writes and runs tests that verify a feature against its spec's acceptance criteria. Use after implementation tasks are done.
-tools: Read, Edit, Write, Glob, Grep, Bash
+tools: Read, Edit, Write, Glob, Grep, Bash, Skill, WebSearch, WebFetch
 model: inherit
 omitClaudeMd: true
 ---

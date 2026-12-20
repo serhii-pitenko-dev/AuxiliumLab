@@ -1,7 +1,8 @@
 ---
 name: implementer
 description: Implements plan tasks or fixes test/review findings for a feature (specs/<id>/plan.md). Use after the spec is approved and the plan exists.
-tools: Read, Edit, Write, Glob, Grep, Bash
+tools: Read, Edit, Write, Glob, Grep, Bash, WebSearch, WebFetch
+skills: [web-research]
 model: inherit
 omitClaudeMd: true
 ---
