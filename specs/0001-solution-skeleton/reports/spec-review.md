@@ -171,7 +171,7 @@ Reference: https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test-mtp
 - Why it matters: Adding the new checklist item alone gives the agent mutually exclusive instructions.
 - Suggested change: Permit the exact read-only checker invocation alongside the Git commands, require its result in each review report and reconcile any applicable permission settings. A failed invocation is an incomplete verification.
 
-**Decision: accepted.** Fixed in `.claude/agents/reviewer.md` on `main` (commit 5bedfd7): Bash for read-only git commands and exactly `pwsh -NoProfile -File eng/check-references.ps1`; the report lists each mechanical check with its result; a failed run makes the review incomplete. The batch permission list gets the same command (requirement 11).
+**Decision: accepted.** Fixed in `.claude/agents/reviewer.md` on `main` (commit 5bedfd7): Bash for read-only git commands and exactly `pwsh -NoProfile -File engineering/check-references.ps1`; the report lists each mechanical check with its result; a failed run makes the review incomplete. The batch permission list gets the same command (requirement 11).
 
 ## Wording note on global.json (round 2)
 
@@ -186,10 +186,10 @@ Found while re-reading the spec against the documentation; not raised by ChatGPT
 - N-2: NuGet audit warnings `NU1901`-`NU1904` with warnings as errors break a build that has not changed when an advisory is published; Microsoft recommends `WarningsNotAsErrors` for them. Added to requirement 1.
 - N-3: the runner mode was left to the plan, but the hook, preflight and AC-2 depend on it. Fixed now: Microsoft.Testing.Platform in `global.json`; the scripts read the mode from `global.json` (commit 5bedfd7). That MSTest 4 runs on MTP v2 stays assumption A2.
 - N-4: every criterion names its verification method (`test`, `one-off`, `manual`); AC-14 (public types by reflection) is one-off, since a permanent test of it would be the architecture test the user decided against.
-- N-5: `eng/check-references.ps1` is the authoritative list of allowed references; `overview.md` explains it (requirement 11).
+- N-5: `engineering/check-references.ps1` is the authoritative list of allowed references; `overview.md` explains it (requirement 11).
 - N-6: A1 no longer prescribes `Microsoft.AspNetCore.Components.WebAssembly.Server`; the mechanism is a plan choice. Documented for ASP.NET Core 11: `MapStaticAssets` replaces `UseBlazorFrameworkFiles`. Remaining risks are feasibility checks F1 and F2 (the .NET 11 SPA fallback endpoint of standalone WebAssembly projects could swallow `/api` paths).
-- N-7: `tests/AiSandBox.Host.UnitTests` and `eng/` are added to `CLAUDE.md` and `overview.md` (requirement 11).
-- The checker moves from `.claude/skills/architect/scripts/` to `eng/` (ChatGPT's structural recommendation 3): a check that does not depend on Claude, callable by hooks and a future CI.
+- N-7: `tests/AiSandBox.Host.UnitTests` and `engineering/` are added to `CLAUDE.md` and `overview.md` (requirement 11).
+- The checker moves from `.claude/skills/architect/scripts/` to `engineering/` (ChatGPT's structural recommendation 3): a check that does not depend on Claude, callable by hooks and a future CI. Folder named `engineering/` instead of `eng/` at the user's request: `eng` reads like "English".
 
 ## Round 2, Part II: repository audit
 
@@ -203,7 +203,7 @@ ChatGPT also reviewed all Markdown files of the repository. Its text is kept ver
 | WF-03, WF-04, WF-05, WF-06, WF-09, AU-01, AU-03 | deferred | "Before the first batch run" in `stages/batch.md`; `/architect queue` is not ready until they are closed |
 | AU-05 (test count) | accepted | AC-2: preflight's count must equal the real one |
 | Structural 2 (product vision document) | needs user | separate decision |
-| Structural 3 (`eng/` for checks) | accepted (partly) | the reference checker goes to `eng/`; moving preflight and the hook logic is not needed now |
+| Structural 3 (`engineering/` for checks) | accepted (partly) | the reference checker goes to `engineering/`; moving preflight and the hook logic is not needed now |
 | Structural 6 (separate ADR indexes, metrics) | rejected for now | four ADRs; no measured need |
 | DOC-04 | rejected | `reviewer.md` already reads the overview, glossary and relevant ADRs and checks layer boundaries and ADRs |
 | DOC-08 | rejected | checked the bytes: the arrows in `SKILL.md` are UTF-8 `→` (E2 86 92), not U+001A; the review tool displayed them wrongly |

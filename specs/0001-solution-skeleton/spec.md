@@ -82,7 +82,7 @@ The repository has architecture docs (ADR 0002, 0003, 0004) but no code. Every l
    - The home page calls `GET /api/health` once on load and shows `API: Healthy` on a 200 response with that status, otherwise `API: unavailable`. While waiting it shows `API: checking...`.
    - No component library (decided before feature 0005).
 8. **Project reference checker.**
-   - `eng/check-references.ps1` (PowerShell 7; `eng/` holds checks that do not depend on Claude, so hooks and a future CI call the same script): reads every `*.csproj` under `src/` and `tests/`, compares its `ProjectReference` items with an allowed table kept in the script, and prints one line per violation: project, unexpected reference. Exit code 0 when there are no violations, 1 otherwise.
+   - `engineering/check-references.ps1` (PowerShell 7; `engineering/` holds checks that do not depend on Claude, so hooks and a future CI call the same script): reads every `*.csproj` under `src/` and `tests/`, compares its `ProjectReference` items with an allowed table kept in the script, and prints one line per violation: project, unexpected reference. Exit code 0 when there are no violations, 1 otherwise.
    - It is an allowlist for every later feature: it reports forbidden references and unknown projects; it does not require any reference to exist (the exact skeleton is checked by AC-18).
    - A project that is not in the table is a violation (new projects must be added to the table deliberately, together with `overview.md`).
    - The allowed table is the one in requirement 2 plus the rules already decided for later projects: `AiSandBox.Migrations` -> the three contexts and SharedKernel; `AiSandBox.<Context>.UnitTests` -> its context and SharedKernel.
@@ -94,12 +94,12 @@ The repository has architecture docs (ADR 0002, 0003, 0004) but no code. Every l
 9. **Test runner.** Microsoft.Testing.Platform mode, set in `global.json` (requirement 1). The solution test command is `dotnet test --solution AiSandBox.slnx`; a single project runs with `dotnet test --project <path>` (positional paths are not supported in this mode). The hook and preflight already pick this form from `global.json`; this feature proves it with real tests (AC-2, AC-21) and fixes the scripts if they do not detect a failure or do not find the test count. `.claude/rules/tests.md` names the command.
 10. **Host tests** (`tests/AiSandBox.Host.UnitTests`, MSTest): through an in-memory test host (`Microsoft.AspNetCore.Mvc.Testing`), with throwing controller actions that exist only in the test assembly. Telemetry is observed with the OpenTelemetry in-memory exporter (`OpenTelemetry.Exporter.InMemory`) attached to Host's own registration, never through a second pipeline or a separate listener. They need no Docker, database or browser, so they stay in the `*.UnitTests` project that the hook and the baseline run.
 11. **Docs and process.**
-    - `docs/architecture/overview.md`: Host -> Web reference (static files only) in the projects table and dependency diagram; `tests/AiSandBox.Host.UnitTests` in the projects table; `eng/check-references.ps1` named as the authoritative allowlist of project references (the table in the overview explains it, the script enforces it).
-    - `CLAUDE.md` repository map: `tests/AiSandBox.Host.UnitTests` and `eng/`.
+    - `docs/architecture/overview.md`: Host -> Web reference (static files only) in the projects table and dependency diagram; `tests/AiSandBox.Host.UnitTests` in the projects table; `engineering/check-references.ps1` named as the authoritative allowlist of project references (the table in the overview explains it, the script enforces it).
+    - `CLAUDE.md` repository map: `tests/AiSandBox.Host.UnitTests` and `engineering/`.
     - `docs/adr/0001-agentic-development-workflow.md`: replace the analyzer TODO with what was enabled.
     - `.claude/agents/reviewer.md`: add that Host code uses no Web type (the other checks are already there).
     - `.claude/hooks/verify-build.ps1`, `.claude/skills/architect/stages/implement.md`, `stages/preflight.md` (a `references` row in the check table) and `scripts/preflight.ps1`: the reference checker (requirement 8).
-    - `.claude/skills/architect/stages/batch.md` (permissions for unattended runs): `Bash(pwsh -NoProfile -File eng/check-references.ps1)`.
+    - `.claude/skills/architect/stages/batch.md` (permissions for unattended runs): `Bash(pwsh -NoProfile -File engineering/check-references.ps1)`.
     - `.claude/rules/tests.md`: the test command (requirement 9).
 
 ## Acceptance criteria
@@ -114,9 +114,9 @@ Verification method: `test` = permanent automated test; `one-off` = checked once
 - AC-8 [manual]: Given Host is running, when the Web client is opened in a browser at `/`, then the page shows `API: Healthy` (automated e2e comes with feature 0006).
 - AC-9 [manual]: Given the browser's developer tools block only `/api/health` (or make it return a non-200 status) before the page is loaded, when the Web client loads, then the page shows `API: unavailable`.
 - AC-10 [one-off]: Given Host is running, when it handles `GET /api/health`, then the console shows one Serilog request line with method, path, status 200 and elapsed time.
-- AC-11 [one-off]: Given the skeleton, when `eng/check-references.ps1` runs, then it prints nothing and exits 0.
-- AC-12 [one-off]: Given a copy of the skeleton where `AiSandBox.Simulation` references `AiSandBox.Decision`, when `eng/check-references.ps1` runs (without building), then it prints a line naming `AiSandBox.Simulation` and `AiSandBox.Decision` and exits 1.
-- AC-13 [one-off]: Given a copy of the skeleton with a project `src/AiSandBox.Extra` not in the allowed table, when `eng/check-references.ps1` runs, then it reports `AiSandBox.Extra` and exits 1.
+- AC-11 [one-off]: Given the skeleton, when `engineering/check-references.ps1` runs, then it prints nothing and exits 0.
+- AC-12 [one-off]: Given a copy of the skeleton where `AiSandBox.Simulation` references `AiSandBox.Decision`, when `engineering/check-references.ps1` runs (without building), then it prints a line naming `AiSandBox.Simulation` and `AiSandBox.Decision` and exits 1.
+- AC-13 [one-off]: Given a copy of the skeleton with a project `src/AiSandBox.Extra` not in the allowed table, when `engineering/check-references.ps1` runs, then it reports `AiSandBox.Extra` and exits 1.
 - AC-14 [one-off]: Given each context project, when its public types are listed (reflection over the built assembly), then the only public type is `<Context>Module`.
 - AC-15 [test]: Given `AppException`, when a subtype is constructed with a null, empty or whitespace code, then `ArgumentException` is thrown.
 - AC-16 [one-off]: Given the project files, when they are searched for `PackageReference` items with a `Version` attribute, then none is found.

@@ -29,4 +29,4 @@ updated: 2026-12-20
 - 2026-12-20: created; scope agreed (no Integrations.AI; Migrations in 0002; Host serves Web; no architecture test library: own reference checker + reviewer checklist; analyzers on; AppException -> 400); spec.md draft written
 - 2026-12-20: spec agreed with the user; review request written to .review/0001-request.md
 - 2026-12-20: ChatGPT round 1 (SR-1..SR-11) recorded; 6 accepted, 5 partly accepted, 0 rejected; spec.md updated
-- 2026-12-20: ChatGPT round 2 recorded (SR-5, SR-6 agreed; SR-9, SR-11 disputes accepted; SR-12, SR-13 new, accepted) plus a repository audit; workflow fixes merged into main (5bedfd7); spec.md updated: MTP runner fixed, checker in eng/, AC methods, AC-24/25, feasibility checks F1-F3
+- 2026-12-20: ChatGPT round 2 recorded (SR-5, SR-6 agreed; SR-9, SR-11 disputes accepted; SR-12, SR-13 new, accepted) plus a repository audit; workflow fixes merged into main (5bedfd7); spec.md updated: MTP runner fixed, checker in engineering/, AC methods, AC-24/25, feasibility checks F1-F3
