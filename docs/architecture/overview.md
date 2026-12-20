@@ -26,6 +26,8 @@ AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brai
 | `contracts/` | Cross-process contracts | `.proto` files (later). |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |
 
+Non-AI brains (random, pathfinding, scripted, any algorithm written in C#) live in `Decision/Domain`. AI brains that call an external model live in `Integrations.AI`. Both implement `IDecisionMaker`.
+
 ## Dependencies
 ```mermaid
 flowchart LR
