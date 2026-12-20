@@ -1,6 +1,6 @@
 # Architecture overview
 
-Decision record: `docs/adr/0002-modular-monolith.md`. Terms: `glossary.md`.
+The entry point to the architecture: keep it under 300 lines; details go to ADRs. Terms: `glossary.md`.
 
 ## Purpose
 AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brain (Random, A*, Scripted, later AI). Series of episodes are run to compare brains by statistics.
@@ -80,3 +80,11 @@ Grid, one actor with the Random brain looking for the exit; a series of N episod
 
 ## Open decisions
 See "Open" in ADR 0002: Integrations.AI plug-in, UI hosting and architecture, database, .NET version, ML inference (in-process ONNX vs Docker). Episode save format and cleanup are implementation details, not ADRs.
+
+## ADR index
+Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its own file and removed from this list.
+
+| ADR | Decision |
+|---|---|
+| [0001](../adr/0001-agentic-development-workflow.md) | Agentic development workflow: architect skill, subagents, hooks, specs. |
+| [0002](../adr/0002-modular-monolith.md) | Backend as a modular monolith of bounded contexts; episodes run in parallel. |

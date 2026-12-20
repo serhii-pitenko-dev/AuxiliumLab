@@ -2,7 +2,7 @@
 
 Goal: a spec the user agrees with, ready for external review. Several features may be specced in one session.
 
-1. Read `docs/architecture/overview.md`, `docs/architecture/glossary.md` and relevant ADRs.
+1. Read the architecture docs (see Boundaries in SKILL.md).
 2. Per feature: pick the next free id `NNNN-short-name` (4 digits, kebab-case, after the highest in `specs/`),
    create `specs/<id>/reports/`, copy `templates/state.md` to `specs/<id>/state.md`.
 3. Discuss with the user: problem, scope, out of scope, constraints, dependencies on other features. Ask, do not guess.
