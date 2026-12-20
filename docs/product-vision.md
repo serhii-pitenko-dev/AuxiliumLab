@@ -1,26 +1,26 @@
 # Product vision: AiSandBox
 
-The whole picture of the product: what it is for and what it should be able to do. Not a plan and not the current state: the current state is in `docs/architecture/overview.md`, the order of work in `specs/queue.md`. Each feature's spec decides its scope. Build for the current feature: keep these capabilities possible, do not implement them early. When a decision would block one of them, raise it with the user (ADR).
+The whole picture of the product: what it is for and what it should be able to do. Not a plan and not the current state: the current state is in `docs/architecture/overview.md`, the order of work in `specs/queue.md`. Each feature's spec decides its scope. Build for the current feature and do not implement these capabilities early. When a decision would close off one of the directions below, raise it with the user (ADR). The lists name examples: they do not promise that each example, or every combination of brain and environment, will be supported.
 
 ## Purpose
 AiSandBox is a non-commercial, extensible platform for researching, training, running and comparing AI decision-making algorithms (brains) in simulated and game environments. It is also a showcase of modern .NET architecture, spec-driven development and agentic AI-assisted development.
 
 ## Goals
-- Compare brains on the same setups by statistics: success rate, steps and other metrics.
-- Train models with reinforcement learning, manage them, and compare trained models and their versions.
-- Reusable simulation environments, configurable per run.
-- Large batch simulations that use all cores (episodes in parallel, ADR 0002).
-- Watch and replay recorded episodes.
+- Compare brains and trained model versions under the same conditions: the same environment configuration, scenarios and limits. Metrics depend on the environment, for example success rate and number of steps.
+- Train models with reinforcement learning, keep their versions and compare them.
+- Reusable simulation environments with configurable rules and scenarios.
+- Large batch simulations that run efficiently within the resources the user allows.
+- Inspect recorded episodes step by step.
 
 ## Capabilities
-- **Brains:** Random, A*, Scripted; trained models (AI brain); external AI providers.
-- **Environments:** a configurable grid where actors look for an exit; enemies to avoid; several actors, including several intelligent actors (multi-agent); resource management; strategic decisions; third-party open-source games through adapters.
-- **Runs and statistics:** series of episodes, large batch simulations, statistics and comparison of brains.
-- **Training and models:** training runs, model management, comparison of model versions, batch evaluation. ML stack proposed: Python with Stable-Baselines3; inference in-process (ONNX) or as a model service in Docker (open, ADR 0003).
-- **Replay:** recorded episodes viewed step by step.
-- **UI:** a Blazor UI to configure runs, follow them and see results.
-- **Integration:** external services in Docker behind versioned contracts (gRPC proposed; protocol policy open, ADR 0003).
+- **Brains**, for example: Random, A*, Scripted; trained models; external AI providers.
+- **Environments**, for example: a configurable grid where actors look for an exit; enemies to avoid; several actors, each with its own brain (multi-agent); resource management; strategic decisions; selected third-party open-source games through adapters.
+- **Runs and statistics:** series of episodes, large batch runs, following the progress of a series, statistics and comparison of brains.
+- **Training and models:** training runs; trained model versions saved with their training settings and results; an evaluation series that runs a saved version without further training; comparison of results across versions.
+- **Recording and replay:** the user chooses which episodes are recorded; a recording is viewed step by step without asking the brain to decide again; aggregate results are kept even when detailed recording is off.
+- **UI:** configure runs, follow them, inspect results and recordings.
+- **Integration:** connect compatible external brains and environments, such as AI providers and games.
 
 ## Not goals
 - A commercial product.
-- Several users: AiSandBox is a sandbox for one user, with no sign-in and no per-user data (ADR 0004 relies on this).
+- Several users: one user, no accounts, no shared workspaces, no partitioning of data by user.
