@@ -14,7 +14,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 - **API: MVC controllers**, not minimal API.
 
 ### Application code
-- **Use cases are plain handler classes**, called directly. No mediator library; MediatR in particular is not used (it is dual-licensed, RPL-1.5 or commercial, since 2025; [announcement](https://github.com/LuckyPennySoftware/MediatR/discussions/1105)).
+- **Use cases are plain handler classes**, called directly (split into commands and queries: ADR 0004). No mediator library; MediatR in particular is not used (it is dual-licensed, RPL-1.5 or commercial, since 2025; [announcement](https://github.com/LuckyPennySoftware/MediatR/discussions/1105)).
 - **Validation:** FluentValidation for API DTOs in Host, before they are mapped to context contracts; contexts never see API DTOs. The domain enforces its own invariants in its own code.
 - **Context entry point for DI:** each context exposes one public module class in its project root (`<Context>Module.Add<Context>(this IServiceCollection, IConfiguration)`); Host calls it and never touches internal types. `InternalsVisibleTo` is granted only to `AiSandBox.Migrations` (EF migrations need the internal `DbContext`) and the context's `*.UnitTests` project.
 - **Time and ids:** `Domain/` and `Application/` get time from an injected `TimeProvider` and randomness from the episode-seeded RNG; ids and timestamps for persistence (for example `seriesId`) are created in `Infrastructure/` or Host.

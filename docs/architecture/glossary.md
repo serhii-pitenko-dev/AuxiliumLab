@@ -14,4 +14,7 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. | |
 | Seed | The value that initializes the episode RNG; with it an episode can be replayed. | |
 | Step | One tick: observations -> decisions -> actions applied to the world. | |
+| Command | An application use case that changes state: handler -> aggregate -> save. Returns nothing or the id it created (ADR 0004). | An actor's Action; an event |
+| Query | An application use case that only reads: handler -> read port -> DTO, never through the domain (ADR 0004). | |
+| Read port | The interface a query reads through; declared in the query's folder in `Application/`, implemented in `Infrastructure/` with `AsNoTracking` projections or views. | Aggregate repository |
 | Bounded context | A backend module with its own model and onion (Simulation, Decision, Statistics). | |
