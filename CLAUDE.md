@@ -10,12 +10,6 @@ Not decided yet; see `docs/architecture/` and `docs/adr/` once agreed.
 - Frontend (Blazor WebAssembly proposed, UI library TBD): TBD (decided in architecture ADR).
 - ML (Python training, ONNX hand-off proposed): TBD (decided in architecture ADR).
 
-## Commands
-- Build: `dotnet build` (solution file TBD)
-- Test: `dotnet test`
-- Run: TBD
-- Preflight: `pwsh -NoProfile -File .claude/skills/architect/scripts/preflight.ps1`
-
 ## Repository map
 - `src/` application projects (names TBD; rule `paths:` are empty until agreed)
 - `tests/` test projects
