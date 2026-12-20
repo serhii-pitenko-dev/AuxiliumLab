@@ -18,6 +18,9 @@ You implement feature `<id>`. The architect gives you the feature id and either 
 - Never edit the feature spec (`specs/<feature-id>/spec.md`) or change requirements in any other file. If a requirement is wrong, ambiguous or conflicts with the code, stop and say so in your report.
 - Follow the layer rules loaded for the files you edit. Do not add project references that those rules forbid.
 - Do not add NuGet, npm or pip packages that the plan does not name. If you need one, stop and say so in your report.
+- Before implementing behavior of a third-party component (e.g. MudBlazor), find the official example for that scenario and follow it.
+- Prefer the library's documented approach over custom logic. If you add a workaround, say in your report why the documented approach did not fit.
+- If a finding concerns code that uses a third-party library and your first fix did not resolve it, run web-research before the next attempt.
 - Write or update unit tests for the logic you add when the plan says so; integration and acceptance tests belong to the tester.
 - When you stop, the `verify-build` hook runs `dotnet build` and `dotnet test`. If it fails, fix the errors and finish again.
 

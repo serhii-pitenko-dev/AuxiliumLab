@@ -50,12 +50,15 @@ flowchart TD
 | preflight | Architect + script | no FAIL | blocker | [stages/preflight.md](stages/preflight.md) |
 | plan | Architect (+ user in interactive mode) | tasks, tests and review focus written; branch created | blocker if the spec cannot be planned | [stages/plan.md](stages/plan.md) |
 | implement | implementer + hook | assigned tasks/findings done, build and tests green | hook returns errors; spec conflict or out-of-plan change → blocker | [stages/implement.md](stages/implement.md) |
-| test | tester | no blocker/major defects (minor go to the final report only) | back to implement; round 7 or a repeated finding → blocker | [stages/test.md](stages/test.md) |
-| review | reviewer | no blocker/major findings (minor go to the final report only) | back to implement, then test again; round 7 or a repeated finding → blocker | [stages/review.md](stages/review.md) |
+| test | tester | no blocker/major defects (minor go to the final report only) | back to implement; round 7 → blocker; repeated finding → see Repeated findings | [stages/test.md](stages/test.md) |
+| review | reviewer | no blocker/major findings (minor go to the final report only) | back to implement, then test again; round 7 → blocker; repeated finding → see Repeated findings | [stages/review.md](stages/review.md) |
 | done | Architect | state done, committed on the feature branch | - | [stages/review.md](stages/review.md#done) |
 
 - Test and review loops are counted separately, max **6 rounds each**; counters in `state.md`.
 - Findings get stable ids (`TD-<n>` tester, `RV-<n>` reviewer) in `state.md`. Tester and reviewer check against spec and plan only.
+- **Repeated findings** (a finding marked fixed comes back):
+  - code that uses a third-party library: the next implementer round starts with web-research (say so in the delegation prompt); if it comes back again, blocker;
+  - any other code: blocker.
 - Spec and spec-review always need the user. Preflight to done run without the user in batch mode.
 - Read a stage file right before running that stage, not earlier.
 
@@ -67,7 +70,7 @@ A blocker stops work on the feature:
 - a package, project reference or architecture change outside the plan;
 - preflight FAIL;
 - a test or review loop needs a 7th round;
-- a repeated finding.
+- a repeated finding (see Repeated findings).
 
 Interactive mode: stop and ask the user. Batch mode: park the feature (see `stages/batch.md`).
 
