@@ -51,7 +51,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 .NET version; UI hosting (UI architecture still open); database; background worker mechanism (behavior decided, mechanism left to implementation).
 
 ## Rejected alternatives
-- **Minimal API:** controllers give one familiar structure for filters, validation and versioning as the API grows.
+- **Minimal API:** equivalent capabilities in .NET 11 (endpoint filters, built-in validation, versioning) and identical to clients. Controllers were chosen because one class per resource with fully attributed actions is easier for humans to read and review, and gives agent-written endpoints one uniform convention.
 - **MediatR or another mediator:** adds indirection and a licensed dependency; plain handlers are enough for an in-process call.
 - **Result types for errors:** one exception path and one handler are simpler to keep consistent across controllers and the worker; game outcomes are modeled as results anyway.
 - **Per-step persistence:** too many writes for parallel episodes; episode-level recovery with derived seeds gives the same guarantees.
