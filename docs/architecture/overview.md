@@ -3,7 +3,7 @@
 The entry point to the architecture: keep it under 300 lines; details go to ADRs. Terms: `glossary.md`.
 
 ## Purpose
-The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`). AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brain (Random, A*, Scripted, later AI). Series of episodes are run to compare brains by statistics.
+The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`). AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brain (Random, A*, Scripted, later AI). Series of episodes are run to compare brains by statistics. Long-term direction: `docs/product-vision.md`.
 
 ## Principles
 - Backend is a modular monolith. Each bounded context is one project with its own onion as folders: `Contracts/` (public), `Domain/`, `Application/`, `Infrastructure/` (internal), plus one public DI module class that Host calls (ADR 0003).
@@ -32,7 +32,7 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 | `contracts/` | Cross-process contracts | `.proto` files (later). |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |
 
-Non-AI brains (random, pathfinding, scripted, any algorithm written in C#) live in `Decision/Domain`. AI brains that call an external model live in `Integrations.AI`. Both implement `IDecisionMaker`.
+Non-AI brains (random, pathfinding, scripted, any algorithm written in C#) live in `Decision/Domain`. AI brains that call an external model are planned in `Integrations.AI`; how they plug into Decision is open ("Still open" in ADR 0003), because `IDecisionMaker` is internal to Decision.
 
 ## Dependencies
 ```mermaid
