@@ -11,7 +11,7 @@ paths:
 - In `Domain/` and `Application/`: all randomness comes from the episode-seeded RNG, time from an injected `TimeProvider`. No `Random.Shared`, `new Random()`, `Guid.NewGuid()`, `DateTime.Now` or `DateTime.UtcNow` there. Ids and timestamps for persistence and infrastructure (for example `seriesId`, error record time) are created in `Infrastructure/` or Host.
 - Episodes run in parallel: no shared mutable state between episodes (no static or singleton state that an episode writes).
 - Use the terms from `docs/architecture/glossary.md`: `Actor` (never "Agent"), `DecisionMaker` (never "Policy"), `Observation`, `Action`, `Episode`.
-- Use cases are plain handler classes called directly. No MediatR or other mediator library.
+- Use cases are plain handler classes called directly, each a command or a query (`.claude/rules/application.md`, ADR 0004). No MediatR or other mediator library.
 - API DTOs are validated with FluentValidation in Host, before they are mapped to context contracts (contexts never see API DTOs). The domain enforces its own invariants in its own code.
 - Events between contexts go through the in-process event bus: publish with `IEventPublisher`, handle with `IEventHandler<TEvent>` (both in `AiSandBox.SharedKernel`; the bus is implemented in Host).
 - Failures throw typed exceptions from the `AppException` hierarchy with an error code. Do not catch them locally to translate them; Host and the worker each have one handling point. `AppException` and `ErrorCodes` live in `AiSandBox.SharedKernel` (ADR 0003).

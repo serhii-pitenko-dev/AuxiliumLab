@@ -9,6 +9,7 @@ AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brai
 - Backend is a modular monolith. Each bounded context is one project with its own onion as folders: `Contracts/` (public), `Domain/`, `Application/`, `Infrastructure/` (internal), plus one public DI module class that Host calls (ADR 0003).
 - Contexts use each other only through `Contracts/` and in-process events (bus interfaces in SharedKernel, implementation in Host; ADR 0003).
 - API DTOs are validated with FluentValidation in Host; contexts never see API DTOs (ADR 0003).
+- Application use cases are commands or queries (lightweight CQRS): commands change state through the domain; queries read through read ports straight into DTOs, bypassing the domain. Folders `Application/Commands/<Name>/` and `Application/Queries/<Name>/`; one database, no separate read store. The simulation loop is not split (ADR 0004).
 - `AiSandBox.Host` is the only external door. The UI talks only to the Host API.
 - UI and integrations have a simplified structure, no onion.
 - Episodes of a series run in parallel and independently, with a configurable degree of parallelism (ADR 0002).
@@ -114,3 +115,4 @@ Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its ow
 | [0001](../adr/0001-agentic-development-workflow.md) | Agentic development workflow: architect skill, subagents, hooks, specs. |
 | [0002](../adr/0002-modular-monolith.md) | Backend as a modular monolith of bounded contexts; series run in a background worker, episodes in parallel. |
 | [0003](../adr/0003-stack-and-runtime.md) | .NET 11, Blazor WebAssembly, MVC controllers, plain handlers, FluentValidation, typed errors, Serilog + OpenTelemetry, in-process event bus, episode-level recovery, PostgreSQL with a schema per context. |
+| [0004](../adr/0004-lightweight-cqrs.md) | Lightweight CQRS: application use cases are commands (through the domain) or queries (read ports straight to DTOs, bypassing the domain); same database, no read store. |
