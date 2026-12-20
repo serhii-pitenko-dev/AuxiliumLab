@@ -20,4 +20,4 @@ Agent context must stay small and role-specific; critical rules must hold even w
 ## Consequences
 - Small, predictable subagent context; more files to keep consistent.
 - Rule `paths:` are empty until solution project names are agreed, so area rules do not apply yet.
-- Hooks require Windows PowerShell and the .NET SDK on the machine.
+- Hooks and scripts require PowerShell 7 (`pwsh`) and the .NET SDK on the machine.

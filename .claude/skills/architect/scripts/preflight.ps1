@@ -1,4 +1,5 @@
 # Preflight checks for the architect workflow. Prints one line per check: OK / WARN / FAIL.
+# Requires PowerShell 7 (pwsh).
 # stages/preflight.md says what to do with each result. Always exits 0.
 # Configuration (TBD until the project exists):
 #   AUXILIUM_DB_CONTAINER  database container name
@@ -55,7 +56,7 @@ else {
     $browsers = if ($env:PLAYWRIGHT_BROWSERS_PATH) { $env:PLAYWRIGHT_BROWSERS_PATH } else { Join-Path $env:LOCALAPPDATA 'ms-playwright' }
     if (Get-ChildItem -Path $browsers -Directory -Filter 'chromium*' -ErrorAction SilentlyContinue) { Write-Check 'playwright' 'OK' $pwProject.Name }
     else {
-        $pwsh = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh available' } else { 'pwsh missing, install PowerShell 7 first' }
+        $pwsh = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh available' } else { 'pwsh missing' }
         Write-Check 'playwright' 'FAIL' "browsers not installed in $browsers; run: pwsh tests/<project>/bin/Debug/<tfm>/playwright.ps1 install ($pwsh)"
     }
 }

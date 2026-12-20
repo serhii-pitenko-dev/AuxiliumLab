@@ -1,4 +1,5 @@
 # SubagentStop (implementer): run dotnet build and dotnet test.
+# Requires PowerShell 7 (pwsh).
 # On failure, exit 2 keeps the implementer running and returns the errors to it.
 # Skips when there is no solution yet, and on a repeated stop (stop_hook_active) to avoid loops.
 

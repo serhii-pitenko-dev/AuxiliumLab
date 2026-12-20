@@ -12,7 +12,7 @@ Keep under 100 lines.
 - Build: `dotnet build` (solution file TBD)
 - Test: `dotnet test`
 - Run: TBD
-- Preflight: `powershell -NoProfile -File .claude/skills/architect/scripts/preflight.ps1`
+- Preflight: `pwsh -NoProfile -File .claude/skills/architect/scripts/preflight.ps1`
 
 ## Repository map
 - `src/` application projects (names TBD; rule `paths:` are empty until agreed)
