@@ -24,3 +24,4 @@ AiSandBox is a non-commercial, extensible platform for researching, training, ru
 ## Not goals
 - A commercial product.
 - Several users: one user, no accounts, no shared workspaces, no partitioning of data by user.
+- Running anywhere but the user's own machine: no remote or public access. Changing this needs its own decision (ADR) on access protection.
