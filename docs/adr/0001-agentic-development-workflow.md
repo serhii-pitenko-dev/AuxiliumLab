@@ -9,7 +9,7 @@ Agent context must stay small and role-specific; critical rules must hold even w
 
 ## Decision
 - `.claude/` describes how we work; `docs/` and `specs/` describe what we build.
-- The development workflow is defined in one place: `.claude/skills/architect/SKILL.md`. Architect is the main session with that skill, because it needs a dialogue with the user; batch mode (`/architect queue`) implements approved specs unattended.
+- The development workflow is defined in one place: [.claude/skills/architect/SKILL.md](../../.claude/skills/architect/SKILL.md#flow). Architect is the main session with that skill, because it needs a dialogue with the user; batch mode (`/architect queue`) implements approved specs unattended.
 - Implementer, tester and reviewer are subagents with `omitClaudeMd: true`; their rules live in the agent file body.
 - Area rules (`.claude/rules/`) load by `paths:`. Path rules load only after the first touch of a matching file (verified 2026-12-19), so agents read the relevant rule before their first write.
 - Each feature lives in `specs/NNNN-short-name/` with `spec.md`, `plan.md`, `state.md`, `reports/`.

@@ -1,6 +1,6 @@
 # Specs
 
-Process: see the development workflow in `.claude/skills/architect/SKILL.md`.
+Process: see the [development workflow](../.claude/skills/architect/SKILL.md#flow).
 
 One folder per feature: `NNNN-short-name/` (4-digit sequence, kebab-case), created by `/architect`.
 

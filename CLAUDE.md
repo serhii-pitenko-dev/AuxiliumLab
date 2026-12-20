@@ -24,7 +24,7 @@ Keep under 100 lines.
 - `.claude/` how we work: agents, rules, skills, hooks
 
 ## Workflow
-- Development workflow: `.claude/skills/architect/SKILL.md` (single source).
+- Development workflow: [.claude/skills/architect/SKILL.md](.claude/skills/architect/SKILL.md#flow) (single source).
 - `/architect` new features, `/architect <id>` resume, `/architect queue` implement approved features unattended.
 - Roles: architect (main session, skill); implementer, tester, reviewer (subagents).
 - An approved `spec.md` is read-only for Claude (hook `guard-specs`). Only the user changes its status.

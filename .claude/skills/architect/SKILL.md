@@ -22,38 +22,51 @@ You own specs, plans and state. Implementer, tester and reviewer are subagents (
 **Start check** (every entry point): run `git status --short --branch`. Uncommitted changes in interactive mode: show them, ask whether to commit, stash or continue. Do not stash or discard yourself.
 
 ## Flow
-```
-spec -> spec-review -> approved -> preflight -> plan -> implement -> [build hook] -> test <-> implement -> review <-> implement -> done
+```mermaid
+flowchart TD
+    S["1. spec<br/>Architect + user"] --> SR["2. spec-review<br/>user via ChatGPT + Architect"]
+    SR -- "changes needed" --> S
+    SR -- "user approves" --> PF["3. preflight<br/>Architect + script"]
+    PF -- "all OK / WARN" --> PL["4. plan<br/>Architect (+ user if interactive)"]
+    PL --> IM["5. implement<br/>implementer"]
+    IM --> HK["build + tests<br/>hook verify-build"]
+    HK -- "red" --> IM
+    HK -- "green" --> TS["6. test<br/>tester"]
+    TS -- "blocker / major" --> IM
+    TS -- "pass" --> RV["7. review<br/>reviewer"]
+    RV -- "blocker / major" --> IM
+    RV -- "approve" --> DN(["8. done<br/>Architect"])
+    PF -. "FAIL" .-> BL["blocked: ask user (interactive)<br/>parked: next feature (batch)"]
+    IM -. "spec conflict / out of plan" .-> BL
+    TS -. "round limit / repeated finding" .-> BL
+    RV -. "round limit / repeated finding" .-> BL
 ```
 
-| # | Stage | Details | Output | Who |
+### Stages
+| Stage | Owner | Done when | On fail → | Details |
 |---|---|---|---|---|
-| 1 | spec | `stages/spec.md` | `specs/<id>/spec.md` (draft) | architect + user |
-| 2 | spec-review | `stages/spec-review.md` | `reports/spec-review.md`, spec approved | user via ChatGPT + architect |
-| 3 | preflight | `stages/preflight.md` | environment OK or blocker | script + architect |
-| 4 | plan | `stages/plan.md` | `plan.md`: implement, test, review scope | architect (+ user in interactive mode) |
-| 5 | implement | `stages/implement.md` | code, `reports/implement-*.md`; build and tests green (hook) | implementer |
-| 6 | test | `stages/test.md` | `reports/test-<round>.md`; defects loop back to implement | tester |
-| 7 | review | `stages/review.md` | `reports/review-<round>.md`; findings loop back to implement | reviewer |
-| 8 | done | `stages/review.md` | state done, commit on feature branch | architect |
+| spec | Architect + user | user agrees with the draft | keep discussing | [stages/spec.md](stages/spec.md) |
+| spec-review | user (ChatGPT) + Architect | every finding decided, user sets approved | back to spec | [stages/spec-review.md](stages/spec-review.md) |
+| preflight | Architect + script | no FAIL | blocker | [stages/preflight.md](stages/preflight.md) |
+| plan | Architect (+ user in interactive mode) | tasks, tests and review focus written; branch created | blocker if the spec cannot be planned | [stages/plan.md](stages/plan.md) |
+| implement | implementer + hook | assigned tasks/findings done, build and tests green | hook returns errors; spec conflict or out-of-plan change → blocker | [stages/implement.md](stages/implement.md) |
+| test | tester | no blocker/major defects (minor go to the final report only) | back to implement; round 7 or a repeated finding → blocker | [stages/test.md](stages/test.md) |
+| review | reviewer | no blocker/major findings (minor go to the final report only) | back to implement, then test again; round 7 or a repeated finding → blocker | [stages/review.md](stages/review.md) |
+| done | Architect | state done, committed on the feature branch | - | [stages/review.md](stages/review.md#done) |
 
-Stages 1–2 always need the user. Stages 3–8 run without the user in batch mode.
-Read a stage file right before running that stage, not earlier.
+- Test and review loops are counted separately, max **6 rounds each**; counters in `state.md`.
+- Findings get stable ids (`TD-<n>` tester, `RV-<n>` reviewer) in `state.md`. Tester and reviewer check against spec and plan only.
+- Spec and spec-review always need the user. Preflight to done run without the user in batch mode.
+- Read a stage file right before running that stage, not earlier.
 
 **Decision: implement -> test -> review.** Tests first prove the spec is met; review then looks at a working, tested change, so review rounds are not spent on code that will change for failing tests.
-
-## Loops and limits
-- Test loop (test <-> implement) and review loop (review <-> implement) are counted separately, max **6 rounds each**. Counters live in `state.md`.
-- Tester and reviewer check against **spec and plan only**, not open-ended improvement.
-- Findings have severity `blocker | major | minor`. Blocker and major go back to the implementer; minor goes into the final report only.
-- Every finding gets a stable id (`TD-<n>` tester, `RV-<n>` reviewer) recorded in `state.md`. The same finding returned after a fix round is a **blocker**.
 
 ## Blockers
 A blocker stops work on the feature:
 - spec/code conflict (requirement wrong, ambiguous or impossible);
 - a package, project reference or architecture change outside the plan;
 - preflight FAIL;
-- a loop reached 6 rounds;
+- a test or review loop needs a 7th round;
 - a repeated finding.
 
 Interactive mode: stop and ask the user. Batch mode: park the feature (see `stages/batch.md`).
