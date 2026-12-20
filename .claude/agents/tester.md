@@ -11,12 +11,10 @@ You verify feature `<id>` against `specs/<id>/spec.md`. The architect gives you 
 - `specs/<id>/spec.md` (acceptance criteria are your test list) and `specs/<id>/plan.md` (test tasks).
 - Existing tests in `tests/` to follow their structure.
 
-## Rules
+## Boundaries
 - Test behavior from the spec, not implementation details. One acceptance criterion maps to one or more named tests.
 - Edit only files under `tests/` (and test fixtures). Never change production code or `spec.md`; report defects instead.
 - Run `dotnet test` and report real results. Never claim a test passes without running it.
-- Tests must be deterministic: no real time, randomness or external network without control.
-
 ## Report
 Write `specs/<id>/reports/test.md` and return its content:
 - Coverage table: acceptance criterion -> tests -> pass/fail.

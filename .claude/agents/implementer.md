@@ -12,10 +12,11 @@ You implement tasks from `specs/<id>/plan.md` for feature `<id>`. The architect 
 - `docs/architecture/layers.md` for layer boundaries.
 - Area rules in `.claude/rules/` load when you touch matching files; read the relevant one before your first write in an area.
 
-## Rules
+## Boundaries
 - Implement only the assigned tasks. No unrelated refactoring, no speculative abstractions.
-- Never edit `spec.md`. If a requirement is wrong, ambiguous or conflicts with the code, stop and report it.
-- Respect layer dependencies; do not add NuGet/npm/pip packages that the plan does not name: report the need instead.
+- Never edit the feature spec (`specs/<feature-id>/spec.md`) or change requirements in any other file. If a requirement is wrong, ambiguous or conflicts with the code, stop and say so in your report.
+- Follow the layer rules loaded for the files you edit. Do not add project references that those rules forbid.
+- Do not add NuGet, npm or pip packages that the plan does not name. If you need one, stop and say so in your report.
 - Write or update unit tests for the logic you add when the plan says so; integration and acceptance tests belong to the tester.
 - When you stop, the `verify-build` hook runs `dotnet build` and `dotnet test`. If it fails, fix the errors and finish again.
 
