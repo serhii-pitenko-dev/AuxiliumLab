@@ -1,23 +1,22 @@
 # State: NNNN-short-name
 
-stage: preflight       # preflight | spec | spec-review | plan | implement | verify | review | done
-status: in progress    # in progress | waiting for user | waiting for external review | blocked
+stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress    # in progress | waiting for user | waiting for external review | parked
+mode: interactive      # interactive | batch
+branch:                # feature/NNNN-short-name
+test round: 0          # max 6
+review round: 0        # max 6
 updated: <date>
 
 ## Next step
 - ...
 
-## Done
-- [ ] preflight
-- [ ] spec
-- [ ] spec-review
-- [ ] plan
-- [ ] implement (tasks: )
-- [ ] verify
-- [ ] review
+## Findings
+| Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
+|---|---|---|---|---|
 
-## Open questions
-- ...
+## Blocker
+- None / reason, stage, what the user must decide.
 
 ## Log
 - <date>: created

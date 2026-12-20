@@ -1,10 +1,12 @@
 # Stage: plan
 
-Goal: an ordered task list the implementer and tester can follow without guessing.
+Goal: what to implement, test and review, so subagents do not guess.
 
-1. Write `specs/<id>/plan.md` from `templates/plan.md`.
-2. Split work by layer (Domain, Application, Infrastructure, Integrations, Web, ML). Each task: id `T-1`..., layer, files/areas, acceptance criteria it serves, dependencies.
-3. List test tasks separately (owner: tester), each mapped to acceptance criteria.
-4. Name any new package or migration explicitly; the implementer may not add unlisted ones.
-5. Review the plan with the user; propose an ADR for decisions with long-term impact.
-6. Update `state.md` and move to stage `implement`.
+1. Create the feature branch `feature/<id>` from `main`, or from `feature/<dependency>` if the spec `depends on` one.
+2. Write `specs/<id>/plan.md` from `templates/plan.md`:
+   - implementation tasks by layer (`T-1`...): files/areas, acceptance criteria served, dependencies;
+   - test tasks mapped to acceptance criteria;
+   - review focus: risky areas, ADRs that apply;
+   - every new package, project reference or migration, named explicitly.
+3. Interactive mode: review the plan with the user. Batch mode: no approval, but nothing outside the spec.
+4. Commit, set `state.md` to `implement`.

@@ -1,10 +1,10 @@
-# Preflight checks for the architect skill. Prints one line per check: OK / WARN / FAIL.
-# The stage file preflight.md says what to do with each result. Always exits 0.
+# Preflight checks for the architect workflow. Prints one line per check: OK / WARN / FAIL.
+# stages/preflight.md says what to do with each result. Always exits 0.
+# Configuration (TBD until the project exists):
+#   AUXILIUM_DB_CONTAINER  database container name
+#   AUXILIUM_PORTS         comma-separated ports the app needs free, e.g. "5000,5001"
 
 $ErrorActionPreference = 'Continue'
-
-# Database container name: TBD (set when docker-compose exists).
-$dbContainer = $env:AUXILIUM_DB_CONTAINER
 
 function Write-Check([string]$name, [string]$result, [string]$detail) {
     Write-Output ("{0}: {1}{2}" -f $name, $result, $(if ($detail) { " ($detail)" } else { '' }))
@@ -14,10 +14,7 @@ function Write-Check([string]$name, [string]$result, [string]$detail) {
 $changes = git status --porcelain 2>$null
 if ($LASTEXITCODE -ne 0) { Write-Check 'git' 'FAIL' 'not a git repository' }
 elseif ($changes) { Write-Check 'git' 'FAIL' 'uncommitted changes' }
-else {
-    $branch = git rev-parse --abbrev-ref HEAD
-    if ($branch -eq 'main') { Write-Check 'git' 'WARN' 'on main' } else { Write-Check 'git' 'OK' "branch $branch" }
-}
+else { Write-Check 'git' 'OK' ("branch " + (git rev-parse --abbrev-ref HEAD)) }
 
 # docker
 docker info --format '{{.ServerVersion}}' *> $null
@@ -25,12 +22,37 @@ $dockerOk = $LASTEXITCODE -eq 0
 if ($dockerOk) { Write-Check 'docker' 'OK' '' } else { Write-Check 'docker' 'FAIL' 'daemon not reachable' }
 
 # database
-if (-not $dbContainer) { Write-Check 'database' 'WARN' 'container name not configured (AUXILIUM_DB_CONTAINER)' }
+$db = $env:AUXILIUM_DB_CONTAINER
+if (-not $db) { Write-Check 'database' 'WARN' 'not configured' }
 elseif (-not $dockerOk) { Write-Check 'database' 'FAIL' 'docker not running' }
 else {
-    $state = docker inspect -f '{{.State.Status}}' $dbContainer 2>$null
-    if ($state -eq 'running') { Write-Check 'database' 'OK' $dbContainer }
-    else { Write-Check 'database' 'FAIL' "container $dbContainer is '$state'" }
+    $state = docker inspect -f '{{.State.Status}}' $db 2>$null
+    if ($state -eq 'running') { Write-Check 'database' 'OK' $db } else { Write-Check 'database' 'FAIL' "container $db is '$state'" }
+}
+
+# ports
+if (-not $env:AUXILIUM_PORTS) { Write-Check 'ports' 'WARN' 'not configured' }
+else {
+    $busy = foreach ($p in $env:AUXILIUM_PORTS -split ',') {
+        $c = Get-NetTCPConnection -State Listen -LocalPort ([int]$p.Trim()) -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($c) { "$($p.Trim()) by $((Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue).ProcessName)" }
+    }
+    if ($busy) { Write-Check 'ports' 'FAIL' ("in use: " + ($busy -join ', ')) } else { Write-Check 'ports' 'OK' $env:AUXILIUM_PORTS }
+}
+
+# web access (for research)
+try {
+    $null = Invoke-WebRequest -Uri 'https://learn.microsoft.com' -Method Head -UseBasicParsing -TimeoutSec 10
+    Write-Check 'web' 'OK' ''
+} catch { Write-Check 'web' 'WARN' 'no internet access' }
+
+# build
+$root = git rev-parse --show-toplevel 2>$null
+$solution = if ($root) { Get-ChildItem -Path (Join-Path $root '*') -File -Include *.sln, *.slnx -ErrorAction SilentlyContinue | Select-Object -First 1 }
+if (-not $solution) { Write-Check 'build' 'WARN' 'no solution' }
+else {
+    dotnet build $solution.FullName -nologo -v q *> $null
+    if ($LASTEXITCODE -eq 0) { Write-Check 'build' 'OK' $solution.Name } else { Write-Check 'build' 'FAIL' "$($solution.Name) does not build" }
 }
 
 exit 0

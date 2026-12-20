@@ -1,0 +1,10 @@
+# Stage: test
+
+Goal: every acceptance criterion covered by passing tests.
+
+1. Increase `test round` in `state.md`. Round 7 would exceed the limit: blocker.
+2. Delegate to the `tester` subagent: feature id, round, test tasks from the plan, open finding ids.
+3. Save its report as `reports/test-<round>.md`.
+4. Record findings in `state.md` with ids `TD-<n>`. A finding already fixed in an earlier round: blocker.
+5. Blocker or major findings: back to `implement` with those ids. Only minor or none: commit, move to `review`.
+6. Criteria that cannot be automated: interactive mode, agree a manual check with the user; batch mode, list them in the final report.
