@@ -16,6 +16,8 @@ Agent context must stay small and role-specific; critical rules must hold even w
 - Specs get an external review by ChatGPT (manual), recorded in `reports/spec-review.md` with a decision per finding.
 - Hooks enforce what must always hold: `guard-specs` (approved spec is read-only), `verify-build` (implementer cannot finish with a red build or tests).
 - No further agents until a real feature shows a need (an ML agent is deferred).
+- Rules contain only project-specific decisions, conventions where reasonable people differ, and TBD placeholders. Test: "would you tell this to an experienced .NET developer new to this project?" New rules are added after an agent actually got something wrong.
+- General correctness (async misuse, missing CancellationToken, nullability) is enforced by analyzers through the build, not by rules. TODO: once the solution exists, enable analyzers (e.g. CA2016, Microsoft.VisualStudio.Threading VSTHRD rules) as build errors so `verify-build` catches them.
 
 ## Consequences
 - Small, predictable subagent context; more files to keep consistent.
