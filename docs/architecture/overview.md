@@ -24,7 +24,7 @@ AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brai
 | `src/AiSandBox.Integrations.AI` | AI brain | Implements `IDecisionMaker`; calls a model over gRPC (Docker, later). How it plugs into Decision: TBD (ADR). |
 | `src/AiSandBox.Api.Contracts` | UI-facing contracts | DTOs, SignalR event models, `ErrorCodes` constants. Referenced by Host and Web. |
 | `src/AiSandBox.Host` | External door, composition root | MVC controllers, SignalR hubs, DI composition, Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails. Accepts series requests, hosts the background worker that runs them, relays progress. |
-| `src/AiSandBox.Web` | UI | Blazor WebAssembly; internal UI architecture TBD (ADR, before feature 0004). |
+| `src/AiSandBox.Web` | UI | Blazor WebAssembly; internal UI architecture TBD (ADR, before feature 0005, UI). |
 | `src/AiSandBox.Migrations` | Database schema | EF Core migrations of all contexts (`MigrationsAssembly`), console runner, SQL scripts, seeds, statistics views. |
 | `contracts/` | Cross-process contracts | `.proto` files (later). |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |

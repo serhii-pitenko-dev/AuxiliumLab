@@ -10,7 +10,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 
 ### Platform and UI
 - **.NET 11** (STS, released 2026-11-10, supported until 2028-11-14; [support policy](https://dotnet.microsoft.com/platform/support/policy/dotnet-core)).
-- **Blazor WebAssembly** for the UI. UI internal architecture: open, decided before feature 0004.
+- **Blazor WebAssembly** for the UI. UI internal architecture: open, decided before feature 0005 (UI).
 - **API: MVC controllers**, not minimal API.
 
 ### Application code
@@ -28,7 +28,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 ### Logging and observability
 - **Serilog + OpenTelemetry.** Full logs go to Serilog sinks, not to the database.
 - **System errors of a series are application data:** the worker writes an error record (series, episode, code, message, time, TraceId) to the database; the UI shows them on a dedicated tab.
-- Opt-in full debug tracing to a file is possible. How to enable it and clean it up is out of scope here (future skill).
+- Opt-in full debug tracing to a file for one run: feature 0003 (the switch, plus a skill that lets the agent enable it, read the log and delete the file once the problem is found). Scoping it to one series is added in feature 0004.
 
 ### Event bus
 - A **simple in-process event bus of our own**, thread-safe (events from parallel episodes arrive concurrently).
@@ -62,6 +62,6 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 - .NET 11 support ends 2028-11-14; plan the move to .NET 12 (LTS) before then.
 
 ## Still open
-- UI internal architecture (before feature 0004).
+- UI internal architecture (before feature 0005, UI).
 - ML inference: in-process ONNX vs model service in Docker.
 - How `Integrations.AI` plugs into Decision.
