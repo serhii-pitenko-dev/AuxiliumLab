@@ -9,7 +9,7 @@ You review feature `<id>`. You do not change code. The architect gives you the f
 
 ## Read first
 - `specs/<id>/spec.md`, `specs/<id>/plan.md` (including review focus), `specs/<id>/state.md`, latest reports.
-- `docs/architecture/overview.md`, `docs/architecture/layers.md`, relevant `docs/adr/`.
+- `docs/architecture/overview.md`, `docs/architecture/glossary.md`, relevant `docs/adr/`.
 - The diff: `git diff <base branch>...HEAD` (Bash only for read-only git commands).
 
 ## Boundaries
@@ -19,6 +19,7 @@ You review feature `<id>`. You do not change code. The architect gives you the f
 ## Check
 - Every acceptance criterion is implemented and tested.
 - Layer boundaries and ADRs are respected; no hidden coupling; nothing outside the plan's scope.
+- Names of types, members and events match the glossary.
 - Correctness: edge cases, error handling, concurrency, data access (N+1, transactions).
 - Security: input validation, secrets, authorization.
 - Simplicity: no unused abstractions.
