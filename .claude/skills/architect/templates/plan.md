@@ -8,7 +8,13 @@ Spec: `spec.md` (approved <date>). Branch: `feature/NNNN-short-name` from `main`
 ## New packages, project references, migrations
 - None / list each with reason. Anything not listed here is out of plan.
 
+## Feasibility checks
+| Check (from the spec) | How | Result |
+|---|---|---|
+| None / ... | docs link / experiment | confirmed / failed (blocker) |
+
 ## Integrations
+Calls across a process boundary to a system this repository does not build (definition: `stages/plan.md`).
 | Integration | Protocol | Contract (.proto file / endpoint) |
 |---|---|---|
 | None / ... | HTTP / gRPC | ... |
@@ -22,6 +28,16 @@ Spec: `spec.md` (approved <date>). Branch: `feature/NNNN-short-name` from `main`
 | Id | Kind (unit/integration/e2e) | Covers | Notes |
 |---|---|---|---|
 | TT-1 | integration | AC-1 | ... |
+
+## One-off checks (tester)
+| Id | Covers | Command or steps | Expected |
+|---|---|---|---|
+| OC-1 | AC-n | ... | ... |
+
+## Manual checks (user)
+| Covers | Steps | Expected |
+|---|---|---|
+| AC-n | ... | ... |
 
 ## Review focus (reviewer)
 - Risky areas, ADRs that apply.

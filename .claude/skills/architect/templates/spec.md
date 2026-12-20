@@ -16,11 +16,13 @@ Why this feature is needed; who has the problem.
 1. ...
 
 ## Acceptance criteria
-- AC-1: Given ..., when ..., then ...
+Verification method per criterion: `test` (permanent automated test), `one-off` (checked once by the tester, recorded in the test report), `manual` (checked by the user).
+- AC-1 [test]: Given ..., when ..., then ...
 
 ## Constraints and assumptions
 - Constraints (technical, performance, security):
-- Assumptions (label each; verify before approval):
+- Assumptions that can change the design (verify before approval; label each `documented (link)` / `verified` / `assumption`):
+- Feasibility checks for the plan stage (a failed check is a blocker: the spec goes back to the user):
 
 ## Open questions
 - ...

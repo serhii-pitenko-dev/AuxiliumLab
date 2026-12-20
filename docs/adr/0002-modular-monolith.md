@@ -18,7 +18,7 @@ We need clear boundaries that agents can follow and reviewers can check, without
   - `AiSandBox.Decision`: the single entry point for decisions; assigns a brain per actor, groups actors per brain, batches AI calls.
   - `AiSandBox.Statistics`: consumes simulation events, aggregates results, answers queries.
 - Dependencies: Simulation -> none; Decision, Statistics, Integrations.AI -> `Simulation.Contracts`; Api.Contracts -> none; Host -> all contexts and Api.Contracts; Web -> Api.Contracts. (Amended by ADR 0003: all of these except Web may also reference `AiSandBox.SharedKernel`; current picture in `docs/architecture/overview.md`.)
-- Determinism: all randomness in logic comes from the episode-seeded RNG, so an episode can be replayed from its seed.
+- Determinism: all randomness in logic comes from the episode-seeded RNG, so an episode can be replayed from its seed (what exactly a rerun guarantees: "Still open" in ADR 0003).
 - **Episodes of a series run in parallel and independently.** Consequences:
   1. `IDecisionService.StartEpisode(setup)` returns a per-episode session (`IEpisodeDecisions`); `DecideAsync` is called on that session. The service itself keeps no per-episode state.
   2. No shared mutable state between episodes: each has its own world, its own seeded RNG and its own decision session.
@@ -45,9 +45,10 @@ Structure, flow and diagrams: `docs/architecture/overview.md`. Terms: `docs/arch
 - More projects and contract types than a single-project app; acceptable for the boundaries gained.
 
 ## Open (separate ADRs)
-- How `Integrations.AI` plugs into Decision.
-- UI hosting (Blazor Server vs WebAssembly) and UI architecture.
-- Database.
-- .NET version.
-- ML inference: in-process ONNX vs model service in Docker.
-- Background worker mechanism: hosted service, queue type, queue persistence, behavior on restart.
+Kept as written for history. Current status: "Still open" in ADR 0003.
+- How `Integrations.AI` plugs into Decision. (still open)
+- UI hosting (Blazor Server vs WebAssembly) and UI architecture. (hosting resolved by ADR 0003; UI architecture still open)
+- Database. (resolved by ADR 0003)
+- .NET version. (resolved by ADR 0003)
+- ML inference: in-process ONNX vs model service in Docker. (still open)
+- Background worker mechanism: hosted service, queue type, queue persistence, behavior on restart. (behavior resolved by ADR 0003; mechanism is an implementation detail)

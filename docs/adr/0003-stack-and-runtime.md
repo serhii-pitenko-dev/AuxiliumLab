@@ -40,9 +40,9 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 
 ### Background worker and recovery
 - **Series state is persisted** in the database: settings, seed, completed episodes and their results.
-- **Recovery works at episode level** (and so will pausing a series, if it is added). After a restart the worker reruns only unfinished episodes. Each episode's seed is derived from the series seed and the episode number, so a rerun is identical.
+- **Recovery works at episode level** (and so will pausing a series, if it is added). After a restart the worker reruns only unfinished episodes. Each episode's seed is derived from the series seed and the episode number, so a rerun is identical as long as code, configuration and brains are unchanged and deterministic (exact guarantee: see "Still open").
 - **No per-step database writes.** Steps are buffered in memory and saved only when the episode matches the save condition.
-- **A training run is a non-interruptible batch:** `Running -> Completed | Failed`. A training run trains an ML model (see glossary); unlike a series it is never resumed. When the worker starts, every training run still `Running` is marked `Failed` ("interrupted") and reported to the UI.
+- **A training run is a non-resumable batch:** `Running -> Completed | Failed`. How a user cancels one is decided with the first training feature. A training run trains an ML model (see glossary); unlike a series it is never resumed. When the worker starts, every training run still `Running` is marked `Failed` ("interrupted") and reported to the UI.
 - Worker mechanism (hosted service type, queue) is an implementation detail.
 
 ### Database
@@ -79,3 +79,9 @@ The single list of open decisions; every TBD in `.claude/rules/` and the docs mu
 | Integration test database provisioning (Testcontainers proposed) | feature 0002 | `rules/tests.md` |
 | App under test and base URL for e2e tests | feature 0006 | `rules/tests.md` |
 | Database container name and start command for preflight | feature 0002 | `stages/preflight.md`, `scripts/preflight.ps1` |
+| Series lifecycle and durability: when an accepted series is persisted (before its id is returned?), states and transitions (queued, running, cancelling, cancelled, completed, failed, interrupted), user cancellation vs shutdown vs failure, cancel/complete races, no automatic restart of a user-cancelled series | before spec 0004 | - |
+| Statistics consistency on episode rerun: stable episode identity, idempotent results, no double counting or lost results across a crash | before spec 0004 | - |
+| Event bus semantics: ordering per episode, whether publishers wait, handler failure, bounds and backpressure; a disconnected SignalR client never affects stored results | before spec 0004 | - |
+| Progress volume: per-step `StepCompleted` at scale (100,000 episodes x 1,000 steps = 100 million events); separate step-level viewing from aggregated progress; what Statistics really needs; benchmark with no UI connected | before spec 0004 | - |
+| Step buffer memory: limits per episode, an off switch when nothing is saved, compact deltas, policy for oversized recordings | before spec 0004 | - |
+| Rerun guarantee: replay of a recording vs deterministic rerun vs crash recovery; RNG algorithm, ordering and versions that a rerun depends on; nondeterministic brains (AI) may need recorded actions | before spec 0004 | `ADR 0002`, `rules/simulation.md` |

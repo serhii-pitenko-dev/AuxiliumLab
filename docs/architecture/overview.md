@@ -3,7 +3,7 @@
 The entry point to the architecture: keep it under 300 lines; details go to ADRs. Terms: `glossary.md`.
 
 ## Purpose
-AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brain (Random, A*, Scripted, later AI). Series of episodes are run to compare brains by statistics.
+The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`). AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brain (Random, A*, Scripted, later AI). Series of episodes are run to compare brains by statistics.
 
 ## Principles
 - Backend is a modular monolith. Each bounded context is one project with its own onion as folders: `Contracts/` (public), `Domain/`, `Application/`, `Infrastructure/` (internal), plus one public DI module class that Host calls (ADR 0003).
@@ -23,7 +23,7 @@ AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brai
 | `src/AiSandBox.Simulation` | World and episode loop | `Contracts/`: Observation, Action, ActorId, EpisodeSetup, IDecisionService, IEpisodeDecisions (per-episode decision session), events StepCompleted, EpisodeCompleted. `Domain/`: Grid, Cell, Actor, Exit, Enemy, rules, Episode, end conditions, IEnvironment, world builder from SimulationSettings (one model). `Application/`: run an episode or a series; episode save rule. `Infrastructure/`: save matching episodes with all steps and the seed. |
 | `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: internal `IDecisionMaker`; RandomDecisionMaker, AStarDecisionMaker, Scripted. `Application/`: the episode session assigns a brain per actor from EpisodeSetup, groups actors per brain, batches AI calls. |
 | `src/AiSandBox.Statistics` | Results and comparison | Handles Simulation events (`IEventHandler<TEvent>`). `Domain/`: success rate, steps, brain comparison; thread-safe, events arrive concurrently. `Application/`: event handlers and queries. `Infrastructure/`: storage. |
-| `src/AiSandBox.Integrations.AI` | AI brain | Implements `IDecisionMaker`; calls a model over gRPC (Docker, later). How it plugs into Decision: TBD (ADR). |
+| `src/AiSandBox.Integrations.AI` | AI brain (provisional) | Calls a trained model (gRPC to a model service proposed; in-process ONNX also open). How it plugs into Decision is TBD (ADR): `IDecisionMaker` is internal to Decision, so the project cannot implement it as described today. |
 | `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, event bus interfaces (`IEventPublisher`, `IEventHandler<TEvent>`), basic value objects such as `Position`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Contracts and Host (ADR 0003). |
 | `src/AiSandBox.Api.Contracts` | UI-facing contracts | DTOs (for example `PositionDto`) and SignalR event models; domain value objects are never exposed to the UI. Referenced by Host and Web. |
 | `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, SignalR hubs, DI composition (calls each context's module), the in-process event bus, Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails. Accepts series requests, hosts the background worker that runs them, relays progress. |
@@ -97,7 +97,7 @@ sequenceDiagram
 
 ## Invariants (checked by the reviewer)
 - A context never references another context's internals, only its `Contracts/`.
-- `Domain/` does not depend on `Infrastructure/` or on external libraries.
+- `Domain/` does not depend on `Infrastructure/` or on external libraries (`AiSandBox.SharedKernel` is allowed).
 - In `Domain/` and `Application/`: randomness only from the episode-seeded RNG, time only from an injected `TimeProvider` (no `Random.Shared`, `new Random()`, `Guid.NewGuid()`, `DateTime.Now`/`UtcNow`).
 - No shared mutable state between episodes: each has its own world, RNG and decision session.
 
@@ -105,7 +105,7 @@ sequenceDiagram
 Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI. Feature order: `specs/queue.md`.
 
 ## Open decisions
-The single list is "Still open" in ADR 0003 (UI architecture, ML inference and training stack, Integrations.AI plug-in, integration protocol policy, test infrastructure). Episode save format, cleanup and the worker mechanism are implementation details, not ADRs.
+The single list is "Still open" in ADR 0003 (UI architecture, ML inference and training stack, Integrations.AI plug-in, integration protocol policy, test infrastructure, and the series lifecycle questions to settle before spec 0004). Episode save format, cleanup and the worker mechanism are implementation details, not ADRs.
 
 ## ADR index
 Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its own file and removed from this list.

@@ -10,7 +10,7 @@ description: "Use before implementing non-trivial behavior of a third-party comp
    - Code with no third-party involvement: reproduce it with a minimal case and debug it; research only if the cause turns out to be outside our code.
 2. If the question is about a library or tool, find the version the project uses (`*.csproj`, `Directory.Packages.props`, `package.json`, `requirements.txt`). Every source must match that version; note when it does not.
 3. Look in this order. Stop as soon as the facts are confirmed for that version:
-   1. This repo: existing usage may already answer it.
+   1. This repo: existing usage shows how we already use it, not that the version supports it; confirm in 2-4 unless the question is only about our own usage.
    2. Official examples or demo site of the library.
    3. Official documentation, API reference, specification.
    4. Release notes and GitHub issues (open and closed): bugs, breaking changes, unexpected behavior.

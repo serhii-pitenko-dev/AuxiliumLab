@@ -1,8 +1,8 @@
 # Preflight checks for the architect workflow. Prints one line per check: OK / WARN / FAIL.
 # Requires PowerShell 7 (pwsh).
-# stages/preflight.md says what to do with each result. Always exits 0.
+# stages/preflight.md says what to do with each result. Always exits 0 (distinct exit codes: see "Before the first batch run" in stages/batch.md).
 # Configuration (TBD until the project exists):
-#   AUXILIUM_DB_CONTAINER  database container name
+#   AUXILIUM_DB_CONTAINER  database container name; when unset, Docker is not checked
 #   AUXILIUM_PORTS         comma-separated ports the app needs free, e.g. "5000,5001"
 
 $ErrorActionPreference = 'Continue'
@@ -19,13 +19,36 @@ if ($LASTEXITCODE -ne 0) { Write-Check 'git' 'FAIL' 'not a git repository' }
 elseif ($changes) { Write-Check 'git' 'FAIL' 'uncommitted changes' }
 else { Write-Check 'git' 'OK' ("branch " + (git rev-parse --abbrev-ref HEAD)) }
 
-# docker
-docker info --format '{{.ServerVersion}}' *> $null
-$dockerOk = $LASTEXITCODE -eq 0
-if ($dockerOk) { Write-Check 'docker' 'OK' '' } else { Write-Check 'docker' 'FAIL' 'daemon not reachable' }
+# sdk: with global.json, `dotnet --version` fails when no installed SDK satisfies it
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { Write-Check 'sdk' 'FAIL' 'dotnet not found' }
+elseif ($root -and (Test-Path -LiteralPath (Join-Path $root 'global.json'))) {
+    Push-Location -LiteralPath $root
+    $sdkOut = (dotnet --version 2>&1 | Out-String).Trim()
+    $sdkOk = $LASTEXITCODE -eq 0
+    Pop-Location
+    $sdks = (dotnet --list-sdks 2>$null | ForEach-Object { ($_ -split ' ')[0] }) -join ', '
+    if ($sdkOk) { Write-Check 'sdk' 'OK' $sdkOut }
+    else {
+        $required = try { (Get-Content -LiteralPath (Join-Path $root 'global.json') -Raw | ConvertFrom-Json).sdk.version } catch { 'unreadable global.json' }
+        Write-Check 'sdk' 'FAIL' "global.json requires $required; installed: $sdks"
+    }
+}
+else {
+    $sdks = (dotnet --list-sdks 2>$null | ForEach-Object { ($_ -split ' ')[0] }) -join ', '
+    Write-Check 'sdk' 'WARN' "no global.json; installed: $sdks"
+}
+
+# docker: needed only when a database container is configured
+$db = $env:AUXILIUM_DB_CONTAINER
+$dockerOk = $false
+if (-not $db) { Write-Check 'docker' 'WARN' 'not needed: no database configured' }
+else {
+    docker info --format '{{.ServerVersion}}' *> $null
+    $dockerOk = $LASTEXITCODE -eq 0
+    if ($dockerOk) { Write-Check 'docker' 'OK' '' } else { Write-Check 'docker' 'FAIL' 'daemon not reachable' }
+}
 
 # database
-$db = $env:AUXILIUM_DB_CONTAINER
 if (-not $db) { Write-Check 'database' 'WARN' 'not configured' }
 elseif (-not $dockerOk) { Write-Check 'database' 'FAIL' 'docker not running' }
 else {
@@ -76,21 +99,25 @@ $unitProjects = if ($root) { Get-ChildItem -Path (Join-Path $root 'tests') -Recu
 if (-not $solution -or -not $unitProjects) { Write-Check 'unit-tests' 'WARN' 'no unit test projects' }
 elseif (-not $buildOk) { Write-Check 'unit-tests' 'FAIL' 'not run: build failed' }
 else {
-    $total = 0; $failedProjects = @(); $failedTests = @()
+    # global.json "test": { "runner": "Microsoft.Testing.Platform" } switches dotnet test to MTP mode, which takes --project instead of a positional path
+    $mtp = try { (Get-Content -LiteralPath (Join-Path $root 'global.json') -Raw -ErrorAction Stop | ConvertFrom-Json).test.runner -eq 'Microsoft.Testing.Platform' } catch { $false }
+    $total = 0; $counted = $true; $failedProjects = @(); $failedTests = @()
     foreach ($p in $unitProjects) {
-        $out = dotnet test $p.FullName --no-build -nologo 2>&1 | Out-String
+        $testArgs = if ($mtp) { @('test', '--project', $p.FullName, '--no-build') } else { @('test', $p.FullName, '--no-build', '-nologo') }
+        $out = & dotnet @testArgs 2>&1 | Out-String
         if ($LASTEXITCODE -ne 0) {
             $failedProjects += $p.BaseName
             $failedTests += ($out -split "`n" | Where-Object { $_ -match '^\s*Failed\s+\S' } | ForEach-Object { $_.Trim() })
         }
-        $m = [regex]::Matches($out, 'Total(?: tests)?:\s*(\d+)')
-        if ($m.Count -gt 0) { $total += [int]$m[$m.Count - 1].Groups[1].Value }
+        $m = [regex]::Matches($out, '(?i)total(?: tests)?:\s*(\d+)')
+        if ($m.Count -gt 0) { $total += [int]$m[$m.Count - 1].Groups[1].Value } else { $counted = $false }
     }
     if ($failedProjects) {
         Write-Check 'unit-tests' 'FAIL' ("red baseline in " + ($failedProjects -join ', '))
         $failedTests | Select-Object -First 20 | ForEach-Object { Write-Output "  $_" }
     }
-    else { Write-Check 'unit-tests' 'OK' "baseline green: $total tests in $($unitProjects.Count) projects" }
+    elseif ($counted) { Write-Check 'unit-tests' 'OK' "baseline green: $total tests in $($unitProjects.Count) projects" }
+    else { Write-Check 'unit-tests' 'OK' "baseline green in $($unitProjects.Count) projects; test count not found in the output, read it from dotnet test" }
 }
 
 exit 0

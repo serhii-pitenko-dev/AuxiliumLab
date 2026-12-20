@@ -1,6 +1,13 @@
 ---
 paths:
-  - "src/**/*.cs"
+  - "src/AiSandBox.SharedKernel/**/*.cs"
+  - "src/AiSandBox.Simulation/**/*.cs"
+  - "src/AiSandBox.Decision/**/*.cs"
+  - "src/AiSandBox.Statistics/**/*.cs"
+  - "src/AiSandBox.Integrations.*/**/*.cs"
+  - "src/AiSandBox.Host/**/*.cs"
+  - "src/AiSandBox.Api.Contracts/**/*.cs"
+  - "src/AiSandBox.Migrations/**/*.cs"
 ---
 # Shared backend rules
 
