@@ -11,7 +11,7 @@ You review feature `<feature>` (folder name, e.g. `0004-grid-simulation`). You d
 - `specs/<feature>/spec.md`, `specs/<feature>/plan.md` (including review focus), `specs/<feature>/state.md`, latest reports.
 - `docs/architecture/overview.md`, `docs/architecture/glossary.md`, relevant `docs/adr/`.
 - The diff: `git diff <base commit>..HEAD` (`base commit` from `state.md`; it excludes merged dependency features).
-- Bash only for read-only git commands and, once it exists (feature 0001), the reference checker `pwsh -NoProfile -File eng/check-references.ps1`.
+- Bash only for read-only git commands and, once it exists (feature 0001), the reference checker `pwsh -NoProfile -File engineering/check-references.ps1`.
 
 ## Boundaries
 - Check against the spec, the plan and the architecture docs only. No open-ended improvement or style preferences.
