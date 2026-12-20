@@ -5,7 +5,7 @@ Goal: the user specs several features, Claude implements them unattended.
 ## Run
 1. Start check (SKILL.md).
 2. Read the queue in `specs/README.md`. Take features in queue order whose spec is `approved` and state is not `done`.
-3. For each feature run preflight -> plan -> implement -> test -> review -> done, sequentially, one feature at a time.
+3. For each feature run preflight (on its base branch, so the baseline is checked before every feature) -> plan -> implement -> test -> review -> done, sequentially, one feature at a time.
 4. A feature with `depends_on` starts only after its dependencies are done (branch base: see Git in SKILL.md).
 5. Do not ask the user anything. Every decision that needs the user is a blocker.
 
@@ -13,6 +13,7 @@ Goal: the user specs several features, Claude implements them unattended.
 - Park the feature: `state.md` `status: parked`, reason, stage, what the user must decide. Commit what exists on the feature branch.
 - Park every feature that depends on it (directly or transitively), reason `dependency <id> parked`.
 - Continue with the next independent feature.
+- Red unit-test baseline on `main`: park all remaining features and end the run with the summary; every branch derives from `main`.
 
 ## Run summary
 Write `specs/runs/<yyyy-MM-dd-HHmm>.md` from `templates/run-summary.md`: per feature done or parked and why, branch, rounds used, minor findings left, criteria needing manual check. Switch to `main`, commit only that file, and end the run by pointing the user to it.

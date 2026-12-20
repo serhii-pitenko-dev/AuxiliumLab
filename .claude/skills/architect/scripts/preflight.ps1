@@ -63,10 +63,34 @@ else {
 
 # build
 $solution = if ($root) { Get-ChildItem -Path (Join-Path $root '*') -File -Include *.sln, *.slnx -ErrorAction SilentlyContinue | Select-Object -First 1 }
+$buildOk = $false
 if (-not $solution) { Write-Check 'build' 'WARN' 'no solution' }
 else {
     dotnet build $solution.FullName -nologo -v q *> $null
-    if ($LASTEXITCODE -eq 0) { Write-Check 'build' 'OK' $solution.Name } else { Write-Check 'build' 'FAIL' "$($solution.Name) does not build" }
+    $buildOk = $LASTEXITCODE -eq 0
+    if ($buildOk) { Write-Check 'build' 'OK' $solution.Name } else { Write-Check 'build' 'FAIL' "$($solution.Name) does not build" }
+}
+
+# unit-tests baseline: unit test projects only (tests/**/*.UnitTests.csproj); no integration or Playwright tests
+$unitProjects = if ($root) { Get-ChildItem -Path (Join-Path $root 'tests') -Recurse -Filter '*.UnitTests.csproj' -ErrorAction SilentlyContinue }
+if (-not $solution -or -not $unitProjects) { Write-Check 'unit-tests' 'WARN' 'no unit test projects' }
+elseif (-not $buildOk) { Write-Check 'unit-tests' 'FAIL' 'not run: build failed' }
+else {
+    $total = 0; $failedProjects = @(); $failedTests = @()
+    foreach ($p in $unitProjects) {
+        $out = dotnet test $p.FullName --no-build -nologo 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) {
+            $failedProjects += $p.BaseName
+            $failedTests += ($out -split "`n" | Where-Object { $_ -match '^\s*Failed\s+\S' } | ForEach-Object { $_.Trim() })
+        }
+        $m = [regex]::Matches($out, 'Total(?: tests)?:\s*(\d+)')
+        if ($m.Count -gt 0) { $total += [int]$m[$m.Count - 1].Groups[1].Value }
+    }
+    if ($failedProjects) {
+        Write-Check 'unit-tests' 'FAIL' ("red baseline in " + ($failedProjects -join ', '))
+        $failedTests | Select-Object -First 20 | ForEach-Object { Write-Output "  $_" }
+    }
+    else { Write-Check 'unit-tests' 'OK' "baseline green: $total tests in $($unitProjects.Count) projects" }
 }
 
 exit 0

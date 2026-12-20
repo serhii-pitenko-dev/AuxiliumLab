@@ -6,6 +6,7 @@ mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name
 test round: 0          # max 6
 review round: 0        # max 6
+baseline:              # unit tests before the feature, e.g. "128 passed, all green"
 updated: <date>
 
 ## Next step

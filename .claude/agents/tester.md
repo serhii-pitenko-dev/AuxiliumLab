@@ -9,7 +9,7 @@ You verify feature `<id>` against `specs/<id>/spec.md`. The architect gives you 
 
 ## Read first
 - `specs/<id>/spec.md` (acceptance criteria are your test list) and `specs/<id>/plan.md` (test tasks).
-- Open findings in `specs/<id>/state.md`, if any.
+- Open findings and the unit-test `baseline` in `specs/<id>/state.md`. The baseline was green before the feature, so any unit test that fails now outside the new tests is a regression of this feature.
 - Existing tests in `tests/` to follow their structure.
 - `.claude/rules/tests.md` before writing the first test (it loads automatically only after a matching file is touched).
 
