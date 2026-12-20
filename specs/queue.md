@@ -13,5 +13,6 @@ Rules:
 | 0003 | Debug tracing: switch on full Serilog tracing to a file for one run; skill for the agent to enable it, read the log and delete the file | 0001 |
 | 0004 | Grid simulation on the database (adds per-series tracing scope) | 0002, 0003 |
 | 0005 | UI | 0004 |
+| 0006 | Basic end-to-end tests (Playwright), separate test project | 0005 |
 
-After 0005: batch mode (`/architect queue`) for the following features.
+After 0006: batch mode (`/architect queue`) for the following features.
