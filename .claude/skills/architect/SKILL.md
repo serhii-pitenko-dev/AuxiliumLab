@@ -1,6 +1,6 @@
 ---
 name: architect
-description: The development workflow. Drive features from spec to reviewed code: spec, external spec review, preflight, plan, implement, test, review. /architect for new features, /architect <id> to resume one, /architect queue to implement approved features unattended.
+description: "The development workflow. Drive features from spec to reviewed code: spec, external spec review, preflight, plan, implement, test, review. /architect for new features, /architect <id> to resume one, /architect queue to implement approved features unattended."
 argument-hint: "[feature-id | queue]"
 disable-model-invocation: true
 ---
