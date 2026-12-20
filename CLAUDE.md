@@ -4,30 +4,31 @@ Main-session context. Subagents do not get this file (`omitClaudeMd: true`); the
 Keep under 100 lines.
 
 ## Stack
-- Backend: .NET modular monolith of bounded contexts (ADR 0002). .NET version: TBD (ADR).
-- Database: TBD (ADR; PostgreSQL is the default for new projects).
-- Frontend: Blazor; hosting model (Server vs WebAssembly) and UI library: TBD (ADR).
+- Backend: .NET 11 modular monolith of bounded contexts (ADR 0002, 0003): MVC controllers, plain handler classes (no MediatR), FluentValidation, Serilog + OpenTelemetry.
+- Database: PostgreSQL, EF Core Code First, one schema and `DbContext` per context; migrations in `AiSandBox.Migrations` (ADR 0003).
+- Frontend: Blazor WebAssembly; UI internal architecture and component library: TBD (ADR, before feature 0005, UI).
 - ML: Python training; model inference in-process (ONNX) vs Docker: TBD (ADR).
 
 ## Repository map
-- `src/AiSandBox.Simulation`, `src/AiSandBox.Decision`, `src/AiSandBox.Statistics`: bounded contexts (`Contracts/` public; `Domain/`, `Application/`, `Infrastructure/` internal)
+- `src/AiSandBox.Simulation`, `src/AiSandBox.Decision`, `src/AiSandBox.Statistics`: bounded contexts (`Contracts/` and one DI module class public; `Domain/`, `Application/`, `Infrastructure/` internal)
 - `src/AiSandBox.Integrations.AI`: AI brain over gRPC
 - `src/AiSandBox.Host`: the only external door (API, SignalR, DI); `src/AiSandBox.Api.Contracts`: DTOs for the UI
-- `src/AiSandBox.Web`: UI
+- `src/AiSandBox.SharedKernel`: `AppException`, `ErrorCodes`, event bus interfaces, basic value objects; minimal, no dependencies
+- `src/AiSandBox.Web`: UI; `src/AiSandBox.Migrations`: migrations of all contexts, runner, SQL scripts, seeds, views
 - `contracts/`: `.proto` files; `tests/AiSandBox.<Context>.UnitTests`: unit tests; `ml/`: training code
 - `docs/architecture/`: `overview.md` (structure, dependencies, flow), `glossary.md` (terms); `docs/adr/`: decisions
-- `specs/<NNNN-short-name>/`: one folder per feature: `spec.md`, `plan.md`, `state.md`, `reports/`
+- `specs/queue.md`: feature order and dependencies (the only place for dependencies); `specs/<NNNN-short-name>/`: one folder per feature: `spec.md`, `plan.md`, `state.md`, `reports/`
 - `.claude/`: how we work: agents, rules, skills, hooks
 
 ## Workflow
 - Development workflow: [.claude/skills/architect/SKILL.md](.claude/skills/architect/SKILL.md#flow) (single source).
-- `/architect` new features, `/architect <id>` resume, `/architect queue` implement approved features unattended.
+- `/architect` new features, `/architect <id>` resume (`<id>` = 4 digits, e.g. `0004`), `/architect queue` implement approved features unattended.
 - Roles: architect (main session, skill); implementer, tester, reviewer (subagents).
-- An approved `spec.md` is read-only for Claude (hook `guard-specs`). Only the user changes its status.
+- Only the user approves a spec: the Architect sets `status: approved` only after the user's explicit approval. An approved `spec.md` is read-only for Claude (hook `guard-specs`); only the user reopens it.
 
 ## Invariants
 - Spec is the source of truth for behavior; code and tests follow the spec, not the other way round.
 - A context references another context only through its `Contracts/`, never its internals.
-- `Domain/` does not depend on `Infrastructure/` or on external libraries.
-- All randomness in logic comes from the episode-seeded RNG (no `Random.Shared`, `new Random()`, `Guid.NewGuid()`, `DateTime.Now`).
+- `Domain/` does not depend on `Infrastructure/` or on external libraries (`AiSandBox.SharedKernel` is allowed).
+- In `Domain/` and `Application/` of the contexts all randomness comes from the episode-seeded RNG and time from an injected `TimeProvider` (no `Random.Shared`, `new Random()`, `Guid.NewGuid()`, `DateTime.Now`/`UtcNow`).
 - No shared mutable state between episodes (they run in parallel): own world, RNG and decision session each.

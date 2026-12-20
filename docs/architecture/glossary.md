@@ -9,9 +9,9 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Observation | What an actor sees at a step; input to a DecisionMaker. | |
 | Action | What an actor does at a step; output of a DecisionMaker. | |
 | Episode | One run of the world from start to an end condition. | |
-| Series | N episodes run with the same setup, for statistics. | |
+| Series | N episodes run with the same setup, for statistics. Resumable after a restart: unfinished episodes are rerun. | Training run |
+| Training run | A run that trains an ML model through the background worker. Non-interruptible: `Running -> Completed \| Failed`; an interrupted run is marked `Failed` and never resumed. | Series |
 | EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. | |
 | Seed | The value that initializes the episode RNG; with it an episode can be replayed. | |
 | Step | One tick: observations -> decisions -> actions applied to the world. | |
-| policy | A trained model (Python, Stable-Baselines3) used by the AI brain. Lowercase, ML side only. | DecisionMaker |
 | Bounded context | A backend module with its own model and onion (Simulation, Decision, Statistics). | |

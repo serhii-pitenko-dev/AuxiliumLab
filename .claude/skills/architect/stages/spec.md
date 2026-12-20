@@ -3,9 +3,9 @@
 Goal: a spec the user agrees with, ready for external review. Several features may be specced in one session.
 
 1. Read the architecture docs (see Boundaries in SKILL.md).
-2. Per feature: pick the next free id `NNNN-short-name` (4 digits, kebab-case, after the highest in `specs/`),
-   create `specs/<id>/reports/`, copy `templates/state.md` to `specs/<id>/state.md`.
+2. Per feature: take its `<id>` from `specs/queue.md` if it is listed there; otherwise the next free id after the highest in `specs/queue.md`. Folder `specs/<feature>/` (see Feature names in SKILL.md);
+   create `specs/<feature>/reports/`, copy `templates/state.md` to `specs/<feature>/state.md`.
 3. Discuss with the user: problem, scope, out of scope, constraints, dependencies on other features. Ask, do not guess.
-4. Write `specs/<id>/spec.md` from `templates/spec.md`, `status: draft`. Fill `depends_on` with feature ids this one needs.
+4. Write `specs/<feature>/spec.md` from `templates/spec.md`, `status: draft`. Dependencies on other features go only into `specs/queue.md`, not into the spec.
 5. Acceptance criteria must be testable: given / when / then, one behavior each, `AC-1`, `AC-2`...
-6. Iterate until the user agrees. Add the feature to the queue in `specs/README.md`, set `state.md` to `spec-review`.
+6. Iterate until the user agrees. If the feature is new to the plan, add it to `specs/queue.md` at its place in the order with its dependencies; if its dependencies changed, update them there. Set `state.md` to `spec-review`.

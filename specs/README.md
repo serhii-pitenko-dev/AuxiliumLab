@@ -1,21 +1,14 @@
 # Specs
 
-Process: see the [development workflow](../.claude/skills/architect/SKILL.md#flow).
+Process: see the [development workflow](../.claude/skills/architect/SKILL.md#flow). Order of features: [queue.md](queue.md).
 
-One folder per feature: `NNNN-short-name/` (4-digit sequence, kebab-case), created by `/architect`.
+One folder per feature: `NNNN-short-name/` (4-digit id from `queue.md`, kebab-case; see Feature names in the workflow), created by `/architect`. Dependencies between features live only in `queue.md`.
 
 | File | Content | Written by |
 |---|---|---|
-| `spec.md` | Requirements, acceptance criteria, `depends_on`; `status: draft | approved` | architect + user |
+| `spec.md` | Requirements, acceptance criteria; `status`: `draft` or `approved` | architect + user |
 | `plan.md` | Implementation, test and review scope | architect |
-| `state.md` | Stage, mode, branch, loop rounds, findings, blocker | architect |
+| `state.md` | Stage, mode, branch, base commit, loop rounds, findings, blocker | architect |
 | `reports/` | `spec-review.md`, `implement-<n>.md`, `test-<round>.md`, `review-<round>.md` | architect, subagents |
 
 `runs/` holds batch run summaries. An approved `spec.md` is read-only for Claude (hook `guard-specs`).
-
-## Queue
-Order for `/architect queue`. A feature runs only when its spec is approved and its `depends_on` features are done.
-
-| # | Feature | Depends on |
-|---|---|---|
-| - | (empty) | |

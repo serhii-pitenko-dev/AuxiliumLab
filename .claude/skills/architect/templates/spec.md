@@ -1,8 +1,7 @@
 ---
-id: NNNN-short-name
+id: NNNN-short-name    # <feature>: folder name; dependencies live only in specs/queue.md
 status: draft          # draft | approved
-approved:              # date, set by the architect when the user approves
-depends_on: []         # feature ids that must be done first, e.g. [0003-user-accounts]
+approved:              # date, set by the architect only after the user's explicit approval
 ---
 # <Feature title>
 
