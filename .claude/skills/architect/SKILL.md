@@ -83,7 +83,7 @@ Interactive mode: stop and ask the user. Batch mode: park the feature (see `stag
 - If the branch already exists (resume), switch to it; never recreate it.
 - Commit on the feature branch at the end of preflight, plan, implement, each loop round and done.
 - Commits on `main` (only these): the approved spec folder `specs/<feature>/` right after approval (with `specs/queue.md` if the plan changed); the batch run summary `specs/runs/<file>.md` at the end of a run.
-- Never push, merge into `main` or open a PR without the user's go-ahead. Merging dependency branches into a new feature branch (above) needs no go-ahead.
+- Never open a PR. Never push or merge into `main` without the user's go-ahead. Merging dependency branches into a new feature branch (above) needs no go-ahead.
 
 ## Boundaries
 - On `main`, commit only files under `specs/`. Never commit code or anything else to `main`.
