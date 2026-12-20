@@ -12,5 +12,5 @@ paths:
 - Errors: one `IExceptionHandler` maps `AppException` to `ProblemDetails` with the error code; FluentValidation failures to 400 with field errors; anything else to 500 without details and with a full log entry.
 - The worker has its own single error handling point: catch, log, mark the series `Failed` with an error code, write an error record (series, episode, code, message, time, TraceId), notify the UI over SignalR.
 - On worker start: resume series by rerunning only unfinished episodes; mark anything still `Running` in training as `Failed` ("interrupted") and report it to the UI.
-- Error codes are constants in `AiSandBox.Api.Contracts`, shared with the Blazor client.
-- `AiSandBox.Api.Contracts` holds DTOs and SignalR event models for the UI and references no other project. Map context contracts to these DTOs in Host; never expose context types to the UI.
+- `AppException` and `ErrorCodes` live in `AiSandBox.SharedKernel`. Exceptions never cross HTTP: only `ProblemDetails` with the code does.
+- `AiSandBox.Api.Contracts` holds DTOs and SignalR event models for the UI and references only `AiSandBox.SharedKernel`. Map context contracts to these DTOs in Host; never expose context types to the UI.

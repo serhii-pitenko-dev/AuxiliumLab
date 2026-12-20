@@ -22,7 +22,8 @@ AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brai
 | `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: RandomDecisionMaker, AStarDecisionMaker, Scripted. `Application/`: the episode session assigns a brain per actor from EpisodeSetup, groups actors per brain, batches AI calls; internal `IDecisionMaker`. |
 | `src/AiSandBox.Statistics` | Results and comparison | Subscribes to Simulation events. `Domain/`: success rate, steps, brain comparison; thread-safe, events arrive concurrently. `Application/`: event handlers and queries. `Infrastructure/`: storage. |
 | `src/AiSandBox.Integrations.AI` | AI brain | Implements `IDecisionMaker`; calls a model over gRPC (Docker, later). How it plugs into Decision: TBD (ADR). |
-| `src/AiSandBox.Api.Contracts` | UI-facing contracts | DTOs, SignalR event models, `ErrorCodes` constants. Referenced by Host and Web. |
+| `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, basic value objects such as `Position`. No dependencies, no context-specific types. Referenced by the contexts and Api.Contracts (ADR 0003). |
+| `src/AiSandBox.Api.Contracts` | UI-facing contracts | DTOs (for example `PositionDto`) and SignalR event models; domain value objects are never exposed to the UI. Referenced by Host and Web. |
 | `src/AiSandBox.Host` | External door, composition root | MVC controllers, SignalR hubs, DI composition, Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails. Accepts series requests, hosts the background worker that runs them, relays progress. |
 | `src/AiSandBox.Web` | UI | Blazor WebAssembly; internal UI architecture TBD (ADR, before feature 0005, UI). |
 | `src/AiSandBox.Migrations` | Database schema | EF Core migrations of all contexts (`MigrationsAssembly`), console runner, SQL scripts, seeds, statistics views. |
@@ -45,8 +46,12 @@ flowchart LR
     Stat -- "Contracts only" --> Sim
     AI -- "Contracts only" --> Sim
     AI -. "plug-in TBD" .-> Dec
+    Sim --> SK["AiSandBox.SharedKernel"]
+    Dec --> SK
+    Stat --> SK
+    ApiC --> SK
 ```
-Simulation and Api.Contracts reference no other project. `AiSandBox.Migrations` (not shown) references the contexts to reach their `DbContext`s; no project references it.
+SharedKernel references no project; Simulation and Api.Contracts reference only SharedKernel. Web sees SharedKernel only through Api.Contracts and uses only its `ErrorCodes`. `AiSandBox.Migrations` (not shown) references the contexts to reach their `DbContext`s; no project references it.
 
 ## Flow: run a series
 A series never runs inside an HTTP request. The request queues it and returns a `seriesId` at once; a background worker in Host runs it; progress and results reach the UI over SignalR; the series can be cancelled.

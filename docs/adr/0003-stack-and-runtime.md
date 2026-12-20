@@ -21,7 +21,9 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 - Failures are **typed exceptions** (an `AppException` hierarchy with an error code), handled in **one** place: an `IExceptionHandler` in Host that returns `ProblemDetails` with the error code.
   - FluentValidation failures -> 400 with field errors.
   - Any other exception -> 500, no details exposed to the client, full log entry.
-- **Error codes** are constants in `AiSandBox.Api.Contracts`, shared with the Blazor WebAssembly client.
+- **`AiSandBox.SharedKernel`**: a project with no dependencies that holds the `AppException` base, the `ErrorCodes` constants and basic shared value objects such as `Position`. It stays minimal: no context-specific domain types. Bounded contexts and `AiSandBox.Api.Contracts` reference it; it is the one allowed shared reference besides another context's `Contracts/`.
+- Domain value objects are never exposed to the UI: `AiSandBox.Api.Contracts` keeps its own DTOs and SignalR models (for example `PositionDto`). The duplication is deliberate.
+- Exceptions do not cross HTTP. Host maps an `AppException` to `ProblemDetails` carrying the code; the Web API client throws one `ApiException(code)` built from the `ProblemDetails`, and the UI switches on the code. No per-type exception factory on the client.
 - **Game outcomes are results, not exceptions.** Hitting a wall or losing an episode is a simulation result. Exceptions in the simulation loop mean real failures only.
 - The **background worker** has its own single handling point: catch, log, mark the series `Failed` with an error code, notify the UI over SignalR.
 

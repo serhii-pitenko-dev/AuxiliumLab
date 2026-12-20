@@ -13,6 +13,7 @@ Keep under 100 lines.
 - `src/AiSandBox.Simulation`, `src/AiSandBox.Decision`, `src/AiSandBox.Statistics`: bounded contexts (`Contracts/` public; `Domain/`, `Application/`, `Infrastructure/` internal)
 - `src/AiSandBox.Integrations.AI`: AI brain over gRPC
 - `src/AiSandBox.Host`: the only external door (API, SignalR, DI); `src/AiSandBox.Api.Contracts`: DTOs for the UI
+- `src/AiSandBox.SharedKernel`: `AppException`, `ErrorCodes`, basic value objects; minimal, no dependencies
 - `src/AiSandBox.Web`: UI; `src/AiSandBox.Migrations`: migrations of all contexts, runner, SQL scripts, seeds, views
 - `contracts/`: `.proto` files; `tests/AiSandBox.<Context>.UnitTests`: unit tests; `ml/`: training code
 - `docs/architecture/`: `overview.md` (structure, dependencies, flow), `glossary.md` (terms); `docs/adr/`: decisions
@@ -28,6 +29,6 @@ Keep under 100 lines.
 ## Invariants
 - Spec is the source of truth for behavior; code and tests follow the spec, not the other way round.
 - A context references another context only through its `Contracts/`, never its internals.
-- `Domain/` does not depend on `Infrastructure/` or on external libraries.
+- `Domain/` does not depend on `Infrastructure/` or on external libraries (`AiSandBox.SharedKernel` is allowed).
 - All randomness in logic comes from the episode-seeded RNG (no `Random.Shared`, `new Random()`, `Guid.NewGuid()`, `DateTime.Now`).
 - No shared mutable state between episodes (they run in parallel): own world, RNG and decision session each.
