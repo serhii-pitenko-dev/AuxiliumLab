@@ -1,6 +1,6 @@
 # Spec review prompt (for ChatGPT)
 
-Paste the prompt below into ChatGPT, followed by the full content of `spec.md`.
+The Architect writes the prompt below, followed by the full content of `spec.md`, into `.review/<id>-request.md` (see `stages/spec-review.md`); the user gives that file to ChatGPT.
 
 ---
 
