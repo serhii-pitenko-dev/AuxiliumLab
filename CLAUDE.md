@@ -4,16 +4,16 @@ Main-session context. Subagents do not get this file (`omitClaudeMd: true`); the
 Keep under 100 lines.
 
 ## Stack
-- Backend: .NET modular monolith of bounded contexts (ADR 0002). .NET version: TBD (ADR).
-- Database: TBD (ADR; PostgreSQL is the default for new projects).
-- Frontend: Blazor; hosting model (Server vs WebAssembly) and UI library: TBD (ADR).
+- Backend: .NET 11 modular monolith of bounded contexts (ADR 0002, 0003): MVC controllers, plain handler classes (no MediatR), FluentValidation, Serilog + OpenTelemetry.
+- Database: PostgreSQL, EF Core Code First, one schema and `DbContext` per context; migrations in `AiSandBox.Migrations` (ADR 0003).
+- Frontend: Blazor WebAssembly; UI internal architecture and component library: TBD (ADR, before feature 0004).
 - ML: Python training; model inference in-process (ONNX) vs Docker: TBD (ADR).
 
 ## Repository map
 - `src/AiSandBox.Simulation`, `src/AiSandBox.Decision`, `src/AiSandBox.Statistics`: bounded contexts (`Contracts/` public; `Domain/`, `Application/`, `Infrastructure/` internal)
 - `src/AiSandBox.Integrations.AI`: AI brain over gRPC
 - `src/AiSandBox.Host`: the only external door (API, SignalR, DI); `src/AiSandBox.Api.Contracts`: DTOs for the UI
-- `src/AiSandBox.Web`: UI
+- `src/AiSandBox.Web`: UI; `src/AiSandBox.Migrations`: migrations of all contexts, runner, SQL scripts, seeds, views
 - `contracts/`: `.proto` files; `tests/AiSandBox.<Context>.UnitTests`: unit tests; `ml/`: training code
 - `docs/architecture/`: `overview.md` (structure, dependencies, flow), `glossary.md` (terms); `docs/adr/`: decisions
 - `specs/<NNNN-short-name>/`: one folder per feature: `spec.md`, `plan.md`, `state.md`, `reports/`

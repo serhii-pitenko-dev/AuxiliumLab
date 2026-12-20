@@ -6,8 +6,11 @@ paths:
 # Host and API contracts
 
 - `AiSandBox.Host` is the only external door and the composition root: API endpoints, SignalR hubs, DI. No domain logic here.
+- API uses MVC controllers, not minimal API.
 - A series never runs inside an HTTP request: the endpoint queues it and returns a `seriesId` at once. Host hosts the background worker that runs series and passes a `CancellationToken` so a series can be cancelled.
 - Host forwards progress (`StepCompleted`) and the series result to the UI over SignalR and serves statistics queries from Statistics.
-- Worker mechanism (hosted service, queue type, persistence, restart behavior): TBD (ADR).
+- Errors: one `IExceptionHandler` maps `AppException` to `ProblemDetails` with the error code; FluentValidation failures to 400 with field errors; anything else to 500 without details and with a full log entry.
+- The worker has its own single error handling point: catch, log, mark the series `Failed` with an error code, write an error record (series, episode, code, message, time, TraceId), notify the UI over SignalR.
+- On worker start: resume series by rerunning only unfinished episodes; mark anything still `Running` in training as `Failed` ("interrupted") and report it to the UI.
+- Error codes are constants in `AiSandBox.Api.Contracts`, shared with the Blazor client.
 - `AiSandBox.Api.Contracts` holds DTOs and SignalR event models for the UI and references no other project. Map context contracts to these DTOs in Host; never expose context types to the UI.
-- Controllers vs minimal API: TBD.

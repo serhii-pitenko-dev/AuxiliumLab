@@ -12,6 +12,8 @@ AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brai
 - UI and integrations have a simplified structure, no onion.
 - Episodes of a series run in parallel and independently, with a configurable degree of parallelism (ADR 0002).
 - A series runs in a background worker hosted by Host, never inside an HTTP request; it can be cancelled (ADR 0002).
+- Each context owns its PostgreSQL schema and its `DbContext`; it never reads or writes another context's schema. No business logic in the database (ADR 0003).
+- Errors are typed exceptions handled at one point each in Host and in the worker; expected game outcomes are results, never exceptions (ADR 0003).
 
 ## Projects
 | Project | Responsibility | Contents |
@@ -20,9 +22,10 @@ AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brai
 | `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: RandomDecisionMaker, AStarDecisionMaker, Scripted. `Application/`: the episode session assigns a brain per actor from EpisodeSetup, groups actors per brain, batches AI calls; internal `IDecisionMaker`. |
 | `src/AiSandBox.Statistics` | Results and comparison | Subscribes to Simulation events. `Domain/`: success rate, steps, brain comparison; thread-safe, events arrive concurrently. `Application/`: event handlers and queries. `Infrastructure/`: storage. |
 | `src/AiSandBox.Integrations.AI` | AI brain | Implements `IDecisionMaker`; calls a model over gRPC (Docker, later). How it plugs into Decision: TBD (ADR). |
-| `src/AiSandBox.Api.Contracts` | UI-facing contracts | DTOs and SignalR event models. Referenced by Host and Web. |
-| `src/AiSandBox.Host` | External door, composition root | Controllers or minimal API (TBD), SignalR hubs, DI composition. Accepts series requests, hosts the background worker that runs them, relays progress. |
-| `src/AiSandBox.Web` | UI | Blazor; hosting model and UI architecture TBD (ADR). |
+| `src/AiSandBox.Api.Contracts` | UI-facing contracts | DTOs, SignalR event models, `ErrorCodes` constants. Referenced by Host and Web. |
+| `src/AiSandBox.Host` | External door, composition root | MVC controllers, SignalR hubs, DI composition, Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails. Accepts series requests, hosts the background worker that runs them, relays progress. |
+| `src/AiSandBox.Web` | UI | Blazor WebAssembly; internal UI architecture TBD (ADR, before feature 0004). |
+| `src/AiSandBox.Migrations` | Database schema | EF Core migrations of all contexts (`MigrationsAssembly`), console runner, SQL scripts, seeds, statistics views. |
 | `contracts/` | Cross-process contracts | `.proto` files (later). |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |
 
@@ -43,10 +46,12 @@ flowchart LR
     AI -- "Contracts only" --> Sim
     AI -. "plug-in TBD" .-> Dec
 ```
-Simulation and Api.Contracts reference no other project.
+Simulation and Api.Contracts reference no other project. `AiSandBox.Migrations` (not shown) references the contexts to reach their `DbContext`s; no project references it.
 
 ## Flow: run a series
 A series never runs inside an HTTP request. The request queues it and returns a `seriesId` at once; a background worker in Host runs it; progress and results reach the UI over SignalR; the series can be cancelled.
+
+Series state (settings, seed, completed episodes and their results) is persisted after each completed episode; steps are buffered in memory, never written one by one. After a restart the worker reruns only unfinished episodes, each with a seed derived from the series seed and the episode number. A failure in the worker marks the series `Failed` with an error code, writes an error record and notifies the UI (ADR 0003).
 
 ```mermaid
 sequenceDiagram
@@ -89,10 +94,10 @@ sequenceDiagram
 - No shared mutable state between episodes: each has its own world, RNG and decision session.
 
 ## First iteration
-Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI, Docker or database.
+Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI. Feature order: the queue in `specs/README.md`.
 
 ## Open decisions
-See "Open" in ADR 0002: Integrations.AI plug-in, UI hosting and architecture, database, .NET version, ML inference (in-process ONNX vs Docker), background worker mechanism. Episode save format and cleanup are implementation details, not ADRs.
+See "Still open" in ADR 0003: Integrations.AI plug-in, UI internal architecture, ML inference (in-process ONNX vs Docker). Episode save format, cleanup and the worker mechanism are implementation details, not ADRs.
 
 ## ADR index
 Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its own file and removed from this list.
@@ -101,3 +106,4 @@ Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its ow
 |---|---|
 | [0001](../adr/0001-agentic-development-workflow.md) | Agentic development workflow: architect skill, subagents, hooks, specs. |
 | [0002](../adr/0002-modular-monolith.md) | Backend as a modular monolith of bounded contexts; series run in a background worker, episodes in parallel. |
+| [0003](../adr/0003-stack-and-runtime.md) | .NET 11, Blazor WebAssembly, MVC controllers, plain handlers, FluentValidation, typed errors, Serilog + OpenTelemetry, in-process event bus, episode-level recovery, PostgreSQL with a schema per context. |

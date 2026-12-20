@@ -18,4 +18,9 @@ Order for `/architect queue`. A feature runs only when its spec is approved and 
 
 | # | Feature | Depends on |
 |---|---|---|
-| - | (empty) | |
+| 0001 | Solution skeleton (interactive pilot of the workflow) | |
+| 0002 | PostgreSQL + Docker | 0001 |
+| 0003 | Grid simulation on the database | 0002 |
+| 0004 | UI | 0003 |
+
+After 0004: batch mode (`/architect queue`) for the following features. Folders are created by `/architect` when a feature starts.

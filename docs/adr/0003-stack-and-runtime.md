@@ -1,0 +1,67 @@
+# ADR 0003: Stack, error handling, persistence and background runtime
+
+Status: accepted
+Date: 2026-12-20
+
+## Context
+ADR 0002 fixed the module structure and left the stack and runtime open. Before the first features we need: platform version, UI hosting, API style, use-case style, validation, error handling, logging, event bus, how series survive restarts, and the database.
+
+## Decision
+
+### Platform and UI
+- **.NET 11** (STS, released 2026-11-10, supported until 2028-11-14; [support policy](https://dotnet.microsoft.com/platform/support/policy/dotnet-core)).
+- **Blazor WebAssembly** for the UI. UI internal architecture: open, decided before feature 0004.
+- **API: MVC controllers**, not minimal API.
+
+### Application code
+- **Use cases are plain handler classes**, called directly. No mediator library; MediatR in particular is not used (it is dual-licensed, RPL-1.5 or commercial, since 2025; [announcement](https://github.com/LuckyPennySoftware/MediatR/discussions/1105)).
+- **Validation:** FluentValidation for API DTOs at the Application entry point. The domain enforces its own invariants in its own code.
+
+### Errors
+- Failures are **typed exceptions** (an `AppException` hierarchy with an error code), handled in **one** place: an `IExceptionHandler` in Host that returns `ProblemDetails` with the error code.
+  - FluentValidation failures -> 400 with field errors.
+  - Any other exception -> 500, no details exposed to the client, full log entry.
+- **Error codes** are constants in `AiSandBox.Api.Contracts`, shared with the Blazor WebAssembly client.
+- **Game outcomes are results, not exceptions.** Hitting a wall or losing an episode is a simulation result. Exceptions in the simulation loop mean real failures only.
+- The **background worker** has its own single handling point: catch, log, mark the series `Failed` with an error code, notify the UI over SignalR.
+
+### Logging and observability
+- **Serilog + OpenTelemetry.** Full logs go to Serilog sinks, not to the database.
+- **System errors of a series are application data:** the worker writes an error record (series, episode, code, message, time, TraceId) to the database; the UI shows them on a dedicated tab.
+- Opt-in full debug tracing to a file is possible. How to enable it and clean it up is out of scope here (future skill).
+
+### Event bus
+- A **simple in-process event bus of our own**, thread-safe (events from parallel episodes arrive concurrently).
+
+### Background worker and recovery
+- **Series state is persisted** in the database: settings, seed, completed episodes and their results.
+- **Recovery and pause work at episode level.** After a restart the worker reruns only unfinished episodes. Each episode's seed is derived from the series seed and the episode number, so a rerun is identical.
+- **No per-step database writes.** Steps are buffered in memory and saved only when the episode matches the save condition.
+- **Training is a non-interruptible batch:** `Running -> Completed | Failed`. When the worker starts, anything still `Running` is marked `Failed` ("interrupted") and reported to the UI.
+- Worker mechanism (hosted service type, queue) is an implementation detail.
+
+### Database
+- **PostgreSQL, EF Core Code First, one schema per context.** Each context's `DbContext` and entity mappings live in its own `Infrastructure/`.
+- **`AiSandBox.Migrations`** (separate project): migrations of all contexts (via `MigrationsAssembly`), a console migration runner, SQL scripts, seeds, views.
+- **No business logic in the database:** no data-changing triggers or stored procedures. Views and materialized views for statistics are allowed, but a context's views read only its own schema.
+
+## Resolves (from ADR 0002 "Open")
+.NET version; UI hosting (UI architecture still open); database; background worker mechanism (behavior decided, mechanism left to implementation).
+
+## Rejected alternatives
+- **Minimal API:** controllers give one familiar structure for filters, validation and versioning as the API grows.
+- **MediatR or another mediator:** adds indirection and a licensed dependency; plain handlers are enough for an in-process call.
+- **Result types for errors:** one exception path and one handler are simpler to keep consistent across controllers and the worker; game outcomes are modeled as results anyway.
+- **Per-step persistence:** too many writes for parallel episodes; episode-level recovery with derived seeds gives the same guarantees.
+- **Business logic in the database:** splits rules between C# and SQL and breaks context boundaries.
+
+## Consequences
+- Every context shares one PostgreSQL database but owns its schema; cross-context reads go through contracts, never through another schema.
+- Error codes become part of the public contract with the UI; changing one is a contract change.
+- Seed derivation must be stable across versions, or old series cannot be resumed identically.
+- .NET 11 support ends 2028-11-14; plan the move to .NET 12 (LTS) before then.
+
+## Still open
+- UI internal architecture (before feature 0004).
+- ML inference: in-process ONNX vs model service in Docker.
+- How `Integrations.AI` plugs into Decision.
