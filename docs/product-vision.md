@@ -24,8 +24,3 @@ AiSandBox is a non-commercial, extensible platform for researching, training, ru
 ## Not goals
 - A commercial product.
 - Several users: AiSandBox is a sandbox for one user, with no sign-in and no per-user data (ADR 0004 relies on this).
-
-## Design principles that follow
-- Brains and AI providers plug in behind one `IDecisionService` (ADR 0002); Simulation does not know which brain decides.
-- How several environments coexist is decided when the second environment is specced, not earlier.
-- Open questions these capabilities raise are tracked in "Still open" of ADR 0003.
