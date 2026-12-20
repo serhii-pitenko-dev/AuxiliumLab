@@ -29,4 +29,5 @@ Keep under 100 lines.
 - Spec is the source of truth for behavior; code and tests follow the spec, not the other way round.
 - A context references another context only through its `Contracts/`, never its internals.
 - `Domain/` does not depend on `Infrastructure/` or on external libraries.
-- All randomness in logic comes from the episode-seeded RNG (no `Random.Shared`, `Guid.NewGuid()`, `DateTime.Now`).
+- All randomness in logic comes from the episode-seeded RNG (no `Random.Shared`, `new Random()`, `Guid.NewGuid()`, `DateTime.Now`).
+- No shared mutable state between episodes (they run in parallel): own world, RNG and decision session each.

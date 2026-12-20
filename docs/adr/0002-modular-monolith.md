@@ -19,6 +19,12 @@ We need clear boundaries that agents can follow and reviewers can check, without
   - `AiSandBox.Statistics`: consumes simulation events, aggregates results, answers queries.
 - Dependencies: Simulation -> none; Decision, Statistics, Integrations.AI -> `Simulation.Contracts`; Api.Contracts -> none; Host -> all contexts and Api.Contracts; Web -> Api.Contracts.
 - Determinism: all randomness in logic comes from the episode-seeded RNG, so an episode can be replayed from its seed.
+- **Episodes of a series run in parallel and independently.** Consequences:
+  1. `IDecisionService.StartEpisode(setup)` returns a per-episode session (`IEpisodeDecisions`); `DecideAsync` is called on that session. The service itself keeps no per-episode state.
+  2. No shared mutable state between episodes: each has its own world, its own seeded RNG and its own decision session.
+  3. Statistics and the in-process event bus are thread-safe: events from many episodes arrive concurrently.
+  4. The degree of parallelism is configurable: Random and A* are CPU-bound, the AI brain is bound by the capacity of the model service.
+  The concrete mechanism (for example `Parallel.ForEachAsync`) is a plan detail.
 
 Structure, flow and diagrams: `docs/architecture/overview.md`. Terms: `docs/architecture/glossary.md`.
 
@@ -30,6 +36,7 @@ Structure, flow and diagrams: `docs/architecture/overview.md`. Terms: `docs/arch
 ## Consequences
 - The compiler enforces boundaries (`internal`), and reviewers check one simple invariant: no reference to another context except its `Contracts/`.
 - Adding a brain touches only Decision (or an integration that plugs into it).
+- Parallel episodes make series fast on many cores, at the price of thread-safety requirements on Statistics and the event bus.
 - Statistics can grow without touching Simulation, as long as events carry enough data.
 - More projects and contract types than a single-project app; acceptable for the boundaries gained.
 

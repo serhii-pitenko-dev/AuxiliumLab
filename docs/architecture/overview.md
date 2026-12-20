@@ -10,13 +10,14 @@ AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brai
 - Contexts use each other only through `Contracts/` and in-process events.
 - `AiSandBox.Host` is the only external door. The UI talks only to the Host API.
 - UI and integrations have a simplified structure, no onion.
+- Episodes of a series run in parallel and independently, with a configurable degree of parallelism (ADR 0002).
 
 ## Projects
 | Project | Responsibility | Contents |
 |---|---|---|
-| `src/AiSandBox.Simulation` | World and episode loop | `Contracts/`: Observation, Action, ActorId, EpisodeSetup, IDecisionService, events StepCompleted, EpisodeCompleted. `Domain/`: Grid, Cell, Actor, Exit, Enemy, rules, Episode, end conditions, IEnvironment, world builder from SimulationSettings (one model). `Application/`: run an episode or a series; episode save rule. `Infrastructure/`: save matching episodes with all steps and the seed. |
-| `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`. `Domain/`: RandomDecisionMaker, AStarDecisionMaker, Scripted. `Application/`: DecisionService assigns a brain per actor from EpisodeSetup, groups actors per brain, batches AI calls; internal `IDecisionMaker`. |
-| `src/AiSandBox.Statistics` | Results and comparison | Subscribes to Simulation events. `Domain/`: success rate, steps, brain comparison. `Application/`: event handlers and queries. `Infrastructure/`: storage. |
+| `src/AiSandBox.Simulation` | World and episode loop | `Contracts/`: Observation, Action, ActorId, EpisodeSetup, IDecisionService, IEpisodeDecisions (per-episode decision session), events StepCompleted, EpisodeCompleted. `Domain/`: Grid, Cell, Actor, Exit, Enemy, rules, Episode, end conditions, IEnvironment, world builder from SimulationSettings (one model). `Application/`: run an episode or a series; episode save rule. `Infrastructure/`: save matching episodes with all steps and the seed. |
+| `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: RandomDecisionMaker, AStarDecisionMaker, Scripted. `Application/`: the episode session assigns a brain per actor from EpisodeSetup, groups actors per brain, batches AI calls; internal `IDecisionMaker`. |
+| `src/AiSandBox.Statistics` | Results and comparison | Subscribes to Simulation events. `Domain/`: success rate, steps, brain comparison; thread-safe, events arrive concurrently. `Application/`: event handlers and queries. `Infrastructure/`: storage. |
 | `src/AiSandBox.Integrations.AI` | AI brain | Implements `IDecisionMaker`; calls a model over gRPC (Docker, later). How it plugs into Decision: TBD (ADR). |
 | `src/AiSandBox.Api.Contracts` | UI-facing contracts | DTOs and SignalR event models. Referenced by Host and Web. |
 | `src/AiSandBox.Host` | External door, composition root | Controllers or minimal API (TBD), SignalR hubs, DI composition. |
@@ -47,15 +48,16 @@ sequenceDiagram
     participant UI as Web
     participant H as Host
     participant S as Simulation.Application
-    participant D as Decision (IDecisionService)
+    participant D as Decision
     participant St as Statistics
     UI->>H: start series (N episodes, setup)
     H->>S: run series
-    loop each episode
+    loop each episode (in parallel, independent)
         S->>S: build world from settings and seed
         S->>D: StartEpisode(setup)
+        D-->>S: IEpisodeDecisions session
         loop each step until an end condition
-            S->>D: DecideAsync(observations)
+            S->>D: session.DecideAsync(observations)
             D-->>S: actions
             S->>S: world.Step(actions)
             S-)H: StepCompleted (Host relays to UI via SignalR)
@@ -70,7 +72,8 @@ sequenceDiagram
 ## Invariants (checked by the reviewer)
 - A context never references another context's internals, only its `Contracts/`.
 - `Domain/` does not depend on `Infrastructure/` or on external libraries.
-- All randomness in logic comes from the episode-seeded RNG: no `Random.Shared`, `Guid.NewGuid()` or `DateTime.Now` in logic.
+- All randomness in logic comes from the episode-seeded RNG: no `Random.Shared`, `new Random()`, `Guid.NewGuid()` or `DateTime.Now` in logic.
+- No shared mutable state between episodes: each has its own world, RNG and decision session.
 
 ## First iteration
 Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI, Docker or database.
