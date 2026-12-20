@@ -19,6 +19,7 @@ Keep under 100 lines.
 - `docs/architecture/`: `overview.md` (structure, dependencies, flow), `glossary.md` (terms); `docs/adr/`: decisions
 - `specs/queue.md`: feature order and dependencies (the only place for dependencies); `specs/<NNNN-short-name>/`: one folder per feature: `spec.md`, `plan.md`, `state.md`, `reports/`
 - `.claude/`: how we work: agents, rules, skills, hooks
+- `.review/` (git-ignored, temporary): file exchange with external AI reviewers (ChatGPT), carried by the user. `<id>-request.md`: written by Claude (prompt + material to review); `<id>-response.md`: the reviewer's answer, put there by the user. Outcomes are recorded in `specs/<feature>/reports/` (committed); the files are deleted when the review is done. Details: `stages/spec-review.md`.
 
 ## Workflow
 - Development workflow: [.claude/skills/architect/SKILL.md](.claude/skills/architect/SKILL.md#flow) (single source).
