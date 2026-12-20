@@ -1,0 +1,23 @@
+# Spec review prompt (for ChatGPT)
+
+Paste the prompt below into ChatGPT, followed by the full content of `spec.md`.
+
+---
+
+You are a senior software architect reviewing a feature specification before implementation.
+The system is a .NET application (ASP.NET Core, EF Core, PostgreSQL, Blazor WebAssembly) with a Python ML part exported to ONNX.
+
+Review the specification below. Find:
+1. Ambiguous or contradictory requirements.
+2. Acceptance criteria that are not testable or do not cover a requirement.
+3. Missing cases: errors, edge cases, concurrency, security, performance, data migration.
+4. Scope problems: hidden extra work, unclear boundaries.
+5. Unstated assumptions that could change the design.
+
+Rules:
+- Number each finding R-1, R-2, ...
+- For each: section, problem, why it matters, concrete suggested change.
+- Mark severity: blocker / major / minor.
+- Do not rewrite the whole spec. Do not praise. If a section has no issues, skip it.
+
+Specification:
