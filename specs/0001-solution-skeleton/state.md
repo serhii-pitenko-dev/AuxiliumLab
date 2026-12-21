@@ -1,7 +1,7 @@
 # State: 0001-solution-skeleton
 
 stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0001-solution-skeleton    # from main, no dependency branches
 base commit: a6e0d8d93ee67c85cb777326c99f9d60a2ed9a24    # the reviewer diffs against it
@@ -11,7 +11,7 @@ baseline: 0 unit tests (no solution yet)
 updated: 2026-12-21
 
 ## Next step
-- Tester works on round 1; then route its report (stages/test.md).
+- The user runs the manual checks AC-8, then AC-9; then stage review.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -20,6 +20,8 @@ updated: 2026-12-21
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
+| AC-8 | Host running, open http://localhost:5080/: shows `API: Healthy` | pending |
+| AC-9 | Same page, F12, Network: block `/api/health`, reload: shows `API: unavailable` | pending |
 
 ## Blocker
 - None.
@@ -35,3 +37,4 @@ updated: 2026-12-21
 - 2026-12-21: plan approved by the user; implementer started on T-1..T-7
 - 2026-12-21: T-1..T-7 implemented, rechecked by the Architect (build 0 warnings, 6 tests green, checker clean); T-8, T-9 done; blocker: requirement 3 packages (NU1510)
 - 2026-12-21: blocker resolved: the user chose to remove the two packages (NU1510); spec.md reopened for requirement 3 and the package constraint only, amended and set to approved again on the user's word; test round 1 started
+- 2026-12-21: test round 1 passed: 21 tests, 10 of 10 runs green, all one-off checks passed, no defects; Architect reran the suite 3 times, green; AC-8 and AC-9 wait for the user
