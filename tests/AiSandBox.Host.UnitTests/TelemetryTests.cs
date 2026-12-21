@@ -66,10 +66,12 @@ public sealed class TelemetryTests
         await using (var factory = new HostFactory())
         await using (var exportingFactory = factory.WithWebHostBuilder(builder => builder
             .UseSetting(EndpointKey, receiver.Endpoint)
-            .UseSetting(ProtocolKey, "http/protobuf")))
+            .UseSetting(ProtocolKey, "http/protobuf")
+            // Any free port. UseKestrel(0) is not enough here: Kestrel still took its default port 5000.
+            .UseSetting(WebHostDefaults.ServerUrlsKey, "http://127.0.0.1:0")))
         {
             // Kestrel waits for the active request on shutdown; the in-memory server does not, and the trace is lost.
-            exportingFactory.UseKestrel(0);
+            exportingFactory.UseKestrel();
             using var client = exportingFactory.CreateClient();
             using var response = await client.GetAsync("/api/health", TestContext.CancellationToken);
             Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
