@@ -11,9 +11,9 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-21
 
 ## Next step
-- Discuss with the user, one at a time (nothing is decided yet):
-  1. Which numbers a series shows (asked; proposed: only what 0007 saves per episode, plus comparing series).
-  2. Where statistics are computed, and whether the event bus is needed now.
+- Discuss with the user, one at a time:
+  1. DECIDED 2026-12-21 (user): figures of a series: success rate; average, median, minimum and maximum of steps and turns of won episodes; share of blocked steps; comparison of series side by side; how many times longer than the shortest path the won episodes are (the shortest path of each map is a new number saved per episode); losses counted by reason (today only the turn limit; enemies come with a later feature).
+  2. Where statistics are computed, and whether the event bus is needed now (asked; proposed: computed from the saved results, no bus). Measured 2026-12-21, throwaway postgres:18, 5 series of 1,000,000 synthetic results: all figures of one series 0.4 to 0.5 s, without medians 0.06 to 0.08 s, for 100,000 results 0.03 s.
   3. The condition under which an episode is recorded.
   4. How many recordings are kept; very long ones.
   5. The format of a recording in the database (to be measured).
