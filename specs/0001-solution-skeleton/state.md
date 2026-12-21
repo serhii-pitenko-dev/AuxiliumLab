@@ -1,17 +1,17 @@
 # State: 0001-solution-skeleton
 
-stage: preflight       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: plan            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
-branch:                # feature/0001-solution-skeleton, from main plus merged dependency branches
-base commit:           # HEAD after the dependency merges; the reviewer diffs against it
+branch: feature/0001-solution-skeleton    # from main, no dependency branches
+base commit: a6e0d8d93ee67c85cb777326c99f9d60a2ed9a24    # the reviewer diffs against it
 test round: 0          # max 6
 review round: 0        # max 6
-baseline:              # unit tests before the feature, e.g. "128 passed, all green"
-updated: 2026-12-20
+baseline: 0 unit tests (no solution yet)
+updated: 2026-12-21
 
 ## Next step
-- Preflight (`/architect 0001`): create `feature/0001-solution-skeleton` from main, run preflight. .NET 11 SDK: being installed with the user's go-ahead (2026-12-20).
+- Plan: run feasibility checks F1-F3, write plan.md, agree it with the user.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -30,3 +30,4 @@ updated: 2026-12-20
 - 2026-12-20: ChatGPT round 1 (SR-1..SR-11) recorded; 6 accepted, 5 partly accepted, 0 rejected; spec.md updated
 - 2026-12-20: ChatGPT round 2 recorded (SR-5, SR-6 agreed; SR-9, SR-11 disputes accepted; SR-12, SR-13 new, accepted) plus a repository audit; workflow fixes merged into main (5bedfd7); spec.md updated: MTP runner fixed, checker in engineering/, AC methods, AC-24/25, feasibility checks F1-F3
 - 2026-12-20: spec approved by the user; next stage preflight
+- 2026-12-21: preflight passed, no FAIL; .NET SDK 11.0.101 installed; WARN only for items that do not exist yet (global.json, database, ports, Playwright, solution, unit tests)
