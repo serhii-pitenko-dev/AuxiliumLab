@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Shared with AiSandBox.Host; engineering/setup-local-db.ps1 writes to it. -->
+    <UserSecretsId>aisandbox-local</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AiSandBox.Simulation\AiSandBox.Simulation.csproj" />
+    <ProjectReference Include="..\AiSandBox.Statistics\AiSandBox.Statistics.csproj" />
+  </ItemGroup>
+
+</Project>

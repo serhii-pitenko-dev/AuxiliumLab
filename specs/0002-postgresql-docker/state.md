@@ -1,17 +1,17 @@
 # State: 0002-postgresql-docker
 
-stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch      # interactive | batch
 branch: feature/0002-postgresql-docker    # feature/NNNN-short-name, from main plus merged dependency branches
 base commit: ce629072a3b0029799c4962d5b022c92de8833df    # HEAD after the dependency merges; the reviewer diffs against it
-test round: 0          # max 6
+test round: 1          # max 6
 review round: 0        # max 6
 baseline: 21 passed, all green    # unit tests before the feature, e.g. "128 passed, all green"
 updated: 2026-12-21
 
 ## Next step
-- Implement: T-1 to T-7 (implementer), then T-8 (Architect).
+- Test round 1 (tester).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -32,3 +32,5 @@ updated: 2026-12-21
 - 2026-12-21: spec approved by the user
 - 2026-12-21: batch run; preflight passed on `ce62907`: 0 FAIL; WARN: docker/database/ports not configured, no Playwright project (expected); baseline 21 unit tests green
 - 2026-12-21: plan written; F1, F2, F3 confirmed by experiments in a scratch folder
+- 2026-12-21: implement done: T-1 to T-7 (`reports/implement-1.md`), T-8 by the Architect; build, references and 27 unit tests green. Accepted deviation: `DatabaseHealthCheck` is public, because the public controller takes it
+- 2026-12-21: test round 1 started

@@ -1,5 +1,6 @@
 using AiSandBox.Decision;
 using AiSandBox.Host.ErrorHandling;
+using AiSandBox.Host.Health;
 using AiSandBox.Simulation;
 using AiSandBox.Statistics;
 using OpenTelemetry.Metrics;
@@ -35,6 +36,7 @@ builder.Services.AddOpenTelemetry()
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddControllers();
+builder.Services.AddSingleton<DatabaseHealthCheck>();
 
 builder.Services
     .AddSimulation(builder.Configuration)

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Both are needed by dotnet test in Microsoft.Testing.Platform mode (global.json). -->
+    <OutputType>Exe</OutputType>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="MSTest" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AiSandBox.Api.Dtos\AiSandBox.Api.Dtos.csproj" />
+    <ProjectReference Include="..\..\src\AiSandBox.Host\AiSandBox.Host.csproj" />
+    <!-- Only the build order: the tests start the runner as a process from its own build output. -->
+    <ProjectReference Include="..\..\src\AiSandBox.Migrations\AiSandBox.Migrations.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\src\AiSandBox.SharedKernel\AiSandBox.SharedKernel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Full path of the runner built in the same configuration. -->
+    <AssemblyMetadata Include="MigrationRunnerPath" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)..\..\src\AiSandBox.Migrations\bin\$(Configuration)\$(TargetFramework)\AiSandBox.Migrations.dll'))" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+</Project>
