@@ -1,4 +1,4 @@
-using AiSandBox.Api.Contracts;
+using AiSandBox.Api.Dtos;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AiSandBox.Host.Controllers;

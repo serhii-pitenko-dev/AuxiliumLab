@@ -9,7 +9,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\AiSandBox.Api.Contracts\AiSandBox.Api.Contracts.csproj" />
+    <ProjectReference Include="..\AiSandBox.Api.Dtos\AiSandBox.Api.Dtos.csproj" />
     <ProjectReference Include="..\AiSandBox.Decision\AiSandBox.Decision.csproj" />
     <ProjectReference Include="..\AiSandBox.SharedKernel\AiSandBox.SharedKernel.csproj" />
     <ProjectReference Include="..\AiSandBox.Simulation\AiSandBox.Simulation.csproj" />

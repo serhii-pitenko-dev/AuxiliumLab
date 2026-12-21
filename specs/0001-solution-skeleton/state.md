@@ -41,3 +41,4 @@ updated: 2026-12-21
 - 2026-12-21: AC-8 confirmed by the user; the user reviews the code, no push until they say so
 - 2026-12-21: AC-9 confirmed by the user; all manual checks done
 - 2026-12-21: AiSandBox.Web renamed to AiSandBox.UI.Web on the user's decision; spec.md reopened for the name only and set to approved again; "Web" stays as the short name in the documents; reports keep the old name
+- 2026-12-21: AiSandBox.Api.Contracts renamed to AiSandBox.Api.Dtos on the user's decision ("contracts" too vague, also the name of the context folders); spec.md reopened for the name only and set to approved again; reports keep the old name

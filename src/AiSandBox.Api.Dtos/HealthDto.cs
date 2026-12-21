@@ -1,4 +1,4 @@
-namespace AiSandBox.Api.Contracts;
+namespace AiSandBox.Api.Dtos;
 
 public sealed record HealthDto(string Status)
 {

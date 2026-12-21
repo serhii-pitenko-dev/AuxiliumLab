@@ -13,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\AiSandBox.Api.Contracts\AiSandBox.Api.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\AiSandBox.Api.Dtos\AiSandBox.Api.Dtos.csproj" />
     <ProjectReference Include="..\..\src\AiSandBox.Host\AiSandBox.Host.csproj" />
     <ProjectReference Include="..\..\src\AiSandBox.SharedKernel\AiSandBox.SharedKernel.csproj" />
   </ItemGroup>

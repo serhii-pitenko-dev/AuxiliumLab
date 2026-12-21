@@ -11,13 +11,13 @@ We need clear boundaries that agents can follow and reviewers can check, without
 - The backend is a **modular monolith**. Each module is a **bounded context** with its own onion: `Domain/`, `Application/`, `Infrastructure/`, plus a public `Contracts/`.
 - **One project per context**; layers are folders inside it. Only `Contracts/` is public; everything else is `internal` (amended by ADR 0003: plus one public DI module class, and `InternalsVisibleTo` for Migrations and unit tests).
 - Contexts talk to each other **only through contracts**: interfaces and models in `Contracts/`, and events over an in-process event bus.
-- **`AiSandBox.Host` is the only external door**. The UI talks only to the Host API (HTTP and SignalR) using `AiSandBox.Api.Contracts`.
+- **`AiSandBox.Host` is the only external door**. The UI talks only to the Host API (HTTP and SignalR) using `AiSandBox.Api.Dtos`.
 - The UI and integrations do **not** use the onion; they have a simplified structure.
 - Contexts:
   - `AiSandBox.Simulation`: world, actors, episode loop, end conditions, saving episodes.
   - `AiSandBox.Decision`: the single entry point for decisions; assigns a brain per actor, groups actors per brain, batches AI calls.
   - `AiSandBox.Statistics`: consumes simulation events, aggregates results, answers queries.
-- Dependencies: Simulation -> none; Decision, Statistics, Integrations.AI -> `Simulation.Contracts`; Api.Contracts -> none; Host -> all contexts and Api.Contracts; Web -> Api.Contracts. (Amended by ADR 0003: all of these except Web may also reference `AiSandBox.SharedKernel`; current picture in `docs/architecture/overview.md`.)
+- Dependencies: Simulation -> none; Decision, Statistics, Integrations.AI -> `Simulation.Contracts`; Api.Dtos -> none; Host -> all contexts and Api.Dtos; Web -> Api.Dtos. (Amended by ADR 0003: all of these except Web may also reference `AiSandBox.SharedKernel`; current picture in `docs/architecture/overview.md`.)
 - Determinism: all randomness in logic comes from the episode-seeded RNG, so an episode can be replayed from its seed (what exactly a rerun guarantees: "Still open" in ADR 0003).
 - **Episodes of a series run in parallel and independently.** Consequences:
   1. `IDecisionService.StartEpisode(setup)` returns a per-episode session (`IEpisodeDecisions`); `DecideAsync` is called on that session. The service itself keeps no per-episode state.

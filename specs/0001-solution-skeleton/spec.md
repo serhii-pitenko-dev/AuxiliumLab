@@ -11,7 +11,7 @@ The repository has architecture docs (ADR 0002, 0003, 0004) but no code. Every l
 ## Scope
 - In scope:
   - Solution, shared build settings, analyzers, central package management, `.gitignore`.
-  - Projects `AiSandBox.SharedKernel`, `AiSandBox.Simulation`, `AiSandBox.Decision`, `AiSandBox.Statistics`, `AiSandBox.Api.Contracts`, `AiSandBox.Host`, `AiSandBox.UI.Web` with the folder structure and project references of the architecture.
+  - Projects `AiSandBox.SharedKernel`, `AiSandBox.Simulation`, `AiSandBox.Decision`, `AiSandBox.Statistics`, `AiSandBox.Api.Dtos`, `AiSandBox.Host`, `AiSandBox.UI.Web` with the folder structure and project references of the architecture.
   - A minimal working Host pipeline: MVC controllers, a health endpoint, Serilog, OpenTelemetry, the single `IExceptionHandler`, registration of the context modules, serving the Web client.
   - A Web page that shows whether the Host API is reachable.
   - A project reference checker script, run by the `verify-build` hook, the Architect's recheck, preflight and the reviewer.
@@ -43,10 +43,10 @@ The repository has architecture docs (ADR 0002, 0003, 0004) but no code. Every l
    | `src/AiSandBox.Simulation` | SharedKernel |
    | `src/AiSandBox.Decision` | Simulation, SharedKernel |
    | `src/AiSandBox.Statistics` | Simulation, SharedKernel |
-   | `src/AiSandBox.Api.Contracts` | SharedKernel |
-   | `src/AiSandBox.Host` | Simulation, Decision, Statistics, Api.Contracts, SharedKernel, Web |
-   | `src/AiSandBox.UI.Web` | Api.Contracts |
-   | `tests/AiSandBox.Host.UnitTests` | Host, Api.Contracts, SharedKernel |
+   | `src/AiSandBox.Api.Dtos` | SharedKernel |
+   | `src/AiSandBox.Host` | Simulation, Decision, Statistics, Api.Dtos, SharedKernel, Web |
+   | `src/AiSandBox.UI.Web` | Api.Dtos |
+   | `tests/AiSandBox.Host.UnitTests` | Host, Api.Dtos, SharedKernel |
 
    - Host references Web only to serve the Web client's static files (requirement 6); Host code uses no Web type.
    - The compiler keeps a context's `internal` types away from other projects. It does not stop Decision or Statistics from calling the public `SimulationModule.AddSimulation`; only Host calls `Add<Context>` methods. Both rules are reviewer checks (requirement 11).
@@ -61,7 +61,7 @@ The repository has architecture docs (ADR 0002, 0003, 0004) but no code. Every l
    - Nothing else (event bus interfaces and value objects come with feature 0004).
 5. **Host.**
    - MVC controllers (`AddControllers`, `MapControllers`); no minimal API endpoints.
-   - `GET /api/health` (a controller action) returns 200 with a `HealthDto` from `AiSandBox.Api.Contracts`, serialized as JSON `{"status":"Healthy"}`.
+   - `GET /api/health` (a controller action) returns 200 with a `HealthDto` from `AiSandBox.Api.Dtos`, serialized as JSON `{"status":"Healthy"}`.
    - Calls `AddSimulation`, `AddDecision`, `AddStatistics` with the app configuration.
    - Serilog writes logs to the console, including one request log line per HTTP request (method, path, status code, elapsed time). Configuration from `appsettings.json`.
    - OpenTelemetry tracing and metrics with ASP.NET Core and HttpClient instrumentation, registered once in Host. The OTLP exporter is used only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set in Host's configuration (environment variables are part of it); otherwise no exporter is registered. An unreachable OTLP endpoint does not stop Host from starting or serving requests.

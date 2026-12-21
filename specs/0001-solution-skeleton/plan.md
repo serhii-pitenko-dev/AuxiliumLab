@@ -51,7 +51,7 @@ Experiment on 2026-12-21 in a scratch folder outside the repository: SDK 11.0.10
 | T-1 | Solution | Build settings of requirement 1. Keep the `.review/` entry when adding the standard `.gitignore`. | `AiSandBox.slnx`, `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `.gitignore` | AC-1, AC-16, AC-17, AC-23 | - |
 | T-2 | SharedKernel | `AppException`, `ErrorCodes` (requirement 4). | `src/AiSandBox.SharedKernel/` | AC-15 | T-1 |
 | T-3 | Simulation, Decision, Statistics | Projects, folders (`.gitkeep` in empty ones), `<Context>Module` (requirement 3). | `src/AiSandBox.{Simulation,Decision,Statistics}/` | AC-14, AC-18 | T-2 |
-| T-4 | Api.Contracts, Web | `HealthDto`; Web project with the home page (requirement 7, D-1, D-6). Remove template samples that are not used. | `src/AiSandBox.Api.Contracts/`, `src/AiSandBox.UI.Web/` | AC-4, AC-8, AC-9 | T-2 |
+| T-4 | Api.Dtos, Web | `HealthDto`; Web project with the home page (requirement 7, D-1, D-6). Remove template samples that are not used. | `src/AiSandBox.Api.Dtos/`, `src/AiSandBox.UI.Web/` | AC-4, AC-8, AC-9 | T-2 |
 | T-5 | Host | Pipeline of requirements 5 and 6 (D-1, D-2, D-3): health controller, Serilog, OpenTelemetry, exception handler, context modules, launch profile on port 5080. | `src/AiSandBox.Host/` | AC-3 to AC-7, AC-10, AC-19, AC-20, AC-24, AC-25 | T-3, T-4 |
 | T-6 | Host.UnitTests | Test project (D-4) with the tests for AC-3 and AC-15 (D-5). | `tests/AiSandBox.Host.UnitTests/` | AC-2, AC-3, AC-15 | T-5 |
 | T-7 | Engineering | Reference checker (requirement 8). Reads the `.csproj` files as XML, does not build. | `engineering/check-references.ps1` | AC-11, AC-12, AC-13 | T-1 |

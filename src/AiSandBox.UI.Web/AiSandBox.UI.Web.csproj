@@ -11,7 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\AiSandBox.Api.Contracts\AiSandBox.Api.Contracts.csproj" />
+    <ProjectReference Include="..\AiSandBox.Api.Dtos\AiSandBox.Api.Dtos.csproj" />
   </ItemGroup>
 
 </Project>
