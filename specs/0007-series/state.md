@@ -16,7 +16,7 @@ updated: 2026-12-21
 ## Decisions (moved to `spec.md` when it is written)
 1. Decided 2026-12-21: one series runs at a time; the others wait in a queue in start order.
 2. Decided 2026-12-21: states Queued, Running, Interrupted, Completed, Cancelled, Failed. After a restart a series that was Running becomes Interrupted and waits until the user resumes or cancels it (reason: a series that took the computer down, e.g. out of memory, must not do it again at every start). Changes ADR 0003, `overview.md` and `rules/host-api.md`, which say that the worker reruns unfinished episodes by itself; resuming still reruns only unfinished episodes. Persisted as Queued before its id is returned.
-   Open: what happens after a restart to the series that were Queued (proposed: they become Interrupted too, so nothing runs without the user).
+   Decided 2026-12-21: an Interrupted series keeps its place at the head of the queue. Queued series stay Queued and wait, also new ones, until it is resumed and ends, or is cancelled.
 3. Open: cancellation: episodes in progress and finished episodes.
 4. Open: failed episodes: when the series stops.
 5. Open: default parallelism and series limits.
