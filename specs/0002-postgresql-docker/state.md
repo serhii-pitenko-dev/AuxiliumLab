@@ -1,7 +1,7 @@
 # State: 0002-postgresql-docker
 
-stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: done            # spec | spec-review | preflight | plan | implement | test | review | done
+status: complete  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch      # interactive | batch
 branch: feature/0002-postgresql-docker    # feature/NNNN-short-name, from main plus merged dependency branches
 base commit: ce629072a3b0029799c4962d5b022c92de8833df    # HEAD after the dependency merges; the reviewer diffs against it
@@ -11,7 +11,7 @@ baseline: 21 passed, all green    # unit tests before the feature, e.g. "128 pas
 updated: 2026-12-21
 
 ## Next step
-- Review round 2 (reviewer).
+- None. The user merges into `main`; reported in the batch run summary.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -19,6 +19,7 @@ updated: 2026-12-21
 | RV-1 | 1 | major | Unresolvable host name probably gives 500 instead of 503 | fixed (not a defect with Npgsql 11.0.0; test added) |
 | RV-2 | 1 | minor | Overview and preflight header still show closed decisions as open | fixed |
 | RV-3 | 1 | minor | Three texts say every context has a `DbContext` | fixed |
+| RV-4 | 2 | minor | Rare unwrapped Npgsql errors give 500: recorded as following requirement 6, is a deviation | fixed (wording); the deviation itself is for the user to know |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -41,7 +42,8 @@ updated: 2026-12-21
 - 2026-12-21: review round 1 started
 - 2026-12-21: review round 1: 1 major, 2 minor (`reports/review-1.md`); RV-2 and RV-3 (docs) fixed by the Architect; RV-1 to the implementer
 - 2026-12-21: RV-1: with Npgsql 11.0.0 the case already gives 503; test added, no production change (`reports/implement-2.md`)
-- 2026-12-21: Architect decision: rare settings and servers whose errors Npgsql does not wrap (list in `reports/implement-2.md`, for example `Host=0.0.0.0`) stay 500, as requirement 6 says for "any other exception"; catching general exception types would hide our own errors
+- 2026-12-21: Architect decision: rare settings and servers whose errors Npgsql does not wrap (list in `reports/implement-2.md`, for example `Host=0.0.0.0`) stay 500: an accepted small deviation from requirement 6 ("connection or authentication failure" is 503), because catching general exception types would hide our own errors; to be mentioned in the run summary
 - 2026-12-21: test round 2 started
 - 2026-12-21: test round 2: all criteria pass, 38 tests, no defects (`reports/test-2.md`)
 - 2026-12-21: review round 2 started
+- 2026-12-21: review round 2: approve, 1 minor (`reports/review-2.md`); done
