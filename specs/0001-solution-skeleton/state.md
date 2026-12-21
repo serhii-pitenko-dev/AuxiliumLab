@@ -11,7 +11,7 @@ baseline: 0 unit tests (no solution yet)
 updated: 2026-12-21
 
 ## Next step
-- The user reviews the branch (no push until then) and runs manual check AC-9; then stage review.
+- The user reviews the branch (no push until then); then stage review.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -21,7 +21,7 @@ updated: 2026-12-21
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
 | AC-8 | Host running, open http://localhost:5080/: shows `API: Healthy` | confirmed 2026-12-21 |
-| AC-9 | Same page, F12, Network: block `/api/health`, reload: shows `API: unavailable` | pending |
+| AC-9 | Same page, F12, Network: block `/api/health`, reload: shows `API: unavailable` | confirmed 2026-12-21 |
 
 ## Blocker
 - None.
@@ -39,3 +39,4 @@ updated: 2026-12-21
 - 2026-12-21: blocker resolved: the user chose to remove the two packages (NU1510); spec.md reopened for requirement 3 and the package constraint only, amended and set to approved again on the user's word; test round 1 started
 - 2026-12-21: test round 1 passed: 21 tests, 10 of 10 runs green, all one-off checks passed, no defects; Architect reran the suite 3 times, green; AC-8 and AC-9 wait for the user
 - 2026-12-21: AC-8 confirmed by the user; the user reviews the code, no push until they say so
+- 2026-12-21: AC-9 confirmed by the user; all manual checks done
