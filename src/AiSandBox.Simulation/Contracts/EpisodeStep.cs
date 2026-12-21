@@ -1,0 +1,13 @@
+namespace AiSandBox.Simulation.Contracts;
+
+/// <summary>
+/// One applied step. <see cref="Number"/> and <see cref="Turn"/> start at 1. <see cref="Changes"/> is empty when nothing
+/// in the world changed; otherwise applying it to the state before the step gives the state after it.
+/// </summary>
+public sealed record EpisodeStep(
+    int Number,
+    int Turn,
+    ActorId ActorId,
+    ActorAction Action,
+    StepResult Result,
+    IReadOnlyList<ObjectMove> Changes);

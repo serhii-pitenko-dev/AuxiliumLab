@@ -17,6 +17,7 @@ Keep under 100 lines.
 - `src/AiSandBox.SharedKernel`: `AppException`, `ErrorCodes`, event bus interfaces, basic value objects; minimal, no dependencies
 - `src/AiSandBox.UI.Web`: UI; `src/AiSandBox.Migrations`: migrations of all contexts, runner, SQL scripts, seeds, views
 - `contracts/`: `.proto` files; `tests/AiSandBox.<Context>.UnitTests`, `tests/AiSandBox.Host.UnitTests`: unit tests; `engineering/`: checks that do not depend on Claude (`check-references.ps1`: allowed project references); `ml/`: training code
+- Logs of Host: `src/AiSandBox.Host/logs/` (git-ignored); `Debug` of our code: `Serilog:MinimumLevel:Override:AiSandBox` in `appsettings.json`, no restart; skill `debug-logs`
 - `docs/product-vision.md`: where the product is going (direction, not commitment); `docs/architecture/`: `overview.md` (structure, dependencies, flow), `glossary.md` (terms); `docs/adr/`: decisions
 - `specs/queue.md`: feature order and dependencies (the only place for dependencies); `specs/<NNNN-short-name>/`: one folder per feature: `spec.md`, `plan.md`, `state.md`, `reports/`
 - `.claude/`: how we work: agents, rules, skills, hooks

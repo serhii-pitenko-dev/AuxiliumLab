@@ -18,7 +18,7 @@ We need clear boundaries that agents can follow and reviewers can check, without
   - `AiSandBox.Decision`: the single entry point for decisions; assigns a brain per actor, groups actors per brain, batches AI calls.
   - `AiSandBox.Statistics`: consumes simulation events, aggregates results, answers queries.
 - Dependencies: Simulation -> none; Decision, Statistics, Integrations.AI -> `Simulation.Contracts`; Api.Dtos -> none; Host -> all contexts and Api.Dtos; Web -> Api.Dtos. (Amended by ADR 0003: all of these except Web may also reference `AiSandBox.SharedKernel`; current picture in `docs/architecture/overview.md`.)
-- Determinism: all randomness in logic comes from the episode-seeded RNG, so an episode can be replayed from its seed (what exactly a rerun guarantees: "Still open" in ADR 0003).
+- Determinism: all randomness in logic comes from the episode-seeded RNG, so an episode can be replayed from its seed (what exactly a rerun guarantees: "Randomness and reruns" in ADR 0003).
 - **Episodes of a series run in parallel and independently.** Consequences:
   1. `IDecisionService.StartEpisode(setup)` returns a per-episode session (`IEpisodeDecisions`); `DecideAsync` is called on that session. The service itself keeps no per-episode state.
   2. No shared mutable state between episodes: each has its own world, its own seeded RNG and its own decision session.

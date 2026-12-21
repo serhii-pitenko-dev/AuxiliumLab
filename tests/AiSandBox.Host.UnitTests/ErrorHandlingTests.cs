@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json;
 using AiSandBox.SharedKernel;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,7 +34,7 @@ public sealed class ErrorHandlingTests
 
     private async Task<string> GetProblemAsync(string path, HttpStatusCode expectedStatus)
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new HostFactory();
         await using var throwingFactory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.AddControllers().AddApplicationPart(typeof(ThrowingController).Assembly)));
         using var client = throwingFactory.CreateClient();

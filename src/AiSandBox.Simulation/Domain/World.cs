@@ -1,0 +1,73 @@
+using AiSandBox.SharedKernel;
+using AiSandBox.Simulation.Contracts;
+
+namespace AiSandBox.Simulation.Domain;
+
+/// <summary>The grid with its objects during one episode. Only the actor moves.</summary>
+internal sealed class World
+{
+    private readonly GridSize size;
+    private readonly Actor actor;
+    private readonly Exit exit;
+
+    // Per cell, everything except the actor. Never changed after the constructor: all observations share the cells.
+    private readonly bool[] closed;
+    private readonly VisibleCell[] cells;
+
+    /// <param name="state">A state that is known to be valid.</param>
+    public World(WorldState state)
+    {
+        size = new GridSize(state.Width, state.Height);
+        var objects = state.Objects.Select(GridObject.Create).ToArray();
+        actor = objects.OfType<Actor>().Single();
+        exit = objects.OfType<Exit>().Single();
+        closed = new bool[size.CellCount];
+        cells = new VisibleCell[size.CellCount];
+        for (var index = 0; index < cells.Length; index++)
+        {
+            cells[index] = new VisibleCell(size.PositionAt(index), []);
+        }
+
+        foreach (var item in objects.Where(item => item != actor))
+        {
+            var index = size.IndexOf(item.Position);
+            closed[index] |= !item.Passable;
+            cells[index] = WithObject(cells[index], item);
+        }
+    }
+
+    public ActorId ActorId => new(actor.Id);
+
+    public bool ActorIsOnExit => actor.Position == exit.Position;
+
+    /// <summary>Moves the actor one cell. Returns false, and changes nothing, when it cannot enter the target cell.</summary>
+    public bool TryMoveActor(ActorAction move, out ObjectMove change)
+    {
+        var target = Movement.Target(actor.Position, move);
+        if (!size.Contains(target) || closed[size.IndexOf(target)])
+        {
+            change = default;
+            return false;
+        }
+
+        actor.MoveTo(target);
+        change = new ObjectMove(actor.Id, target);
+        return true;
+    }
+
+    public Observation Observe(int stepsLeftInTurn, StepResult? previousResult)
+    {
+        var actorCell = size.IndexOf(actor.Position);
+        return new Observation(
+            ActorId,
+            actor.Position,
+            stepsLeftInTurn,
+            previousResult,
+            size.Width,
+            size.Height,
+            new VisibleCells(cells, actorCell, WithObject(cells[actorCell], actor)));
+    }
+
+    private static VisibleCell WithObject(VisibleCell cell, GridObject item) =>
+        cell with { Objects = [.. cell.Objects, item.ToVisibleObject()] };
+}
