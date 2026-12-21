@@ -1,25 +1,25 @@
 # State: 0001-solution-skeleton
 
-stage: done            # spec | spec-review | preflight | plan | implement | test | review | done
-status: complete  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0001-solution-skeleton    # from main, no dependency branches
 base commit: a6e0d8d93ee67c85cb777326c99f9d60a2ed9a24    # the reviewer diffs against it
 test round: 1          # max 6
-review round: 1        # max 6
+review round: 2        # max 6
 baseline: 0 unit tests (no solution yet)
 updated: 2026-12-21
 
 ## Next step
-- Merge into main after the user's go-ahead (no push until then, expected in the evening of 2026-12-21).
+- Reviewer works on round 2 (fixes of RV-1..RV-4). No push and no merge into main until the user says so.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
-| RV-1 | 1 | minor | AC-20 "unset" case reads the machine environment | minor-left |
-| RV-2 | 1 | minor | implementer.md and ADR 0001 do not mention the reference checker in the hook | minor-left |
-| RV-3 | 1 | minor | overview diagram has no Host -> SharedKernel edge | minor-left |
-| RV-4 | 1 | minor | tests.md forbids network, the AC-24 test uses loopback | minor-left |
+| RV-1 | 1 | minor | AC-20 "unset" case reads the machine environment | fixed |
+| RV-2 | 1 | minor | implementer.md and ADR 0001 do not mention the reference checker in the hook | fixed |
+| RV-3 | 1 | minor | overview diagram has no Host -> SharedKernel edge | fixed |
+| RV-4 | 1 | minor | tests.md forbids network, the AC-24 test uses loopback | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -48,3 +48,4 @@ updated: 2026-12-21
 - 2026-12-21: AiSandBox.Api.Contracts renamed to AiSandBox.Api.Dtos on the user's decision ("contracts" too vague, also the name of the context folders); spec.md reopened for the name only and set to approved again; reports keep the old name
 - 2026-12-21: the user reviewed the code, no more comments; no push today until the user says so; review round 1 started
 - 2026-12-21: review round 1: approve, 4 minor findings (RV-1..RV-4); feature done; POST on a GET-only API path returns 404 instead of 405, to decide in 0004
+- 2026-12-21: the user asked to fix the minor findings and review again; RV-1..RV-4 fixed by the Architect (one test line and documents), 21 tests green, also with OTEL_EXPORTER_OTLP_ENDPOINT set on the machine; Visual Studio launchSettings.json of AiSandBox.UI.Web deleted with the user's consent; review round 2 started

@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
@@ -85,14 +86,11 @@ public sealed class TelemetryTests
     public async Task HealthIsServedWithoutReachableEndpoint(bool endpointIsSet)
     {
         await using var factory = new WebApplicationFactory<Program>();
-        await using var configuredFactory = factory.WithWebHostBuilder(builder =>
-        {
-            if (endpointIsSet)
-            {
-                builder.UseSetting(EndpointKey, $"http://127.0.0.1:{GetClosedPort()}");
-            }
-        });
+        // Host treats a blank endpoint as unset; setting it overrides the variable of the machine that runs the test.
+        var endpoint = endpointIsSet ? $"http://127.0.0.1:{GetClosedPort()}" : "";
+        await using var configuredFactory = factory.WithWebHostBuilder(builder => builder.UseSetting(EndpointKey, endpoint));
         using var client = configuredFactory.CreateClient();
+        Assert.AreEqual(endpoint, configuredFactory.Services.GetRequiredService<IConfiguration>()[EndpointKey]);
 
         using var response = await client.GetAsync("/api/health", TestContext.CancellationToken);
 

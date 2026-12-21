@@ -51,6 +51,7 @@ flowchart LR
     AI -- "Contracts only" --> Sim
     AI -. "plug-in TBD" .-> Dec
     Sim --> SK["AiSandBox.SharedKernel"]
+    Host --> SK
     Dec --> SK
     Stat --> SK
     AI --> SK
