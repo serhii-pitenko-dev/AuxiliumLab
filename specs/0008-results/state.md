@@ -14,8 +14,17 @@ updated: 2026-12-21
 - Discuss with the user, one at a time:
   1. DECIDED 2026-12-21 (user): figures of a series: success rate; average, median, minimum and maximum of steps and turns of won episodes; share of blocked steps; comparison of series side by side; how many times longer than the shortest path the won episodes are (the shortest path of each map is a new number saved per episode); losses counted by reason (today only the turn limit; enemies come with a later feature).
   2. DECIDED 2026-12-21 (user): Statistics computes on request from the results saved by Simulation, through its contract; no copy of its own, no event bus in 0008 (it comes with the first feature that needs it). Reason: a copy can differ from the results after a crash. To change: ADR 0002, ADR 0003, overview, rules `statistics.md`, `simulation.md`, `host-api.md`. Measured 2026-12-21, throwaway postgres:18, 5 series of 1,000,000 synthetic results: all figures of one series 0.4 to 0.5 s, without medians 0.06 to 0.08 s, for 100,000 results 0.03 s.
-  3. The condition under which an episode is recorded (asked; proposed: optional filter given at the start of a series: outcome, steps from-to, path at most or at least N times the shortest; off by default).
-  4. How many recordings are kept; very long ones.
+  3. DECIDED 2026-12-21 (user): an optional filter given at the start of a series: outcome, steps from-to, length of the path compared with the shortest from-to; an episode is recorded when it matches all given conditions. By default nothing is recorded.
+  4. How many recordings are kept; very long ones (asked; proposed: a limit per series given at the start, default 100, 1 to 1,000; the first matching episodes to finish are recorded, the rest only counted; no special case for long ones). Measured 2026-12-21, throwaway postgres:18, synthetic recordings in `jsonb`, stored size after compression (as text):
+
+     | Grid, steps | Named fields per step | Short arrays per step |
+     |---|---|---|
+     | 10x10, 300 | 4.8 KB (35 KB) | 3.6 KB (8.5 KB) |
+     | 10x10, 600 (the most with default settings) | 9.1 KB (69 KB) | 6.9 KB (17 KB) |
+     | 100x100, 600 | 27 KB (164 KB) | 25 KB (53 KB) |
+     | 100x100, 100,000 (the most possible) | 1.6 MB (12 MB) | 1.2 MB (3.2 MB) |
+
+     For the spec: a batch of up to 1,000 results must not hold 1,000 of the longest recordings in memory.
   5. The format of a recording in the database (to be measured).
   6. Starting from any step of a recording, a map from JSON: one episode or a series.
   7. Cleaning the database.
