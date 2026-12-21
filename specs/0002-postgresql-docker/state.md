@@ -1,6 +1,6 @@
 # State: 0002-postgresql-docker
 
-stage: plan            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch      # interactive | batch
 branch: feature/0002-postgresql-docker    # feature/NNNN-short-name, from main plus merged dependency branches
@@ -11,7 +11,7 @@ baseline: 21 passed, all green    # unit tests before the feature, e.g. "128 pas
 updated: 2026-12-21
 
 ## Next step
-- Plan stage (batch run 2026-12-21: `/architect queue 0002 0003 0004`).
+- Implement: T-1 to T-7 (implementer), then T-8 (Architect).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -31,3 +31,4 @@ updated: 2026-12-21
 - 2026-12-21: user decision after the review: no credentials in the repository, not even local ones; requirement 2 changed to user secrets + git-ignored `.env` + setup script (AC-17 to AC-19)
 - 2026-12-21: spec approved by the user
 - 2026-12-21: batch run; preflight passed on `ce62907`: 0 FAIL; WARN: docker/database/ports not configured, no Playwright project (expected); baseline 21 unit tests green
+- 2026-12-21: plan written; F1, F2, F3 confirmed by experiments in a scratch folder
