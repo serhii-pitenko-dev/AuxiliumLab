@@ -28,3 +28,4 @@ updated: 2026-12-21
 - 2026-12-21: created; six scope decisions agreed with the user; trial build passed; draft written
 - 2026-12-21: draft handed to external review
 - 2026-12-21: review round 1 decided: 9 accepted, 1 partly (`reports/spec-review.md`); spec updated
+- 2026-12-21: user decision after the review: no credentials in the repository, not even local ones; requirement 2 changed to user secrets + git-ignored `.env` + setup script (AC-17 to AC-19)

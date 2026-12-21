@@ -10,7 +10,7 @@ Feature 0004 stores series, episodes and statistics, but the solution has no dat
 
 ## Scope
 - In scope:
-  - PostgreSQL in Docker Compose for local development.
+  - PostgreSQL in Docker Compose for local development, and a setup script for its local credentials.
   - `DbContext` and schema for Simulation and Statistics, without tables.
   - `AiSandBox.Migrations`: migrations of both contexts and the console runner.
   - A database health endpoint in Host.
@@ -27,13 +27,14 @@ Feature 0004 stores series, episodes and statistics, but the solution has no dat
 1. **Compose.** `compose.yaml` in the repository root:
    - project name `aisandbox`, one service `postgres`, container name `aisandbox-postgres`, image `postgres:18`;
    - published only on `127.0.0.1:15450`;
-   - database and user `aisandbox`, password `local_dev_only`;
+   - database `aisandbox`; user and password come from the git-ignored `.env` in the repository root. Without them Compose stops with a message that names the setup script;
    - a named volume mounted at `/var/lib/postgresql`, so data survives recreating the container;
    - a health check, so `docker compose up -d --wait` returns when the database accepts connections.
 2. **Configuration.**
    - One connection string name everywhere: `ConnectionStrings:AiSandBox`. An environment variable (`ConnectionStrings__AiSandBox`) overrides the files.
-   - The local value is committed: Host in `appsettings.Development.json`, the runner in its own `appsettings.json`.
-   - Only this local password may be committed. Real secrets (for example AI provider keys) never go into the repository.
+   - No credentials in the repository, not even local ones: no user name, password or connection string in committed files, including examples and docs.
+   - The connection string is stored in .NET user secrets; Host and the runner share one `UserSecretsId`. Host reads them in the Development environment, the runner always.
+   - `engineering/setup-local-db.ps1` (PowerShell 7) prepares both places in one step: it generates a random password on the first run, writes `.env` for Compose and the connection string to user secrets. A later run, also in a new clone, reuses the stored connection string and only recreates a missing `.env`, so an existing database volume keeps working. It never prints the password.
 3. **Contexts** (Simulation, Statistics), each:
    - an internal `<Context>DbContext` in `Infrastructure/` with default schema `simulation` / `statistics` and no entities;
    - `Add<Context>` registers it with the connection string, the migrations assembly name and the history table in the context's schema. This is the only place with these settings: Host and the runner both use it;
@@ -45,7 +46,7 @@ Feature 0004 stores series, episodes and statistics, but the solution has no dat
    - the runner gets the `DbContext`s through `Add<Context>`, so it proves the same registration that Host uses;
    - `dotnet run --project src/AiSandBox.Migrations` applies the pending migrations in a fixed order (Simulation, then Statistics), prints per context how many were applied, and exits 0. With nothing pending it changes nothing and exits 0;
    - it stops at the first failure, names the context and the reason, and exits 1. The failed migration is rolled back by its own transaction (EF Core default); contexts already migrated stay migrated, because each context is migrated separately; the next run continues with the rest. Running two runners at once is not supported;
-   - it reads its `appsettings.json` from its own output folder, so it works from any current directory;
+   - it reads the connection string from user secrets and the environment, so it works from any current directory;
    - no production project references it; Host never changes the schema.
 5. **EF tooling.** `dotnet-ef` 11.0.1 as a local tool (`.config/dotnet-tools.json`), so the version matches EF Core. Generated migration files are marked `generated_code = true` in `.editorconfig`, because analyzer CA1707 rejects their class names; this covers only the migration folders, not the runner's own code. `.claude/rules/migrations.md` gets the full command for adding a migration (project, startup project, context, output folder).
 6. **Host.**
@@ -66,7 +67,8 @@ Feature 0004 stores series, episodes and statistics, but the solution has no dat
    - `.claude/agents/reviewer.md` and `.claude/rules/shared.md`: `Add<Context>` is called by Host and the migration runner.
    - `.claude/rules/tests.md`: Testcontainers; the integration test project; `dotnet test --solution` now needs Docker.
    - ADR 0003: a context gets a `DbContext` and schema when it has data to store (Decision has none yet); Testcontainers and the container name and start command leave "Still open".
-   - `docs/architecture/overview.md` and `CLAUDE.md`: `compose.yaml`, the integration test project, the runner command.
+   - `docs/architecture/overview.md` and `CLAUDE.md`: `compose.yaml`, the setup script, the integration test project, the runner command.
+   - `.gitignore`: `.env`, if the template does not cover it already.
 
 ## Acceptance criteria
 - AC-1 [one-off]: Given Docker is running, when `docker compose up -d --wait` runs, then it exits 0 and `aisandbox-postgres` is healthy and published only on `127.0.0.1:15450`.
@@ -79,12 +81,15 @@ Feature 0004 stores series, episodes and statistics, but the solution has no dat
 - AC-8 [test]: Given a server that accepts the connection but never answers, and separately a database that stops answering after a successful check (paused container), when a client sends `GET /api/health/database`, then the response is 503 `{"status":"Unhealthy"}` within 6 seconds (5 plus 1 for scheduling).
 - AC-9 [test]: Given an empty database, when Host starts and both health endpoints are called, then the database still has no `simulation` or `statistics` schema.
 - AC-10 [test]: Given a database where the Statistics migration fails and Simulation has not been migrated, when the runner runs, then it exits 1, names Statistics, and Simulation stays migrated. When the cause is removed and the runner runs again, then it exits 0, applies only the Statistics migration and leaves Simulation's history unchanged.
-- AC-11 [one-off]: Given a clean clone with Compose running and no connection string in the environment, when `dotnet run --project src/AiSandBox.Migrations` and then `dotnet run --project src/AiSandBox.Host` run from the repository root, then `GET /api/health/database` returns 200.
+- AC-11 [one-off]: Given a clean clone and no connection string in the environment, when `engineering/setup-local-db.ps1`, `docker compose up -d --wait`, `dotnet run --project src/AiSandBox.Migrations` and then `dotnet run --project src/AiSandBox.Host` run from the repository root, then `GET /api/health/database` returns 200.
 - AC-12 [one-off]: Given the solution, when `dotnet tool restore` and `dotnet ef migrations has-pending-model-changes` run for each context, then `dotnet ef` is version 11.0.1, there are no pending model changes, and each model snapshot has its context's default schema.
 - AC-13 [one-off]: Given the solution, when it is built and `engineering/check-references.ps1` runs, then there are 0 warnings, 0 errors and no violations; `AiSandBox.slnx` contains `AiSandBox.Migrations` and `AiSandBox.IntegrationTests`; `dotnet test --solution AiSandBox.slnx` runs the integration tests, and the preflight baseline does not.
 - AC-14 [one-off]: Given `aisandbox-postgres` is healthy, stopped, missing, or running but unhealthy, when preflight runs, then `database` is OK in the first case and WARN with the start command in the others; an `AUXILIUM_DB_CONTAINER` override is respected.
 - AC-15 [one-off]: Given an unreachable Docker daemon (simulated with `DOCKER_HOST` for one process, without stopping Docker), when preflight and the `verify-build` hook run, then preflight reports `docker: FAIL` and still reports the unit tests, and the hook passes.
 - AC-16 [one-off]: Given an integration test run that passes and one with a deliberately failing test, when each ends, then no test container is left.
+- AC-17 [one-off]: Given no `.env` and no stored connection string, when the setup script runs, then both are created with the same generated password and the output does not contain it. When only `.env` is deleted and the script runs again, then `.env` gets the same credentials and the existing database volume still accepts them. (Checked with a separate user secrets id and Compose project, so the user's own values are not touched.)
+- AC-18 [one-off]: Given the feature's committed files, when they are searched for the generated password, a `Password=` value or a `POSTGRES_PASSWORD` value, then none is found outside tests that use synthetic values; `git check-ignore .env` succeeds.
+- AC-19 [one-off]: Given no `.env`, when `docker compose up` runs, then it fails with a message naming `engineering/setup-local-db.ps1`.
 
 ## Constraints and assumptions
 - Constraints:
