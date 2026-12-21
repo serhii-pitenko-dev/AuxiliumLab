@@ -90,7 +90,7 @@ else {
 # build
 $solution = if ($root) { Get-ChildItem -Path (Join-Path $root '*') -File -Include *.sln, *.slnx -ErrorAction SilentlyContinue | Select-Object -First 1 }
 $buildOk = $false
-if (-not $solution) { Write-Check 'build' 'WARN' 'no solution' }
+if (-not $solution) { Write-Check 'build' 'FAIL' 'no solution' }
 else {
     dotnet build $solution.FullName -nologo -v q *> $null
     $buildOk = $LASTEXITCODE -eq 0
@@ -99,7 +99,7 @@ else {
 
 # references: project references against the allowlist of engineering/check-references.ps1 (needs no build)
 $checker = if ($root) { Join-Path $root 'engineering/check-references.ps1' }
-if (-not $checker -or -not (Test-Path -LiteralPath $checker)) { Write-Check 'references' 'WARN' 'no reference checker' }
+if (-not $checker -or -not (Test-Path -LiteralPath $checker)) { Write-Check 'references' 'FAIL' 'no reference checker' }
 else {
     $refOut = (pwsh -NoProfile -File $checker 2>&1 | Out-String).Trim()
     if ($LASTEXITCODE -eq 0) { Write-Check 'references' 'OK' '' }
@@ -108,7 +108,7 @@ else {
 
 # unit-tests baseline: unit test projects only (tests/**/*.UnitTests.csproj); no integration or Playwright tests
 $unitProjects = if ($root) { Get-ChildItem -Path (Join-Path $root 'tests') -Recurse -Filter '*.UnitTests.csproj' -ErrorAction SilentlyContinue }
-if (-not $solution -or -not $unitProjects) { Write-Check 'unit-tests' 'WARN' 'no unit test projects' }
+if (-not $solution -or -not $unitProjects) { Write-Check 'unit-tests' 'FAIL' 'no unit test projects' }
 elseif (-not $buildOk) { Write-Check 'unit-tests' 'FAIL' 'not run: build failed' }
 else {
     # global.json "test": { "runner": "Microsoft.Testing.Platform" } switches dotnet test to MTP mode, which takes --project instead of a positional path

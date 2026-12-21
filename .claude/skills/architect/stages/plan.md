@@ -6,7 +6,7 @@ Goal: what to implement, test and review, so subagents do not guess.
 2. Run the feasibility checks the spec lists (documentation or a small experiment in a scratch folder outside `src/` and `tests/`). A failed check is a blocker: the spec goes back to the user (only the user reopens an approved spec).
 3. Write `specs/<feature>/plan.md` from `templates/plan.md`:
    - implementation tasks by context and layer (see `docs/architecture/overview.md`) (`T-1`...): files, acceptance criteria served, dependencies;
-   - verification per acceptance criterion, using the method the spec gives it: `test` tasks for the tester, `one-off` checks with who runs them (the tester; the Architect for UI) and the exact command or steps, `manual` checks with steps for the user;
+   - verification per acceptance criterion, using the method the spec gives it: `test` tasks for the tester, `one-off` checks with who runs them (the tester; the Architect for UI and for a check that needs a subagent, for example an implementer in a scratch copy: the tester cannot start one) and the exact command or steps, `manual` checks with steps for the user;
    - review focus: risky areas, ADRs that apply;
    - every new package, project reference or migration, named explicitly;
    - every integration with its protocol and contract, chosen per the integration policy ADR. That ADR does not exist yet (see "Still open" in ADR 0003). Until it does, and for any case it does not cover: interactive mode, ask the user; batch mode, blocker.

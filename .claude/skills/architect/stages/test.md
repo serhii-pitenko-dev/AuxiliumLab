@@ -5,7 +5,7 @@ Goal: every acceptance criterion verified by the method the spec gives it (`test
 1. Increase `test round` in `state.md`. Round 7 would exceed the limit: blocker.
 2. Delegate to the `tester` subagent: feature id, round, verification tasks from the plan, open finding ids.
 3. Read its report `reports/test-<round>.md` (the tester writes it).
-4. One-off UI checks (`Run by` Architect in the plan): run them yourself in a browser and add the steps, the observed result and pass/fail to the test report. A failure is a defect, at least major. A screenshot is optional and is not committed. No browser is an environment problem (step 6).
+4. One-off checks with `Run by` Architect in the plan: run them yourself, UI checks in a browser, and add the steps, the observed result and pass/fail to the test report. A failure is a defect, at least major. A screenshot is optional and is not committed. No browser is an environment problem (step 6).
 5. Record defects in `state.md` with ids `TD-<n>`. A repeated finding: see Repeated findings in SKILL.md.
 6. Route what the report contains:
    - blocker or major defects in production code: back to `implement` with those ids;

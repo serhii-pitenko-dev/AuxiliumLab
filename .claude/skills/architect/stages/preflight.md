@@ -18,6 +18,6 @@ Goal: the environment is ready before work on the feature starts.
 | unit-tests | unit tests are red at `base commit` (baseline) | show the failing tests (listed in the output), ask the user |
 
 3. `web: WARN` (no internet access): continue, but research is impossible; note it in `state.md` (and the run summary in batch mode).
-4. `WARN` for an item that does not exist yet is expected (database container, ports, Playwright test project, solution, unit test projects); mention it and continue.
+4. `WARN` for an item that does not exist yet is expected (database container, ports, Playwright test project); mention it and continue.
 5. `sdk: WARN` (no `global.json` yet): compare the installed SDKs in the output with the SDK the spec requires. Missing: treat it as `FAIL`.
 6. No `FAIL`: write `state.md` (`branch`, `base commit`, `baseline`: unit test count, all green; `stage: plan`), then commit on the feature branch. The tester compares against this baseline.

@@ -24,7 +24,7 @@ Keep under 100 lines.
 
 ## Workflow
 - Development workflow: [.claude/skills/architect/SKILL.md](.claude/skills/architect/SKILL.md#flow) (single source).
-- `/architect` new features, `/architect <id>` resume (`<id>` = 4 digits, e.g. `0004`), `/architect queue` implement approved features unattended.
+- `/architect` new features, `/architect <id>` resume (`<id>` = 4 digits, e.g. `0004`), `/architect queue <ids>` implement approved features unattended.
 - Roles: architect (main session, skill); implementer, tester, reviewer (subagents).
 - Only the user approves a spec: the Architect sets `status: approved` only after the user's explicit approval. An approved `spec.md` is read-only for Claude (hook `guard-specs`); only the user reopens it.
 

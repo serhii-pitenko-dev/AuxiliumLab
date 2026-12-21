@@ -30,7 +30,7 @@ Calls across a process boundary to a system this repository does not build (defi
 | TT-1 | integration | AC-1 | ... |
 
 ## One-off checks
-| Id | Covers | Run by (tester / Architect for UI) | Command or steps | Expected |
+| Id | Covers | Run by (tester / Architect for UI or subagents) | Command or steps | Expected |
 |---|---|---|---|---|
 | OC-1 | AC-n | tester | ... | ... |
 
