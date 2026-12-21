@@ -1,17 +1,17 @@
 # State: 0002-postgresql-docker
 
-stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch      # interactive | batch
 branch: feature/0002-postgresql-docker    # feature/NNNN-short-name, from main plus merged dependency branches
 base commit: ce629072a3b0029799c4962d5b022c92de8833df    # HEAD after the dependency merges; the reviewer diffs against it
 test round: 2          # max 6
-review round: 1        # max 6
+review round: 2        # max 6
 baseline: 21 passed, all green    # unit tests before the feature, e.g. "128 passed, all green"
 updated: 2026-12-21
 
 ## Next step
-- Test round 2 (tester), then review round 2.
+- Review round 2 (reviewer).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -43,3 +43,5 @@ updated: 2026-12-21
 - 2026-12-21: RV-1: with Npgsql 11.0.0 the case already gives 503; test added, no production change (`reports/implement-2.md`)
 - 2026-12-21: Architect decision: rare settings and servers whose errors Npgsql does not wrap (list in `reports/implement-2.md`, for example `Host=0.0.0.0`) stay 500, as requirement 6 says for "any other exception"; catching general exception types would hide our own errors
 - 2026-12-21: test round 2 started
+- 2026-12-21: test round 2: all criteria pass, 38 tests, no defects (`reports/test-2.md`)
+- 2026-12-21: review round 2 started
