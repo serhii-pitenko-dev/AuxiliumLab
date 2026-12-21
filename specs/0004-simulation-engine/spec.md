@@ -128,4 +128,4 @@ AiSandBox has no simulation yet: the contexts Simulation and Decision are empty.
 - Feasibility checks for the plan stage: none.
 
 ## Open questions
-- None from the discussion. Before approval the user confirms the values proposed by the Architect: the defaults and limits of requirement 3, *stay* ends the turn, a random row for the actor and the exit.
+- None. The user confirmed the defaults, the limits, the 64-bit seed, the random rows and that *stay* ends the turn (2026-12-21).
