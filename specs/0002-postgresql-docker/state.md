@@ -1,17 +1,17 @@
 # State: 0002-postgresql-docker
 
-stage: preflight            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: plan            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
-mode: interactive      # interactive | batch
-branch:                # feature/NNNN-short-name, from main plus merged dependency branches
-base commit:           # HEAD after the dependency merges; the reviewer diffs against it
+mode: batch      # interactive | batch
+branch: feature/0002-postgresql-docker    # feature/NNNN-short-name, from main plus merged dependency branches
+base commit: ce629072a3b0029799c4962d5b022c92de8833df    # HEAD after the dependency merges; the reviewer diffs against it
 test round: 0          # max 6
 review round: 0        # max 6
-baseline:              # unit tests before the feature, e.g. "128 passed, all green"
+baseline: 21 passed, all green    # unit tests before the feature, e.g. "128 passed, all green"
 updated: 2026-12-21
 
 ## Next step
-- In a new session: `/architect 0002` (preflight creates the feature branch).
+- Plan stage (batch run 2026-12-21: `/architect queue 0002 0003 0004`).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -30,3 +30,4 @@ updated: 2026-12-21
 - 2026-12-21: review round 1 decided: 9 accepted, 1 partly (`reports/spec-review.md`); spec updated
 - 2026-12-21: user decision after the review: no credentials in the repository, not even local ones; requirement 2 changed to user secrets + git-ignored `.env` + setup script (AC-17 to AC-19)
 - 2026-12-21: spec approved by the user
+- 2026-12-21: batch run; preflight passed on `ce62907`: 0 FAIL; WARN: docker/database/ports not configured, no Playwright project (expected); baseline 21 unit tests green
