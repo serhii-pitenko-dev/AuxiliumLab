@@ -24,4 +24,4 @@ paths:
 - Failures throw typed exceptions from the `AppException` hierarchy with an error code. Do not catch them locally to translate them; Host and the worker each have one handling point. `AppException` and `ErrorCodes` live in `AiSandBox.SharedKernel` (ADR 0003).
 - Expected outcomes (an actor hits a wall, an episode is lost) are results, never exceptions.
 - Log through `ILogger` (Serilog and OpenTelemetry are configured in Host). Do not write logs to the database.
-- Persistence: each context has its own `DbContext` and entity mappings in its `Infrastructure/`, in its own PostgreSQL schema. Never read or write another context's schema.
+- Persistence: each context that stores data has its own `DbContext` and entity mappings in its `Infrastructure/`, in its own PostgreSQL schema. Never read or write another context's schema.

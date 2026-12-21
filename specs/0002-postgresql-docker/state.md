@@ -1,6 +1,6 @@
 # State: 0002-postgresql-docker
 
-stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch      # interactive | batch
 branch: feature/0002-postgresql-docker    # feature/NNNN-short-name, from main plus merged dependency branches
@@ -11,11 +11,14 @@ baseline: 21 passed, all green    # unit tests before the feature, e.g. "128 pas
 updated: 2026-12-21
 
 ## Next step
-- Review round 1 (reviewer).
+- Implement: RV-1 (implementer), then test round 2, then review round 2.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| RV-1 | 1 | major | Unresolvable host name probably gives 500 instead of 503 | open |
+| RV-2 | 1 | minor | Overview and preflight header still show closed decisions as open | fixed |
+| RV-3 | 1 | minor | Three texts say every context has a `DbContext` | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -36,3 +39,4 @@ updated: 2026-12-21
 - 2026-12-21: test round 1 started
 - 2026-12-21: test round 1: all 19 criteria pass, no defects (`reports/test-1.md`)
 - 2026-12-21: review round 1 started
+- 2026-12-21: review round 1: 1 major, 2 minor (`reports/review-1.md`); RV-2 and RV-3 (docs) fixed by the Architect; RV-1 to the implementer

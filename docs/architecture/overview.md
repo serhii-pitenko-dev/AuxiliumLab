@@ -14,7 +14,7 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 - UI and integrations have a simplified structure, no onion.
 - Episodes of a series run in parallel and independently, with a configurable degree of parallelism (ADR 0002).
 - A series runs in a background worker hosted by Host, never inside an HTTP request; it can be cancelled (ADR 0002).
-- Each context owns its PostgreSQL schema and its `DbContext`; it never reads or writes another context's schema. No business logic in the database (ADR 0003).
+- Each context that stores data owns its PostgreSQL schema and its `DbContext`; it never reads or writes another context's schema. No business logic in the database (ADR 0003).
 - Errors are typed exceptions handled at one point each in Host and in the worker; expected game outcomes are results, never exceptions (ADR 0003).
 
 ## Projects
@@ -119,7 +119,7 @@ sequenceDiagram
 Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI. Feature order: `specs/queue.md`.
 
 ## Open decisions
-The single list is "Still open" in ADR 0003 (UI architecture, ML inference and training stack, Integrations.AI plug-in, integration protocol policy, test infrastructure, and the series lifecycle questions to settle before spec 0004). Episode save format, cleanup and the worker mechanism are implementation details, not ADRs.
+The single list is "Still open" in ADR 0003 (UI architecture, ML inference and training stack, Integrations.AI plug-in, integration protocol policy, e2e test setup, and the series lifecycle questions to settle before spec 0004). Episode save format, cleanup and the worker mechanism are implementation details, not ADRs.
 
 ## ADR index
 Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its own file and removed from this list.

@@ -1,7 +1,7 @@
 # Preflight checks for the architect workflow. Prints one line per check: OK / WARN / FAIL.
 # Requires PowerShell 7 (pwsh).
 # stages/preflight.md says what to do with each result. Exit code: 0 no FAIL, 2 at least one FAIL, 1 the script itself failed (also PowerShell's own code for an unhandled error).
-# Configuration (TBD until the project exists):
+# Configuration (optional environment variables):
 #   AUXILIUM_DB_CONTAINER  database container name; default aisandbox-postgres (compose.yaml)
 #   AUXILIUM_PORTS         comma-separated ports the app needs free, e.g. "5000,5001"
 

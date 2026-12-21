@@ -6,7 +6,7 @@ Keep under 100 lines.
 
 ## Stack
 - Backend: .NET 11 modular monolith of bounded contexts (ADR 0002, 0003): MVC controllers, plain handler classes (no MediatR) split into commands and queries (lightweight CQRS, ADR 0004), FluentValidation, Serilog + OpenTelemetry.
-- Database: PostgreSQL, EF Core Code First, one schema and `DbContext` per context; migrations in `AiSandBox.Migrations` (ADR 0003).
+- Database: PostgreSQL, EF Core Code First, one schema and `DbContext` per context that stores data; migrations in `AiSandBox.Migrations` (ADR 0003).
 - Frontend: Blazor WebAssembly; UI internal architecture and component library: TBD (ADR, before feature 0005, UI).
 - ML: training stack TBD (Python with Stable-Baselines3 proposed); model inference in-process (ONNX) vs model service in Docker: TBD (ADR).
 
