@@ -1,13 +1,16 @@
 # Preflight checks for the architect workflow. Prints one line per check: OK / WARN / FAIL.
 # Requires PowerShell 7 (pwsh).
-# stages/preflight.md says what to do with each result. Always exits 0 (distinct exit codes: see "Before the first batch run" in stages/batch.md).
+# stages/preflight.md says what to do with each result. Exit code: 0 no FAIL, 2 at least one FAIL, 1 the script itself failed (also PowerShell's own code for an unhandled error).
 # Configuration (TBD until the project exists):
 #   AUXILIUM_DB_CONTAINER  database container name; when unset, Docker is not checked
 #   AUXILIUM_PORTS         comma-separated ports the app needs free, e.g. "5000,5001"
 
 $ErrorActionPreference = 'Continue'
+$script:failed = $false
+trap { Write-Output "preflight: script error: $_"; exit 1 }
 
 function Write-Check([string]$name, [string]$result, [string]$detail) {
+    if ($result -eq 'FAIL') { $script:failed = $true }
     Write-Output ("{0}: {1}{2}" -f $name, $result, $(if ($detail) { " ($detail)" } else { '' }))
 }
 
@@ -129,4 +132,4 @@ else {
     else { Write-Check 'unit-tests' 'OK' "baseline green in $($unitProjects.Count) projects; test count not found in the output, read it from dotnet test" }
 }
 
-exit 0
+exit ($script:failed ? 2 : 0)

@@ -10,5 +10,6 @@ Goal: an independent review against spec and plan, then done.
 6. Only minor or none: done.
 
 ## Done
+- Both modes, first: `git diff --exit-code main -- specs/<feature>/spec.md`. The approved spec is on `main`; the hook covers only the edit tools, this also catches a change made through Bash. A difference is allowed only when the user reopened and approved the spec on this branch (recorded in the `Log` of `state.md`); otherwise it is a blocker.
 - Interactive mode: done only when every `manual` check in `state.md` is `confirmed` or `waived`. Set `state.md`: `stage: done`, `status: complete`, minor findings left; then commit on the feature branch. Give the user the final summary (result, branch, minor findings, manual checks) and propose merging the feature branch into `main` (no PRs in this project).
 - Batch mode: set `stage: done`; `status: complete`, or `waiting for user` while manual checks are `pending`. Dependent features may start (manual checks cover what automation cannot see; the run summary lists them). Commit, add the feature to the run summary, take the next feature from the queue.

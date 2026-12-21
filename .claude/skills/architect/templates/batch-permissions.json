@@ -1,0 +1,53 @@
+{
+  "permissions": {
+    "allow": [
+      "Edit(/**)",
+      "WebSearch",
+      "WebFetch",
+      "Bash(dotnet build *)",
+      "Bash(dotnet test *)",
+      "Bash(dotnet restore *)",
+      "Bash(dotnet run --project src/*)",
+      "Bash(dotnet ef *)",
+      "Bash(dotnet tool restore)",
+      "Bash(dotnet user-secrets *)",
+      "Bash(dotnet add *)",
+      "Bash(dotnet sln *)",
+      "Bash(dotnet new *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git switch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git merge --no-edit feature/*)",
+      "Bash(git merge --abort)",
+      "Bash(docker info *)",
+      "Bash(docker inspect *)",
+      "Bash(docker ps *)",
+      "Bash(docker compose *)",
+      "Bash(docker stop aisandbox-postgres)",
+      "Bash(docker start aisandbox-postgres)",
+      "Bash(pwsh -NoProfile -File .claude/skills/architect/scripts/preflight.ps1)",
+      "Bash(pwsh -NoProfile -File engineering/check-references.ps1)",
+      "Bash(pwsh -NoProfile -File engineering/setup-local-db.ps1)"
+    ],
+    "deny": [
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)",
+      "Edit(/.claude/hooks/**)",
+      "Bash(git push *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(winget *)",
+      "Bash(choco *)",
+      "Bash(dotnet tool install -g *)",
+      "Bash(dotnet tool install --global *)",
+      "PowerShell(git push *)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(git clean *)",
+      "PowerShell(winget *)",
+      "PowerShell(choco *)"
+    ]
+  }
+}
