@@ -1,17 +1,17 @@
 # State: 0001-solution-skeleton
 
-stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0001-solution-skeleton    # from main, no dependency branches
 base commit: a6e0d8d93ee67c85cb777326c99f9d60a2ed9a24    # the reviewer diffs against it
 test round: 1          # max 6
-review round: 0        # max 6
+review round: 1        # max 6
 baseline: 0 unit tests (no solution yet)
 updated: 2026-12-21
 
 ## Next step
-- The user reviews the branch (no push until then); then stage review.
+- Reviewer works on round 1; then route its report (stages/review.md). No push and no merge into main until the user says so (expected in the evening of 2026-12-21).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -42,3 +42,4 @@ updated: 2026-12-21
 - 2026-12-21: AC-9 confirmed by the user; all manual checks done
 - 2026-12-21: AiSandBox.Web renamed to AiSandBox.UI.Web on the user's decision; spec.md reopened for the name only and set to approved again; "Web" stays as the short name in the documents; reports keep the old name
 - 2026-12-21: AiSandBox.Api.Contracts renamed to AiSandBox.Api.Dtos on the user's decision ("contracts" too vague, also the name of the context folders); spec.md reopened for the name only and set to approved again; reports keep the old name
+- 2026-12-21: the user reviewed the code, no more comments; no push today until the user says so; review round 1 started
