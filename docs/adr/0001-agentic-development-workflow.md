@@ -17,7 +17,7 @@ Agent context must stay small and role-specific; critical rules must hold even w
 - Hooks enforce what must always hold: `guard-specs` (approved spec is read-only for Edit/Write; a change through Bash is not caught yet, see `stages/batch.md`), `verify-build` (sends the implementer back while the build or unit tests are red, up to 3 times; then the Architect re-checks and a still-red build is a blocker).
 - No further agents until a real feature shows a need (an ML agent is deferred).
 - Rules contain only project-specific decisions, conventions where reasonable people differ, and TBD placeholders. Test: "would you tell this to an experienced .NET developer new to this project?" New rules are added after an agent actually got something wrong.
-- General correctness (async misuse, missing CancellationToken, nullability) is enforced by analyzers through the build, not by rules. TODO: once the solution exists, enable analyzers (e.g. CA2016, Microsoft.VisualStudio.Threading VSTHRD rules) as build errors so `verify-build` catches them.
+- General correctness (async misuse, missing CancellationToken, nullability) is enforced by analyzers through the build, not by rules. Enabled in feature 0001: .NET analyzers with `AnalysisMode` Recommended and warnings as errors for all projects (`Directory.Build.props`), CA2016 as error (`.editorconfig`). The VSTHRD rules (Microsoft.VisualStudio.Threading) are not enabled.
 
 ## Consequences
 - Small, predictable subagent context; more files to keep consistent.

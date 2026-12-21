@@ -26,11 +26,12 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 | `src/AiSandBox.Integrations.AI` | AI brain (provisional) | Calls a trained model (gRPC to a model service proposed; in-process ONNX also open). How it plugs into Decision is TBD (ADR): `IDecisionMaker` is internal to Decision, so the project cannot implement it as described today. |
 | `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, event bus interfaces (`IEventPublisher`, `IEventHandler<TEvent>`), basic value objects such as `Position`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Contracts and Host (ADR 0003). |
 | `src/AiSandBox.Api.Contracts` | UI-facing contracts | DTOs (for example `PositionDto`) and SignalR event models; domain value objects are never exposed to the UI. Referenced by Host and Web. |
-| `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, SignalR hubs, DI composition (calls each context's module), the in-process event bus, Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails. Accepts series requests, hosts the background worker that runs them, relays progress. |
+| `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, SignalR hubs, DI composition (calls each context's module), the in-process event bus, Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails. Accepts series requests, hosts the background worker that runs them, relays progress. References Web only to serve its static files. |
 | `src/AiSandBox.Web` | UI | Blazor WebAssembly; internal UI architecture TBD (ADR, before feature 0005, UI). |
 | `src/AiSandBox.Migrations` | Database schema | EF Core migrations of all contexts (`MigrationsAssembly`), console runner, SQL scripts, seeds, statistics views. |
 | `contracts/` | Cross-process contracts | `.proto` files (later). |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |
+| `tests/AiSandBox.Host.UnitTests` | In-process tests of Host | MSTest, HTTP tests through the in-memory test host. |
 
 Non-AI brains (random, pathfinding, scripted, any algorithm written in C#) live in `Decision/Domain`. AI brains that call an external model are planned in `Integrations.AI`; how they plug into Decision is open ("Still open" in ADR 0003), because `IDecisionMaker` is internal to Decision.
 
@@ -40,6 +41,7 @@ flowchart LR
     Web["AiSandBox.Web"] -- "HTTP + SignalR" --> Host["AiSandBox.Host"]
     Web --> ApiC["AiSandBox.Api.Contracts"]
     Host --> ApiC
+    Host -- "static files only" --> Web
     Host --> Sim["AiSandBox.Simulation"]
     Host --> Dec["AiSandBox.Decision"]
     Host --> Stat["AiSandBox.Statistics"]
@@ -54,6 +56,8 @@ flowchart LR
     AI --> SK
     ApiC --> SK
 ```
+`engineering/check-references.ps1` is the authoritative allowlist of project references: this section explains it, the script enforces it. A new project or reference is added to both.
+
 SharedKernel references no project; Simulation and Api.Contracts reference only SharedKernel. Web sees SharedKernel only through Api.Contracts and uses only its `ErrorCodes`. `AiSandBox.Migrations` (not shown) references the contexts and reaches their internal `DbContext`s through `InternalsVisibleTo`; no project references it.
 
 ## Flow: run a series

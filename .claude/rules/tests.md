@@ -6,6 +6,7 @@ paths:
 
 - Unit test projects are named `AiSandBox.<Context>.UnitTests`, plus `AiSandBox.Host.UnitTests` for Host; preflight and the `verify-build` hook run every `*.UnitTests` project as the fast baseline. Context test projects test `internal` types through `InternalsVisibleTo` from the context project.
 - What belongs in `*.UnitTests`: anything that runs in-process with no Docker, database, browser or network, including HTTP tests through the in-memory ASP.NET Core test host. Tests that need any of those live in other projects.
+- Commands (Microsoft.Testing.Platform mode, set in `global.json`): all tests `dotnet test --solution AiSandBox.slnx`, one project `dotnet test --project <path>`; positional paths do not work in this mode.
 - Test framework: MSTest (decided). Data-driven tests with `[DataRow]`; per-test setup in `[TestInitialize]`, shared setup in `[ClassInitialize]` only when it is expensive and read-only; expected exceptions with `Assert.ThrowsExactly<T>` or `Assert.Throws<T>` (MSTest 4 has no `ThrowsException`; do not use `[ExpectedException]`).
 - Integration test database: PostgreSQL (ADR 0003); how it is provisioned (Testcontainers proposed): TBD.
 - UI acceptance criteria (pages, user flows): `manual` until the e2e test project exists (feature 0006); then end-to-end tests with Playwright for .NET (`Microsoft.Playwright.MSTest`, test classes derive from `PageTest`), run by `dotnet test`.

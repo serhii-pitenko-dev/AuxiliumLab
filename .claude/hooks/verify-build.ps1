@@ -1,4 +1,4 @@
-# SubagentStop (implementer): run dotnet build and the unit tests (tests/**/*.UnitTests.csproj, the same set as the preflight baseline).
+# SubagentStop (implementer): run dotnet build, the project reference checker (engineering/check-references.ps1) and the unit tests (tests/**/*.UnitTests.csproj, the same set as the preflight baseline).
 # Requires PowerShell 7 (pwsh).
 # On failure, exit 2 keeps the implementer running and returns the errors to it.
 # stop_hook_active is not used to skip: it is already true on the second stop, which would let a red build through.
@@ -24,8 +24,8 @@ $counterDir = Join-Path ([System.IO.Path]::GetTempPath()) 'claude-verify-build'
 $counterFile = Join-Path $counterDir (($runId -replace '[^\w-]', '_') + '.count')
 $blocks = if (Test-Path -LiteralPath $counterFile) { [int](Get-Content -LiteralPath $counterFile -Raw) } else { 0 }
 
-function Invoke-Step([string]$name, [string[]]$arguments) {
-    $output = & dotnet @arguments 2>&1 | Out-String
+function Invoke-Step([string]$name, [string[]]$arguments, [string]$command = 'dotnet') {
+    $output = & $command @arguments 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) {
         $tail = ($output -split "`n" | Select-Object -Last 60) -join "`n"
         if ($script:blocks -ge $MaxBlocks) {
@@ -41,6 +41,7 @@ function Invoke-Step([string]$name, [string[]]$arguments) {
 }
 
 Invoke-Step 'dotnet build' @('build', $solution, '-nologo', '-v', 'q')
+Invoke-Step 'check-references' @('-NoProfile', '-File', (Join-Path $root 'engineering/check-references.ps1')) 'pwsh'
 $unitProjects = Get-ChildItem -Path (Join-Path $root 'tests') -Recurse -Filter '*.UnitTests.csproj' -ErrorAction SilentlyContinue
 # global.json "test": { "runner": "Microsoft.Testing.Platform" } switches dotnet test to MTP mode, which takes --project instead of a positional path
 $mtp = try { (Get-Content -LiteralPath (Join-Path $root 'global.json') -Raw -ErrorAction Stop | ConvertFrom-Json).test.runner -eq 'Microsoft.Testing.Platform' } catch { $false }
