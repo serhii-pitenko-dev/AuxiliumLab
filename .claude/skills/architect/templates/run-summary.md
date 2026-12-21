@@ -1,6 +1,8 @@
 # Batch run <yyyy-MM-dd HH:mm>
 
-Requested: <ids in order>
+Requested: <ids in order>. Batch branch: `batch/<yyyy-MM-dd-HHmm>` from `main` at <commit>.
+
+All tests: <passed (n) / failed / not run> on commit <sha>. <Failing tests or the reason.> Accepting the run: <proposed / not proposed>.
 
 | Feature | Result | Branch | Test rounds | Review rounds | Notes |
 |---|---|---|---|---|---|

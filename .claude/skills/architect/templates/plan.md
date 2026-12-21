@@ -1,6 +1,6 @@
 # Plan: NNNN-short-name
 
-Spec: `spec.md` (approved <date>). Branch: `feature/NNNN-short-name` from `main`, merged dependencies: <none / feature branches>.
+Spec: `spec.md` (approved <date>). Branch: `feature/NNNN-short-name` from <`main` / `batch/...`>, merged dependencies: <none / feature branches>.
 
 ## Decisions
 - Key design choices for this feature, links to ADRs.
