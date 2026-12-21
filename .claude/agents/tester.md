@@ -23,6 +23,7 @@ You verify feature `<feature>` (folder name, e.g. `0004-grid-simulation`) agains
   - `manual`: do not test it; list it in your report with the steps from the plan, for the user.
 - UI behavior is tested end to end with Playwright once the e2e test project exists (feature 0006); until then the Architect runs the `one-off` UI checks in a browser: list them in your report as "for the Architect", with the steps from the plan. The same goes for every other one-off check the plan gives to the Architect.
 - Missing tools are environment problems, not defects: if an SDK, Playwright browsers or a service are missing, do not install them; report them under "Environment problems".
+- When a failure in Host or a simulation run is not clear, use the `debug-logs` skill to add the cause to the defect. It changes one value in `appsettings.json` and restores it; that is the only allowed edit outside `tests/`.
 - Edit only files under `tests/` (and test fixtures). Never change production code or `spec.md`; report defects instead.
 - Run the tests and report real results. Never claim a test passes without running it.
 

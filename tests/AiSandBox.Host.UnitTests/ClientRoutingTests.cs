@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace AiSandBox.Host.UnitTests;
 
@@ -18,7 +17,7 @@ public sealed partial class ClientRoutingTests
     [DataRow("/a.b/c")]
     public async Task ClientRouteReturnsClientPageWithLoadableScript(string path)
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new HostFactory();
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(path, TestContext.CancellationToken);
@@ -40,7 +39,7 @@ public sealed partial class ClientRoutingTests
     public async Task HeadOnClientRouteReturnsHeadersOfGetAndEmptyBody()
     {
         const string path = "/some/client/route";
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new HostFactory();
         using var client = factory.CreateClient();
         using var get = await client.GetAsync(path, TestContext.CancellationToken);
         using var request = new HttpRequestMessage(HttpMethod.Head, path);
@@ -60,7 +59,7 @@ public sealed partial class ClientRoutingTests
     [DataRow("/missing.js")]
     public async Task UnknownApiPathOrFileReturnsNotFound(string path)
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new HostFactory();
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(path, TestContext.CancellationToken);

@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,7 +28,7 @@ public sealed class TelemetryTests
     {
         var activities = new SynchronizedItems<Activity>();
         var metrics = new SynchronizedItems<MetricSnapshot>();
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new HostFactory();
         await using var observedFactory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             // These only extend the providers Host registers; without Host's registration there is no provider.
@@ -64,7 +63,7 @@ public sealed class TelemetryTests
     public async Task ShutdownExportsTraceToConfiguredEndpoint()
     {
         await using var receiver = OtlpReceiver.Start();
-        await using (var factory = new WebApplicationFactory<Program>())
+        await using (var factory = new HostFactory())
         await using (var exportingFactory = factory.WithWebHostBuilder(builder => builder
             .UseSetting(EndpointKey, receiver.Endpoint)
             .UseSetting(ProtocolKey, "http/protobuf")))
@@ -85,7 +84,7 @@ public sealed class TelemetryTests
     [DataRow(true)]
     public async Task HealthIsServedWithoutReachableEndpoint(bool endpointIsSet)
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new HostFactory();
         // Host treats a blank endpoint as unset; setting it overrides the variable of the machine that runs the test.
         var endpoint = endpointIsSet ? $"http://127.0.0.1:{GetClosedPort()}" : "";
         await using var configuredFactory = factory.WithWebHostBuilder(builder => builder.UseSetting(EndpointKey, endpoint));

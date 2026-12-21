@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace AiSandBox.Host.UnitTests;
 
@@ -11,7 +10,7 @@ public sealed class HealthEndpointTests
     [TestMethod]
     public async Task GetHealthReturnsHealthyStatus()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new HostFactory();
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync("/api/health", TestContext.CancellationToken);
