@@ -1,7 +1,7 @@
 # State: 0001-solution-skeleton
 
-stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: done            # spec | spec-review | preflight | plan | implement | test | review | done
+status: complete  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0001-solution-skeleton    # from main, no dependency branches
 base commit: a6e0d8d93ee67c85cb777326c99f9d60a2ed9a24    # the reviewer diffs against it
@@ -11,11 +11,15 @@ baseline: 0 unit tests (no solution yet)
 updated: 2026-12-21
 
 ## Next step
-- Reviewer works on round 1; then route its report (stages/review.md). No push and no merge into main until the user says so (expected in the evening of 2026-12-21).
+- Merge into main after the user's go-ahead (no push until then, expected in the evening of 2026-12-21).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| RV-1 | 1 | minor | AC-20 "unset" case reads the machine environment | minor-left |
+| RV-2 | 1 | minor | implementer.md and ADR 0001 do not mention the reference checker in the hook | minor-left |
+| RV-3 | 1 | minor | overview diagram has no Host -> SharedKernel edge | minor-left |
+| RV-4 | 1 | minor | tests.md forbids network, the AC-24 test uses loopback | minor-left |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -43,3 +47,4 @@ updated: 2026-12-21
 - 2026-12-21: AiSandBox.Web renamed to AiSandBox.UI.Web on the user's decision; spec.md reopened for the name only and set to approved again; "Web" stays as the short name in the documents; reports keep the old name
 - 2026-12-21: AiSandBox.Api.Contracts renamed to AiSandBox.Api.Dtos on the user's decision ("contracts" too vague, also the name of the context folders); spec.md reopened for the name only and set to approved again; reports keep the old name
 - 2026-12-21: the user reviewed the code, no more comments; no push today until the user says so; review round 1 started
+- 2026-12-21: review round 1: approve, 4 minor findings (RV-1..RV-4); feature done; POST on a GET-only API path returns 404 instead of 405, to decide in 0004
