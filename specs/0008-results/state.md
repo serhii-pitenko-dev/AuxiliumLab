@@ -25,8 +25,8 @@ updated: 2026-12-21
      | 100x100, 100,000 (the most possible) | 1.6 MB (12 MB) | 1.2 MB (3.2 MB) |
 
      For the spec: a batch of up to 1,000 results must not hold 1,000 of the longest recordings in memory.
-  5. The format of a recording in the database (asked; proposed: header in columns with a format version; body in `jsonb`: initial state and the steps with their changes, readable field names; an old version stays readable).
-  6. Starting from any step of a recording, a map from JSON: one episode or a series.
+  5. DECIDED 2026-12-21 (user): header in columns with a format version; body in `jsonb`: initial state and the steps with their changes, readable field names; an old version stays readable. Whoever changes the format keeps the reading of the earlier versions.
+  6. Starting from any step of a recording, a map from JSON: one episode or a series (asked; proposed: a series of N episodes on one map, N = 1 for a single episode; source: recording and step, or JSON of a state; the series keeps its own copy of the map). For the spec: recording needs an on/off switch apart from the conditions, so that a series of 1 can be recorded without a condition.
   7. Cleaning the database.
 
 ## Findings
