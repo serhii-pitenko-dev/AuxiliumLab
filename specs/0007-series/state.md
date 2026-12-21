@@ -1,7 +1,7 @@
 # State: 0007-series
 
 stage: plan                 # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress
+status: waiting for user
 mode: interactive      # interactive | batch
 branch: feature/0007-series
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -12,7 +12,7 @@ baseline: 166 passed in 3 projects, all green
 updated: 2026-12-21
 
 ## Next step
-- Plan stage (`stages/plan.md`), starting with the feasibility checks F1 and F2 of the spec.
+- `plan.md` is written; the user confirms it (with the test package `Microsoft.Extensions.TimeProvider.Testing`). Then stage `implement`, T-1.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -32,3 +32,4 @@ updated: 2026-12-21
 - 2026-12-21: review round 1 decided: 11 accepted, 4 partly (`reports/spec-review.md`); spec updated
 - 2026-12-21: spec approved by the user
 - 2026-12-21: preflight passed, no FAIL. WARN, all expected: Compose database not created, ports not configured, no Playwright project
+- 2026-12-21: F1 and F2 confirmed; F1 showed that a save that was given up can still be committed later (plan D-5); plan written, waits for the user
