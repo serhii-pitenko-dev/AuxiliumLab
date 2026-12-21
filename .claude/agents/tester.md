@@ -10,6 +10,7 @@ You verify feature `<feature>` (folder name, e.g. `0004-grid-simulation`) agains
 ## Read first
 - `specs/<feature>/spec.md` (acceptance criteria and their verification method) and `specs/<feature>/plan.md` (test tasks, one-off checks, manual checks).
 - Open findings and the unit-test `baseline` in `specs/<feature>/state.md`. The baseline was green before the feature, so a unit test outside the new tests that fails now is a suspected regression: reproduce it and find the cause before you report it.
+- Do not open `specs/<feature>/reports/spec-review.md`: it is the history of the spec discussion, long, and its outcome is already in the spec. Name report files explicitly instead of reading `reports/*.md`.
 - Existing tests in `tests/` to follow their structure.
 - `.claude/rules/tests.md` before writing the first test (it loads automatically only after a matching file is touched).
 

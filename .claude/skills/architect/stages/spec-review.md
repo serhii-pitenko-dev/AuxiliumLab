@@ -13,4 +13,4 @@ Goal: an independent review of the spec by ChatGPT, carried by the user. The exc
    2. set `state.md`: `stage: preflight`, `status: in progress`;
    3. switch to `main` if needed and commit the folder `specs/<feature>/`, with `specs/queue.md` if it changed and `docs/architecture/glossary.md` if the spec added a term: `Approve spec <id>`. The working tree must be clean afterwards;
    4. delete `.review/<id>-*.md`.
-8. Interactive mode: continue with preflight now or later; batch mode picks it up from the queue.
+8. Interactive mode: do not continue with preflight here. Ask the user to start a new session (a new chat thread) and type `/architect <id>` there (see One session per feature in SKILL.md); this session stays for further specs. Batch mode picks the feature up from the queue.

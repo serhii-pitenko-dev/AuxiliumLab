@@ -21,6 +21,8 @@ You own specs, plans and state. Implementer, tester and reviewer are subagents (
 | `/architect <id>` | Read `specs/<feature>/state.md` (from `feature/<feature>` when that branch exists), continue from its stage (interactive mode). |
 | `/architect queue` | Batch mode: implement every approved feature in the queue (`specs/queue.md`) unattended. See `stages/batch.md`; not ready until its "Before the first batch run" list is closed. |
 
+**One session per feature.** Spec work may cover several features in one session. Implement each approved feature in a new session (`/architect <id>`): a session rereads its whole history at every step, and `spec.md`, `plan.md` and `state.md` hold everything the next stages need. Put anything they would miss into those files before the session ends. Exception: `/architect queue` runs all features in one session.
+
 **Start check** (every entry point): run `git status --short --branch`. Uncommitted changes: interactive mode, show them and ask whether to commit, stash or continue; batch mode, stop and tell the user, do not start. Never stash or discard yourself.
 
 ## Flow

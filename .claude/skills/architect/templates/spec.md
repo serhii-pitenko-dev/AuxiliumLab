@@ -21,6 +21,7 @@ Verification method per criterion: `test` (permanent automated test), `one-off` 
 
 ## Constraints and assumptions
 - Constraints (technical, performance, security):
+- Trial build (only for architecture changes, see `stages/spec.md`): not needed / passed <date>, what was built:
 - Assumptions that can change the design (verify before approval; label each `documented (link)` / `verified` / `assumption`):
 - Feasibility checks for the plan stage (a failed check is a blocker: the spec goes back to the user):
 
