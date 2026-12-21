@@ -1,7 +1,7 @@
 # State: 0003-debug-logging
 
-stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: done            # spec | spec-review | preflight | plan | implement | test | review | done
+status: complete
 mode: batch      # interactive | batch
 branch: feature/0003-debug-logging    # feature/NNNN-short-name, from main plus merged dependency branches
 base commit: ce629072a3b0029799c4962d5b022c92de8833df    # HEAD after the dependency merges; the reviewer diffs against it
@@ -11,11 +11,13 @@ baseline: 21 passed, all green    # unit tests before the feature, e.g. "128 pas
 updated: 2026-12-21
 
 ## Next step
-- Review round 1 (reviewer).
+- None; merge into `main` is up to the user.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| RV-1 | 1 | minor | the skill let the tester add `Debug` messages to production code | fixed (wording) |
+| RV-2 | 1 | minor | `HostFactory`: a startup failure of Host can be hidden behind a 30 s timeout (not reproduced) | minor-left |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -36,3 +38,4 @@ updated: 2026-12-21
 - 2026-12-21: test round 1 started
 - 2026-12-21: test round 1: all criteria pass, no defects (`reports/test-1.md`); OC-4 (AC-7) run by the Architect: pass, wording of the skill clarified after it
 - 2026-12-21: review round 1 started
+- 2026-12-21: review round 1: approved, two minor findings (`reports/review-1.md`); RV-1 fixed by the Architect (skill wording only), RV-2 left for the summary; done

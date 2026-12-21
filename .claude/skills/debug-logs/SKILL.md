@@ -12,6 +12,6 @@ Host logs to `logs/host-<date>.log` in its working directory: `src/AiSandBox.Hos
 4. **Search, do not load the whole file:** by the time of the reproduction, TraceId, category (`AiSandBox.`) or ids. The TraceId of a request is in its request line: find that line by path and time. Old `Debug` lines stay in the file for a while, so always limit the search by time or TraceId. Do not copy secrets from the log into reports.
 5. **Restore the level in every case**, as soon as the log is read and before the fix, also when the cause was not found or the work is interrupted: set the noted value back and check that `git diff` of the file is the same as in step 2. The file is committed, so a forgotten `Debug` would reach the repository.
 
-If the log does not show the cause, say so. A missing `Debug` message in our code can be added when it is useful for later problems too (levels: `.claude/rules/shared.md`). Unlike the level, new code needs a build and a restart of Host.
+If the log does not show the cause, say so. The implementer can add a missing `Debug` message to our code when it is useful for later problems too (levels: `.claude/rules/shared.md`); the tester only reports that it is missing. Unlike the level, new code needs a build and a restart of Host; then repeat steps 2 to 5.
 
 Never delete log files: Serilog removes the old ones.
