@@ -16,7 +16,14 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Observation | What an actor sees at a step; input to a DecisionMaker. | |
 | Action | What an actor does at a step; output of a DecisionMaker. | |
 | Episode | One run of the world from start to an end condition. | |
-| Series | N episodes run with the same setup, for statistics. Resumable after a restart: unfinished episodes are rerun. | Training run |
+| Series | N episodes run with the same settings, for statistics; each episode has its own seed and map. Waits in a queue, one runs at a time. After a restart it is `Interrupted` until the user resumes it; then only the unfinished episodes are run. | Training run |
+| Series states | `Queued`, `Running`, `Stopped` (by the user), `Interrupted` (Host or the database went down), `Completed`, `Failed` (because of errors). | State (of the world) |
+| Stop, stop all | The user stops one series, or the running, interrupted and all queued ones; saved results are kept, and a stopped series can be resumed. | Cancel |
+| Resume | The user puts a stopped or interrupted series back into the queue; only episodes without a saved result are run. | |
+| Cancel | The user deletes a series and all its results from the database, in any state. | Stop |
+| Series seed | The value from which, with the episode number, the seed of every episode of a series is derived. | Seed (of an episode) |
+| Episode number | The position of an episode in its series, from 1. | |
+| Failed episode | An episode ended by an exception; it has no result. | A lost episode (turn limit reached), which is a valid result |
 | Training run | A run that trains an ML model through the background worker. Non-resumable: `Running -> Completed \| Failed`; an interrupted run is marked `Failed` and never resumed. | Series |
 | EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the actor ids, the brains and the seed, never the map. | |
 | Seed | The value that initializes the episode RNG; with it an episode can be replayed. | |

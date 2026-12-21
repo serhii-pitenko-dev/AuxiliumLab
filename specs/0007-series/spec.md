@@ -1,7 +1,7 @@
 ---
 id: 0007-series        # <feature>: folder name; dependencies live only in specs/queue.md
-status: draft          # draft | approved
-approved:              # date, set by the architect only after the user's explicit approval
+status: approved          # draft | approved
+approved: 2026-12-21   # date, set by the architect only after the user's explicit approval
 ---
 # Series: many episodes in the background
 
