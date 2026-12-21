@@ -44,6 +44,16 @@ public sealed class DatabaseHealthEndpointTests
     }
 
     [TestMethod]
+    public async Task UnresolvableHostNameIsUnhealthy()
+    {
+        // The top-level domain .invalid never resolves (RFC 2606).
+        await using var host = HealthTestHost.WithConnectionString(
+            $"Host=no-such-host.invalid;Username=u;Password={Secret}");
+
+        await host.AssertDatabaseUnhealthyAsync([Secret], TestContext.CancellationToken);
+    }
+
+    [TestMethod]
     public async Task ServerThatNeverAnswersIsUnhealthyWithinTheLimit()
     {
         // The operating system accepts the connection; nothing ever reads from it or answers.
