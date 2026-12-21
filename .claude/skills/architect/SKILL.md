@@ -52,7 +52,7 @@ flowchart TD
 | preflight | Architect + script | feature branch created; no FAIL | blocker | [stages/preflight.md](stages/preflight.md) |
 | plan | Architect (+ user in interactive mode) | tasks, tests and review focus written | blocker if the spec cannot be planned | [stages/plan.md](stages/plan.md) |
 | implement | implementer + hook | assigned tasks/findings done, build and tests green | hook returns errors; spec conflict or out-of-plan change → blocker | [stages/implement.md](stages/implement.md) |
-| test | tester | no blocker/major defects (minor go to the final summary only) | back to implement; round 7 → blocker; repeated finding → see Repeated findings | [stages/test.md](stages/test.md) |
+| test | tester + Architect (one-off UI checks) | no blocker/major defects (minor go to the final summary only); every one-off check has a recorded result | back to implement; round 7 → blocker; repeated finding → see Repeated findings | [stages/test.md](stages/test.md) |
 | review | reviewer | no blocker/major findings (minor go to the final summary only) | back to implement, then test again; round 7 → blocker; repeated finding → see Repeated findings | [stages/review.md](stages/review.md) |
 | done | Architect | state done, committed on the feature branch; interactive mode: every manual check confirmed or waived by the user | - | [stages/review.md](stages/review.md#done) |
 

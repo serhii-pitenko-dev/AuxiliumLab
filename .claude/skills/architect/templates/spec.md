@@ -16,7 +16,7 @@ Why this feature is needed; who has the problem.
 1. ...
 
 ## Acceptance criteria
-Verification method per criterion: `test` (permanent automated test), `one-off` (checked once by the tester, recorded in the test report), `manual` (checked by the user).
+Verification method per criterion: `test` (permanent automated test), `one-off` (checked once by the tester, or by the Architect in a browser for UI until the e2e test project exists (feature 0006); recorded in the test report), `manual` (checked by the user; only what needs their judgment, such as look or usability).
 - AC-1 [test]: Given ..., when ..., then ...
 
 ## Constraints and assumptions

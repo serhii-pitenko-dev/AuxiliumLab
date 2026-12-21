@@ -29,10 +29,10 @@ Calls across a process boundary to a system this repository does not build (defi
 |---|---|---|---|
 | TT-1 | integration | AC-1 | ... |
 
-## One-off checks (tester)
-| Id | Covers | Command or steps | Expected |
-|---|---|---|---|
-| OC-1 | AC-n | ... | ... |
+## One-off checks
+| Id | Covers | Run by (tester / Architect for UI) | Command or steps | Expected |
+|---|---|---|---|---|
+| OC-1 | AC-n | tester | ... | ... |
 
 ## Manual checks (user)
 | Covers | Steps | Expected |

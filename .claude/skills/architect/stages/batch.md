@@ -10,6 +10,7 @@ Batch mode is not ready until these gaps are closed (found in the external revie
 - Unparking: who clears a blocker, what evidence, which stage comes next, which checks repeat (WF-06).
 - Interrupted work: an interactive recovery path for a dirty working tree (feature branch, last committed state, pending diff, reports) decided with the user; never infer ownership of uncommitted edits from the branch name (WF-09).
 - `guard-specs` covers Edit/Write/MultiEdit only: compare an approved `spec.md` with its approved commit before done, so a change through Bash is caught too (AU-01).
+- One-off UI checks run by the Architect need browser tools and a running Host: decide how an unattended run gets both, and add them to the permissions below.
 - `preflight.ps1` always exits 0: return distinct codes for success, prerequisite failure and script failure, and update its callers (AU-03).
 
 ## Run
