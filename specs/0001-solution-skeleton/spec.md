@@ -1,7 +1,7 @@
 ---
 id: 0001-solution-skeleton    # <feature>: folder name; dependencies live only in specs/queue.md
 status: approved       # draft | approved
-approved: 2026-12-20   # date, set by the architect only after the user's explicit approval
+approved: 2026-12-21   # date, set by the architect only after the user's explicit approval
 ---
 # Solution skeleton
 
@@ -11,7 +11,7 @@ The repository has architecture docs (ADR 0002, 0003, 0004) but no code. Every l
 ## Scope
 - In scope:
   - Solution, shared build settings, analyzers, central package management, `.gitignore`.
-  - Projects `AiSandBox.SharedKernel`, `AiSandBox.Simulation`, `AiSandBox.Decision`, `AiSandBox.Statistics`, `AiSandBox.Api.Contracts`, `AiSandBox.Host`, `AiSandBox.Web` with the folder structure and project references of the architecture.
+  - Projects `AiSandBox.SharedKernel`, `AiSandBox.Simulation`, `AiSandBox.Decision`, `AiSandBox.Statistics`, `AiSandBox.Api.Dtos`, `AiSandBox.Host`, `AiSandBox.UI.Web` with the folder structure and project references of the architecture.
   - A minimal working Host pipeline: MVC controllers, a health endpoint, Serilog, OpenTelemetry, the single `IExceptionHandler`, registration of the context modules, serving the Web client.
   - A Web page that shows whether the Host API is reachable.
   - A project reference checker script, run by the `verify-build` hook, the Architect's recheck, preflight and the reviewer.
@@ -43,10 +43,10 @@ The repository has architecture docs (ADR 0002, 0003, 0004) but no code. Every l
    | `src/AiSandBox.Simulation` | SharedKernel |
    | `src/AiSandBox.Decision` | Simulation, SharedKernel |
    | `src/AiSandBox.Statistics` | Simulation, SharedKernel |
-   | `src/AiSandBox.Api.Contracts` | SharedKernel |
-   | `src/AiSandBox.Host` | Simulation, Decision, Statistics, Api.Contracts, SharedKernel, Web |
-   | `src/AiSandBox.Web` | Api.Contracts |
-   | `tests/AiSandBox.Host.UnitTests` | Host, Api.Contracts, SharedKernel |
+   | `src/AiSandBox.Api.Dtos` | SharedKernel |
+   | `src/AiSandBox.Host` | Simulation, Decision, Statistics, Api.Dtos, SharedKernel, Web |
+   | `src/AiSandBox.UI.Web` | Api.Dtos |
+   | `tests/AiSandBox.Host.UnitTests` | Host, Api.Dtos, SharedKernel |
 
    - Host references Web only to serve the Web client's static files (requirement 6); Host code uses no Web type.
    - The compiler keeps a context's `internal` types away from other projects. It does not stop Decision or Statistics from calling the public `SimulationModule.AddSimulation`; only Host calls `Add<Context>` methods. Both rules are reviewer checks (requirement 11).
@@ -54,14 +54,14 @@ The repository has architecture docs (ADR 0002, 0003, 0004) but no code. Every l
    - Folders `Contracts/`, `Domain/`, `Application/Commands/`, `Application/Queries/`, `Infrastructure/` (ADR 0002, 0004), kept in git while empty.
    - One public class `<Context>Module` in the project root with `public static IServiceCollection Add<Context>(this IServiceCollection services, IConfiguration configuration)`; it registers nothing yet and returns `services`.
    - No other public type.
-   - Packages: `Microsoft.Extensions.DependencyInjection.Abstractions` and `Microsoft.Extensions.Configuration.Abstractions` (for the module signature), used only by the module class, never in `Domain/`.
+   - No packages. The module signature uses `Microsoft.Extensions.DependencyInjection` and `Microsoft.Extensions.Configuration`, which .NET 11 has in its base framework (an explicit reference fails the build with NU1510). Only the module class uses them, never `Domain/`.
 4. **SharedKernel.** No package and no project references.
    - `AppException`: abstract base exception with a `Code` (string). Its constructor throws `ArgumentException` when the code is null, empty or whitespace. Production subtypes take their codes from `ErrorCodes` (reviewer check); test subtypes may use any non-blank code.
    - `ErrorCodes`: static class of string constants; contains `Unexpected` (used for any non-`AppException` failure).
    - Nothing else (event bus interfaces and value objects come with feature 0004).
 5. **Host.**
    - MVC controllers (`AddControllers`, `MapControllers`); no minimal API endpoints.
-   - `GET /api/health` (a controller action) returns 200 with a `HealthDto` from `AiSandBox.Api.Contracts`, serialized as JSON `{"status":"Healthy"}`.
+   - `GET /api/health` (a controller action) returns 200 with a `HealthDto` from `AiSandBox.Api.Dtos`, serialized as JSON `{"status":"Healthy"}`.
    - Calls `AddSimulation`, `AddDecision`, `AddStatistics` with the app configuration.
    - Serilog writes logs to the console, including one request log line per HTTP request (method, path, status code, elapsed time). Configuration from `appsettings.json`.
    - OpenTelemetry tracing and metrics with ASP.NET Core and HttpClient instrumentation, registered once in Host. The OTLP exporter is used only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set in Host's configuration (environment variables are part of it); otherwise no exporter is registered. An unreachable OTLP endpoint does not stop Host from starting or serving requests.
@@ -134,7 +134,7 @@ Verification method: `test` = permanent automated test; `one-off` = checked once
 - Constraints:
   - .NET 11 SDK must be installed before preflight (only 10.0.402 is installed as of 2026-12-20); preflight's `sdk` check fails without it once `global.json` exists.
   - No business logic, no database, no Docker.
-  - No package beyond those the requirements name: ASP.NET Core and Blazor WebAssembly packages, `Microsoft.Extensions.DependencyInjection.Abstractions` and `Microsoft.Extensions.Configuration.Abstractions` (contexts), Serilog with the console sink, OpenTelemetry with the named instrumentation and the OTLP exporter, MSTest, `Microsoft.AspNetCore.Mvc.Testing` and `OpenTelemetry.Exporter.InMemory` (Host tests).
+  - No package beyond those the requirements name: ASP.NET Core and Blazor WebAssembly packages, Serilog with the console sink, OpenTelemetry with the named instrumentation and the OTLP exporter, MSTest, `Microsoft.AspNetCore.Mvc.Testing` and `OpenTelemetry.Exporter.InMemory` (Host tests).
 - Assumptions that can change the design:
   - A1 (documented): an ASP.NET Core app serves a standalone Blazor WebAssembly app's framework files with `MapStaticAssets`, which replaces `UseBlazorFrameworkFiles` ([Blazor static files, ASP.NET Core 11](https://learn.microsoft.com/aspnet/core/blazor/fundamentals/static-files?view=aspnetcore-11.0)). Hosting itself is not in doubt; the remaining questions are feasibility checks below.
 - Other assumptions (do not change the design; checked in the plan):

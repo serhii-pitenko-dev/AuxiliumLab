@@ -10,6 +10,6 @@ Goal: what to implement, test and review, so subagents do not guess.
    - review focus: risky areas, ADRs that apply;
    - every new package, project reference or migration, named explicitly;
    - every integration with its protocol and contract, chosen per the integration policy ADR. That ADR does not exist yet (see "Still open" in ADR 0003). Until it does, and for any case it does not cover: interactive mode, ask the user; batch mode, blocker.
-     An integration is a call across a process boundary to a system this repository does not build: a model service, an external API, a message broker. Not integrations: Web -> Host (our own API, defined by `AiSandBox.Api.Contracts`), a context's own database (ADR 0003), and log or telemetry export configured through standard Serilog or OpenTelemetry settings.
+     An integration is a call across a process boundary to a system this repository does not build: a model service, an external API, a message broker. Not integrations: Web -> Host (our own API, defined by `AiSandBox.Api.Dtos`), a context's own database (ADR 0003), and log or telemetry export configured through standard Serilog or OpenTelemetry settings.
 4. Interactive mode: review the plan with the user. Batch mode: no approval, but nothing outside the spec.
 5. Set `state.md` to `implement`, then commit.

@@ -34,6 +34,7 @@ An unattended run stops at every permission prompt. Before the first batch run, 
 - `Bash(dotnet build:*)`, `Bash(dotnet test:*)`, `Bash(dotnet ef:*)` (if the plan has migrations)
 - `Bash(git status:*)`, `Bash(git diff:*)`, `Bash(git log:*)`, `Bash(git switch:*)`, `Bash(git merge --no-edit feature/*)`, `Bash(git add:*)`, `Bash(git commit:*)`
 - `Bash(pwsh -NoProfile -File .claude/skills/architect/scripts/preflight.ps1)`
+- `Bash(pwsh -NoProfile -File engineering/check-references.ps1)`
 - `Bash(docker info:*)`, `Bash(docker inspect:*)`
 - `WebSearch`, `WebFetch` (research)
 - Subagents: `Agent(implementer)`, `Agent(tester)`, `Agent(reviewer)`

@@ -6,7 +6,7 @@ paths:
   - "src/AiSandBox.Statistics/**/*.cs"
   - "src/AiSandBox.Integrations.*/**/*.cs"
   - "src/AiSandBox.Host/**/*.cs"
-  - "src/AiSandBox.Api.Contracts/**/*.cs"
+  - "src/AiSandBox.Api.Dtos/**/*.cs"
   - "src/AiSandBox.Migrations/**/*.cs"
 ---
 # Shared backend rules

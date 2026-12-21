@@ -14,6 +14,7 @@ Goal: the environment is ready before work on the feature starts.
 | ports | a required port is taken | show the owning process, ask the user |
 | playwright | a test project uses Playwright but browsers are not installed | ask the user to install them (command in the output); do not install yourself |
 | build | solution does not build at `base commit` | tell the user; fix before new work |
+| references | a project reference is not in the allowlist (named in the output), or the checker could not run | tell the user; fix before new work |
 | unit-tests | unit tests are red at `base commit` (baseline) | show the failing tests (listed in the output), ask the user |
 
 3. `web: WARN` (no internet access): continue, but research is impossible; note it in `state.md` (and the run summary in batch mode).

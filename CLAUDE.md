@@ -13,10 +13,10 @@ Keep under 100 lines.
 ## Repository map
 - `src/AiSandBox.Simulation`, `src/AiSandBox.Decision`, `src/AiSandBox.Statistics`: bounded contexts (`Contracts/` and one DI module class public; `Domain/`, `Application/`, `Infrastructure/` internal)
 - `src/AiSandBox.Integrations.AI`: AI brain that calls a trained model (not created yet; how it plugs into Decision and the protocol are TBD, gRPC to a model service proposed)
-- `src/AiSandBox.Host`: the only external door (API, SignalR, DI); `src/AiSandBox.Api.Contracts`: DTOs for the UI
+- `src/AiSandBox.Host`: the only external door (API, SignalR, DI); `src/AiSandBox.Api.Dtos`: DTOs for the UI
 - `src/AiSandBox.SharedKernel`: `AppException`, `ErrorCodes`, event bus interfaces, basic value objects; minimal, no dependencies
-- `src/AiSandBox.Web`: UI; `src/AiSandBox.Migrations`: migrations of all contexts, runner, SQL scripts, seeds, views
-- `contracts/`: `.proto` files; `tests/AiSandBox.<Context>.UnitTests`: unit tests; `ml/`: training code
+- `src/AiSandBox.UI.Web`: UI; `src/AiSandBox.Migrations`: migrations of all contexts, runner, SQL scripts, seeds, views
+- `contracts/`: `.proto` files; `tests/AiSandBox.<Context>.UnitTests`, `tests/AiSandBox.Host.UnitTests`: unit tests; `engineering/`: checks that do not depend on Claude (`check-references.ps1`: allowed project references); `ml/`: training code
 - `docs/product-vision.md`: where the product is going (direction, not commitment); `docs/architecture/`: `overview.md` (structure, dependencies, flow), `glossary.md` (terms); `docs/adr/`: decisions
 - `specs/queue.md`: feature order and dependencies (the only place for dependencies); `specs/<NNNN-short-name>/`: one folder per feature: `spec.md`, `plan.md`, `state.md`, `reports/`
 - `.claude/`: how we work: agents, rules, skills, hooks

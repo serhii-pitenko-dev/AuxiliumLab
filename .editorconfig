@@ -1,0 +1,20 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{csproj,props,slnx,json,yml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+# Analyzer rules are switched off only here, one at a time, each with a comment giving the reason.
+
+# Forward the CancellationToken; the default severity is only a suggestion.
+dotnet_diagnostic.CA2016.severity = error

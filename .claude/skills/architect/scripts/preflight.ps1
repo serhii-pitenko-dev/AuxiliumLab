@@ -94,6 +94,15 @@ else {
     if ($buildOk) { Write-Check 'build' 'OK' $solution.Name } else { Write-Check 'build' 'FAIL' "$($solution.Name) does not build" }
 }
 
+# references: project references against the allowlist of engineering/check-references.ps1 (needs no build)
+$checker = if ($root) { Join-Path $root 'engineering/check-references.ps1' }
+if (-not $checker -or -not (Test-Path -LiteralPath $checker)) { Write-Check 'references' 'WARN' 'no reference checker' }
+else {
+    $refOut = (pwsh -NoProfile -File $checker 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -eq 0) { Write-Check 'references' 'OK' '' }
+    else { Write-Check 'references' 'FAIL' (($refOut -split '\r?\n') -join '; ') }
+}
+
 # unit-tests baseline: unit test projects only (tests/**/*.UnitTests.csproj); no integration or Playwright tests
 $unitProjects = if ($root) { Get-ChildItem -Path (Join-Path $root 'tests') -Recurse -Filter '*.UnitTests.csproj' -ErrorAction SilentlyContinue }
 if (-not $solution -or -not $unitProjects) { Write-Check 'unit-tests' 'WARN' 'no unit test projects' }
