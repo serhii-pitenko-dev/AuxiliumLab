@@ -1,7 +1,7 @@
 # State: 0001-solution-skeleton
 
 stage: plan            # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0001-solution-skeleton    # from main, no dependency branches
 base commit: a6e0d8d93ee67c85cb777326c99f9d60a2ed9a24    # the reviewer diffs against it
@@ -11,7 +11,7 @@ baseline: 0 unit tests (no solution yet)
 updated: 2026-12-21
 
 ## Next step
-- Plan: run feasibility checks F1-F3, write plan.md, agree it with the user.
+- The user reviews plan.md. After the go-ahead: set stage to implement, commit, delegate T-1..T-7 to the implementer.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -31,3 +31,4 @@ updated: 2026-12-21
 - 2026-12-20: ChatGPT round 2 recorded (SR-5, SR-6 agreed; SR-9, SR-11 disputes accepted; SR-12, SR-13 new, accepted) plus a repository audit; workflow fixes merged into main (5bedfd7); spec.md updated: MTP runner fixed, checker in engineering/, AC methods, AC-24/25, feasibility checks F1-F3
 - 2026-12-20: spec approved by the user; next stage preflight
 - 2026-12-21: preflight passed, no FAIL; .NET SDK 11.0.101 installed; WARN only for items that do not exist yet (global.json, database, ports, Playwright, solution, unit tests)
+- 2026-12-21: feasibility checks F1-F3, A2, A3 confirmed in a scratch solution; plan.md written, waiting for the user
