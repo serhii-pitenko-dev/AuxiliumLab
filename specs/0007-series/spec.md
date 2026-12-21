@@ -155,4 +155,4 @@ Tests use a decision service of their own where they must hold back, fail or scr
   - F2: the ids of requirement 13 reach the lines of Decision without a change of its contract.
 
 ## Open questions
-- None. The user confirmed the values and the proposals of the draft and added *stop all* (2026-12-21).
+- None. The user saw the proposals of the draft, raised no objection and added *stop all* (2026-12-21).
