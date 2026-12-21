@@ -1,17 +1,17 @@
 # State: 0004-simulation-engine
 
-stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: batch      # interactive | batch
 branch: feature/0004-simulation-engine    # from main plus feature/0003-debug-logging
 base commit: ffb5aca2902e585affb58c72c6069b517b66bd22    # HEAD after the dependency merge; the reviewer diffs against it
 test round: 1          # max 6
-review round: 0        # max 6
+review round: 1        # max 6
 baseline: 26 passed, all green
 updated: 2026-12-21
 
 ## Next step
-- Test round 1 (tester).
+- Review round 1 (reviewer).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -33,3 +33,5 @@ updated: 2026-12-21
 - 2026-12-21: plan written; no feasibility checks in the spec
 - 2026-12-21: implement done: T-1 to T-6 (`reports/implement-1.md`), T-7 by the Architect; build, references and 31 unit tests green. Accepted deviations: parameter name `episodeStep` in `IEpisodeListener` (CA1716); `DecisionService` creates the decision maker (CA1859)
 - 2026-12-21: test round 1 started
+- 2026-12-21: test round 1: all 24 criteria pass, no defects, 158 unit tests, 38 of 38 planted errors caught (`reports/test-1.md`)
+- 2026-12-21: review round 1 started

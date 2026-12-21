@@ -9,6 +9,9 @@ internal sealed class ScriptedDecisionService(params ActorAction[] actions) : ID
 
     public List<Observation> Observations { get; } = [];
 
+    /// <summary>Called before each decision with the observation.</summary>
+    public Action<Observation>? OnDecide { get; init; }
+
     public IEpisodeDecisions StartEpisode(DecisionSetup setup)
     {
         Setups.Add(setup);
@@ -22,6 +25,7 @@ internal sealed class ScriptedDecisionService(params ActorAction[] actions) : ID
         var observation = observations.Single();
         var action = actions[Observations.Count];
         Observations.Add(observation);
+        OnDecide?.Invoke(observation);
         return ValueTask.FromResult<IReadOnlyList<ActorDecision>>([new(observation.ActorId, action)]);
     }
 }
