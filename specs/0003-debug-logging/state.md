@@ -1,17 +1,17 @@
 # State: 0003-debug-logging
 
-stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch      # interactive | batch
 branch: feature/0003-debug-logging    # feature/NNNN-short-name, from main plus merged dependency branches
 base commit: ce629072a3b0029799c4962d5b022c92de8833df    # HEAD after the dependency merges; the reviewer diffs against it
 test round: 1          # max 6
-review round: 0        # max 6
+review round: 1        # max 6
 baseline: 21 passed, all green    # unit tests before the feature, e.g. "128 passed, all green"
 updated: 2026-12-21
 
 ## Next step
-- Test round 1 (tester); OC-4 by the Architect after it.
+- Review round 1 (reviewer).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -34,3 +34,5 @@ updated: 2026-12-21
 - 2026-12-21: plan written; F1 confirmed in a scratch clone; tests that start Host must run in sequence (D-4)
 - 2026-12-21: implement done: T-1, T-2 (`reports/implement-1.md`), T-3, T-4 by the Architect; build, references and 21 unit tests green. Accepted deviation: `HostFactory` waits until Host has closed its log, because disposing returns earlier
 - 2026-12-21: test round 1 started
+- 2026-12-21: test round 1: all criteria pass, no defects (`reports/test-1.md`); OC-4 (AC-7) run by the Architect: pass, wording of the skill clarified after it
+- 2026-12-21: review round 1 started
