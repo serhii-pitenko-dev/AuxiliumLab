@@ -17,9 +17,11 @@ updated: 2026-12-21
 1. Decided 2026-12-21: one series runs at a time; the others wait in a queue in start order.
 2. Decided 2026-12-21: states Queued, Running, Interrupted, Completed, Cancelled, Failed. After a restart a series that was Running becomes Interrupted and waits until the user resumes or cancels it (reason: a series that took the computer down, e.g. out of memory, must not do it again at every start). Changes ADR 0003, `overview.md` and `rules/host-api.md`, which say that the worker reruns unfinished episodes by itself; resuming still reruns only unfinished episodes. Persisted as Queued before its id is returned.
    Decided 2026-12-21: an Interrupted series keeps its place at the head of the queue. Queued series stay Queued and wait, also new ones, until it is resumed and ends, or is cancelled.
-3. Decided 2026-12-21: two commands. Stop: the series becomes Stopped, finished episodes are kept and can be viewed. Cancel: the whole series is cancelled and its results are deleted; the UI (0005) warns first that all results will be lost.
-   Proposed, not confirmed: episodes in progress are dropped in both cases; Stop also works on an Interrupted series; both free the queue; a cancelled series keeps its own row (settings, seed, state) without episodes; a series that already completed stays Completed.
-   Open: whether a Stopped series can be resumed (proposed: yes, it goes to the end of the queue).
+3. Decided 2026-12-21: two commands.
+   - Stop: the series becomes Stopped, finished episodes are kept and can be viewed. It can be resumed or, after a look at the results, cancelled.
+   - Cancel: final. The series and all its data are deleted from the database, so there is no Cancelled state (this replaces the one in point 2); only a log message says that it existed and was cancelled. The UI (0005) warns first that all results will be lost and may show the cancellation as a message.
+   - Reason: a series of 1,000,000 that turns out to be far too slow at 10,000 is stopped, examined and removed.
+   - Proposed, not confirmed: episodes in progress are dropped in both cases; Stop also works on an Interrupted series; both free the queue; a resumed Stopped series goes to the end of the queue; Cancel also deletes a Completed or Failed series; a Failed series cannot be resumed.
 4. Open: failed episodes: when the series stops.
 5. Open: default parallelism and series limits.
 6. Open: event bus and progress volume.
