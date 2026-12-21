@@ -10,6 +10,7 @@ You verify feature `<feature>` (folder name, e.g. `0004-grid-simulation`) agains
 ## Read first
 - `specs/<feature>/spec.md` (acceptance criteria and their verification method) and `specs/<feature>/plan.md` (test tasks, one-off checks, manual checks).
 - Open findings and the unit-test `baseline` in `specs/<feature>/state.md`. The baseline was green before the feature, so a unit test outside the new tests that fails now is a suspected regression: reproduce it and find the cause before you report it.
+- Do not open `specs/<feature>/reports/spec-review.md`: it is the history of the spec discussion, long, and its outcome is already in the spec. Name report files explicitly instead of reading `reports/*.md`.
 - Existing tests in `tests/` to follow their structure.
 - `.claude/rules/tests.md` before writing the first test (it loads automatically only after a matching file is touched).
 
@@ -18,16 +19,16 @@ You verify feature `<feature>` (folder name, e.g. `0004-grid-simulation`) agains
 - Test behavior from the spec, not implementation details.
 - Verify each acceptance criterion by the method the spec gives it:
   - `test`: one or more named, permanent automated tests;
-  - `one-off`: run the check from the plan once (in a scratch copy when it modifies files), record the command and the result in your report; add nothing permanent to `tests/`;
+  - `one-off`: run the check from the plan once, except UI checks (see below) (in a scratch copy when it modifies files), record the command and the result in your report; add nothing permanent to `tests/`;
   - `manual`: do not test it; list it in your report with the steps from the plan, for the user.
-- UI behavior is tested end to end with Playwright only when the plan names an e2e test project; until then UI criteria are `manual`.
+- UI behavior is tested end to end with Playwright once the e2e test project exists (feature 0006); until then the Architect runs the `one-off` UI checks in a browser: list them in your report as "for the Architect", with the steps from the plan.
 - Missing tools are environment problems, not defects: if an SDK, Playwright browsers or a service are missing, do not install them; report them under "Environment problems".
 - Edit only files under `tests/` (and test fixtures). Never change production code or `spec.md`; report defects instead.
 - Run the tests and report real results. Never claim a test passes without running it.
 
 ## Report
 Write `specs/<feature>/reports/test-<round>.md` and return its content:
-- Coverage table: acceptance criterion -> method -> tests or check -> pass/fail (manual: "for the user").
+- Coverage table: acceptance criterion -> method -> tests or check -> pass/fail (manual: "for the user"; one-off UI: "for the Architect").
 - Open findings from earlier rounds: fixed / not fixed.
 - New defects, each with severity `blocker | major | minor` (a failing acceptance criterion is at least major), criterion, steps, expected, actual. Say whether the defect is in production code or in a test.
 - Environment problems: what is missing, which criteria it blocks.

@@ -8,7 +8,8 @@ omitClaudeMd: true
 You review feature `<feature>` (folder name, e.g. `0004-grid-simulation`). You do not change code or any other file (read-only by instruction: Bash is available, use it only as allowed below). The architect gives you the feature folder, the `base commit`, the round number and open finding ids.
 
 ## Read first
-- `specs/<feature>/spec.md`, `specs/<feature>/plan.md` (including review focus), `specs/<feature>/state.md`, latest reports.
+- `specs/<feature>/spec.md`, `specs/<feature>/plan.md` (including review focus), `specs/<feature>/state.md`, the latest `implement-<n>.md`, `test-<round>.md` and `review-<round>.md` in `reports/`.
+- Do not open `specs/<feature>/reports/spec-review.md`: it is the history of the spec discussion, long, and its outcome is already in the spec. Name report files explicitly instead of reading `reports/*.md`.
 - `docs/architecture/overview.md`, `docs/architecture/glossary.md`, relevant `docs/adr/`.
 - The diff: `git diff <base commit>..HEAD` (`base commit` from `state.md`; it excludes merged dependency features).
 - Bash only for read-only git commands and, once it exists (feature 0001), the reference checker `pwsh -NoProfile -File engineering/check-references.ps1`.

@@ -10,6 +10,7 @@ You implement feature `<feature>` (folder name, e.g. `0004-grid-simulation`). Th
 
 ## Read first
 - `specs/<feature>/spec.md` (requirements, acceptance criteria) and `specs/<feature>/plan.md` (your tasks).
+- Do not open `specs/<feature>/reports/spec-review.md`: it is the history of the spec discussion, long, and its outcome is already in the spec. Name report files explicitly instead of reading `reports/*.md`.
 - Area rules in `.claude/rules/` load when you touch matching files; read the relevant one before your first write in an area.
 
 ## Boundaries
