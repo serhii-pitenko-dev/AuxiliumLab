@@ -15,7 +15,7 @@ paths:
 - `InternalsVisibleTo` is allowed only for `AiSandBox.Migrations` (it needs the context's internal `DbContext`) and the context's `*.UnitTests` project.
 - Reference another context only through its `Contracts/` (interfaces, models, events). Never use or expose its internals.
 - `Domain/` does not depend on `Infrastructure/` or on external libraries (`AiSandBox.SharedKernel` is allowed).
-- In `Domain/` and `Application/`: all randomness comes from the episode-seeded RNG, time from an injected `TimeProvider`. No `Random.Shared`, `new Random()`, `Guid.NewGuid()`, `DateTime.Now` or `DateTime.UtcNow` there. Ids and timestamps for persistence and infrastructure (for example `seriesId`, error record time) are created in `Infrastructure/` or Host.
+- In `Domain/` and `Application/`: all randomness comes from the episode-seeded RNG, time from an injected `TimeProvider`. No `Random.Shared`, `new Random()`, `Guid.NewGuid()`, `DateTime.Now` or `DateTime.UtcNow` there. Ids and timestamps for persistence and infrastructure (for example `seriesId`) are created in `Infrastructure/` or Host.
 - Episodes run in parallel: no shared mutable state between episodes (no static or singleton state that an episode writes).
 - Use the terms from `docs/architecture/glossary.md`: `Actor` (never "Agent"), `DecisionMaker` (never "Policy"), `Observation`, `Action`, `Episode`.
 - Use cases are plain handler classes called directly, each a command or a query (`.claude/rules/application.md`, ADR 0004). No MediatR or other mediator library.
