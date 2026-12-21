@@ -13,7 +13,7 @@ paths:
 - Actors only execute actions. Decisions come only from `IDecisionService`: `StartEpisode(setup)` returns an `IEpisodeDecisions` session; per step call `DecideAsync(observations)` on that session for all actors at once.
 - A series runs its episodes in parallel with a configurable degree of parallelism; each episode owns its world, seeded RNG and decision session.
 - `Application/` orchestrates a series (parallel episodes, seeds, decision sessions, events, saving) and honors the `CancellationToken`; `Domain/` holds the rules (world building, step, end conditions).
-- The caller of an episode gets the initial state, every step and the result directly (`IEpisodeListener`). Events (`StepCompleted`, `EpisodeCompleted`) do not come before feature 0007.
+- The caller of an episode gets the initial state, every step and the result directly (`IEpisodeListener`). Events (`StepCompleted`, `EpisodeCompleted`) are planned for feature 0008 (spec 0007), not earlier.
 - Each episode's seed is derived from the series seed and the episode number, so an unfinished episode reruns identically after a restart.
 - Series state (settings, seed, completed episodes and results) is persisted after each completed episode. No per-step database writes: steps are buffered in memory and saved only when the episode matches the save rule.
 - Game outcomes (hitting a wall, losing an episode) are results. Throw only for real failures.

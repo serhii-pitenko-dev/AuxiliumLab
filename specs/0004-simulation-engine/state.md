@@ -1,7 +1,7 @@
 # State: 0004-simulation-engine
 
-stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress
+stage: done            # spec | spec-review | preflight | plan | implement | test | review | done
+status: complete
 mode: batch      # interactive | batch
 branch: feature/0004-simulation-engine    # from main plus feature/0003-debug-logging
 base commit: ffb5aca2902e585affb58c72c6069b517b66bd22    # HEAD after the dependency merge; the reviewer diffs against it
@@ -11,11 +11,14 @@ baseline: 26 passed, all green
 updated: 2026-12-21
 
 ## Next step
-- Review round 1 (reviewer).
+- None; merge into `main` is up to the user.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| RV-1 | 1 | minor | `rules/decision.md` described grouping by brain that does not exist yet | fixed |
+| RV-2 | 1 | minor | ADR 0003: the reference episode does not guard the seed derivation | fixed |
+| RV-3 | 1 | minor | overview: condition of the rerun guarantee missing; feature of the events unclear | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -35,3 +38,4 @@ updated: 2026-12-21
 - 2026-12-21: test round 1 started
 - 2026-12-21: test round 1: all 24 criteria pass, no defects, 158 unit tests, 38 of 38 planted errors caught (`reports/test-1.md`)
 - 2026-12-21: review round 1 started
+- 2026-12-21: review round 1: approved, three minor findings in the docs (`reports/review-1.md`), all fixed by the Architect (docs only); done

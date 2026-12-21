@@ -86,10 +86,10 @@ sequenceDiagram
     S-->>C: EpisodeResult
 ```
 
-The initial state plus the changes of the steps gives the state after every step. The same setup, seed and code version give the same episode (ADR 0003, Randomness and reruns).
+The initial state plus the changes of the steps gives the state after every step. The same setup, seed and code version give the same episode when the brain is deterministic (ADR 0003, Randomness and reruns).
 
 ## Flow: run a series
-Planned for feature 0007; details can change there.
+Planned for feature 0007, events and statistics for 0008; details can change there.
 
 A series never runs inside an HTTP request. The request queues it and returns a `seriesId` at once; a background worker in Host runs it; progress and results reach the UI over SignalR; the series can be cancelled.
 
