@@ -1,13 +1,16 @@
 # Preflight checks for the architect workflow. Prints one line per check: OK / WARN / FAIL.
 # Requires PowerShell 7 (pwsh).
-# stages/preflight.md says what to do with each result. Always exits 0 (distinct exit codes: see "Before the first batch run" in stages/batch.md).
+# stages/preflight.md says what to do with each result. Exit code: 0 no FAIL, 2 at least one FAIL, 1 the script itself failed (also PowerShell's own code for an unhandled error).
 # Configuration (TBD until the project exists):
 #   AUXILIUM_DB_CONTAINER  database container name; when unset, Docker is not checked
 #   AUXILIUM_PORTS         comma-separated ports the app needs free, e.g. "5000,5001"
 
 $ErrorActionPreference = 'Continue'
+$script:failed = $false
+trap { Write-Output "preflight: script error: $_"; exit 1 }
 
 function Write-Check([string]$name, [string]$result, [string]$detail) {
+    if ($result -eq 'FAIL') { $script:failed = $true }
     Write-Output ("{0}: {1}{2}" -f $name, $result, $(if ($detail) { " ($detail)" } else { '' }))
 }
 
@@ -87,7 +90,7 @@ else {
 # build
 $solution = if ($root) { Get-ChildItem -Path (Join-Path $root '*') -File -Include *.sln, *.slnx -ErrorAction SilentlyContinue | Select-Object -First 1 }
 $buildOk = $false
-if (-not $solution) { Write-Check 'build' 'WARN' 'no solution' }
+if (-not $solution) { Write-Check 'build' 'FAIL' 'no solution' }
 else {
     dotnet build $solution.FullName -nologo -v q *> $null
     $buildOk = $LASTEXITCODE -eq 0
@@ -96,7 +99,7 @@ else {
 
 # references: project references against the allowlist of engineering/check-references.ps1 (needs no build)
 $checker = if ($root) { Join-Path $root 'engineering/check-references.ps1' }
-if (-not $checker -or -not (Test-Path -LiteralPath $checker)) { Write-Check 'references' 'WARN' 'no reference checker' }
+if (-not $checker -or -not (Test-Path -LiteralPath $checker)) { Write-Check 'references' 'FAIL' 'no reference checker' }
 else {
     $refOut = (pwsh -NoProfile -File $checker 2>&1 | Out-String).Trim()
     if ($LASTEXITCODE -eq 0) { Write-Check 'references' 'OK' '' }
@@ -105,7 +108,7 @@ else {
 
 # unit-tests baseline: unit test projects only (tests/**/*.UnitTests.csproj); no integration or Playwright tests
 $unitProjects = if ($root) { Get-ChildItem -Path (Join-Path $root 'tests') -Recurse -Filter '*.UnitTests.csproj' -ErrorAction SilentlyContinue }
-if (-not $solution -or -not $unitProjects) { Write-Check 'unit-tests' 'WARN' 'no unit test projects' }
+if (-not $solution -or -not $unitProjects) { Write-Check 'unit-tests' 'FAIL' 'no unit test projects' }
 elseif (-not $buildOk) { Write-Check 'unit-tests' 'FAIL' 'not run: build failed' }
 else {
     # global.json "test": { "runner": "Microsoft.Testing.Platform" } switches dotnet test to MTP mode, which takes --project instead of a positional path
@@ -129,4 +132,4 @@ else {
     else { Write-Check 'unit-tests' 'OK' "baseline green in $($unitProjects.Count) projects; test count not found in the output, read it from dotnet test" }
 }
 
-exit 0
+exit ($script:failed ? 2 : 0)

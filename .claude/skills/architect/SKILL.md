@@ -1,7 +1,7 @@
 ---
 name: architect
-description: "The development workflow. Drive features from spec to reviewed code: spec, external spec review, preflight, plan, implement, test, review. /architect for new features, /architect <id> to resume one, /architect queue to implement approved features unattended."
-argument-hint: "[feature-id | queue]"
+description: "The development workflow. Drive features from spec to reviewed code: spec, external spec review, preflight, plan, implement, test, review. /architect for new features, /architect <id> to resume one, /architect queue <ids> to implement approved features unattended."
+argument-hint: "[feature-id | queue [feature-ids]]"
 disable-model-invocation: true
 ---
 # Development workflow
@@ -19,11 +19,11 @@ You own specs, plans and state. Implementer, tester and reviewer are subagents (
 |---|---|
 | `/architect` | Start check, then spec work with the user. Several features may be specced in one session. |
 | `/architect <id>` | Read `specs/<feature>/state.md` (from `feature/<feature>` when that branch exists), continue from its stage (interactive mode). |
-| `/architect queue` | Batch mode: implement every approved feature in the queue (`specs/queue.md`) unattended. See `stages/batch.md`; not ready until its "Before the first batch run" list is closed. |
+| `/architect queue <id> <id> ...` | Batch mode: implement the named approved features unattended, in the order of `specs/queue.md`. See `stages/batch.md`. |
 
 **One session per feature.** Spec work may cover several features in one session. Implement each approved feature in a new session (`/architect <id>`): a session rereads its whole history at every step, and `spec.md`, `plan.md` and `state.md` hold everything the next stages need. Put anything they would miss into those files before the session ends. Exception: `/architect queue` runs all features in one session.
 
-**Start check** (every entry point): run `git status --short --branch`. Uncommitted changes: interactive mode, show them and ask whether to commit, stash or continue; batch mode, stop and tell the user, do not start. Never stash or discard yourself.
+**Start check** (every entry point): run `git status --short --branch`. Uncommitted changes: interactive mode, show them and ask whether to commit, stash or continue; batch mode, stop and tell the user, do not start. Never stash or discard yourself. Never switch branches while the tree is dirty.
 
 ## Flow
 ```mermaid
@@ -84,6 +84,7 @@ Interactive mode: stop and ask the user. Batch mode: park the feature (see `stag
 - Feature branch `feature/<feature>`, created at the start of preflight, always from `main` (which holds the approved spec): `git switch -c feature/<feature> main`. Then, for each dependency in `specs/queue.md` that is not merged into `main` yet, `git merge --no-edit feature/<dependency feature>`. A merge conflict is a blocker.
 - Record `base commit` in `state.md`: `HEAD` right after these merges (written after the preflight script has run, see `stages/preflight.md`). The reviewer diffs against it, so the diff shows only this feature.
 - If the branch already exists (resume), switch to it; never recreate it.
+- **Resuming** a feature that has a branch: continue from the stage in `state.md` and set `mode: interactive`. An empty `base commit` (or no `state.md` update on the branch) means the setup of the branch was not finished, for example after a merge conflict: commit any change of `state.md` first, then run the whole preflight stage again, with the dependency merges (a dependency already merged is skipped by Git). Otherwise keep `base commit`, `baseline`, the plan, finding ids and round counters; never initialize them again. Run the preflight script only to check the environment: red unit tests are then unfinished work of this feature, not a red baseline. A dirty working tree after an interruption: before any switch, show the user the current branch, the last commit, the pending diff and any report that is newer than `state.md`, and decide together what to keep; do not assume whose changes they are. A test or review report without its entry in `state.md`: record its findings under the round it names, do not count a new round. A counted round without a report did not finish: repeat it under the same number.
 - Commit on the feature branch at the end of preflight, plan, implement, each loop round and done.
 - Commits on `main` (only these): the spec folder `specs/<feature>/` while it is drafted and reviewed (`Draft spec <id>`) and at approval (`Approve spec <id>`, with `specs/queue.md` if the plan changed and `docs/architecture/glossary.md` if the spec added a term); the batch run summary `specs/runs/<file>.md` at the end of a run.
 - Changes to `docs/` or `.claude/` that belong to no feature (an ADR, a workflow fix) go on a branch `architecture/<topic>` or `process/<topic>` from `main`, merged into `main` with `--no-ff` after the user's go-ahead.

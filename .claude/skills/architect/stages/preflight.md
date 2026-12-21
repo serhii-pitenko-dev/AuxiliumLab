@@ -3,7 +3,7 @@
 Goal: the environment is ready before work on the feature starts.
 
 1. Create the feature branch from `main` and merge the unmerged dependency branches (see Git in SKILL.md); on resume, switch to the existing branch. Note `HEAD` (the `base commit`) but do not write `state.md` yet: the script checks that the working tree is clean.
-2. Run `pwsh -NoProfile -File .claude/skills/architect/scripts/preflight.ps1`. Each check prints `OK`, `WARN` or `FAIL`. Any `FAIL` is a blocker: in interactive mode do the action below and re-run; in batch mode park the feature.
+2. Run `pwsh -NoProfile -File .claude/skills/architect/scripts/preflight.ps1`. Each check prints `OK`, `WARN` or `FAIL`. Exit code: 0 no `FAIL`, 2 at least one `FAIL`, anything else: the script itself did not finish, treat it as a `FAIL`. Any `FAIL` is a blocker: in interactive mode do the action below and re-run; in batch mode park the feature.
 
 | Check | FAIL means | Action (interactive mode) |
 |---|---|---|
@@ -18,6 +18,6 @@ Goal: the environment is ready before work on the feature starts.
 | unit-tests | unit tests are red at `base commit` (baseline) | show the failing tests (listed in the output), ask the user |
 
 3. `web: WARN` (no internet access): continue, but research is impossible; note it in `state.md` (and the run summary in batch mode).
-4. `WARN` for an item that does not exist yet is expected (database container, ports, Playwright test project, solution, unit test projects); mention it and continue.
+4. `WARN` for an item that does not exist yet is expected (database container, ports, Playwright test project); mention it and continue.
 5. `sdk: WARN` (no `global.json` yet): compare the installed SDKs in the output with the SDK the spec requires. Missing: treat it as `FAIL`.
 6. No `FAIL`: write `state.md` (`branch`, `base commit`, `baseline`: unit test count, all green; `stage: plan`), then commit on the feature branch. The tester compares against this baseline.
