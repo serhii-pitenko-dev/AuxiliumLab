@@ -11,7 +11,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-21
 
 ## Next step
-- Discuss with the user, one at a time:
+- The user reads the draft `spec.md`; then the external review (`stages/spec-review.md`). The decisions behind it:
   1. DECIDED 2026-12-21 (user): figures of a series: success rate; average, median, minimum and maximum of steps and turns of won episodes; share of blocked steps; comparison of series side by side; how many times longer than the shortest path the won episodes are (the shortest path of each map is a new number saved per episode); losses counted by reason (today only the turn limit; enemies come with a later feature).
   2. DECIDED 2026-12-21 (user): Statistics computes on request from the results saved by Simulation, through its contract; no copy of its own, no event bus in 0008 (it comes with the first feature that needs it). Reason: a copy can differ from the results after a crash. To change: ADR 0002, ADR 0003, overview, rules `statistics.md`, `simulation.md`, `host-api.md`. Measured 2026-12-21, throwaway postgres:18, 5 series of 1,000,000 synthetic results: all figures of one series 0.4 to 0.5 s, without medians 0.06 to 0.08 s, for 100,000 results 0.03 s.
   3. DECIDED 2026-12-21 (user): an optional filter given at the start of a series: outcome, steps from-to, length of the path compared with the shortest from-to; an episode is recorded when it matches all given conditions. By default nothing is recorded.
@@ -27,7 +27,7 @@ updated: 2026-12-21
      For the spec: a batch of up to 1,000 results must not hold 1,000 of the longest recordings in memory.
   5. DECIDED 2026-12-21 (user): header in columns with a format version; body in `jsonb`: initial state and the steps with their changes, readable field names; an old version stays readable. Whoever changes the format keeps the reading of the earlier versions.
   6. Starting from any step of a recording. User (2026-12-21): initial state, apply the changes up to the step, run on from there; saw no choice to make. Taken by the Architect and told to the user, confirm with the draft: a series of N episodes on one map, N = 1 for a single episode; source: recording and step, or JSON of a state; the series keeps its own copy of the map. For the spec: recording needs an on/off switch apart from the conditions, so that a series of 1 can be recorded without a condition.
-  7. Cleaning the database (asked; proposed: only by the user: cancel of a series deletes its recordings too; a new command deletes only the recordings of a series and keeps its results; nothing automatic).
+  7. DECIDED 2026-12-21 (user): only by the user: cancel of a series deletes its recordings too; a new command deletes only the recordings of a series and keeps its results; nothing automatic.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -42,3 +42,4 @@ updated: 2026-12-21
 
 ## Log
 - 2026-12-21: created; discussion of seven decisions started
+- 2026-12-21: seven decisions agreed with the user; measurements and trial build passed; draft written
