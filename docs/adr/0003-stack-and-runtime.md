@@ -31,8 +31,9 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 
 ### Logging and observability
 - **Serilog + OpenTelemetry.** Full logs go to Serilog sinks, not to the database.
-- **System errors of a series are application data:** the worker writes an error record (series, episode, code, message, time, TraceId) to the database; the UI shows them on a dedicated tab.
-- Opt-in full debug tracing to a file for one run: feature 0003 (the switch, plus a skill that lets the agent enable it, read the log and delete the file once the problem is found). Scoping it to one series is added in feature 0004.
+- **Errors go to the log (file and console), never to the database**, in full (exception, stack trace, TraceId). There are no error records in the database: with millions of episodes they would grow without limit, and a log file is limited in size and removed automatically. Internal exceptions are not shown in the UI.
+- **The result of a series is application data, not logging:** the series itself stores its status and why it failed, and the UI shows that. Its exact fields are decided in spec 0004.
+- **Details for debugging are our own `Debug` messages**, not framework tracing. The level is switched in `appsettings.json` without a restart: feature 0003 (log file, switch, and a skill that lets the agent enable it, read the log and restore the level). Old log files are removed by Serilog's own limit. Feature 0004 adds the series and episode ids to the log lines.
 
 ### Event bus
 - A **simple in-process event bus of our own**, thread-safe (events from parallel episodes arrive concurrently).
@@ -57,6 +58,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 - **Minimal API:** equivalent capabilities in .NET 11 (endpoint filters, built-in validation, versioning) and identical to clients. Controllers were chosen because one class per resource with fully attributed actions is easier for humans to read and review, and gives agent-written endpoints one uniform convention.
 - **MediatR or another mediator:** adds indirection and a licensed dependency; plain handlers are enough for an in-process call.
 - **Result types for errors:** one exception path and one handler are simpler to keep consistent across controllers and the worker; game outcomes are modeled as results anyway.
+- **Error records in the database** (the first version of this ADR, changed 2026-12-21): unbounded growth when many episodes fail, and cleaning needs a script.
 - **Per-step persistence:** too many writes for parallel episodes; episode-level recovery with derived seeds gives the same guarantees.
 - **Business logic in the database:** splits rules between C# and SQL and breaks context boundaries.
 
@@ -80,6 +82,7 @@ The single list of open decisions; every TBD in `.claude/rules/` and the docs mu
 | App under test and base URL for e2e tests | feature 0006 | `rules/tests.md` |
 | Database container name and start command for preflight | feature 0002 | `stages/preflight.md`, `scripts/preflight.ps1` |
 | Series lifecycle and durability: when an accepted series is persisted (before its id is returned?), states and transitions (queued, running, cancelling, cancelled, completed, failed, interrupted), user cancellation vs shutdown vs failure, cancel/complete races, no automatic restart of a user-cancelled series | before spec 0004 | - |
+| Failed episodes in a series: whether the series continues after an episode fails, and when it stops (for example after the same error repeats N times) | before spec 0004 | - |
 | Statistics consistency on episode rerun: stable episode identity, idempotent results, no double counting or lost results across a crash | before spec 0004 | - |
 | Event bus semantics: ordering per episode, whether publishers wait, handler failure, bounds and backpressure; a disconnected SignalR client never affects stored results | before spec 0004 | - |
 | Progress volume: per-step `StepCompleted` at scale (100,000 episodes x 1,000 steps = 100 million events); what Statistics really needs; benchmark with no UI connected. Direction from the product vision: step-by-step updates over SignalR only for a single episode watched live; series send overall progress (today `rules/host-api.md` and the overview diagram still relay every step). Pacing of the live view (delay between steps or step on demand): UI spec | before spec 0004 | `rules/host-api.md` |

@@ -64,7 +64,7 @@ SharedKernel references no project; Simulation and Api.Dtos reference only Share
 ## Flow: run a series
 A series never runs inside an HTTP request. The request queues it and returns a `seriesId` at once; a background worker in Host runs it; progress and results reach the UI over SignalR; the series can be cancelled.
 
-Series state (settings, seed, completed episodes and their results) is persisted after each completed episode; steps are buffered in memory, never written one by one. After a restart the worker reruns only unfinished episodes, each with a seed derived from the series seed and the episode number. A failure in the worker marks the series `Failed` with an error code, writes an error record and notifies the UI (ADR 0003).
+Series state (settings, seed, completed episodes and their results) is persisted after each completed episode; steps are buffered in memory, never written one by one. After a restart the worker reruns only unfinished episodes, each with a seed derived from the series seed and the episode number. A failure in the worker marks the series `Failed` with an error code, logs the full error to the log file and notifies the UI (ADR 0003).
 
 ```mermaid
 sequenceDiagram

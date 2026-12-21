@@ -10,8 +10,8 @@ Rules:
 |---|---|---|
 | 0001 | Solution skeleton (interactive pilot of the workflow) | |
 | 0002 | PostgreSQL + Docker | 0001 |
-| 0003 | Debug tracing: switch on full Serilog tracing to a file for one run; skill for the agent to enable it, read the log and delete the file | 0001 |
-| 0004 | Grid simulation on the database (adds per-series tracing scope) | 0002, 0003 |
+| 0003 | Debug logging: log file, level switched in `appsettings.json` without a restart; skill for the agent to enable `Debug` and read the log | 0001 |
+| 0004 | Grid simulation on the database (adds series and episode ids to the log lines) | 0002, 0003 |
 | 0005 | UI | 0004 |
 | 0006 | Basic end-to-end tests (Playwright), separate test project | 0005 |
 
