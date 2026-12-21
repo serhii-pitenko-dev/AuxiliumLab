@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="AiSandBox.Decision.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AiSandBox.SharedKernel\AiSandBox.SharedKernel.csproj" />
     <ProjectReference Include="..\AiSandBox.Simulation\AiSandBox.Simulation.csproj" />
   </ItemGroup>

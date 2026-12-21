@@ -6,6 +6,7 @@ paths:
 
 - References only `AiSandBox.Api.Dtos`. Talks only to Host over HTTP and SignalR.
 - Simplified structure, no onion layers.
+- Y grows from bottom to top everywhere (glossary, Coordinates). Only the code that draws the grid flips Y.
 - Prefer native Blazor/C#; JavaScript interop only with a clear reason.
 - Blazor WebAssembly. Series system errors are shown on their own tab.
 - Uses `ErrorCodes` from `AiSandBox.SharedKernel` (reached through Api.Dtos) and no other SharedKernel type.

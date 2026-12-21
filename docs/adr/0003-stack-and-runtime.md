@@ -23,7 +23,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 - Failures are **typed exceptions** (an `AppException` hierarchy with an error code), handled in **one** place: an `IExceptionHandler` in Host that returns `ProblemDetails` with the error code.
   - FluentValidation failures -> 400 with field errors.
   - Any other exception -> 500, no details exposed to the client, full log entry.
-- **`AiSandBox.SharedKernel`**: a project with no dependencies that holds the `AppException` base, the `ErrorCodes` constants and basic shared value objects such as `Position`. It also holds the event bus interfaces (see Event bus). It stays minimal: no context-specific domain types. Bounded contexts, `AiSandBox.Integrations.AI`, `AiSandBox.Api.Dtos` and Host reference it; it is the one allowed shared reference besides another context's `Contracts/`.
+- **`AiSandBox.SharedKernel`**: a project with no dependencies that holds the `AppException` base, the `ErrorCodes` constants and basic shared value objects such as `Position`. It also holds the event bus interfaces (see Event bus) and the random number generator of the episodes (see Randomness and reruns), which Simulation and Decision both need. It stays minimal: no context-specific domain types. Bounded contexts, `AiSandBox.Integrations.AI`, `AiSandBox.Api.Dtos` and Host reference it; it is the one allowed shared reference besides another context's `Contracts/`.
 - Domain value objects are never exposed to the UI: `AiSandBox.Api.Dtos` keeps its own DTOs and SignalR models (for example `PositionDto`). The duplication is deliberate.
 - Exceptions do not cross HTTP. Host maps an `AppException` to `ProblemDetails` carrying the code; the Web API client throws one `ApiException(code)` built from the `ProblemDetails`, and the UI switches on the code. No per-type exception factory on the client.
 - **Game outcomes are results, not exceptions.** Hitting a wall or losing an episode is a simulation result. Exceptions in the simulation loop mean real failures only.
@@ -32,8 +32,15 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 ### Logging and observability
 - **Serilog + OpenTelemetry.** Full logs go to Serilog sinks, not to the database.
 - **Errors go to the log (file and console), never to the database**, in full (exception, stack trace, TraceId). There are no error records in the database: with millions of episodes they would grow without limit, and a log file is limited in size and removed automatically. Internal exceptions are not shown in the UI.
-- **The result of a series is application data, not logging:** the series itself stores its status and why it failed, and the UI shows that. Its exact fields are decided in spec 0004.
-- **Details for debugging are our own `Debug` messages**, not framework tracing. The level is switched in `appsettings.json` without a restart: feature 0003 (log file, switch, and a skill that lets the agent enable it, read the log and restore the level). Old log files are removed by Serilog's own limit. Feature 0004 adds the series and episode ids to the log lines.
+- **The result of a series is application data, not logging:** the series itself stores its status and why it failed, and the UI shows that. Its exact fields are decided in spec 0007.
+- **Details for debugging are our own `Debug` messages**, not framework tracing. The level is switched in `appsettings.json` without a restart: feature 0003 (log file, switch, and a skill that lets the agent enable it, read the log and restore the level). Old log files are removed by Serilog's own limit. Feature 0007 adds the series and episode ids to the log lines.
+
+### Randomness and reruns
+Decided in spec 0004 (requirement 12).
+- **Our own generator:** PCG32 (XSH-RR, 64-bit state) in `AiSandBox.SharedKernel`, checked against its published reference output, with bounded numbers without bias. Not `System.Random`: the same seed can give other numbers in another major version of .NET.
+- **Separate sequences from one episode seed:** 0 for the map, the actor's id for its brain. So the map does not depend on the brain, and nothing depends on hash codes or on the order of a collection.
+- **Guarantee:** the same setup, the same seed and the same version of our code give the same episode, step by step, when the brain is deterministic.
+- **No guarantee across versions:** a change of the rules or of a brain can change what a seed gives. So an old episode is viewed from its recording, which needs no brain and no rules, and is not run again.
 
 ### Event bus
 - A **simple in-process event bus of our own**, thread-safe (events from parallel episodes arrive concurrently).
@@ -41,7 +48,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 
 ### Background worker and recovery
 - **Series state is persisted** in the database: settings, seed, completed episodes and their results.
-- **Recovery works at episode level** (and so will pausing a series, if it is added). After a restart the worker reruns only unfinished episodes. Each episode's seed is derived from the series seed and the episode number, so a rerun is identical as long as code, configuration and brains are unchanged and deterministic (exact guarantee: see "Still open").
+- **Recovery works at episode level** (and so will pausing a series, if it is added). After a restart the worker reruns only unfinished episodes. Each episode's seed is derived from the series seed and the episode number, so a rerun is identical as long as code, configuration and brains are unchanged and deterministic (exact guarantee: Randomness and reruns).
 - **No per-step database writes.** Steps are buffered in memory and saved only when the episode matches the save condition.
 - **A training run is a non-resumable batch:** `Running -> Completed | Failed`. How a user cancels one is decided with the first training feature. A training run trains an ML model (see glossary); unlike a series it is never resumed. When the worker starts, every training run still `Running` is marked `Failed` ("interrupted") and reported to the UI.
 - Worker mechanism (hosted service type, queue) is an implementation detail.
@@ -65,7 +72,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 ## Consequences
 - Every context shares one PostgreSQL database but owns its schema; cross-context reads go through contracts, never through another schema.
 - Error codes become part of the public contract with the UI; changing one is a contract change.
-- Seed derivation must be stable across versions, or old series cannot be resumed identically.
+- Seed derivation and the order of random draws must be stable across versions, or an unfinished series continues with other episodes than it would have had. A reference episode in the unit tests guards this.
 - .NET 11 support ends 2028-11-14; plan the move to .NET 12 (LTS) before then.
 
 ## Still open
@@ -81,11 +88,10 @@ The single list of open decisions; every TBD in `.claude/rules/` and the docs mu
 | Integration test database provisioning (Testcontainers proposed) | feature 0002 | `rules/tests.md` |
 | App under test and base URL for e2e tests | feature 0006 | `rules/tests.md` |
 | Database container name and start command for preflight | feature 0002 | `stages/preflight.md`, `scripts/preflight.ps1` |
-| Series lifecycle and durability: when an accepted series is persisted (before its id is returned?), states and transitions (queued, running, cancelling, cancelled, completed, failed, interrupted), user cancellation vs shutdown vs failure, cancel/complete races, no automatic restart of a user-cancelled series | before spec 0004 | - |
-| Failed episodes in a series: whether the series continues after an episode fails, and when it stops (for example after the same error repeats N times) | before spec 0004 | - |
-| Statistics consistency on episode rerun: stable episode identity, idempotent results, no double counting or lost results across a crash | before spec 0004 | - |
-| Event bus semantics: ordering per episode, whether publishers wait, handler failure, bounds and backpressure; a disconnected SignalR client never affects stored results | before spec 0004 | - |
-| Progress volume: per-step `StepCompleted` at scale (100,000 episodes x 1,000 steps = 100 million events); what Statistics really needs; benchmark with no UI connected. Direction from the product vision: step-by-step updates over SignalR only for a single episode watched live; series send overall progress (today `rules/host-api.md` and the overview diagram still relay every step). Pacing of the live view (delay between steps or step on demand): UI spec | before spec 0004 | `rules/host-api.md` |
-| Step buffer memory: limits per episode, an off switch when nothing is saved, compact deltas, policy for oversized recordings | before spec 0004 | - |
-| Episode recording storage. Proposed, still to be discussed: one table for all environments in PostgreSQL; header in columns (episode, series, brains, seed, outcome, step count, environment type, format version, date); body (initial state and per-step changes) in `jsonb`; a format version in every recording so old ones stay readable; episode results and statistics stay relational. Rejected for now: a NoSQL store (another service, no measured need). Escape hatch for very large recordings: body in compressed files, header stays in PostgreSQL. Check EF Core + Npgsql `jsonb` mapping in the plan | spec 0004 | - |
-| Rerun guarantee: replay of a recording vs deterministic rerun vs crash recovery; RNG algorithm, ordering and versions that a rerun depends on; nondeterministic brains (AI) may need recorded actions | before spec 0004 | `ADR 0002`, `rules/simulation.md` |
+| Series lifecycle and durability: when an accepted series is persisted (before its id is returned?), states and transitions (queued, running, cancelling, cancelled, completed, failed, interrupted), user cancellation vs shutdown vs failure, cancel/complete races, no automatic restart of a user-cancelled series | feature 0007 | - |
+| Failed episodes in a series: whether the series continues after an episode fails, and when it stops (for example after the same error repeats N times) | feature 0007 | - |
+| Statistics consistency on episode rerun: stable episode identity, idempotent results, no double counting or lost results across a crash | feature 0008 | - |
+| Event bus semantics: ordering per episode, whether publishers wait, handler failure, bounds and backpressure; a disconnected SignalR client never affects stored results | feature 0008 | - |
+| Progress volume: per-step `StepCompleted` at scale (100,000 episodes x 1,000 steps = 100 million events); what Statistics really needs; benchmark with no UI connected. Direction from the product vision: step-by-step updates over SignalR only for a single episode watched live; series send overall progress (today `rules/host-api.md` and the overview diagram still relay every step). Pacing of the live view (delay between steps or step on demand): UI spec | feature 0007 | `rules/host-api.md` |
+| Step buffer memory: limits per episode, an off switch when nothing is saved, compact deltas, policy for oversized recordings | feature 0008 | - |
+| Episode recording storage. Proposed, still to be discussed: one table for all environments in PostgreSQL; header in columns (episode, series, brains, seed, outcome, step count, environment type, format version, date); body (initial state and per-step changes) in `jsonb`; a format version in every recording so old ones stay readable; episode results and statistics stay relational. Rejected for now: a NoSQL store (another service, no measured need). Escape hatch for very large recordings: body in compressed files, header stays in PostgreSQL. Check EF Core + Npgsql `jsonb` mapping in the plan | feature 0008 | - |

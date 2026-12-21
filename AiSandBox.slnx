@@ -9,6 +9,8 @@
     <Project Path="src/AiSandBox.UI.Web/AiSandBox.UI.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/AiSandBox.Decision.UnitTests/AiSandBox.Decision.UnitTests.csproj" />
     <Project Path="tests/AiSandBox.Host.UnitTests/AiSandBox.Host.UnitTests.csproj" />
+    <Project Path="tests/AiSandBox.Simulation.UnitTests/AiSandBox.Simulation.UnitTests.csproj" />
   </Folder>
 </Solution>

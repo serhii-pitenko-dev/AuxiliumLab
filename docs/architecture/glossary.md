@@ -14,7 +14,7 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Actor | A body in the world (hero, enemy). Only executes actions; does not decide. | "Agent" is not used for in-world entities. |
 | DecisionMaker ("brain") | Chooses the next action for an actor: Random, A*, Scripted, AI. | "Policy" is not used for this in .NET code. |
 | Observation | What an actor sees at a step; input to a DecisionMaker. | |
-| Action | What an actor does at a step; output of a DecisionMaker. | |
+| Action | What an actor does at a step: up, down, left, right or stay; output of a DecisionMaker. In code `ActorAction`, because `System.Action` is imported everywhere. | |
 | Episode | One run of the world from start to an end condition. | |
 | Series | N episodes run with the same settings, for statistics; each episode has its own seed and map. Waits in a queue, one runs at a time. After a restart it is `Interrupted` until the user resumes it; then only the unfinished episodes are run. | Training run |
 | Series states | `Queued`, `Running`, `Stopped` (by the user), `Interrupted` (Host or the database went down), `Completed`, `Failed` (because of errors). | State (of the world) |
@@ -31,7 +31,7 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Recording filter | The conditions, given at the start of a series, under which its episodes are recorded. | |
 | Ready map | A state given at the start of a series, from a step of a recording or as JSON; all its episodes start from it. | A generated map |
 | Training run | A run that trains an ML model through the background worker. Non-resumable: `Running -> Completed \| Failed`; an interrupted run is marked `Failed` and never resumed. | Series |
-| EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the actor ids, the brains and the seed, never the map. | |
+| EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the actor ids, the brains and the seed (in code `DecisionSetup`), never the map. | |
 | Seed | The value that initializes the episode RNG; with it an episode can be replayed. | |
 | Step | One tick: observations -> decisions -> actions applied to the world. An actor moves at most one cell in a step. | Turn |
 | Turn | Up to *speed* steps of an actor; *stay* ends it early. The length of an episode is limited in turns. | Step |

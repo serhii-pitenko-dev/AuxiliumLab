@@ -20,11 +20,11 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 ## Projects
 | Project | Responsibility | Contents |
 |---|---|---|
-| `src/AiSandBox.Simulation` | World and episode loop | `Contracts/`: Observation, Action, ActorId, EpisodeSetup, IDecisionService, IEpisodeDecisions (per-episode decision session), events StepCompleted, EpisodeCompleted. `Domain/`: Grid, Cell, Actor, Exit, Enemy, rules, Episode, end conditions, IEnvironment, world builder from SimulationSettings (one model). `Application/`: run an episode or a series; episode save rule. `Infrastructure/`: save matching episodes with all steps and the seed. |
-| `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: internal `IDecisionMaker`; RandomDecisionMaker, AStarDecisionMaker, Scripted. `Application/`: the episode session assigns a brain per actor from EpisodeSetup, groups actors per brain, batches AI calls. |
+| `src/AiSandBox.Simulation` | World and episode loop | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, end conditions. `Application/`: the episode loop with cancellation and `Debug` messages. Later: series and saving results in `Application/` and `Infrastructure/` (0007), recordings and events (0008), enemies. |
+| `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: internal `IDecisionMaker`, `RandomDecisionMaker`. `Application/`: the service and its session. Later: A*, Scripted; the session groups actors per brain and batches AI calls. |
 | `src/AiSandBox.Statistics` | Results and comparison | Handles Simulation events (`IEventHandler<TEvent>`). `Domain/`: success rate, steps, brain comparison; thread-safe, events arrive concurrently. `Application/`: event handlers and queries. `Infrastructure/`: storage. |
 | `src/AiSandBox.Integrations.AI` | AI brain (provisional) | Calls a trained model (gRPC to a model service proposed; in-process ONNX also open). How it plugs into Decision is TBD (ADR): `IDecisionMaker` is internal to Decision, so the project cannot implement it as described today. |
-| `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, event bus interfaces (`IEventPublisher`, `IEventHandler<TEvent>`), basic value objects such as `Position`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Dtos and Host (ADR 0003). |
+| `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, event bus interfaces (`IEventPublisher`, `IEventHandler<TEvent>`), basic value objects such as `Position`, the random number generator `Pcg32`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Dtos and Host (ADR 0003). |
 | `src/AiSandBox.Api.Dtos` | Data exchanged with the UI | DTOs (for example `PositionDto`) and SignalR event models; domain value objects are never exposed to the UI. Referenced by Host and Web. |
 | `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, SignalR hubs, DI composition (calls each context's module), the in-process event bus, Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails. Accepts series requests, hosts the background worker that runs them, relays progress. References Web only to serve its static files. |
 | `src/AiSandBox.UI.Web` | UI | Blazor WebAssembly; internal UI architecture TBD (ADR, before feature 0005, UI). |
@@ -64,7 +64,33 @@ SharedKernel references no project; Simulation and Api.Dtos reference only Share
 ## Logs
 Host logs to the console and to `logs/host-<date>.log` in its working directory (`src/AiSandBox.Host/logs/` with `dotnet run`; git-ignored, at most 10 files of 100 MB). Our `Debug` messages go only to the file. They are switched on without a restart: `Serilog:MinimumLevel:Override:AiSandBox` in `src/AiSandBox.Host/appsettings.json`; the committed value stays `Information`. The skill `debug-logs` describes how the agent uses it; what is logged at which level: `.claude/rules/shared.md`.
 
+## Flow: run an episode
+Exists since feature 0004; no database, no API yet.
+
+```mermaid
+sequenceDiagram
+    participant C as Caller
+    participant S as Simulation (IEpisodeRunner)
+    participant D as Decision
+    C->>S: RunAsync(setup, listener, token)
+    S->>S: check the setup, build the world (generated from the seed, or a ready state)
+    S->>D: StartEpisode(actor ids, brains, seed)
+    D-->>S: IEpisodeDecisions session
+    S->>C: listener: initial state
+    loop each step, until the exit, the turn limit, a cancellation or an exception
+        S->>D: session.DecideAsync(observations)
+        D-->>S: one action per actor
+        S->>S: apply the action
+        S->>C: listener: step (number, turn, action, result, changes)
+    end
+    S-->>C: EpisodeResult
+```
+
+The initial state plus the changes of the steps gives the state after every step. The same setup, seed and code version give the same episode (ADR 0003, Randomness and reruns).
+
 ## Flow: run a series
+Planned for feature 0007; details can change there.
+
 A series never runs inside an HTTP request. The request queues it and returns a `seriesId` at once; a background worker in Host runs it; progress and results reach the UI over SignalR; the series can be cancelled.
 
 Series state (settings, seed, completed episodes and their results) is persisted after each completed episode; steps are buffered in memory, never written one by one. After a restart the worker reruns only unfinished episodes, each with a seed derived from the series seed and the episode number. A failure in the worker marks the series `Failed` with an error code, logs the full error to the log file and notifies the UI (ADR 0003).
@@ -113,7 +139,7 @@ sequenceDiagram
 Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI. Feature order: `specs/queue.md`.
 
 ## Open decisions
-The single list is "Still open" in ADR 0003 (UI architecture, ML inference and training stack, Integrations.AI plug-in, integration protocol policy, test infrastructure, and the series lifecycle questions to settle before spec 0004). Episode save format, cleanup and the worker mechanism are implementation details, not ADRs.
+The single list is "Still open" in ADR 0003 (UI architecture, ML inference and training stack, Integrations.AI plug-in, integration protocol policy, test infrastructure, and the series, results and event bus questions of features 0007 and 0008). Episode save format, cleanup and the worker mechanism are implementation details, not ADRs.
 
 ## ADR index
 Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its own file and removed from this list.
