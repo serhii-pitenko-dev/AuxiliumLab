@@ -1,7 +1,7 @@
 # State: 0004-simulation-engine
 
-stage: spec-review            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user
+stage: preflight            # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress
 mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name, from main plus merged dependency branches
 base commit:           # HEAD after the dependency merges; the reviewer diffs against it
@@ -11,7 +11,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-21
 
 ## Next step
-- The user decides: approve the updated spec, or another review round.
+- After 0002 and 0003, in a new session: `/architect 0004` (preflight creates the feature branch).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -28,3 +28,4 @@ updated: 2026-12-21
 - 2026-12-21: 0004 split into 0004, 0007 and 0008 with the user; engine rules agreed; trial build and experiments passed; draft written
 - 2026-12-21: the user confirmed the proposed values; draft handed to external review
 - 2026-12-21: review round 1 decided: 11 accepted, 1 partly (`reports/spec-review.md`); spec updated
+- 2026-12-21: whole episodes on 2x1, 2x2 and 3x3 added at the user's request; spec approved by the user
