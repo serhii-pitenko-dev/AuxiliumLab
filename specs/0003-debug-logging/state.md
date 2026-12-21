@@ -28,3 +28,4 @@ updated: 2026-12-21
 - 2026-12-21: created; decisions agreed with the user: own logs only, file only (no error records in the database), level switched in `appsettings.json`; draft written
 - 2026-12-21: draft handed to external review
 - 2026-12-21: review round 1 decided: 6 accepted, 5 partly (`reports/spec-review.md`); spec updated
+- 2026-12-21: user decision: no manual deletion of logs by the agent, only Serilog's limit

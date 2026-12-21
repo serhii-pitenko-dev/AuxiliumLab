@@ -29,6 +29,8 @@ Reviewer: ChatGPT (round 1, 2026-12-21), exchanged through `.review/0003-*.md`. 
 
 **Decision: accepted (partly).** Taken: files are deleted only after the fix is verified; before that the agent looks for errors with another cause and, if there are any, keeps the files and reports them; files locked by another Host are skipped and reported. Not taken: a file inventory, ownership per run and a disposable reproduction folder. The owner decided that logs are disposable and simply deleted after the fix; retention removes them anyway.
 
+**Changed after the review (user decision, 2026-12-21):** the agent deletes no log files at all; only Serilog's limit removes old ones. The finding no longer applies.
+
 ## SR-4 — major — Restore the original configuration safely
 
 - Section: Requirements 4 and 6.2–3, AC-4 and AC-7.

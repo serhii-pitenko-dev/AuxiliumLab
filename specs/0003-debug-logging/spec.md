@@ -12,12 +12,13 @@ When a run misbehaves or fails, the AI agent that investigates it needs to see w
 - In scope:
   - A log file written by Host, limited in size.
   - Levels: our code separately from the framework, changed in `appsettings.json` without restarting Host.
-  - A skill for the agent: switch on `Debug`, reproduce, read the log, restore the level, delete the log files.
+  - A skill for the agent: switch on `Debug`, reproduce, read the log, restore the level.
   - A rule on what our code logs at which level.
 - Out of scope:
   - The simulation log messages themselves, and the series and episode ids in them (feature 0004).
   - The result of a series and the reason it failed, in the database and in the UI (features 0004, 0005). They are application data, not logging.
   - Logs or error records in the database; internal exceptions in the UI.
+  - Deleting log files by the agent; Serilog deletes the old ones.
   - Changing the level through the API; a log viewer; sending logs to an external system.
   - Changes to OpenTelemetry tracing and metrics.
 
@@ -40,8 +41,9 @@ When a run misbehaves or fails, the AI agent that investigates it needs to see w
    2. note the current `AiSandBox` level and the current `git diff` of `appsettings.json`; set the level to `Debug`, changing only this value;
    3. reproduce the problem and check that a fresh line reached the newest `host-*.log` file (the name can have a suffix such as `_001`); if none did, report that the file log does not work instead of concluding that nothing happened;
    4. read the log by searching for the TraceId, category or ids, not by loading the whole file; do not copy secrets from it into reports;
-   5. restore the noted level in every case, also when the cause was not found, and check that the diff is the same as in step 2;
-   6. delete the `host-*.log` files only after the fix is verified. First look for errors with another cause: if there are any, or the cause was not found, keep the files and report them. Windows does not delete the file that a running Host writes, so stop Host first. A Host that the agent did not start is stopped only with the user's consent; without it the file stays and is reported.
+   5. restore the noted level in every case, also when the cause was not found, and check that the diff is the same as in step 2.
+
+   The skill deletes no log files: Serilog's limit is enough. Old `Debug` lines stay in the file for a while, so the agent searches by time and TraceId.
 
    The implementer and the tester can use the skill: `.claude/agents/implementer.md` gets the `Skill` tool, and both get one line on when to use it.
 7. **Rule for our code** (`.claude/rules/shared.md`):
@@ -66,7 +68,7 @@ When a run misbehaves or fails, the AI agent that investigates it needs to see w
 - AC-4 [test]: Given one running Host with its own copy of `appsettings.json`, when the `AiSandBox` level is changed to `Debug` and later back to `Information`, and a different `Debug` message is written before, during and after, then only the middle one is in the file; an `Information` message is there from all three phases, and no `Microsoft.*` `Debug` message is.
 - AC-5 [one-off]: Given the committed file settings with only the size limit lowered, in a disposable folder with 12 older files with valid names (`host-<yyyyMMdd>.log`) plus one file with another name, when Host writes past the limit several times on one day, then new files are opened, the newest 10 `host-*.log` files remain, and the other file is untouched.
 - AC-6 [one-off]: Given the committed `appsettings.json`, when it is read, then the limits are `104857600` bytes, daily and 10 files, and the `AiSandBox` level is `Information`.
-- AC-7 [one-off]: Given a disposable copy of the repository in which one endpoint has a bug that only a `Debug` message reveals, and in which `appsettings.json` already has another local change, when the implementer fixes the bug with the skill, then the cause comes from the log, the diff of `appsettings.json` is the same as before, and no `host-*.log` file is left. When the reproduction does not show the cause, the level is restored too, and the log files are kept and reported.
+- AC-7 [one-off]: Given a disposable copy of the repository in which one endpoint has a bug that only a `Debug` message reveals, and in which `appsettings.json` already has another local change, when the implementer fixes the bug with the skill, then the cause comes from the log, and the diff of `appsettings.json` is the same as before. When the reproduction does not show the cause, the level is restored too.
 - AC-8 [one-off]: Given the unit tests have run, when the repository is checked, then there is no log file from the tests in `src/AiSandBox.Host/logs/`, in the test output folders or in the temporary folder.
 - AC-9 [test]: Given a log folder that cannot be created, when Host starts and a client sends `GET /api/health`, then the response is 200.
 
@@ -77,7 +79,6 @@ When a run misbehaves or fails, the AI agent that investigates it needs to see w
 - Trial build: not needed (no new project, package or service). `Serilog.Sinks.File` 7.0.0 is a dependency of `Serilog.AspNetCore` 11.0.1, which Host already references.
 - Verified 2026-12-21 with the current Host in a scratch folder, configuration only, on Windows:
   - a level changed in `appsettings.json` took effect while Host ran, in both directions; an override entry added while Host ran was ignored;
-  - deleting the current log file while Host ran was refused;
   - with a small size limit new files were opened, the oldest were deleted, and a file with another name was kept; the cleanup ran when a file was opened;
   - the levels of requirement 3 kept the request line and the start messages;
   - the line format of requirement 2 works, including the TraceId and an exception with its inner exception;
