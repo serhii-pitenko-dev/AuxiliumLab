@@ -1,7 +1,7 @@
 # State: 0008-results
 
-stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user
+stage: spec-review            # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for external review
 mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name, from main plus merged dependency branches
 base commit:           # HEAD after the dependency merges; the reviewer diffs against it
@@ -11,7 +11,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-21
 
 ## Next step
-- The user reads the draft `spec.md`; then the external review (`stages/spec-review.md`). The decisions behind it:
+- The user gives `.review/0008-request.md` to ChatGPT and puts the answer into `.review/0008-response.md`; then `stages/spec-review.md` from step 3. The decisions behind the draft:
   1. DECIDED 2026-12-21 (user): figures of a series: success rate; average, median, minimum and maximum of steps and turns of won episodes; share of blocked steps; comparison of series side by side; how many times longer than the shortest path the won episodes are (the shortest path of each map is a new number saved per episode); losses counted by reason (today only the turn limit; enemies come with a later feature).
   2. DECIDED 2026-12-21 (user): Statistics computes on request from the results saved by Simulation, through its contract; no copy of its own, no event bus in 0008 (it comes with the first feature that needs it). Reason: a copy can differ from the results after a crash. To change: ADR 0002, ADR 0003, overview, rules `statistics.md`, `simulation.md`, `host-api.md`. Measured 2026-12-21, throwaway postgres:18, 5 series of 1,000,000 synthetic results: all figures of one series 0.4 to 0.5 s, without medians 0.06 to 0.08 s, for 100,000 results 0.03 s.
   3. DECIDED 2026-12-21 (user): an optional filter given at the start of a series: outcome, steps from-to, length of the path compared with the shortest from-to; an episode is recorded when it matches all given conditions. By default nothing is recorded.
@@ -43,3 +43,4 @@ updated: 2026-12-21
 ## Log
 - 2026-12-21: created; discussion of seven decisions started
 - 2026-12-21: seven decisions agreed with the user; measurements and trial build passed; draft written
+- 2026-12-21: the user confirmed the four open proposals; draft handed to external review

@@ -152,4 +152,4 @@ The means of spec 0007 apply: own decision services, no fixed delays, database t
 - Feasibility checks for the plan stage: none.
 
 ## Open questions
-- For the user, proposals of the Architect that were not discussed one by one: *same conditions* in the comparison (requirement 3); a path condition only for won episodes (4); recordings cannot be deleted while the series runs (8); the size limit of 16 MB (5).
+- None. The user confirmed the proposals of the Architect: *same conditions*, a path condition only for won episodes, no deletion of recordings while the series runs, the size limit of 16 MB (2026-12-21).
