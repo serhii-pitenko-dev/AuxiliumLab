@@ -16,7 +16,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 ### Application code
 - **Use cases are plain handler classes**, called directly (split into commands and queries: ADR 0004). No mediator library; MediatR in particular is not used (it is dual-licensed, RPL-1.5 or commercial, since 2025; [announcement](https://github.com/LuckyPennySoftware/MediatR/discussions/1105)).
 - **Validation:** FluentValidation for API DTOs in Host, before they are mapped to context contracts; contexts never see API DTOs. The domain enforces its own invariants in its own code.
-- **Context entry point for DI:** each context exposes one public module class in its project root (`<Context>Module.Add<Context>(this IServiceCollection, IConfiguration)`); Host calls it and never touches internal types. `InternalsVisibleTo` is granted only to `AiSandBox.Migrations` (EF migrations need the internal `DbContext`) and the context's `*.UnitTests` project.
+- **Context entry point for DI:** each context exposes one public module class in its project root (`<Context>Module.Add<Context>(this IServiceCollection, IConfiguration)`); Host and the migration runner call it; Host never touches internal types. `InternalsVisibleTo` is granted only to `AiSandBox.Migrations` (EF migrations need the internal `DbContext`) and the context's `*.UnitTests` project.
 - **Time and ids:** `Domain/` and `Application/` get time from an injected `TimeProvider` and randomness from the episode-seeded RNG; ids and timestamps for persistence (for example `seriesId`) are created in `Infrastructure/` or Host.
 
 ### Errors
@@ -47,8 +47,10 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 - Worker mechanism (hosted service type, queue) is an implementation detail.
 
 ### Database
-- **PostgreSQL, EF Core Code First, one schema per context.** Each context's `DbContext` and entity mappings live in its own `Infrastructure/`.
+- **PostgreSQL, EF Core Code First, one schema per context.** Each context's `DbContext` and entity mappings live in its own `Infrastructure/`. A context gets a `DbContext` and a schema when it has data to store (Decision has none yet).
 - **`AiSandBox.Migrations`** (separate project): migrations of all contexts (via `MigrationsAssembly`), a console migration runner, SQL scripts, seeds, views.
+- **Integration tests** use Testcontainers with their own PostgreSQL container, never the local Compose database (`compose.yaml`, container `aisandbox-postgres`).
+- **No credentials in the repository**, not even local ones: .NET user secrets and a git-ignored `.env`, both written by `engineering/setup-local-db.ps1`.
 - **No business logic in the database:** no data-changing triggers or stored procedures. Views and materialized views for statistics are allowed, but a context's views read only its own schema.
 
 ## Resolves (from ADR 0002 "Open")
@@ -78,9 +80,7 @@ The single list of open decisions; every TBD in `.claude/rules/` and the docs mu
 | ML training language and frameworks (Python, Stable-Baselines3 proposed) | before the first training feature | `rules/ml.md` |
 | How `Integrations.AI` plugs into Decision (`IDecisionMaker` is internal to Decision) | before the first AI brain | `rules/integrations.md`, `rules/decision.md` |
 | Integration protocol policy (when HTTP, when gRPC) | before the first integration | `rules/integrations.md`, `stages/plan.md` |
-| Integration test database provisioning (Testcontainers proposed) | feature 0002 | `rules/tests.md` |
 | App under test and base URL for e2e tests | feature 0006 | `rules/tests.md` |
-| Database container name and start command for preflight | feature 0002 | `stages/preflight.md`, `scripts/preflight.ps1` |
 | Series lifecycle and durability: when an accepted series is persisted (before its id is returned?), states and transitions (queued, running, cancelling, cancelled, completed, failed, interrupted), user cancellation vs shutdown vs failure, cancel/complete races, no automatic restart of a user-cancelled series | before spec 0004 | - |
 | Failed episodes in a series: whether the series continues after an episode fails, and when it stops (for example after the same error repeats N times) | before spec 0004 | - |
 | Statistics consistency on episode rerun: stable episode identity, idempotent results, no double counting or lost results across a crash | before spec 0004 | - |

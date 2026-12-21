@@ -6,7 +6,7 @@ The entry point to the architecture: keep it under 300 lines; details go to ADRs
 The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`). AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brain (Random, A*, Scripted, later AI). Series of episodes are run to compare brains by statistics. Long-term direction: `docs/product-vision.md`.
 
 ## Principles
-- Backend is a modular monolith. Each bounded context is one project with its own onion as folders: `Contracts/` (public), `Domain/`, `Application/`, `Infrastructure/` (internal), plus one public DI module class that Host calls (ADR 0003).
+- Backend is a modular monolith. Each bounded context is one project with its own onion as folders: `Contracts/` (public), `Domain/`, `Application/`, `Infrastructure/` (internal), plus one public DI module class that Host and the migration runner call (ADR 0003).
 - Contexts use each other only through `Contracts/` and in-process events (bus interfaces in SharedKernel, implementation in Host; ADR 0003).
 - API DTOs are validated with FluentValidation in Host; contexts never see API DTOs (ADR 0003).
 - Application use cases are commands or queries (lightweight CQRS): commands change state through the domain; queries read through read ports straight into DTOs, bypassing the domain. Folders `Application/Commands/<Name>/` and `Application/Queries/<Name>/`; one database, no separate read store. The simulation loop is not split (ADR 0004).
@@ -29,6 +29,7 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 | `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, SignalR hubs, DI composition (calls each context's module), the in-process event bus, Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails. Accepts series requests, hosts the background worker that runs them, relays progress. References Web only to serve its static files. |
 | `src/AiSandBox.UI.Web` | UI | Blazor WebAssembly; internal UI architecture TBD (ADR, before feature 0005, UI). |
 | `src/AiSandBox.Migrations` | Database schema | EF Core migrations of all contexts (`MigrationsAssembly`), console runner, SQL scripts, seeds, statistics views. |
+| `tests/AiSandBox.IntegrationTests` | Tests that need PostgreSQL | MSTest, Testcontainers: the runner as a process, Host through the in-memory test host. |
 | `contracts/` | Cross-process contracts | `.proto` files (later). |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |
 | `tests/AiSandBox.Host.UnitTests` | In-process tests of Host | MSTest, HTTP tests through the in-memory test host. |
@@ -60,6 +61,14 @@ flowchart LR
 `engineering/check-references.ps1` is the authoritative allowlist of project references: this section explains it, the script enforces it. A new project or reference is added to both.
 
 SharedKernel references no project; Simulation and Api.Dtos reference only SharedKernel. Web sees SharedKernel only through Api.Dtos and uses only its `ErrorCodes`. `AiSandBox.Migrations` (not shown) references the contexts and reaches their internal `DbContext`s through `InternalsVisibleTo`; no project references it.
+
+## Local database
+PostgreSQL runs in Docker Compose (`compose.yaml`, container `aisandbox-postgres`, `127.0.0.1:15450`). From the repository root:
+1. `pwsh engineering/setup-local-db.ps1`: once per computer or clone; creates the credentials (`.env` for Compose, user secrets for Host and the runner).
+2. `docker compose up -d --wait`
+3. `dotnet run --project src/AiSandBox.Migrations`: applies the pending migrations. Host never changes the schema.
+
+Host starts without a database; `GET /api/health/database` tells whether it is reachable. An environment variable `ConnectionStrings__AiSandBox` overrides the user secrets.
 
 ## Flow: run a series
 A series never runs inside an HTTP request. The request queues it and returns a `seriesId` at once; a background worker in Host runs it; progress and results reach the UI over SignalR; the series can be cancelled.
