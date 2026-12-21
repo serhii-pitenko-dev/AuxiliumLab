@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\AiSandBox.SharedKernel\AiSandBox.SharedKernel.csproj" />
+    <ProjectReference Include="..\AiSandBox.Simulation\AiSandBox.Simulation.csproj" />
+  </ItemGroup>
+
+</Project>

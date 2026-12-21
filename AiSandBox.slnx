@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AiSandBox.Api.Contracts/AiSandBox.Api.Contracts.csproj" />
+    <Project Path="src/AiSandBox.Decision/AiSandBox.Decision.csproj" />
+    <Project Path="src/AiSandBox.Host/AiSandBox.Host.csproj" />
+    <Project Path="src/AiSandBox.SharedKernel/AiSandBox.SharedKernel.csproj" />
+    <Project Path="src/AiSandBox.Simulation/AiSandBox.Simulation.csproj" />
+    <Project Path="src/AiSandBox.Statistics/AiSandBox.Statistics.csproj" />
+    <Project Path="src/AiSandBox.Web/AiSandBox.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AiSandBox.Host.UnitTests/AiSandBox.Host.UnitTests.csproj" />
+  </Folder>
+</Solution>

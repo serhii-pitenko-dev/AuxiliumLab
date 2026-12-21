@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
+    <PackageReference Include="Serilog.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AiSandBox.Api.Contracts\AiSandBox.Api.Contracts.csproj" />
+    <ProjectReference Include="..\AiSandBox.Decision\AiSandBox.Decision.csproj" />
+    <ProjectReference Include="..\AiSandBox.SharedKernel\AiSandBox.SharedKernel.csproj" />
+    <ProjectReference Include="..\AiSandBox.Simulation\AiSandBox.Simulation.csproj" />
+    <ProjectReference Include="..\AiSandBox.Statistics\AiSandBox.Statistics.csproj" />
+    <!-- Only to serve the client's static files; Host code uses no Web type. -->
+    <ProjectReference Include="..\AiSandBox.Web\AiSandBox.Web.csproj" />
+  </ItemGroup>
+
+</Project>
