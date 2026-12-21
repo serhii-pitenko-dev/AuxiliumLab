@@ -2,7 +2,7 @@
 
 Goal: the environment is ready before work on the feature starts.
 
-1. Create the feature branch from `main` and merge the unmerged dependency branches (see Git in SKILL.md); on resume, switch to the existing branch. Note `HEAD` (the `base commit`) but do not write `state.md` yet: the script checks that the working tree is clean.
+1. Create the feature branch from `main` (batch mode: from the batch branch) and merge the unmerged dependency branches (see Git in SKILL.md); on resume, switch to the existing branch. Note `HEAD` (the `base commit`) but do not write `state.md` yet: the script checks that the working tree is clean.
 2. Run `pwsh -NoProfile -File .claude/skills/architect/scripts/preflight.ps1`. Each check prints `OK`, `WARN` or `FAIL`. Exit code: 0 no `FAIL`, 2 at least one `FAIL`, anything else: the script itself did not finish, treat it as a `FAIL`. Any `FAIL` is a blocker: in interactive mode do the action below and re-run; in batch mode park the feature.
 
 | Check | FAIL means | Action (interactive mode) |
