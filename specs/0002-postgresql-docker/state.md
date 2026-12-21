@@ -1,7 +1,7 @@
 # State: 0002-postgresql-docker
 
 stage: spec-review            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for external review  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name, from main plus merged dependency branches
 base commit:           # HEAD after the dependency merges; the reviewer diffs against it
@@ -11,7 +11,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-21
 
 ## Next step
-- User gives `.review/0002-request.md` to ChatGPT and puts the whole answer into `.review/0002-response.md`; then record and decide the findings (`stages/spec-review.md`, step 3).
+- User approves the updated spec (`stages/spec-review.md`, step 7).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -27,3 +27,4 @@ updated: 2026-12-21
 ## Log
 - 2026-12-21: created; six scope decisions agreed with the user; trial build passed; draft written
 - 2026-12-21: draft handed to external review
+- 2026-12-21: review round 1 decided: 9 accepted, 1 partly (`reports/spec-review.md`); spec updated
