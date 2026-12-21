@@ -1,6 +1,6 @@
 ---
 paths:
-  - "src/AiSandBox.Web/**"
+  - "src/AiSandBox.UI.Web/**"
 ---
 # Frontend
 

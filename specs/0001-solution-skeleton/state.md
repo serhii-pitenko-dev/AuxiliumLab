@@ -40,3 +40,4 @@ updated: 2026-12-21
 - 2026-12-21: test round 1 passed: 21 tests, 10 of 10 runs green, all one-off checks passed, no defects; Architect reran the suite 3 times, green; AC-8 and AC-9 wait for the user
 - 2026-12-21: AC-8 confirmed by the user; the user reviews the code, no push until they say so
 - 2026-12-21: AC-9 confirmed by the user; all manual checks done
+- 2026-12-21: AiSandBox.Web renamed to AiSandBox.UI.Web on the user's decision; spec.md reopened for the name only and set to approved again; "Web" stays as the short name in the documents; reports keep the old name

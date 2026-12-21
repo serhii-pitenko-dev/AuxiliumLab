@@ -15,7 +15,7 @@
     <ProjectReference Include="..\AiSandBox.Simulation\AiSandBox.Simulation.csproj" />
     <ProjectReference Include="..\AiSandBox.Statistics\AiSandBox.Statistics.csproj" />
     <!-- Only to serve the client's static files; Host code uses no Web type. -->
-    <ProjectReference Include="..\AiSandBox.Web\AiSandBox.Web.csproj" />
+    <ProjectReference Include="..\AiSandBox.UI.Web\AiSandBox.UI.Web.csproj" />
   </ItemGroup>
 
 </Project>

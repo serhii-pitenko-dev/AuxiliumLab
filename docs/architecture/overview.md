@@ -27,7 +27,7 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 | `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, event bus interfaces (`IEventPublisher`, `IEventHandler<TEvent>`), basic value objects such as `Position`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Contracts and Host (ADR 0003). |
 | `src/AiSandBox.Api.Contracts` | UI-facing contracts | DTOs (for example `PositionDto`) and SignalR event models; domain value objects are never exposed to the UI. Referenced by Host and Web. |
 | `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, SignalR hubs, DI composition (calls each context's module), the in-process event bus, Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails. Accepts series requests, hosts the background worker that runs them, relays progress. References Web only to serve its static files. |
-| `src/AiSandBox.Web` | UI | Blazor WebAssembly; internal UI architecture TBD (ADR, before feature 0005, UI). |
+| `src/AiSandBox.UI.Web` | UI | Blazor WebAssembly; internal UI architecture TBD (ADR, before feature 0005, UI). |
 | `src/AiSandBox.Migrations` | Database schema | EF Core migrations of all contexts (`MigrationsAssembly`), console runner, SQL scripts, seeds, statistics views. |
 | `contracts/` | Cross-process contracts | `.proto` files (later). |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |
@@ -38,7 +38,7 @@ Non-AI brains (random, pathfinding, scripted, any algorithm written in C#) live 
 ## Dependencies
 ```mermaid
 flowchart LR
-    Web["AiSandBox.Web"] -- "HTTP + SignalR" --> Host["AiSandBox.Host"]
+    Web["AiSandBox.UI.Web"] -- "HTTP + SignalR" --> Host["AiSandBox.Host"]
     Web --> ApiC["AiSandBox.Api.Contracts"]
     Host --> ApiC
     Host -- "static files only" --> Web

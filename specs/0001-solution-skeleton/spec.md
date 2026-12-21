@@ -11,7 +11,7 @@ The repository has architecture docs (ADR 0002, 0003, 0004) but no code. Every l
 ## Scope
 - In scope:
   - Solution, shared build settings, analyzers, central package management, `.gitignore`.
-  - Projects `AiSandBox.SharedKernel`, `AiSandBox.Simulation`, `AiSandBox.Decision`, `AiSandBox.Statistics`, `AiSandBox.Api.Contracts`, `AiSandBox.Host`, `AiSandBox.Web` with the folder structure and project references of the architecture.
+  - Projects `AiSandBox.SharedKernel`, `AiSandBox.Simulation`, `AiSandBox.Decision`, `AiSandBox.Statistics`, `AiSandBox.Api.Contracts`, `AiSandBox.Host`, `AiSandBox.UI.Web` with the folder structure and project references of the architecture.
   - A minimal working Host pipeline: MVC controllers, a health endpoint, Serilog, OpenTelemetry, the single `IExceptionHandler`, registration of the context modules, serving the Web client.
   - A Web page that shows whether the Host API is reachable.
   - A project reference checker script, run by the `verify-build` hook, the Architect's recheck, preflight and the reviewer.
@@ -45,7 +45,7 @@ The repository has architecture docs (ADR 0002, 0003, 0004) but no code. Every l
    | `src/AiSandBox.Statistics` | Simulation, SharedKernel |
    | `src/AiSandBox.Api.Contracts` | SharedKernel |
    | `src/AiSandBox.Host` | Simulation, Decision, Statistics, Api.Contracts, SharedKernel, Web |
-   | `src/AiSandBox.Web` | Api.Contracts |
+   | `src/AiSandBox.UI.Web` | Api.Contracts |
    | `tests/AiSandBox.Host.UnitTests` | Host, Api.Contracts, SharedKernel |
 
    - Host references Web only to serve the Web client's static files (requirement 6); Host code uses no Web type.

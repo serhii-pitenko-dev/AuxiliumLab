@@ -6,7 +6,7 @@
     <Project Path="src/AiSandBox.SharedKernel/AiSandBox.SharedKernel.csproj" />
     <Project Path="src/AiSandBox.Simulation/AiSandBox.Simulation.csproj" />
     <Project Path="src/AiSandBox.Statistics/AiSandBox.Statistics.csproj" />
-    <Project Path="src/AiSandBox.Web/AiSandBox.Web.csproj" />
+    <Project Path="src/AiSandBox.UI.Web/AiSandBox.UI.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AiSandBox.Host.UnitTests/AiSandBox.Host.UnitTests.csproj" />
