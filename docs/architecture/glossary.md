@@ -24,6 +24,12 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Series seed | The value from which, with the episode number, the seed of every episode of a series is derived. | Seed (of an episode) |
 | Episode number | The position of an episode in its series, from 1. | |
 | Failed episode | An episode ended by an exception; it has no result. | A lost episode (turn limit reached), which is a valid result |
+| Shortest path | The smallest number of steps from the actor to the exit on the initial map of an episode; turns do not matter. | The best result of a series |
+| Figures | What Statistics calculates from the saved results of a series: success rate, losses by reason, steps, turns, share of blocked steps, path compared with the shortest. | Progress of a series |
+| Same conditions | Series that differ at most in the brain: equal episode settings, number of episodes and maps. | |
+| Recording | The initial state and all steps of one episode, saved to be viewed step by step without a brain. | The result of an episode, which is always saved |
+| Recording filter | The conditions, given at the start of a series, under which its episodes are recorded. | |
+| Ready map | A state given at the start of a series, from a step of a recording or as JSON; all its episodes start from it. | A generated map |
 | Training run | A run that trains an ML model through the background worker. Non-resumable: `Running -> Completed \| Failed`; an interrupted run is marked `Failed` and never resumed. | Series |
 | EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the actor ids, the brains and the seed, never the map. | |
 | Seed | The value that initializes the episode RNG; with it an episode can be replayed. | |
