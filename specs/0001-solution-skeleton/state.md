@@ -1,17 +1,17 @@
 # State: 0001-solution-skeleton
 
-stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0001-solution-skeleton    # from main, no dependency branches
 base commit: a6e0d8d93ee67c85cb777326c99f9d60a2ed9a24    # the reviewer diffs against it
-test round: 0          # max 6
+test round: 1          # max 6
 review round: 0        # max 6
 baseline: 0 unit tests (no solution yet)
 updated: 2026-12-21
 
 ## Next step
-- User decides on requirement 3 (see Blocker); then stage test.
+- Tester works on round 1; then route its report (stages/test.md).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -22,7 +22,7 @@ updated: 2026-12-21
 |---|---|---|
 
 ## Blocker
-- Requirement 3 cannot be built as written: .NET 11 ships DependencyInjection.Abstractions and Configuration.Abstractions in the base framework, and an explicit PackageReference fails with NU1510 (warning as error). Reproduced by the Architect. The user decides: remove the packages from the spec (recommended) or suppress NU1510.
+- None.
 
 ## Log
 - 2026-12-20: created; scope agreed (no Integrations.AI; Migrations in 0002; Host serves Web; no architecture test library: own reference checker + reviewer checklist; analyzers on; AppException -> 400); spec.md draft written
@@ -34,3 +34,4 @@ updated: 2026-12-21
 - 2026-12-21: feasibility checks F1-F3, A2, A3 confirmed in a scratch solution; plan.md written, waiting for the user
 - 2026-12-21: plan approved by the user; implementer started on T-1..T-7
 - 2026-12-21: T-1..T-7 implemented, rechecked by the Architect (build 0 warnings, 6 tests green, checker clean); T-8, T-9 done; blocker: requirement 3 packages (NU1510)
+- 2026-12-21: blocker resolved: the user chose to remove the two packages (NU1510); spec.md reopened for requirement 3 and the package constraint only, amended and set to approved again on the user's word; test round 1 started

@@ -1,6 +1,6 @@
 # Plan: 0001-solution-skeleton
 
-Spec: `spec.md` (approved 2026-12-20). Branch: `feature/0001-solution-skeleton` from `main`, merged dependencies: none.
+Spec: `spec.md` (approved 2026-12-20, amended 2026-12-21). Branch: `feature/0001-solution-skeleton` from `main`, merged dependencies: none.
 
 ## Decisions
 - D-1 **Serving Web.** Host calls `MapStaticAssets()`. The client fallback to `index.html` is the one the Web project emits into its static assets manifest (`StaticWebAssetSpaFallbackEnabled=true` in `AiSandBox.Web.csproj`, the .NET 11 template default). Host does **not** call `MapFallbackToFile`: both together make every client route fail with 500 `AmbiguousMatchException` (seen in the experiment). Alternative that also works: switch the Web property off and call `MapFallbackToFile("index.html")` in Host; rejected as extra code for the same result.
@@ -16,8 +16,6 @@ Latest stable on nuget.org on 2026-12-21; all versions in `Directory.Packages.pr
 
 | Package | Version | Used by |
 |---|---|---|
-| `Microsoft.Extensions.DependencyInjection.Abstractions` | 11.0.1 | Simulation, Decision, Statistics |
-| `Microsoft.Extensions.Configuration.Abstractions` | 11.0.1 | Simulation, Decision, Statistics |
 | `Serilog.AspNetCore` (brings the console sink) | 11.0.1 | Host |
 | `OpenTelemetry.Extensions.Hosting` | 1.22.0 | Host |
 | `OpenTelemetry.Instrumentation.AspNetCore` | 1.22.0 | Host |
@@ -105,7 +103,7 @@ Checks that change files run in a disposable clone in the scratch folder, never 
 
 ## Review focus (reviewer)
 - Host: one exception handler; nothing about the exception leaks into the 500 body; no minimal API endpoint apart from the 404 rule of D-2; no Web type used in Host code.
-- Contexts: only the module class is public; the abstraction packages are used only by it.
+- Contexts: only the module class is public; only it uses the `Microsoft.Extensions.DependencyInjection` and `Microsoft.Extensions.Configuration` namespaces, never `Domain/`.
 - Telemetry is registered once in Host; tests attach to it and do not build a second pipeline.
 - Tests have no fixed delays and set no process environment variables.
 - The checker's table equals requirement 2 plus the two rules for later projects, nothing broader.
