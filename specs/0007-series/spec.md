@@ -16,7 +16,7 @@ Feature 0004 runs one episode, which says little about a brain. The user wants t
   - Failed episodes, interruption and resuming.
   - Series and episode ids in the log lines.
 - Out of scope:
-  - SignalR and every screen, including the warning before a cancel (feature 0005). Agreed for 0005: the tab of a series is updated every minute.
+  - SignalR and every screen, including the warning before a cancel (feature 0005). Agreed for 0005: the tab of a series is updated every minute. To decide in 0005: after a start without an answer the UI reloads the list, or sends a request id so that a repeated start cannot create a second series.
   - The event bus and its events (feature 0008, with Statistics as the first receiver); results of single episodes in the API, statistics, recordings, series from a saved state (feature 0008).
   - Several series at the same time; priorities; changing the order of the queue; several Host instances on one database.
   - Training runs.
