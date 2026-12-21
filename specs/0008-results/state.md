@@ -26,8 +26,8 @@ updated: 2026-12-21
 
      For the spec: a batch of up to 1,000 results must not hold 1,000 of the longest recordings in memory.
   5. DECIDED 2026-12-21 (user): header in columns with a format version; body in `jsonb`: initial state and the steps with their changes, readable field names; an old version stays readable. Whoever changes the format keeps the reading of the earlier versions.
-  6. Starting from any step of a recording, a map from JSON: one episode or a series (asked; proposed: a series of N episodes on one map, N = 1 for a single episode; source: recording and step, or JSON of a state; the series keeps its own copy of the map). For the spec: recording needs an on/off switch apart from the conditions, so that a series of 1 can be recorded without a condition.
-  7. Cleaning the database.
+  6. Starting from any step of a recording. User (2026-12-21): initial state, apply the changes up to the step, run on from there; saw no choice to make. Taken by the Architect and told to the user, confirm with the draft: a series of N episodes on one map, N = 1 for a single episode; source: recording and step, or JSON of a state; the series keeps its own copy of the map. For the spec: recording needs an on/off switch apart from the conditions, so that a series of 1 can be recorded without a condition.
+  7. Cleaning the database (asked; proposed: only by the user: cancel of a series deletes its recordings too; a new command deletes only the recordings of a series and keeps its results; nothing automatic).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
