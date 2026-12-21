@@ -12,7 +12,7 @@ Feature 0004 runs one episode, which says little about a brain. The user wants t
 - In scope:
   - Tables for series and episode results; a queue of series in the database.
   - A background worker that runs one series at a time, its episodes in parallel.
-  - API: start, list, one series with its progress, stop, resume, cancel.
+  - API: start, list, one series with its progress, stop, stop all, resume, cancel.
   - Failed episodes, interruption and resuming.
   - Series and episode ids in the log lines.
 - Out of scope:
@@ -37,7 +37,7 @@ Feature 0004 runs one episode, which says little about a brain. The user wants t
 
    | State | Meaning | Stop | Resume | Cancel |
    |---|---|---|---|---|
-   | `Queued` | accepted, waits for its turn | - | - | yes |
+   | `Queued` | accepted, waits for its turn | -> `Stopped` | - | yes |
    | `Running` | its episodes are being run | -> `Stopped` | - | yes |
    | `Stopped` | stopped by the user, results kept | - | -> `Queued`, at the end of the queue | yes |
    | `Interrupted` | was `Running` when Host or the database went down | -> `Stopped` | -> `Queued`, keeps its first place | yes |
@@ -70,7 +70,8 @@ Feature 0004 runs one episode, which says little about a brain. The user wants t
 9. **Stop and cancel.**
    - Stop: running episodes are cancelled and have no result, finished results are saved, the series becomes `Stopped`.
    - Cancel: running episodes are cancelled, then the series and all its results are deleted in one transaction. Afterwards the series is not found (404). What remains is one log message with its id, settings, seed and counters.
-   - Both answer when they are done, not when they are accepted; the queue then goes on. If Host goes down before that, the command did not happen.
+   - Stop all: the running, the interrupted and all queued series become `Stopped` in one operation; no series behind the running one starts in between. Afterwards nothing runs until the user resumes a stopped series or starts a new one. Stopped series are resumed one by one, so the user chooses the order. With nothing to stop it changes nothing and is not an error. A series accepted at the same moment is either stopped too or runs normally.
+   - Stop, stop all and cancel answer when they are done, not when they are accepted. After a stop or cancel of one series the queue goes on. If Host goes down before that, the command did not happen.
    - Whatever is saved first wins: when the last episode ended before a stop, the series is `Completed` and the stop is a 409. A cancel still deletes it.
 10. **Progress.** Read from the database, so at most about 1 second old: state; episodes in total, done, left, won (*exit reached*), lost (*turn limit reached*), failed; running time over all runs of the series; average speed in episodes per second; estimated time left (only while `Running` and when a speed is known); created, first started and ended times; seed; settings; threads; the reason of a failure.
     - done = won + lost + failed; left = total - done.
@@ -83,6 +84,7 @@ Feature 0004 runs one episode, which says little about a brain. The user wants t
     | `GET /api/series?skip=&take=` | 200, newest first with progress; `take` 1 to 100, default 20 |
     | `GET /api/series/{id}` | 200, progress |
     | `POST /api/series/{id}/stop` | 200, no body |
+    | `POST /api/series/stop` (stop all) | 200, the ids of the stopped series |
     | `POST /api/series/{id}/resume` (optional threads) | 200, no body |
     | `DELETE /api/series/{id}` (cancel) | 204 |
 
@@ -94,7 +96,7 @@ Feature 0004 runs one episode, which says little about a brain. The user wants t
     - `Information`: a series was accepted, started, resumed, completed, stopped, cancelled, with its counters. `Warning`: a series became `Interrupted`; the database was lost (once, not at every try) and is back. `Error`: a failed episode, with the exception, its seed and the settings, so at most 10 per run; a series became `Failed`.
 14. **Boundaries.** Host has the controllers, the validators and the hosted service; Simulation runs the series and owns the tables (schema `simulation`, one migration). Host reaches it only through `Contracts/`. Commands and queries follow ADR 0004. The domain owns the transitions of requirement 3.
 15. **Docs.**
-    - `docs/architecture/glossary.md`: series (changed), the states, stop, cancel, resume, series seed, episode number.
+    - `docs/architecture/glossary.md`: series (changed), the states, stop, stop all, cancel, resume, series seed, episode number.
     - ADR 0003: recovery (the user resumes, not the worker; the reason), results saved in batches, no `Cancelled` state; "Series lifecycle" and "Failed episodes" leave "Still open"; the event bus, statistics consistency, step buffer and recording items name 0008, progress volume is decided (no messages per step for a series). ADR 0002: SignalR progress comes with 0005.
     - `docs/architecture/overview.md`: the flow of a series, what exists after this feature.
     - `.claude/rules/host-api.md` and `.claude/rules/simulation.md`: the same decisions; events come with feature 0008.
@@ -125,8 +127,9 @@ Tests use a decision service of their own where they must hold back, fail or scr
 - AC-21 [test]: Given two episodes in parallel and `Debug` on, when they run, then every line of Simulation and Decision has the series id and the number of its own episode.
 - AC-22 [test]: Given 12 threads in the settings and a computer with fewer logical processors (replaced in the test), when a series starts, then it uses their number and one `Warning` is logged. A changed value applies to the next series without a restart.
 - AC-23 [test]: Given 25 series, when the list is read with and without `skip` and `take`, then the order, the default and the limits follow requirement 11.
-- AC-24 [one-off]: Given a Release build and the default settings, when a series of 100,000 episodes runs with 1, 12 and all threads, then the report has the episodes per second, the processor load, the largest memory use and the share of time spent on saving. The memory does not grow with the number of episodes: 100,000 and 10,000 episodes differ by less than 50 MB.
-- AC-25 [one-off]: Given the solution, when it is built and `engineering/check-references.ps1` runs, then there are 0 warnings, 0 errors, no violations and no pending model changes; the migration applies to an empty database and to one from feature 0002.
+- AC-24 [test]: Given a held back running series and two queued ones, and separately an interrupted series with one queued behind it, when all are stopped, then every one is `Stopped`, the answer has their ids, the finished episodes of the running one have their results, no episode of a queued one ran, and completed series are unchanged. A series started afterwards runs. Two stopped series run in the order in which they are resumed. A second stop all gives an empty list.
+- AC-25 [one-off]: Given a Release build and the default settings, when a series of 100,000 episodes runs with 1, 12 and all threads, then the report has the episodes per second, the processor load, the largest memory use and the share of time spent on saving. The memory does not grow with the number of episodes: 100,000 and 10,000 episodes differ by less than 50 MB.
+- AC-26 [one-off]: Given the solution, when it is built and `engineering/check-references.ps1` runs, then there are 0 warnings, 0 errors, no violations and no pending model changes; the migration applies to an empty database and to one from feature 0002.
 
 ## Constraints and assumptions
 - Constraints:
@@ -152,4 +155,4 @@ Tests use a decision service of their own where they must hold back, fail or scr
   - F2: the ids of requirement 13 reach the lines of Decision without a change of its contract.
 
 ## Open questions
-- To confirm with the user: the proposals listed in `state.md` (requirements 1, 3, 5, 8 and 11).
+- None. The user confirmed the values and the proposals of the draft and added *stop all* (2026-12-21).

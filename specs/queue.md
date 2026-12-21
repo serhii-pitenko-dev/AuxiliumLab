@@ -12,7 +12,7 @@ Rules:
 | 0002 | PostgreSQL + Docker | 0001 |
 | 0003 | Debug logging: log file, level switched in `appsettings.json` without a restart; skill for the agent to enable `Debug` and read the log | 0001 |
 | 0004 | Simulation engine: grid, one actor with the Random brain, exit, one repeatable episode; no database, no API | 0003 |
-| 0007 | Series on the database: background worker, parallel episodes, API (start, stop, resume, cancel, progress), continuing after a crash; adds series and episode ids to the log lines | 0002, 0004 |
+| 0007 | Series on the database: background worker, parallel episodes, API (start, stop, stop all, resume, cancel, progress), continuing after a crash; adds series and episode ids to the log lines | 0002, 0004 |
 | 0008 | Results: statistics, episode recordings, loading a recorded state | 0007 |
 | 0005 | UI | 0008 |
 | 0006 | Basic end-to-end tests (Playwright), separate test project | 0005 |

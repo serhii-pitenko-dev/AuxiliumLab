@@ -1,7 +1,7 @@
 # State: 0007-series
 
-stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user
+stage: spec-review            # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for external review
 mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name, from main plus merged dependency branches
 base commit:           # HEAD after the dependency merges; the reviewer diffs against it
@@ -11,15 +11,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-21
 
 ## Next step
-- The user confirms the draft and the proposals below; then `stages/spec-review.md`.
-
-## Proposals in the draft, not yet confirmed by the user
-- Cancel works in every state, so it also deletes `Completed` and `Failed` series. A `Failed` series cannot be resumed.
-- Stop works on an `Interrupted` series; a resumed `Stopped` series goes to the end of the queue.
-- A series in which every episode failed is `Failed`, also when it is shorter than the limit of 10.
-- Results are saved in batches (at most 1 second or 1,000 results), not after each episode as in ADR 0003.
-- Threads as an optional field of start and resume; at most 1,000,000 episodes; series ids are short numbers.
-- Agreed for 0005: SignalR updates the tab every minute; proposed: also at once when the state changes.
+- The user gives `.review/0007-request.md` to ChatGPT and puts the answer into `.review/0007-response.md`; then `/architect 0007` or a message here continues with `stages/spec-review.md`, step 3.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -35,3 +27,4 @@ updated: 2026-12-21
 ## Log
 - 2026-12-21: created; discussion of seven decisions started
 - 2026-12-21: seven decisions agreed with the user (own ideas of the user: `Interrupted` waits for the user and holds the queue; Stop and Cancel are two commands; Cancel deletes everything); trial build and database measurements passed; draft written
+- 2026-12-21: the user added *stop all* and raised no objection to the other proposals; draft handed to external review
