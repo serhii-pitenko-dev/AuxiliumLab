@@ -7,7 +7,7 @@ indent_size = 4
 insert_final_newline = true
 trim_trailing_whitespace = true
 
-[*.{csproj,props,slnx,json,yml}]
+[*.{csproj,props,slnx,json,yml,yaml}]
 indent_size = 2
 
 [*.md]
@@ -18,3 +18,7 @@ trim_trailing_whitespace = false
 
 # Forward the CancellationToken; the default severity is only a suggestion.
 dotnet_diagnostic.CA2016.severity = error
+
+# EF Core generates these files; CA1707 rejects their class names (the migration id with underscores).
+[src/AiSandBox.Migrations/{Simulation,Statistics}/Migrations/*.cs]
+generated_code = true

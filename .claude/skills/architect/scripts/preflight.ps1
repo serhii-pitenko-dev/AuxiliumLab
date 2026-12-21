@@ -1,8 +1,8 @@
 # Preflight checks for the architect workflow. Prints one line per check: OK / WARN / FAIL.
 # Requires PowerShell 7 (pwsh).
 # stages/preflight.md says what to do with each result. Exit code: 0 no FAIL, 2 at least one FAIL, 1 the script itself failed (also PowerShell's own code for an unhandled error).
-# Configuration (TBD until the project exists):
-#   AUXILIUM_DB_CONTAINER  database container name; when unset, Docker is not checked
+# Configuration (optional environment variables):
+#   AUXILIUM_DB_CONTAINER  database container name; default aisandbox-postgres (compose.yaml)
 #   AUXILIUM_PORTS         comma-separated ports the app needs free, e.g. "5000,5001"
 
 $ErrorActionPreference = 'Continue'
@@ -41,22 +41,24 @@ else {
     Write-Check 'sdk' 'WARN' "no global.json; installed: $sdks"
 }
 
-# docker: needed only when a database container is configured
-$db = $env:AUXILIUM_DB_CONTAINER
+# docker: always needed, the integration tests start their own containers
 $dockerOk = $false
-if (-not $db) { Write-Check 'docker' 'WARN' 'not needed: no database configured' }
-else {
+if (Get-Command docker -ErrorAction SilentlyContinue) {
     docker info --format '{{.ServerVersion}}' *> $null
     $dockerOk = $LASTEXITCODE -eq 0
-    if ($dockerOk) { Write-Check 'docker' 'OK' '' } else { Write-Check 'docker' 'FAIL' 'daemon not reachable' }
 }
+if ($dockerOk) { Write-Check 'docker' 'OK' '' } else { Write-Check 'docker' 'FAIL' 'daemon not reachable' }
 
-# database
-if (-not $db) { Write-Check 'database' 'WARN' 'not configured' }
-elseif (-not $dockerOk) { Write-Check 'database' 'FAIL' 'docker not running' }
+# database: WARN at most, because only manual and one-off checks use the Compose database
+$db = if ($env:AUXILIUM_DB_CONTAINER) { $env:AUXILIUM_DB_CONTAINER } else { 'aisandbox-postgres' }
+$startCommand = 'start: docker compose up -d --wait'
+if (-not $dockerOk) { Write-Check 'database' 'WARN' "not checked, docker not reachable; $startCommand" }
 else {
-    $state = docker inspect -f '{{.State.Status}}' $db 2>$null
-    if ($state -eq 'running') { Write-Check 'database' 'OK' $db } else { Write-Check 'database' 'FAIL' "container $db is '$state'" }
+    # State.Health is missing for a container without a health check.
+    $state = docker inspect -f '{{.State.Status}}{{if .State.Health}} {{.State.Health.Status}}{{end}}' $db 2>$null
+    if ($LASTEXITCODE -ne 0) { Write-Check 'database' 'WARN' "container $db not found; $startCommand" }
+    elseif ($state -eq 'running healthy') { Write-Check 'database' 'OK' $db }
+    else { Write-Check 'database' 'WARN' "container $db is '$state'; $startCommand" }
 }
 
 # ports

@@ -11,7 +11,7 @@ paths:
 ---
 # Shared backend rules
 
-- Bounded contexts (`AiSandBox.Simulation`, `AiSandBox.Decision`, `AiSandBox.Statistics`): one project each, folders `Contracts/`, `Domain/`, `Application/`, `Infrastructure/`. Only types in `Contracts/` are `public`, plus one public DI module class in the project root (`<Context>Module` with `Add<Context>(this IServiceCollection, IConfiguration)`) that Host calls to register the context's internal services; everything else is `internal`.
+- Bounded contexts (`AiSandBox.Simulation`, `AiSandBox.Decision`, `AiSandBox.Statistics`): one project each, folders `Contracts/`, `Domain/`, `Application/`, `Infrastructure/`. Only types in `Contracts/` are `public`, plus one public DI module class in the project root (`<Context>Module` with `Add<Context>(this IServiceCollection, IConfiguration)`) that Host and the migration runner (`AiSandBox.Migrations`) call to register the context's internal services; everything else is `internal`.
 - `InternalsVisibleTo` is allowed only for `AiSandBox.Migrations` (it needs the context's internal `DbContext`) and the context's `*.UnitTests` project.
 - Reference another context only through its `Contracts/` (interfaces, models, events). Never use or expose its internals.
 - `Domain/` does not depend on `Infrastructure/` or on external libraries (`AiSandBox.SharedKernel` is allowed).
@@ -36,4 +36,4 @@ paths:
   - Nothing that happens per episode or per step is logged at `Information` or above, except a failure of the program. A lost episode or an invalid move is a game outcome, not a failure.
   - Messages are structured (named properties, no string interpolation). Arguments that exist only for a `Debug` message (for example a formatted observation) are not built when `Debug` is off.
   - Never pass secrets to a log call or put them into an exception message.
-- Persistence: each context has its own `DbContext` and entity mappings in its `Infrastructure/`, in its own PostgreSQL schema. Never read or write another context's schema.
+- Persistence: each context that stores data has its own `DbContext` and entity mappings in its `Infrastructure/`, in its own PostgreSQL schema. Never read or write another context's schema.

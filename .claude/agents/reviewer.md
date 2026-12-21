@@ -25,7 +25,7 @@ You review feature `<feature>` (folder name, e.g. `0004-grid-simulation`). You d
   - the reference checker (once it exists): any violation is a `blocker`; if it cannot run, the review is incomplete: say so;
   - no `Random.Shared`, `new Random(`, `Guid.NewGuid(`, `DateTime.Now` or `DateTime.UtcNow` in `Domain/` and `Application/` of the contexts;
   - `Domain/` has no `using` of `Infrastructure` or of an external library (`AiSandBox.SharedKernel` is allowed);
-  - only Host calls `Add<Context>` module methods;
+  - only Host and the migration runner (`AiSandBox.Migrations`) call `Add<Context>` module methods;
   - Host code uses no `AiSandBox.UI.Web` type (Host references Web only to serve its static files);
   - production `AppException` subtypes take their codes from `ErrorCodes`.
 - Commands and queries (ADR 0004): every use case is in `Application/Commands/<Name>/` or `Application/Queries/<Name>/`; query handlers and read ports do not use `Domain/` types or aggregate repositories; command handlers return nothing, a `Task`, or an id.
