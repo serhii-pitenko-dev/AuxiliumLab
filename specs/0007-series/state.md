@@ -25,8 +25,10 @@ updated: 2026-12-21
 4. Decided 2026-12-21: an episode that fails with an exception is skipped and counted; the series stops as Failed when 10 episodes have failed (configurable, all errors count, not only equal ones). With fewer failures it ends as Completed with the number of failed episodes. Full errors go only to the log; the database has the count and the reason of the stop. Benefit named by the user: one long run can show several different errors, not only the first.
 5. Decided 2026-12-21: 12 episodes in parallel by default, changed in `appsettings.json`; later the user sets the number of threads when starting a series in the UI (0005).
    Proposed, not confirmed: the start request already has an optional number of threads (default from `appsettings.json`), also on resume; limits: 1 to the number of logical processors; a series has 1 to 1,000,000 episodes.
-6. Open: event bus and progress volume.
-7. Open: API requests.
+6. Decided 2026-12-21: no messages per step for a series, only overall progress: played, left, failed with an error, won (exit reached), lost (turn limit), speed, time left. The UI tab of the series gets it over SignalR every minute.
+   Reading of the answer, told to the user: 0007 keeps the progress and returns it on request; SignalR comes with the tab in 0005, the event bus with its first receiver in 0008.
+   Proposed, not confirmed: also an update at once when the state of the series changes, because a short series ends within the first minute.
+7. Open: API: start (episode settings, number of episodes, optional series seed and threads), list, one series with progress, stop, resume, cancel. Question to the user: a new map for every episode only (proposed), or also one map for the whole series.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
