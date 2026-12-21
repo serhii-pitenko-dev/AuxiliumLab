@@ -22,7 +22,7 @@ updated: 2026-12-21
    - Cancel: final. The series and all its data are deleted from the database, so there is no Cancelled state (this replaces the one in point 2); only a log message says that it existed and was cancelled. The UI (0005) warns first that all results will be lost and may show the cancellation as a message.
    - Reason: a series of 1,000,000 that turns out to be far too slow at 10,000 is stopped, examined and removed.
    - Proposed, not confirmed: episodes in progress are dropped in both cases; Stop also works on an Interrupted series; both free the queue; a resumed Stopped series goes to the end of the queue; Cancel also deletes a Completed or Failed series; a Failed series cannot be resumed.
-4. Open: failed episodes: when the series stops.
+4. Decided 2026-12-21: an episode that fails with an exception is skipped and counted; the series stops as Failed when 10 episodes have failed (configurable, all errors count, not only equal ones). With fewer failures it ends as Completed with the number of failed episodes. Full errors go only to the log; the database has the count and the reason of the stop. Benefit named by the user: one long run can show several different errors, not only the first.
 5. Open: default parallelism and series limits.
 6. Open: event bus and progress volume.
 7. Open: API requests.
