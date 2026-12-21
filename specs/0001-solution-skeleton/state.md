@@ -11,7 +11,7 @@ baseline: 0 unit tests (no solution yet)
 updated: 2026-12-21
 
 ## Next step
-- Merge into main after the user's go-ahead (no push until then, expected in the evening of 2026-12-21); then `process/ui-checks`.
+- None. Merged into main on 2026-12-21; the push waits for the user.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -50,3 +50,4 @@ updated: 2026-12-21
 - 2026-12-21: review round 1: approve, 4 minor findings (RV-1..RV-4); feature done; POST on a GET-only API path returns 404 instead of 405, to decide in 0004
 - 2026-12-21: the user asked to fix the minor findings and review again; RV-1..RV-4 fixed by the Architect (one test line and documents), 21 tests green, also with OTEL_EXPORTER_OTLP_ENDPOINT set on the machine; Visual Studio launchSettings.json of AiSandBox.UI.Web deleted with the user's consent; review round 2 started
 - 2026-12-21: review round 2: approve, RV-1..RV-4 fixed, no new findings; feature done
+- 2026-12-21: merged into main locally on the user's word, not pushed; follow-up: process/ui-checks
