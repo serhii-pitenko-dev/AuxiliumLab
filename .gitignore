@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # Exchange files with external AI reviewers (ChatGPT); temporary, never committed. See CLAUDE.md.
 .review/
+
+# Visual Studio creates a launch profile here; the UI is started only through AiSandBox.Host.
+src/AiSandBox.UI.Web/Properties/
