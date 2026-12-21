@@ -44,7 +44,7 @@ Feature 0004 stores series, episodes and statistics, but the solution has no dat
    - migrations history table in the context's own schema, not in `public`;
    - the runner gets the `DbContext`s through `Add<Context>`, so it proves the same registration that Host uses;
    - `dotnet run --project src/AiSandBox.Migrations` applies the pending migrations in a fixed order (Simulation, then Statistics), prints per context how many were applied, and exits 0. With nothing pending it changes nothing and exits 0;
-   - it stops at the first failure, names the context and the reason, and exits 1. Contexts already migrated stay migrated; the next run continues with the rest. Running two runners at once is not supported;
+   - it stops at the first failure, names the context and the reason, and exits 1. The failed migration is rolled back by its own transaction (EF Core default); contexts already migrated stay migrated, because each context is migrated separately; the next run continues with the rest. Running two runners at once is not supported;
    - it reads its `appsettings.json` from its own output folder, so it works from any current directory;
    - no production project references it; Host never changes the schema.
 5. **EF tooling.** `dotnet-ef` 11.0.1 as a local tool (`.config/dotnet-tools.json`), so the version matches EF Core. Generated migration files are marked `generated_code = true` in `.editorconfig`, because analyzer CA1707 rejects their class names; this covers only the migration folders, not the runner's own code. `.claude/rules/migrations.md` gets the full command for adding a migration (project, startup project, context, output folder).
