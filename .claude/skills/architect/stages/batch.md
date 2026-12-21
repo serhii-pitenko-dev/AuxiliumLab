@@ -78,7 +78,8 @@ Write `specs/runs/<yyyy-MM-dd-HHmm>.md` from `templates/run-summary.md`, with th
 The list is `templates/batch-permissions.json`. Only the user installs or changes the active settings: they copy it to `.claude/settings.local.json` (git-ignored, so it applies on every branch and does not make the tree dirty). If that file already has other entries, they add the rules by hand instead of overwriting it. Never change permission settings yourself.
 
 How it works in auto mode ([permission modes](https://code.claude.com/docs/en/permission-modes)):
-- commands in `allow` run at once, `deny` always blocks, everything else is decided by the auto mode classifier;
+- commands in `allow` run at once, `ask` always asks the user, `deny` always blocks, everything else is decided by the auto mode classifier;
+- `git push` is in `ask` (user decision, 2026-12-21): the user approves every push in the prompt; a force push stays denied. The prompt has no time limit and would stop an unattended run, so never push during a run;
 - writes to `.claude/` always go to the classifier; an allow rule does not cover them;
 - `Agent` allow rules are ignored in auto mode, so they are not in the list;
 - after 3 classifier blocks in a row or 20 in total Claude Code asks the user again. The run then usually waits; some prompts end after two minutes with the action blocked.
@@ -86,4 +87,4 @@ How it works in auto mode ([permission modes](https://code.claude.com/docs/en/pe
 A denied action: do not look for a way around it. If the feature can be finished without it, go on; otherwise park the feature. In both cases write the command, why it was needed and the effect into the `Log` of the feature's `state.md` at once, and later into the run summary. Replace passwords, connection strings and tokens with `<secret>`: both files are committed.
 
 **The list grows from experience** (user decision, 2026-12-21). After a run, go through the denied actions with the user, one at a time: what the command does, what it could harm on the computer, the narrowest rule that covers it. What the user accepts is added to the template, and the user installs it again. Only what cannot harm the user's computer is proposed.
-Never proposed: push, merge into `main`, `git reset --hard`, deletes outside the repository, installing programs.
+Never proposed for `allow`: push, merge into `main`, `git reset --hard`, deletes outside the repository, installing programs.
