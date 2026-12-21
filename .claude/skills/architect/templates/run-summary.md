@@ -2,7 +2,7 @@
 
 Requested: <ids in order>. Batch branch: `batch/<yyyy-MM-dd-HHmm>` from `main` at <commit>.
 
-All tests on the batch branch: <n passed / failing tests>. Merge into `main`: <proposed / not proposed, why>.
+All tests: <passed (n) / failed / not run> on commit <sha>. <Failing tests or the reason.> Accepting the run: <proposed / not proposed>.
 
 | Feature | Result | Branch | Test rounds | Review rounds | Notes |
 |---|---|---|---|---|---|
