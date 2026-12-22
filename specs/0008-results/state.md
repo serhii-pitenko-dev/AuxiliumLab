@@ -1,18 +1,18 @@
 # State: 0008-results
 
-stage: test                 # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review               # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0008-results
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 base commit: 04972d2f1f9a828d3227486c4f828d79e20be5a6
 test round: 3          # max 6
-review round: 1        # max 6
+review round: 2        # max 6
 baseline: 414 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Stage `test`, round 3: check RV-1 to RV-3 (`reports/implement-5.md`), then review round 2. The decisions behind the spec:
+- Stage `review`, round 2. The decisions behind the spec:
   1. DECIDED 2026-12-21 (user): figures of a series: success rate; average, median, minimum and maximum of steps and turns of won episodes; share of blocked steps; comparison of series side by side; how many times longer than the shortest path the won episodes are (the shortest path of each map is a new number saved per episode); losses counted by reason (today only the turn limit; enemies come with a later feature).
   2. DECIDED 2026-12-21 (user): Statistics computes on request from the results saved by Simulation, through its contract; no copy of its own, no event bus in 0008 (it comes with the first feature that needs it). Reason: a copy can differ from the results after a crash. To change: ADR 0002, ADR 0003, overview, rules `statistics.md`, `simulation.md`, `host-api.md`. Measured 2026-12-21, throwaway postgres:18, 5 series of 1,000,000 synthetic results: all figures of one series 0.4 to 0.5 s, without medians 0.06 to 0.08 s, for 100,000 results 0.03 s.
   3. DECIDED 2026-12-21 (user): an optional filter given at the start of a series: outcome, steps from-to, length of the path compared with the shortest from-to; an episode is recorded when it matches all given conditions. By default nothing is recorded.
@@ -64,3 +64,4 @@ updated: 2026-12-22
 - 2026-12-22: test round 2 passed (`reports/test-2.md`): TD-1 confirmed fixed, 14% to 17% faster than the base commit; 655 unit and 81 integration tests green. Review round 1 started
 - 2026-12-22: review round 1 (`reports/review-1.md`): one major, three minor findings, all accepted; RV-1 to RV-3 back to the implementer
 - 2026-12-22: RV-1 to RV-3 fixed, 676 unit tests green in the Architect's own run; test round 3 started
+- 2026-12-22: test round 3 passed (`reports/test-3.md`): RV-1 to RV-3 confirmed fixed, 676 unit and 84 integration tests green. Review round 2 started

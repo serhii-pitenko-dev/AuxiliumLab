@@ -226,6 +226,83 @@ public sealed class SeriesReadyMapsTests
         }
     }
 
+    /// <summary>
+    /// Valid maps that the program never generates: they are accepted, their recordings are readable, and so are those of
+    /// a series that starts from one of them.
+    /// </summary>
+    [TestMethod]
+    [DataRow(false, DisplayName = "Unusual ids and order of the objects")]
+    [DataRow(true, DisplayName = "The largest grid without a free cell")]
+    public async Task RecordingsOnAnUnusualMapCanBeReadAndStartedFrom(bool full)
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var map = full ? CreateFullMap() : new MapDto
+        {
+            Width = 5,
+            Height = 4,
+            Objects =
+            [
+                new MapObjectDto { Id = 900, Kind = "block", X = 4, Y = 3 },
+                new MapObjectDto { Id = int.MaxValue, Kind = "exit", X = 4, Y = 0 },
+                new MapObjectDto { Id = 7, Kind = "block", X = 1, Y = 1 },
+                new MapObjectDto { Id = 500_000, Kind = "actor", X = 0, Y = 3 },
+                new MapObjectDto { Id = 3, Kind = "block", X = 2, Y = 2 },
+            ],
+        };
+        var series = await scenario.RunSeriesAsync(
+            new StartSeriesDto { Episodes = 1, Seed = 1, Recording = Everything, Map = map });
+
+        // The second and the third series start from a step of the one before.
+        for (var generation = 1; ; generation++)
+        {
+            var played = await scenario.ReadAsync<RecordingDto>($"/series/{series.Id}/recordings/1");
+            Assert.AreEqual((map.Width, map.Height), (played.Body.InitialState.Width, played.Body.InitialState.Height));
+            Assert.AreSequenceEqual(map.Objects!, played.Body.InitialState.Objects!, $"Series {generation}");
+            if (generation == 3)
+            {
+                break;
+            }
+
+            var step = played.Summary.Steps - 1;
+            var objects = map.Objects!.ToArray();
+            foreach (var change in played.Body.Steps.Take(step).SelectMany(item => item.Changes))
+            {
+                var index = Array.FindIndex(objects, item => item!.Id == change.Id);
+                objects[index] = objects[index]! with { X = change.X, Y = change.Y };
+            }
+
+            map = map with { Objects = objects };
+            series = await scenario.RunSeriesAsync(new StartSeriesDto
+            {
+                Episodes = 1,
+                Seed = 1 + generation,
+                Recording = Everything,
+                StartFrom = new StartFromDto { SeriesId = series.Id, Episode = 1, Step = step },
+            });
+        }
+
+        // As many objects as the API accepts. The actor is next to the exit.
+        static MapDto CreateFullMap()
+        {
+            const int size = 100;
+            return new MapDto
+            {
+                Width = size,
+                Height = size,
+                Objects =
+                [
+                    .. Enumerable.Range(0, size * size).Select(cell => new MapObjectDto
+                    {
+                        Id = cell + 1,
+                        Kind = cell switch { 0 => "actor", 1 => "exit", _ => "block" },
+                        X = cell % size,
+                        Y = cell / size,
+                    }),
+                ],
+            };
+        }
+    }
+
     [TestMethod]
     public async Task SeriesKeepsItsMapWithoutItsSourceAndOverARestart()
     {

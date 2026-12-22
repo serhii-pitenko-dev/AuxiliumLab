@@ -267,6 +267,70 @@ public sealed class SeriesRecordingsTests
             scenario.Events.Count(entry => entry is { Level: LogEventLevel.Error, Exception: not null });
     }
 
+    /// <summary>
+    /// The JSON has the right form, but no episode can have had this state. It is the fault of the saved data, not of the
+    /// request, also when a series is started from it.
+    /// </summary>
+    [TestMethod]
+    public async Task SavedRecordingWithAnImpossibleStateIsAnErrorOfTheServer()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var fixture = SavedRows.ReadFixture("recording-v1.json");
+        (string Name, string Old, string Changed)[] damages =
+        [
+            ("Object outside the grid", "\"x\": 2, \"y\": 2 }", "\"x\": 4, \"y\": 2 }"),
+            ("Width 0", "\"width\": 4", "\"width\": 0"),
+            ("Width too small for the objects", "\"width\": 4", "\"width\": 3"),
+            ("Higher than the limit", "\"height\": 3", "\"height\": 101"),
+            ("No exit", "\"kind\": \"exit\"", "\"kind\": \"block\""),
+            ("Change to outside the grid", "\"x\": 2, \"y\": 1 }", "\"x\": -7, \"y\": 900 }"),
+        ];
+        var id = await SavedRows.InsertSeriesAsync(
+            scenario, [.. Enumerable.Repeat(new ResultRow(true, 4, 11, 1, 5), damages.Length)], recordingMaximum: 100);
+        for (var index = 0; index < damages.Length; index++)
+        {
+            var (name, old, changed) = damages[index];
+            Assert.HasCount(2, fixture.Split(old), name);
+            await scenario.ExecuteAsync(
+                $"""
+                INSERT INTO simulation.recordings (series_id, number, format_version, saved, body)
+                VALUES ({id}, {index + 1}, 1, now(), '{fixture.Replace(old, changed, StringComparison.Ordinal)}')
+                """);
+        }
+
+        var errors = 0;
+        for (var number = 1; number <= damages.Length; number++)
+        {
+            var name = damages[number - 1].Name;
+            Assert.AreEqual(
+                (HttpStatusCode.InternalServerError, "RecordingUnreadable"),
+                await scenario.SendForCodeAsync(HttpMethod.Get, $"/{id}/recordings/{number}"),
+                name);
+            Assert.AreEqual(++errors, CountErrors(), $"{name}: reading");
+
+            // Before the damaged step, on it, and on the exit, which is an error of the request in an intact recording.
+            foreach (var step in new[] { 0, 10, 11 })
+            {
+                var (status, body) = await scenario.PostSeriesAsync(
+                    $$$"""{"episodes":1,"startFrom":{"seriesId":{{{id}}},"episode":{{{number}}},"step":{{{step}}}}}""");
+                Assert.AreEqual(HttpStatusCode.InternalServerError, status, $"{name}, step {step}: {body}");
+                Assert.AreEqual("RecordingUnreadable", JsonElement.Parse(body).GetProperty("code").GetString());
+                Assert.AreEqual(++errors, CountErrors(), $"{name}: starting from step {step}");
+            }
+        }
+
+        Assert.AreSequenceEqual(["1"], await scenario.QueryAsync("SELECT count(*)::text FROM simulation.series"));
+        Assert.AreSequenceEqual(Enumerable.Range(1, damages.Length), await GetRecordedAsync(scenario, id));
+        var list = await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings");
+        Assert.HasCount(damages.Length, list.Page);
+        Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Delete, $"/{id}/recordings"));
+        Assert.IsEmpty(await GetRecordedAsync(scenario, id));
+
+        // Without the request line of Serilog, see above.
+        int CountErrors() =>
+            scenario.Events.Count(entry => entry is { Level: LogEventLevel.Error, Exception: not null });
+    }
+
     [TestMethod]
     public async Task DeletedRecordingsLeaveTheResultsAndTheFigures()
     {
