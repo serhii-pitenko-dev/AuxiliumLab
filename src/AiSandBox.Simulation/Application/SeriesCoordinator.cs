@@ -32,6 +32,9 @@ internal sealed class SeriesCoordinator(
     private bool ready;
     private bool lossLogged;
 
+    /// <summary>A command could not save, and nothing was saved since then.</summary>
+    private bool savingFailed;
+
     /// <summary>Cancelled when the database stops being ready.</summary>
     private CancellationTokenSource notReady = new();
 
@@ -57,10 +60,17 @@ internal sealed class SeriesCoordinator(
         runningWithoutRun = false;
         try
         {
-            return await command();
+            var result = await command();
+            NoticeSaved();
+            return result;
         }
         catch (DatabaseLostException lost)
         {
+            if (!lost.NothingSaved && !commandEndedRun)
+            {
+                NoticeSavingFailed();
+            }
+
             NoticeLoss(lost.Reason);
             currentRun?.LoseDatabase(lost.Reason);
             if (lost.NothingSaved && !commandEndedRun)
@@ -83,6 +93,15 @@ internal sealed class SeriesCoordinator(
             workerSignal.Set();
         }
     }
+
+    /// <inheritdoc cref="ExecuteAsync{T}"/>
+    public Task ExecuteAsync(Func<Task> command, CancellationToken requestAborted) => ExecuteAsync(
+        async () =>
+        {
+            await command();
+            return true;
+        },
+        requestAborted);
 
     /// <summary>
     /// Ends the current run and waits until it has ended. For commands only. Returns null when there is no run or
@@ -123,6 +142,12 @@ internal sealed class SeriesCoordinator(
             }
 
             var choice = await database.ChangeAsync(ChooseNextAsync, stoppingToken);
+            if (choice.Interrupted.Count > 0 || choice.Next is not null)
+            {
+                NoticeSaved();
+            }
+
+            EndLoss();
             foreach (var interrupted in choice.Interrupted)
             {
                 logger.Interrupted(interrupted);
@@ -162,7 +187,8 @@ internal sealed class SeriesCoordinator(
 
     /// <summary>
     /// What the worker does before it runs anything, and again after every loss of the database: a series that is still
-    /// running in the database has no run any more and becomes interrupted. Then commands are accepted.
+    /// running in the database has no run any more and becomes interrupted. Then commands are accepted. A loss has not
+    /// ended yet: with nothing to interrupt, a database that cannot be written gets this far too.
     /// </summary>
     public async Task RecoverAsync(CancellationToken stoppingToken)
     {
@@ -182,6 +208,11 @@ internal sealed class SeriesCoordinator(
                     return running;
                 },
                 stoppingToken);
+
+            if (interrupted.Count > 0)
+            {
+                NoticeSaved();
+            }
 
             BecomeReady();
             foreach (var series in interrupted)
@@ -268,19 +299,46 @@ internal sealed class SeriesCoordinator(
 
     private void BecomeReady()
     {
-        bool wasLost;
         lock (readinessGate)
         {
-            wasLost = lossLogged;
-            lossLogged = false;
             notReady = new CancellationTokenSource();
             ready = true;
         }
+    }
 
-        if (wasLost)
+    private void NoticeSavingFailed()
+    {
+        lock (readinessGate)
         {
-            logger.DatabaseBack();
+            savingFailed = true;
         }
+    }
+
+    private void NoticeSaved()
+    {
+        lock (readinessGate)
+        {
+            savingFailed = false;
+        }
+    }
+
+    /// <summary>
+    /// After the choice of a series has succeeded. When a command could not save, a choice that had nothing to save
+    /// proves nothing: every further try of the user would be reported as a loss of its own.
+    /// </summary>
+    private void EndLoss()
+    {
+        lock (readinessGate)
+        {
+            if (!lossLogged || savingFailed)
+            {
+                return;
+            }
+
+            lossLogged = false;
+        }
+
+        logger.DatabaseBack();
     }
 
     private async Task<Choice> ChooseNextAsync(ISeriesUnitOfWork unitOfWork, CancellationToken cancellationToken)

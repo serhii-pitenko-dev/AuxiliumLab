@@ -20,7 +20,6 @@ internal sealed class ResumeSeriesHandler(
                     return found;
                 });
                 logger.Resumed(series);
-                return series.Id;
             },
             cancellationToken);
 }

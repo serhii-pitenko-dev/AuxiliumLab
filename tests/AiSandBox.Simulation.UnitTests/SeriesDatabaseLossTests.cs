@@ -158,6 +158,87 @@ public sealed class SeriesDatabaseLossTests
         await host.Store.UntilStateAsync(next, SeriesState.Completed);
     }
 
+    /// <summary>A database that can be read but not written, for example a read-only one.</summary>
+    [TestMethod]
+    public async Task StartOfASeriesThatCannotBeSavedIsTriedEveryFiveSecondsAndReportedOnce()
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        var tries = new List<DateTimeOffset>();
+        host.Store.RejectsSave = save =>
+        {
+            if (!save.Has(SeriesState.Running))
+            {
+                return false;
+            }
+
+            tries.Add(host.Clock.GetUtcNow());
+            return true;
+        };
+        var firstTry = host.Clock.GetUtcNow();
+        var id = await host.StartAsync(episodes: 2, Seed);
+        for (var count = 1; count <= 3; count++)
+        {
+            await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+            host.Clock.Advance(SeriesWorker.RetryInterval);
+        }
+
+        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        Assert.AreSequenceEqual(
+            Enumerable.Range(0, 4).Select(count => firstTry + (count * SeriesWorker.RetryInterval)), tries);
+        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
+        Assert.IsEmpty(host.Log.Find(LogLevel.Warning, "database is back"));
+
+        host.Store.RejectsSave = _ => false;
+        host.Clock.Advance(SeriesWorker.RetryInterval);
+        await host.Store.UntilStateAsync(id, SeriesState.Completed);
+
+        host.AssertResults(id, [1, 2]);
+        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
+        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "database is back"));
+    }
+
+    /// <summary>The user can try again at once, but the same loss is not reported at every try.</summary>
+    [TestMethod]
+    public async Task CommandsThatCannotBeSavedReportOneLoss()
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        host.Store.RejectsSave = _ => true;
+        for (var count = 1; count <= 3; count++)
+        {
+            // The clock moves, so that the timer below is a new one: the worker has recovered and looked for a series.
+            host.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Assert.ThrowsExactlyAsync<DatabaseLostException>(() => host.StartAsync(episodes: 1, Seed));
+            await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        }
+
+        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
+        Assert.IsEmpty(host.Log.Find(LogLevel.Warning, "database is back"));
+
+        host.Store.RejectsSave = _ => false;
+        var id = await host.StartAsync(episodes: 1, Seed);
+        await host.Store.UntilStateAsync(id, SeriesState.Completed);
+        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
+        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "database is back"));
+    }
+
+    [TestMethod]
+    public async Task LossNoticedByACommandEndsAlsoWithoutASeriesToStart()
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        host.Store.Available = false;
+        await Assert.ThrowsExactlyAsync<DatabaseNotReadyException>(() => host.StartAsync(episodes: 1, Seed));
+        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+
+        host.Store.Available = true;
+        host.Clock.Advance(SeriesWorker.RetryInterval);
+
+        await host.Log.UntilAsync(LogLevel.Warning, "database is back");
+        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
+    }
+
     private static async Task PassOutcomeLimitAsync(SeriesTestHost host)
     {
         await host.Clock.UntilTimerAsync(SeriesRun.OutcomeLimit);

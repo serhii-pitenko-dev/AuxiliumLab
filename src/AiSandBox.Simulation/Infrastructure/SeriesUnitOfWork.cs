@@ -17,6 +17,7 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
             () => context.Series
                 .Where(series => series.State == SeriesState.Queued)
                 .OrderBy(series => series.QueuePosition)
+                .ThenBy(series => series.Id)
                 .FirstOrDefaultAsync(cancellationToken));
 
     public Task<IReadOnlyList<Series>> GetByStatesAsync(
@@ -26,6 +27,7 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
             async () => await context.Series
                 .Where(series => states.Contains(series.State))
                 .OrderBy(series => series.QueuePosition)
+                .ThenBy(series => series.Id)
                 .ToListAsync(cancellationToken));
 
     public Task<long> GetEndOfQueueAsync(CancellationToken cancellationToken) =>

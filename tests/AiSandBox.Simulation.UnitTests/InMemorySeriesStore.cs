@@ -29,12 +29,20 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
     private long lastVersion;
     private int openUnits;
     private bool available = true;
+    private Func<SeriesSave, bool> rejectsSave = _ => false;
 
     /// <summary>False: every access fails at once.</summary>
     public bool Available
     {
         get => Volatile.Read(ref available);
         set => Volatile.Write(ref available, value);
+    }
+
+    /// <summary>Every save for which it returns true fails and saves nothing. Reads go on to work.</summary>
+    public Func<SeriesSave, bool> RejectsSave
+    {
+        get => Volatile.Read(ref rejectsSave);
+        set => Volatile.Write(ref rejectsSave, value);
     }
 
     /// <summary>Units of work that are not disposed yet.</summary>
@@ -256,6 +264,11 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
                 return;
             }
 
+            if (store.RejectsSave(save))
+            {
+                throw new DatabaseLostException("planned");
+            }
+
             var failure = store.TakeHeldSave(save) is { } held ? await held.WaitAsync() : null;
             Commit(changed, save);
             store.Pulse();
@@ -278,7 +291,8 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
             lock (store.gate)
             {
                 var found = new List<Series>();
-                foreach (var row in query(store.rows.Values.OrderBy(row => row.Series.QueuePosition)))
+                foreach (var row in query(
+                    store.rows.Values.OrderBy(row => row.Series.QueuePosition).ThenBy(row => row.Series.Id)))
                 {
                     var id = row.Series.Id;
                     if (!loaded.TryGetValue(id, out var item))

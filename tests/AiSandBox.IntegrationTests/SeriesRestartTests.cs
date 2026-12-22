@@ -160,7 +160,11 @@ public sealed class SeriesRestartTests
             interrupted.State, interrupted.Won + interrupted.Lost, interrupted.Failed, interrupted.FailureReason));
         Assert.HasCount(98, await scenario.GetSavedNumbersAsync(series.Id));
         Assert.AreEqual(1, Count(scenario, "The database is lost"));
-        Assert.AreEqual(1, Count(scenario, "The database is back"));
+
+        // Logged after the next choice of a series, so shortly after commands are accepted again.
+        await SeriesHost.WaitUntilAsync(
+            () => Task.FromResult((Count(scenario, "The database is back") == 1, "The database is not reported as back.")),
+            TestContext.CancellationToken);
 
         scenario.Brain.Fails = _ => null;
         scenario.Brain.Release();

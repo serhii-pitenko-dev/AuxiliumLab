@@ -179,8 +179,8 @@ public sealed class SeriesWorkerTests
         var warnings = Warnings(host);
         Assert.HasCount(3, warnings);
         Assert.Contains("is lost: planned", warnings[0]);
-        Assert.Contains("is back", warnings[1]);
-        Assert.Contains("interrupted", warnings[2]);
+        Assert.Contains("interrupted", warnings[1]);
+        Assert.Contains("database is back", warnings[2]);
         Assert.AreEqual(SeriesState.Interrupted, host.Store.Find(id)!.State);
         host.AssertResults(id, Enumerable.Range(1, 4));
 
@@ -238,6 +238,8 @@ public sealed class SeriesWorkerTests
         await start.Reached;
         var recovery = host.Store.HoldRead(SeriesState.Running);
         host.Clock.Advance(SeriesDatabase.AnswerLimit);
+        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        host.Clock.Advance(SeriesWorker.RetryInterval);
         await recovery.Reached;
         var choice = host.Store.HoldRead(SeriesState.Interrupted);
         recovery.Release();

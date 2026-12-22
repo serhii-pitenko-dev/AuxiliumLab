@@ -23,6 +23,7 @@ internal sealed class SeriesWorker(
         while (!stoppingToken.IsCancellationRequested)
         {
             var recovering = !coordinator.IsReady;
+            SeriesRun? run = null;
             try
             {
                 if (pause)
@@ -35,9 +36,13 @@ internal sealed class SeriesWorker(
                 {
                     await coordinator.RecoverAsync(stoppingToken);
                 }
+                else if ((run = await coordinator.StartNextAsync(stoppingToken)) is not null)
+                {
+                    await WaitForEndAsync(run, stoppingToken);
+                }
                 else
                 {
-                    await RunNextAsync(stoppingToken);
+                    await coordinator.WaitForCommandAsync(IdleInterval, stoppingToken);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -46,9 +51,10 @@ internal sealed class SeriesWorker(
             }
             catch (DatabaseLostException lost)
             {
-                // The first recovery comes at once, the next ones with pauses.
+                // After the loss of a run the recovery comes at once. Otherwise with a pause: when a database can be
+                // read but not written, the recovery succeeds and the next start fails again.
                 coordinator.NoticeLoss(lost.Reason);
-                pause = recovering;
+                pause = run is null;
             }
             catch (Exception exception)
             {
@@ -62,14 +68,8 @@ internal sealed class SeriesWorker(
         coordinator.RejectCommands();
     }
 
-    private async Task RunNextAsync(CancellationToken stoppingToken)
+    private static async Task WaitForEndAsync(SeriesRun run, CancellationToken stoppingToken)
     {
-        if (await coordinator.StartNextAsync(stoppingToken) is not { } run)
-        {
-            await coordinator.WaitForCommandAsync(IdleInterval, stoppingToken);
-            return;
-        }
-
         // Without the token: the run saves its finished results first, then it ends by itself.
         await using var shutdown = stoppingToken.UnsafeRegister(static state => ((SeriesRun)state!).Shutdown(), run);
         await run.Completion;

@@ -12,18 +12,20 @@ internal sealed class StopSeriesHandler(
     public Task ExecuteAsync(long id, CancellationToken cancellationToken) =>
         coordinator.ExecuteAsync(() => StopAsync(id), cancellationToken);
 
-    private async Task<SeriesState> StopAsync(long id)
+    private async Task StopAsync(long id)
     {
         if (await coordinator.EndRunAsync(id, run => run.Stop(others: false)) is { } end)
         {
-            return end.State switch
+            switch (end.State)
             {
-                SeriesState.Stopped => end.State,
-
-                // The shutdown was faster: the next start of the worker makes it interrupted.
-                SeriesState.Running => throw new DatabaseNotReadyException(),
-                _ => throw new SeriesStateException(id, end.State),
-            };
+                case SeriesState.Stopped:
+                    return;
+                case SeriesState.Running:
+                    // The shutdown was faster: the next start of the worker makes it interrupted.
+                    throw new DatabaseNotReadyException();
+                default:
+                    throw new SeriesStateException(id, end.State);
+            }
         }
 
         var series = await database.ChangeAsync(async (unitOfWork, token) =>
@@ -33,6 +35,5 @@ internal sealed class StopSeriesHandler(
             return found;
         });
         logger.Stopped(series);
-        return series.State;
     }
 }

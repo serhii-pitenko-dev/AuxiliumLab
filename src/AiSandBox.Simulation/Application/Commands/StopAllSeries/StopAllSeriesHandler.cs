@@ -12,8 +12,7 @@ internal sealed class StopAllSeriesHandler(
     public Task ExecuteAsync(CancellationToken cancellationToken) =>
         coordinator.ExecuteAsync(StopAsync, cancellationToken);
 
-    /// <summary>Returns the number of series that it stopped besides the one that ran.</summary>
-    private async Task<int> StopAsync()
+    private async Task StopAsync()
     {
         var end = await coordinator.EndRunAsync(seriesId: null, run => run.Stop(others: true));
         if (end is { State: SeriesState.Running })
@@ -24,7 +23,7 @@ internal sealed class StopAllSeriesHandler(
 
         if (end is { OthersStopped: true })
         {
-            return 0;
+            return;
         }
 
         // Nothing ran, or the run ended by itself before it got the request.
@@ -43,7 +42,5 @@ internal sealed class StopAllSeriesHandler(
         {
             logger.Stopped(series);
         }
-
-        return stopped.Count;
     }
 }

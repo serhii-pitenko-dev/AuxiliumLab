@@ -21,7 +21,6 @@ internal sealed class CancelSeriesHandler(
                     return found;
                 });
                 logger.Cancelled(series);
-                return series.Id;
             },
             cancellationToken);
 }
