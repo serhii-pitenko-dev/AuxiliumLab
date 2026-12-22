@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using AiSandBox.Api.Dtos;
 using AiSandBox.Simulation.Contracts;
@@ -99,6 +101,43 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
         return Host.StartSeriesAsync(
             new StartSeriesDto { Episodes = episodes, Seed = seed, Threads = threads }, cancellationToken);
     }
+
+    /// <param name="series">With its seed.</param>
+    public Task<SeriesStartedDto> StartSeriesAsync(StartSeriesDto series)
+    {
+        Brain.Know(series.Seed!.Value, series.Episodes!.Value);
+        return Host.StartSeriesAsync(series, cancellationToken);
+    }
+
+    /// <summary>Starts a series and waits until it is completed.</summary>
+    public async Task<SeriesDto> RunSeriesAsync(StartSeriesDto series) =>
+        await WaitForStateAsync((await StartSeriesAsync(series)).Id, "Completed");
+
+    /// <summary>The answer of a successful GET.</summary>
+    /// <param name="path">After /api.</param>
+    public async Task<T> ReadAsync<T>(string path) =>
+        (await Host.Client.GetFromJsonAsync<T>($"/api{path}", cancellationToken))!;
+
+    /// <summary>Starts a series with this text as the body and returns the text of the answer.</summary>
+    public async Task<(HttpStatusCode Status, string Body)> PostSeriesAsync(string json)
+    {
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await Host.Client.PostAsync("/api/series", content, cancellationToken);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    public Task ExecuteAsync(string sql) => PostgresServer.ExecuteAsync(Database, sql, cancellationToken);
+
+    /// <summary>Waits until a statement with this text waits for a lock of the test.</summary>
+    public Task WaitForBlockedAsync(string statement) => SeriesHost.WaitUntilAsync(
+        async () =>
+        {
+            var waiting = await QueryAsync(
+                "SELECT query FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'");
+            return (waiting.Any(query => query.Contains(statement, StringComparison.Ordinal)),
+                $"Nothing with '{statement}' waits, only: {string.Join("; ", waiting)}");
+        },
+        cancellationToken);
 
     public Task<SeriesDto> WaitForStateAsync(long id, string state) =>
         Host.WaitForStateAsync(id, state, cancellationToken);

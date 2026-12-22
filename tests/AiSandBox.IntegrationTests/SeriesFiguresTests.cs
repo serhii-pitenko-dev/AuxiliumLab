@@ -1,0 +1,321 @@
+using System.Net;
+using AiSandBox.Api.Dtos;
+using Npgsql;
+
+namespace AiSandBox.IntegrationTests;
+
+/// <summary>The figures and the comparison of series, calculated by the real database and read through the API.</summary>
+[TestClass]
+[DoNotParallelize]
+public sealed class SeriesFiguresTests
+{
+    private const double Tolerance = 1e-12;
+
+    private static PostgresServer server = null!;
+
+    public required TestContext TestContext { get; init; }
+
+    [ClassInitialize]
+    public static async Task StartServer(TestContext context) =>
+        server = await PostgresServer.StartAsync(context.CancellationToken);
+
+    [ClassCleanup]
+    public static async Task RemoveServer()
+    {
+        if (server is not null)
+        {
+            await server.DisposeAsync();
+        }
+    }
+
+    [TestMethod]
+    public async Task EveryFigureEqualsTheOneCalculatedByHand()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+
+        // Three wins, one of them from before feature 0008, and two lost ones that would distort steps, turns and path.
+        var odd = await SavedRows.InsertSeriesAsync(
+            scenario,
+            [
+                new(Won: true, Turns: 1, Steps: 2, Blocked: 1, ShortestPath: 1),
+                new(Won: true, Turns: 4, Steps: 10, Blocked: 0, ShortestPath: 10),
+                new(Won: true, Turns: 3, Steps: 9, Blocked: 2, ShortestPath: null),
+                new(Won: false, Turns: 200, Steps: 600, Blocked: 5, ShortestPath: 6),
+                new(Won: false, Turns: 200, Steps: 600, Blocked: 0, ShortestPath: 3),
+            ],
+            failed: 2);
+        var figures = await GetFiguresAsync(scenario, odd);
+        Assert.AreEqual((3, 2, 2, 7), (figures.Series.Won, figures.Series.Lost, figures.Series.Failed, figures.Series.Episodes));
+        Assert.AreEqual(0.6, figures.SuccessRate!.Value, Tolerance);
+        Assert.AreEqual(new LossCountDto("TurnLimitReached", 2), figures.Losses.Single());
+        AssertSpread(7, 9, 2, 10, figures.WonSteps);
+        AssertSpread(8 / 3.0, 3, 1, 4, figures.WonTurns);
+        Assert.AreEqual(8 / 1221.0, figures.BlockedStepShare!.Value, Tolerance);
+        Assert.AreEqual(1.5, figures.PathRatio!.Value, Tolerance);
+
+        // Two wins: 1 of 2 and 0 of 8 steps blocked.
+        figures = await GetFiguresAsync(scenario, await SavedRows.InsertSeriesAsync(
+            scenario, [new(true, 1, 2, 1, 2), new(true, 2, 8, 0, 8)]));
+        Assert.AreEqual(1.0, figures.SuccessRate);
+        Assert.AreEqual(0, figures.Losses.Single().Episodes);
+        AssertSpread(5, 5, 2, 8, figures.WonSteps);
+        AssertSpread(1.5, 1.5, 1, 2, figures.WonTurns);
+        Assert.AreEqual(0.1, figures.BlockedStepShare!.Value, Tolerance);
+        Assert.AreEqual(1.0, figures.PathRatio);
+
+        // Four wins, in another order than that of their steps: the median is between 4 and 7.
+        figures = await GetFiguresAsync(scenario, await SavedRows.InsertSeriesAsync(
+            scenario, [new(true, 3, 9, 0, 3), new(true, 1, 3, 0, 2), new(true, 3, 7, 0, 2), new(true, 2, 4, 0, 4)]));
+        AssertSpread(5.75, 5.5, 3, 9, figures.WonSteps);
+        AssertSpread(2.25, 2.5, 1, 3, figures.WonTurns);
+        Assert.AreEqual(0.0, figures.BlockedStepShare);
+        Assert.AreEqual(2.25, figures.PathRatio!.Value, Tolerance);
+
+        // No win has a shortest path, but the lost episode has one.
+        figures = await GetFiguresAsync(scenario, await SavedRows.InsertSeriesAsync(
+            scenario, [new(true, 1, 2, 1, null), new(false, 1, 3, 1, 2)]));
+        Assert.IsNull(figures.PathRatio);
+        Assert.AreEqual(0.5, figures.SuccessRate);
+        AssertSpread(2, 2, 2, 2, figures.WonSteps);
+        AssertSpread(1, 1, 1, 1, figures.WonTurns);
+        Assert.AreEqual(0.4, figures.BlockedStepShare!.Value, Tolerance);
+    }
+
+    /// <summary>The largest values of one episode, often enough for sums above 32 bits.</summary>
+    [TestMethod]
+    public async Task SumsAbove32BitsAreExact()
+    {
+        const int each = 50_000;
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var id = await SavedRows.InsertSeriesAsync(scenario, []);
+        await scenario.ExecuteAsync(
+            $"""
+            INSERT INTO simulation.episode_results (series_id, number, outcome, turns, steps, blocked_steps, shortest_path)
+            SELECT {id}, number, 1 + number % 2, 10000, 100000, 75000, 1 FROM generate_series(1, {2 * each}) number;
+            UPDATE simulation.series SET won = {each}, lost = {each}, episodes = {2 * each} WHERE id = {id};
+            """);
+
+        var figures = await GetFiguresAsync(scenario, id);
+
+        Assert.AreEqual(0.5, figures.SuccessRate);
+        AssertSpread(100_000, 100_000, 100_000, 100_000, figures.WonSteps);
+        AssertSpread(10_000, 10_000, 10_000, 10_000, figures.WonTurns);
+        Assert.AreEqual(0.75, figures.BlockedStepShare!.Value, Tolerance);
+        Assert.AreEqual(100_000, figures.PathRatio!.Value, Tolerance);
+    }
+
+    [TestMethod]
+    public async Task FiguresWithoutEpisodesAreNull()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var none = await SavedRows.InsertSeriesAsync(scenario, [], state: 3, left: 5);
+        var lost = await SavedRows.InsertSeriesAsync(scenario, [new(false, 2, 6, 3, 4), new(false, 2, 6, 0, 4)]);
+        var failed = await SavedRows.InsertSeriesAsync(scenario, [], state: 6, failed: 2);
+
+        foreach (var (id, failures) in new[] { (none, 0), (failed, 2) })
+        {
+            var empty = await GetFiguresAsync(scenario, id);
+            Assert.AreEqual((0, 0, failures), (empty.Series.Won, empty.Series.Lost, empty.Series.Failed));
+            Assert.AreEqual(0, empty.Losses.Single().Episodes);
+            Assert.IsNull(empty.SuccessRate);
+            Assert.IsNull(empty.WonSteps);
+            Assert.IsNull(empty.WonTurns);
+            Assert.IsNull(empty.BlockedStepShare);
+            Assert.IsNull(empty.PathRatio);
+        }
+
+        var figures = await GetFiguresAsync(scenario, lost);
+        Assert.AreEqual(0.0, figures.SuccessRate);
+        Assert.AreEqual(2, figures.Losses.Single().Episodes);
+        Assert.IsNull(figures.WonSteps);
+        Assert.IsNull(figures.WonTurns);
+        Assert.AreEqual(0.25, figures.BlockedStepShare);
+        Assert.IsNull(figures.PathRatio);
+    }
+
+    /// <summary>
+    /// The query has read the series and waits for the lock on the ready maps, its second statement. Meanwhile the run
+    /// saves the rest and completes the series.
+    /// </summary>
+    [TestMethod]
+    public async Task RunThatEndsBetweenTheStatementsIsNotSeen()
+    {
+        const int episodes = 20;
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var series = await scenario.BringToAsync("Running");
+        var before = await GetFiguresAsync(scenario, series.Id);
+        Assert.AreEqual(("Running", SeriesScenario.SavedResults), (before.Series.State, before.Series.Done));
+
+        SeriesFiguresDto during;
+        await using (var gate = await TableLock.TakeAsync(scenario.Database, "ready_maps", TestContext.CancellationToken))
+        {
+            var reading = GetFiguresAsync(scenario, series.Id);
+            await scenario.WaitForBlockedAsync("ready_maps");
+            scenario.Brain.Release();
+            await SeriesHost.WaitUntilAsync(
+                async () => ((await scenario.QueryAsync($"SELECT state::text FROM simulation.series WHERE id = {series.Id}"))
+                    .Single() == "5", "The series is not completed."),
+                TestContext.CancellationToken);
+            Assert.HasCount(episodes, await scenario.GetSavedNumbersAsync(series.Id));
+            Assert.IsFalse(reading.IsCompleted);
+            await gate.CommitAsync(TestContext.CancellationToken);
+            during = await reading;
+        }
+
+        AssertSameMoment(before, during);
+        var after = await GetFiguresAsync(scenario, series.Id);
+        Assert.AreEqual(("Completed", episodes), (after.Series.State, after.Series.Done));
+        Assert.AreEqual(after.Series.Lost, after.Losses.Single().Episodes);
+    }
+
+    /// <summary>
+    /// The query has read the series and its map and waits for the lock on the results, its last statement. The transaction
+    /// that holds the lock saves a batch and commits.
+    /// </summary>
+    [TestMethod]
+    public async Task BatchThatIsCommittedBeforeTheLastStatementIsNotSeen()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var series = await scenario.BringToAsync("Running");
+        var before = await GetFiguresAsync(scenario, series.Id);
+
+        SeriesFiguresDto during;
+        await using (var gate = await TableLock.TakeAsync(
+            scenario.Database, "episode_results", TestContext.CancellationToken))
+        {
+            var reading = GetFiguresAsync(scenario, series.Id);
+            await scenario.WaitForBlockedAsync("percentile_cont");
+            await gate.ExecuteAsync(
+                SavedRows.GetInsertResults(series.Id, 18, [new(true, 9, 27, 9, 1), new(false, 200, 600, 0, 1)])
+                    + $"; UPDATE simulation.series SET won = won + 1, lost = lost + 1 WHERE id = {series.Id}",
+                TestContext.CancellationToken);
+            Assert.IsFalse(reading.IsCompleted);
+            await gate.CommitAsync(TestContext.CancellationToken);
+            during = await reading;
+        }
+
+        AssertSameMoment(before, during);
+        var after = await GetFiguresAsync(scenario, series.Id);
+        Assert.AreEqual(
+            (before.Series.Won + 1, before.Series.Lost + 1), (after.Series.Won, after.Series.Lost));
+        Assert.AreEqual(after.Series.Lost, after.Losses.Single().Episodes);
+        Assert.AreNotEqual(before.BlockedStepShare, after.BlockedStepShare);
+    }
+
+    [TestMethod]
+    public async Task GeneratedMapsAreComparedBySettingsAndSeed()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var dto = new StartSeriesDto { Episodes = 2, Seed = 7, MaxTurns = 2, Threads = 1 };
+        var one = (await scenario.RunSeriesAsync(dto)).Id;
+        var equal = (await scenario.RunSeriesAsync(dto)).Id;
+        var otherBrain = (await scenario.RunSeriesAsync(dto)).Id;
+        await scenario.ExecuteAsync($"UPDATE simulation.series SET actor_brain = 2 WHERE id = {otherBrain}");
+        var otherRun = (await scenario.RunSeriesAsync(
+            dto with { Threads = 3, Recording = new RecordingSettingsDto { Maximum = 1 } })).Id;
+
+        Assert.IsTrue(await AreSameAsync(scenario, one));
+        Assert.IsTrue(await AreSameAsync(scenario, one, equal));
+        Assert.IsTrue(await AreSameAsync(scenario, one, otherBrain));
+        Assert.IsTrue(await AreSameAsync(scenario, one, equal, otherRun, otherBrain));
+        foreach (var other in new[]
+        {
+            dto with { Seed = 8 }, dto with { Episodes = 3 }, dto with { MaxTurns = 3 }, dto with { ActorSpeed = 2 },
+            dto with { Width = 9 }, dto with { Height = 9 }, dto with { BlockSharePercent = 19 },
+        })
+        {
+            var id = (await scenario.RunSeriesAsync(other)).Id;
+            Assert.IsFalse(await AreSameAsync(scenario, one, id), other.ToString());
+            Assert.IsFalse(await AreSameAsync(scenario, id, equal, one), other.ToString());
+            Assert.IsFalse(await AreSameAsync(scenario, one, equal, id), other.ToString());
+        }
+
+        var comparison = await scenario.ReadAsync<SeriesComparisonDto>(
+            $"/statistics?seriesId={otherRun}&seriesId={one}&seriesId={otherBrain}&seriesId={equal}");
+        Assert.AreSequenceEqual(
+            [otherRun, one, otherBrain, equal], comparison.Series.Select(figures => figures.Series.Id));
+    }
+
+    [TestMethod]
+    public async Task ReadyMapsAreComparedByTheirObjects()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var source = await scenario.RunSeriesAsync(
+            new StartSeriesDto { Episodes = 1, Seed = 7, MaxTurns = 2, Recording = new RecordingSettingsDto() });
+        var dto = new StartSeriesDto { Episodes = 1, MaxTurns = 2 };
+        var map = (await scenario.ReadAsync<RecordingDto>($"/series/{source.Id}/recordings/1")).Body.InitialState;
+        var fromStep = (await scenario.RunSeriesAsync(dto with
+        {
+            Seed = 1,
+            StartFrom = new StartFromDto { SeriesId = source.Id, Episode = 1, Step = 0 },
+        })).Id;
+        var fromJson = (await scenario.RunSeriesAsync(
+            dto with { Seed = 2, Map = map with { Objects = [.. map.Objects!.Reverse()] } })).Id;
+        var otherId = (await scenario.RunSeriesAsync(dto with
+        {
+            Seed = 1,
+            Map = map with { Objects = [.. map.Objects!.Select(item => item!.Kind == "actor" ? item with { Id = 1000 } : item)] },
+        })).Id;
+
+        Assert.IsTrue(await AreSameAsync(scenario, fromStep, fromJson));
+        Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Delete, $"/{source.Id}"));
+        Assert.IsTrue(await AreSameAsync(scenario, fromStep, fromJson));
+        Assert.IsTrue(await AreSameAsync(scenario, fromStep));
+        Assert.IsFalse(await AreSameAsync(scenario, fromStep, otherId));
+        Assert.IsFalse(await AreSameAsync(scenario, fromJson, fromStep, otherId));
+
+        // The same episode as the source, but generated.
+        var generated = (await scenario.RunSeriesAsync(dto with { Seed = 7 })).Id;
+        Assert.IsFalse(await AreSameAsync(scenario, generated, fromStep));
+    }
+
+    private static void AssertSpread(double average, double median, int min, int max, ValueSpreadDto? actual)
+    {
+        Assert.IsNotNull(actual);
+        Assert.AreEqual(average, actual.Average, Tolerance);
+        Assert.AreEqual((median, min, max), (actual.Median, actual.Min, actual.Max));
+    }
+
+    private static void AssertSameMoment(SeriesFiguresDto expected, SeriesFiguresDto actual)
+    {
+        Assert.AreEqual(
+            (expected.Series.State, expected.Series.Won, expected.Series.Lost, expected.Series.Failed, expected.Series.Done),
+            (actual.Series.State, actual.Series.Won, actual.Series.Lost, actual.Series.Failed, actual.Series.Done));
+        Assert.AreSequenceEqual(expected.Losses, actual.Losses);
+        Assert.AreEqual(expected with { Series = actual.Series, Losses = actual.Losses }, actual);
+    }
+
+    private static async Task<SeriesFiguresDto> GetFiguresAsync(SeriesScenario scenario, long id) =>
+        (await scenario.ReadAsync<SeriesComparisonDto>($"/statistics?seriesId={id}")).Series.Single();
+
+    private static async Task<bool> AreSameAsync(SeriesScenario scenario, params long[] ids) =>
+        (await scenario.ReadAsync<SeriesComparisonDto>(
+            $"/statistics?{string.Join('&', ids.Select(id => $"seriesId={id}"))}")).SameConditions;
+
+    /// <summary>A transaction of the test that has a table of the schema simulation for itself.</summary>
+    private sealed class TableLock(NpgsqlConnection connection, NpgsqlTransaction transaction) : IAsyncDisposable
+    {
+        public static async Task<TableLock> TakeAsync(string database, string table, CancellationToken cancellationToken)
+        {
+            var connection = new NpgsqlConnection(database);
+            await connection.OpenAsync(cancellationToken);
+            var gate = new TableLock(connection, await connection.BeginTransactionAsync(cancellationToken));
+            await gate.ExecuteAsync($"LOCK TABLE simulation.{table} IN ACCESS EXCLUSIVE MODE", cancellationToken);
+            return gate;
+        }
+
+        public async Task ExecuteAsync(string sql, CancellationToken cancellationToken)
+        {
+            await using var command = new NpgsqlCommand(sql, connection, transaction);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        public Task CommitAsync(CancellationToken cancellationToken) => transaction.CommitAsync(cancellationToken);
+
+        public async ValueTask DisposeAsync()
+        {
+            await transaction.DisposeAsync();
+            await connection.DisposeAsync();
+        }
+    }
+}

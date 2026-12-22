@@ -1,4 +1,5 @@
 using AiSandBox.SharedKernel;
+using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Recordings;
 using AiSandBox.Simulation.Contracts;
 
@@ -98,6 +99,29 @@ public sealed class SeriesRecordingBufferTests
         host.AssertResults(id, Enumerable.Range(1, threads + 1));
         Assert.HasCount(threads + 1, host.Store.GetRecordings(id));
         Assert.AreEqual(1, host.Store.Saves.Max(save => save.Recordings));
+    }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(4)]
+    public async Task LossDuringThePauseEndsTheRunAndAResumeCompletesIt(int threads)
+    {
+        await using var host = new SeriesTestHost(bufferBytes: Tiny);
+        await host.StartReadyWorkerAsync();
+        var (id, heldSave) = await PauseAsync(host, threads);
+
+        heldSave.Fail(new DatabaseLostException("planned"));
+        await host.Store.UntilStateAsync(id, SeriesState.Interrupted);
+        Assert.IsEmpty(host.Store.GetResults(id));
+        Assert.IsEmpty(host.Store.GetRecordings(id));
+        Assert.HasCount(threads + 1, host.Brain.Started);
+
+        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        host.Brain.Holds = _ => false;
+        await host.ResumeAsync(id);
+        await host.Store.UntilStateAsync(id, SeriesState.Completed);
+        host.AssertResults(id, Enumerable.Range(1, 20));
+        Assert.HasCount(20, host.Store.GetRecordings(id));
     }
 
     /// <summary>

@@ -1,0 +1,139 @@
+using System.Globalization;
+using System.Net;
+using AiSandBox.Api.Dtos;
+
+namespace AiSandBox.IntegrationTests;
+
+/// <summary>A database of feature 0007, migrated by the real runner and used by the real Host.</summary>
+[TestClass]
+[DoNotParallelize]
+public sealed class OldSeriesTests
+{
+    private const long CompletedSeed = -7;
+    private const long StoppedSeed = 11;
+    private const long QueuedSeed = 12;
+
+    /// <summary>Every column of feature 0007.</summary>
+    private const string OldValues = """
+        SELECT concat_ws(' ', id, seed, coalesce(requested_threads::text, '-'), coalesce(used_threads::text, '-'), state,
+            queue_position, won, lost, failed, running_time, latest_run_episodes, latest_run_time, created,
+            coalesce(first_started::text, '-'), coalesce(ended::text, '-'), coalesce(failure_reason::text, '-'),
+            coalesce(last_error_code, '-'), actor_brain, actor_speed, episodes, max_turns, map_block_share_percent,
+            map_height, map_width) FROM simulation.series
+        UNION ALL
+        SELECT concat_ws(' ', 'result', series_id, number, outcome, turns, steps, blocked_steps)
+        FROM simulation.episode_results
+        ORDER BY 1
+        """;
+
+    private static PostgresServer server = null!;
+
+    public required TestContext TestContext { get; init; }
+
+    [ClassInitialize]
+    public static async Task StartServer(TestContext context) =>
+        server = await PostgresServer.StartAsync(context.CancellationToken);
+
+    [ClassCleanup]
+    public static async Task RemoveServer()
+    {
+        if (server is not null)
+        {
+            await server.DisposeAsync();
+        }
+    }
+
+    [TestMethod]
+    public async Task SeriesOfFeature0007GoOnAfterTheMigration()
+    {
+        var database = await server.CreateDatabaseAsync(TestContext.CancellationToken);
+        await PostgresServer.ExecuteAsync(
+            database, SavedRows.ReadFixture("schema-0007.sql"), TestContext.CancellationToken);
+
+        // Series 3 is completed, 5 is stopped after 4 of 10 episodes, 8 waits in the queue.
+        await PostgresServer.ExecuteAsync(
+            database,
+            $"""
+            INSERT INTO simulation.series (id, seed, requested_threads, used_threads, state, queue_position, won, lost, failed,
+                running_time, latest_run_episodes, latest_run_time, created, first_started, ended, failure_reason,
+                last_error_code, actor_brain, actor_speed, episodes, max_turns, map_block_share_percent, map_height, map_width)
+            VALUES
+                (3, {CompletedSeed}, NULL, 12, 5, 1, 1, 1, 1, '00:00:03.5', 3, '00:00:03.5', '2026-12-20 10:00:00+00',
+                    '2026-12-20 10:00:01+00', '2026-12-20 10:00:05+00', NULL, 'Unexpected', 1, 4, 3, 50, 10, 8, 9),
+                (5, {StoppedSeed}, 1, 1, 3, 2, 3, 1, 0, '00:00:07', 4, '00:00:07', '2026-12-20 11:00:00+00',
+                    '2026-12-20 11:00:01+00', NULL, NULL, NULL, 1, 3, 10, 300, 20, 10, 10),
+                (8, {QueuedSeed}, NULL, NULL, 1, 4, 0, 0, 0, '0', 0, '0', '2026-12-20 12:00:00+00',
+                    NULL, NULL, NULL, NULL, 1, 3, 2, 200, 0, 5, 6);
+            INSERT INTO simulation.episode_results (series_id, number, outcome, turns, steps, blocked_steps)
+            VALUES (3, 1, 1, 2, 5, 1), (3, 3, 2, 50, 200, 30),
+                (5, 1, 1, 10, 30, 2), (5, 2, 1, 1, 1, 0), (5, 4, 2, 300, 900, 100), (5, 6, 1, 4, 12, 3);
+            SELECT setval(pg_get_serial_sequence('simulation.series', 'id'), 8);
+            """,
+            TestContext.CancellationToken);
+        var before = await QueryAsync(OldValues);
+        Assert.HasCount(3 + 6, before);
+
+        var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
+        Assert.AreEqual((0, 1), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreSequenceEqual(before, await QueryAsync(OldValues));
+        run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
+        Assert.AreEqual((0, 0), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreSequenceEqual(before, await QueryAsync(OldValues));
+
+        // Host runs what waits in the queue at once.
+        await using var scenario = SeriesScenario.StartWithoutWaiting(database, TestContext.CancellationToken);
+        scenario.Brain.Know(StoppedSeed, 10);
+        scenario.Brain.Know(QueuedSeed, 2);
+        await scenario.Host.WaitUntilReadyAsync(TestContext.CancellationToken);
+        var queued = await scenario.WaitForStateAsync(8, "Completed");
+        Assert.AreEqual((QueuedSeed, 6, 5, 0), (queued.Seed, queued.Width, queued.Height, queued.BlockSharePercent));
+        foreach (var (id, state) in new[] { (3, "Completed"), (5, "Stopped"), (8, "Completed") })
+        {
+            var series = await scenario.GetAsync(id);
+            Assert.AreEqual(
+                (state, new MapSourceDto("Generated"), null, 0),
+                (series.State, series.MapSource, series.Recording, series.Recordings));
+            var recordings = await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings");
+            Assert.AreEqual((0, null, null), (recordings.Recordings, recordings.Maximum, recordings.Matching));
+        }
+
+        // Old wins have every figure but the path.
+        var old = await GetFiguresAsync(3);
+        Assert.AreEqual(0.5, old.SuccessRate);
+        Assert.AreEqual(new ValueSpreadDto(5, 5, 5, 5), old.WonSteps);
+        Assert.IsNull(old.PathRatio);
+
+        Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Post, "/5/resume"));
+        var resumed = await scenario.WaitForStateAsync(5, "Completed");
+
+        Assert.AreEqual((10, 0), (resumed.Won + resumed.Lost, resumed.Recordings));
+        Assert.AreSequenceEqual(
+            [3, 5, 7, 8, 9, 10],
+            scenario.Brain.Started.Where(key => key.SeriesSeed == StoppedSeed).Select(key => key.Number));
+        Assert.AreSequenceEqual(
+            before.Where(row => row.StartsWith("result 5 ", StringComparison.Ordinal)),
+            await QueryAsync(
+                """
+                SELECT concat_ws(' ', 'result', series_id, number, outcome, turns, steps, blocked_steps)
+                FROM simulation.episode_results WHERE series_id = 5 AND shortest_path IS NULL ORDER BY 1
+                """));
+        var newWins = await QueryAsync(
+            """
+            SELECT concat_ws(' ', steps, shortest_path) FROM simulation.episode_results
+            WHERE series_id = 5 AND outcome = 1 AND shortest_path IS NOT NULL
+            """);
+
+        // The seed is fixed, so there are always some.
+        Assert.IsNotEmpty(newWins);
+        var expected = newWins
+            .Select(row => row.Split(' ').Select(value => double.Parse(value, CultureInfo.InvariantCulture)).ToArray())
+            .Average(row => row[0] / row[1]);
+        Assert.AreEqual(expected, (await GetFiguresAsync(5)).PathRatio!.Value, 1e-9);
+        Assert.AreSequenceEqual(["0"], await QueryAsync("SELECT count(*)::text FROM simulation.recordings"));
+
+        Task<string[]> QueryAsync(string sql) => PostgresServer.QueryAsync(database, sql, TestContext.CancellationToken);
+
+        async Task<SeriesFiguresDto> GetFiguresAsync(long id) =>
+            (await scenario.ReadAsync<SeriesComparisonDto>($"/statistics?seriesId={id}")).Series.Single();
+    }
+}

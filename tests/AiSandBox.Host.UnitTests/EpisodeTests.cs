@@ -116,7 +116,7 @@ public sealed class EpisodeTests
             11: turn 5, actor 1, Stay, Stayed
             12: turn 6, actor 1, Up, Moved 1 to 3,3
             13: turn 6, actor 1, Right, Moved 1 to 4,3
-            ExitReached, turns 6, steps 13, blocked 2, seed -398
+            ExitReached, turns 6, steps 13, blocked 2, seed -398, shortest path 7
             """;
         await using var factory = new HostFactory();
         var setup = new EpisodeSetup
@@ -152,7 +152,8 @@ public sealed class EpisodeTests
                 $"{step.Number}: turn {step.Turn}, actor {step.ActorId.Value}, {step.Action}, {step.Result}",
                 .. step.Changes.Select(change => $"{change.ObjectId} to {change.Position.X},{change.Position.Y}"),
             ])),
-            $"{Result.Outcome}, turns {Result.Turns}, steps {Result.Steps}, blocked {Result.BlockedSteps}, seed {Result.Seed}",
+            $"{Result.Outcome}, turns {Result.Turns}, steps {Result.Steps}, blocked {Result.BlockedSteps}, seed {Result.Seed}, "
+                + $"shortest path {Result.ShortestPath}",
         ]);
     }
 

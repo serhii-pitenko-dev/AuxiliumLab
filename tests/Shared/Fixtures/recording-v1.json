@@ -1,0 +1,25 @@
+{
+  "initialState": {
+    "width": 4,
+    "height": 3,
+    "objects": [
+      { "id": 7, "kind": "actor", "x": 0, "y": 1 },
+      { "id": 2, "kind": "exit", "x": 3, "y": 1 },
+      { "id": 9, "kind": "block", "x": 2, "y": 2 },
+      { "id": 5, "kind": "block", "x": 1, "y": 1 }
+    ]
+  },
+  "steps": [
+    { "number": 1, "turn": 1, "actor": 7, "action": "right", "result": "blocked", "changes": [] },
+    { "number": 2, "turn": 1, "actor": 7, "action": "up", "result": "moved", "changes": [{ "id": 7, "x": 0, "y": 2 }] },
+    { "number": 3, "turn": 1, "actor": 7, "action": "down", "result": "moved", "changes": [{ "id": 7, "x": 0, "y": 1 }] },
+    { "number": 4, "turn": 2, "actor": 7, "action": "down", "result": "moved", "changes": [{ "id": 7, "x": 0, "y": 0 }] },
+    { "number": 5, "turn": 2, "actor": 7, "action": "stay", "result": "stayed", "changes": [] },
+    { "number": 6, "turn": 2, "actor": 7, "action": "right", "result": "moved", "changes": [{ "id": 7, "x": 1, "y": 0 }] },
+    { "number": 7, "turn": 3, "actor": 7, "action": "left", "result": "moved", "changes": [{ "id": 7, "x": 0, "y": 0 }] },
+    { "number": 8, "turn": 3, "actor": 7, "action": "right", "result": "moved", "changes": [{ "id": 7, "x": 1, "y": 0 }] },
+    { "number": 9, "turn": 3, "actor": 7, "action": "right", "result": "moved", "changes": [{ "id": 7, "x": 2, "y": 0 }] },
+    { "number": 10, "turn": 4, "actor": 7, "action": "up", "result": "moved", "changes": [{ "id": 7, "x": 2, "y": 1 }] },
+    { "number": 11, "turn": 4, "actor": 7, "action": "right", "result": "moved", "changes": [{ "id": 7, "x": 3, "y": 1 }] }
+  ]
+}

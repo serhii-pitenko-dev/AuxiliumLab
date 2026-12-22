@@ -1,6 +1,6 @@
 # State: 0008-results
 
-stage: test                 # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0008-results
@@ -12,7 +12,7 @@ baseline: 414 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Stage `test`: all plan tasks are done; the tester does round 1 (TT-1 to TT-8, OC-1 to OC-3). The decisions behind the spec:
+- Stage `implement`: fix TD-1 (`reports/test-1.md`, there T1-1), then test round 2. The decisions behind the spec:
   1. DECIDED 2026-12-21 (user): figures of a series: success rate; average, median, minimum and maximum of steps and turns of won episodes; share of blocked steps; comparison of series side by side; how many times longer than the shortest path the won episodes are (the shortest path of each map is a new number saved per episode); losses counted by reason (today only the turn limit; enemies come with a later feature).
   2. DECIDED 2026-12-21 (user): Statistics computes on request from the results saved by Simulation, through its contract; no copy of its own, no event bus in 0008 (it comes with the first feature that needs it). Reason: a copy can differ from the results after a crash. To change: ADR 0002, ADR 0003, overview, rules `statistics.md`, `simulation.md`, `host-api.md`. Measured 2026-12-21, throwaway postgres:18, 5 series of 1,000,000 synthetic results: all figures of one series 0.4 to 0.5 s, without medians 0.06 to 0.08 s, for 100,000 results 0.03 s.
   3. DECIDED 2026-12-21 (user): an optional filter given at the start of a series: outcome, steps from-to, length of the path compared with the shortest from-to; an episode is recorded when it matches all given conditions. By default nothing is recorded.
@@ -33,6 +33,7 @@ updated: 2026-12-22
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| TD-1 | test 1 | major | AC-19: a series without recording is about 5% to 7% slower than before the feature (limit 5%) | open |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -54,3 +55,4 @@ updated: 2026-12-22
 - 2026-12-22: T-1 and T-2 done (`reports/implement-1.md`), 472 unit tests and 47 integration tests green; T-3 to T-5 delegated to the implementer
 - 2026-12-22: T-3 to T-5 done (`reports/implement-2.md`), 525 unit tests and 47 integration tests green. Accepted by the Architect: a saved ready map that is not a valid state counts as unreadable; the query `GetRecording` reads through `RecordingFormat`, which returns a domain type (plan D-3). T-6 to T-8 delegated, with a value comparer for the bodies (a warning of EF Core at every start)
 - 2026-12-22: T-6 to T-8 done (`reports/implement-3.md`), 621 unit tests and 48 integration tests green. Accepted by the Architect: the shape of the API as in the report; `ListSeriesDto` became `PageDto`, shared by both lists. Test round 1 started
+- 2026-12-22: test round 1 (`reports/test-1.md`): 22 of 23 criteria pass, 721 tests green in the Architect's own run too; TD-1 (major, speed) back to the implementer. For information, no limit in the spec: 1.8 GB peak when 12 threads record episodes of 100,000 steps

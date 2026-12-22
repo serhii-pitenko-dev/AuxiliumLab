@@ -29,6 +29,9 @@ internal sealed class SeriesBrain(StateWatch watch) : IDecisionService
     /// <summary>Replaces the action of every step, for other maps. Null: as described above.</summary>
     public Func<Observation, ActorAction>? Acts { get; set; }
 
+    /// <summary>The action of an episode at a step (from 1), for scripts that differ by episode. Goes before the rest.</summary>
+    public Func<EpisodeKey, int, ActorAction>? Plays { get; set; }
+
     /// <summary>In the order of their first steps; an episode that ran twice is there twice.</summary>
     public IReadOnlyList<EpisodeKey> Started => [.. started];
 
@@ -53,12 +56,13 @@ internal sealed class SeriesBrain(StateWatch watch) : IDecisionService
 
     public IEpisodeDecisions StartEpisode(DecisionSetup setup) => new Session(this, keysBySeed[setup.Seed]);
 
-    private async ValueTask<IReadOnlyList<ActorDecision>> DecideAsync(EpisodeKey key, Observation observation)
+    private async ValueTask<IReadOnlyList<ActorDecision>> DecideAsync(
+        EpisodeKey key, int step, Observation observation)
     {
         // Only the first step of an episode is a start.
         if (observation.PreviousResult is not null)
         {
-            return [new ActorDecision(observation.ActorId, Acts!(observation))];
+            return [new ActorDecision(observation.ActorId, Plays?.Invoke(key, step) ?? Acts!(observation))];
         }
 
         TaskCompletionSource? release = null;
@@ -80,13 +84,19 @@ internal sealed class SeriesBrain(StateWatch watch) : IDecisionService
 
         var towardsExit = observation.Position == new Position(0, 0) ? ActorAction.Right : ActorAction.Left;
         var action = GetOutcome(key.Number) == EpisodeOutcome.ExitReached ? towardsExit : ActorAction.Stay;
-        return [new ActorDecision(observation.ActorId, Acts?.Invoke(observation) ?? action)];
+        return
+        [
+            new ActorDecision(
+                observation.ActorId, Plays?.Invoke(key, step) ?? Acts?.Invoke(observation) ?? action),
+        ];
     }
 
     private sealed class Session(SeriesBrain brain, EpisodeKey key) : IEpisodeDecisions
     {
+        private int step;
+
         public ValueTask<IReadOnlyList<ActorDecision>> DecideAsync(
             IReadOnlyList<Observation> observations,
-            CancellationToken cancellationToken) => brain.DecideAsync(key, observations.Single());
+            CancellationToken cancellationToken) => brain.DecideAsync(key, ++step, observations.Single());
     }
 }
