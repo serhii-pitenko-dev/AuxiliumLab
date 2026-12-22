@@ -20,7 +20,7 @@ Method, number of rounds and deciding rule are fixed in the plan before the firs
 - Release builds of both commits, same workload and seed, a warm-up first, nothing else running (no tests, no other agent). Both programs side by side, runs in turn; which one goes first changes in a random, balanced order.
 - The user's computer must be quiet (user decision, 2026-12-22). The measurement is therefore a separate, last step of the test round, after all other checks:
   - The Architect tells the user before it starts: what is measured, about how many minutes, please start nothing on the computer until the message that it is over. Then sends that message.
-  - Right before the start the processor load is checked for one minute. Below 10%: start, without waiting for an answer, the user may be away. Above: do not start; interactive mode, ask the user to close what is running; batch mode, the result is `undecided`.
+  - Right before the start the processor load is checked for one minute. Average below 10%: start, without waiting for an answer, the user may be away. Above: do not start; interactive mode, ask the user to close what is running; batch mode, the result is `undecided`.
   - The user says that they used the computer meanwhile: the measurement is void and is repeated. This is not an additional round.
 - 12 pairs. For each pair: time of the candidate / time of the base - 1. Sort the 12 values: the third and the tenth enclose the median with about 96% confidence. **Pass**: the tenth is at most L. **Fail**: the third is above L. Otherwise **undecided**.
 - No further pairs for the same candidate to turn undecided into a result. A new candidate (a fix) gets a new measurement.
