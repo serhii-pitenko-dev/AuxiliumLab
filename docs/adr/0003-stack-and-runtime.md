@@ -22,6 +22,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 ### Errors
 - Failures are **typed exceptions** (an `AppException` hierarchy with an error code), handled in **one** place: an `IExceptionHandler` in Host that returns `ProblemDetails` with the error code.
   - FluentValidation failures -> 400 with field errors.
+  - A request that the server refuses (for example a body that is too large) -> its own status with the code `ValidationFailed`, logged as a warning.
   - Any other exception -> 500, no details exposed to the client, full log entry.
 - **`AiSandBox.SharedKernel`**: a project with no dependencies that holds the `AppException` base, the `ErrorCodes` constants and basic shared value objects such as `Position`. It also holds the event bus interfaces, once they are needed (see Event bus), and the random number generator of the episodes (see Randomness and reruns), which Simulation and Decision both need. It stays minimal: no context-specific domain types. Bounded contexts, `AiSandBox.Integrations.AI`, `AiSandBox.Api.Dtos` and Host reference it; it is the one allowed shared reference besides another context's `Contracts/`.
 - Domain value objects are never exposed to the UI: `AiSandBox.Api.Dtos` keeps its own DTOs and SignalR models (for example `PositionDto`). The duplication is deliberate.
