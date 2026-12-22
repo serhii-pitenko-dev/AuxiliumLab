@@ -1,18 +1,18 @@
 # State: 0007-series
 
-stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test                 # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0007-series
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 base commit: 1f34bb63325f9508cbf18e9b08fff6a1fbc83418
-test round: 2          # max 6
+test round: 3          # max 6
 review round: 2        # max 6
 baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Fix RV-6 to RV-8, then test round 3 and review round 3. Then the user decides on the merge into `main` and on `COPY` instead of EF Core for saving results (OC-2; the Architect recommends to keep EF Core).
+- Test round 3 (`reports/test-3.md`), then review round 3. Then the user decides on the merge into `main` and on `COPY` instead of EF Core for saving results (OC-2; the Architect recommends to keep EF Core).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -22,9 +22,9 @@ updated: 2026-12-22
 | RV-3 | 1 | minor | Commands return values that nobody uses | fixed |
 | RV-4 | 1 | minor | Unclear comment on the late start | fixed |
 | RV-5 | 1 | minor | Two places in the docs | fixed |
-| RV-6 | 2 | minor | `savingFailed` has a lock and two methods that it does not need | open |
-| RV-7 | 2 | minor | Comment in the worker leaves out the loss noticed by a command (plan D-7 corrected) | open |
-| RV-8 | 2 | minor | Two tests move the clock before the timer is certain to exist | open |
+| RV-6 | 2 | minor | `savingFailed` has a lock and two methods that it does not need | fixed |
+| RV-7 | 2 | minor | Comment in the worker leaves out the loss noticed by a command (plan D-7 corrected) | fixed |
+| RV-8 | 2 | minor | Two tests move the clock before the timer is certain to exist | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -55,3 +55,5 @@ updated: 2026-12-22
 - 2026-12-22: review round 2 started
 - 2026-12-22: review round 2: approved, 3 minor findings left; feature done
 - 2026-12-22: reopened to fix the minor findings RV-6 to RV-8 before the merge; no merge or push without the user's go-ahead
+- 2026-12-22: RV-6 to RV-8 fixed (`reports/implement-5.md`), also the same race in the test helper `TestClock`
+- 2026-12-22: test round 3 started; the tester also fixes the clock race in `TimeSpeedAndTimeLeftCountOnlyTheRuns`

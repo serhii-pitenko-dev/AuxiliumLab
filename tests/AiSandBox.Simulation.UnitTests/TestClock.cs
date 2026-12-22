@@ -36,7 +36,8 @@ internal sealed class TestClock(StateWatch watch) : FakeTimeProvider(new DateTim
         {
             lock (gate)
             {
-                return timers.Any(timer => timer.DueAt == GetUtcNow() + dueTime);
+                // Without the inner timer it would start only after the test has moved the clock.
+                return timers.Any(timer => timer.Inner is not null && timer.DueAt == GetUtcNow() + dueTime);
             }
         },
         $"a timer of {dueTime}");

@@ -26,14 +26,14 @@ internal sealed class SeriesCoordinator(
     private bool commandEndedRun;
     private bool runningWithoutRun;
 
+    /// <summary>A command could not save, and nothing was saved since then.</summary>
+    private bool savingFailed;
+
     /// <summary>Protects the fields below. Held only for a moment.</summary>
     private readonly Lock readinessGate = new();
 
     private bool ready;
     private bool lossLogged;
-
-    /// <summary>A command could not save, and nothing was saved since then.</summary>
-    private bool savingFailed;
 
     /// <summary>Cancelled when the database stops being ready.</summary>
     private CancellationTokenSource notReady = new();
@@ -61,14 +61,14 @@ internal sealed class SeriesCoordinator(
         try
         {
             var result = await command();
-            NoticeSaved();
+            savingFailed = false;
             return result;
         }
         catch (DatabaseLostException lost)
         {
             if (!lost.NothingSaved && !commandEndedRun)
             {
-                NoticeSavingFailed();
+                savingFailed = true;
             }
 
             NoticeLoss(lost.Reason);
@@ -144,7 +144,7 @@ internal sealed class SeriesCoordinator(
             var choice = await database.ChangeAsync(ChooseNextAsync, stoppingToken);
             if (choice.Interrupted.Count > 0 || choice.Next is not null)
             {
-                NoticeSaved();
+                savingFailed = false;
             }
 
             EndLoss();
@@ -211,7 +211,7 @@ internal sealed class SeriesCoordinator(
 
             if (interrupted.Count > 0)
             {
-                NoticeSaved();
+                savingFailed = false;
             }
 
             BecomeReady();
@@ -306,31 +306,20 @@ internal sealed class SeriesCoordinator(
         }
     }
 
-    private void NoticeSavingFailed()
-    {
-        lock (readinessGate)
-        {
-            savingFailed = true;
-        }
-    }
-
-    private void NoticeSaved()
-    {
-        lock (readinessGate)
-        {
-            savingFailed = false;
-        }
-    }
-
     /// <summary>
     /// After the choice of a series has succeeded. When a command could not save, a choice that had nothing to save
     /// proves nothing: every further try of the user would be reported as a loss of its own.
     /// </summary>
     private void EndLoss()
     {
+        if (savingFailed)
+        {
+            return;
+        }
+
         lock (readinessGate)
         {
-            if (!lossLogged || savingFailed)
+            if (!lossLogged)
             {
                 return;
             }

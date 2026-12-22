@@ -51,8 +51,9 @@ internal sealed class SeriesWorker(
             }
             catch (DatabaseLostException lost)
             {
-                // After the loss of a run the recovery comes at once. Otherwise with a pause: when a database can be
-                // read but not written, the recovery succeeds and the next start fails again.
+                // A failed recovery, choice or start is tried again after a pause: when a database can be read but not
+                // written, the recovery succeeds and the next start fails again. After the loss of a run, or one
+                // noticed by a command, the recovery comes at once.
                 coordinator.NoticeLoss(lost.Reason);
                 pause = run is null;
             }

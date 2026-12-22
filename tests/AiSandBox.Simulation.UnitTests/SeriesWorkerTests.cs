@@ -216,6 +216,7 @@ public sealed class SeriesWorkerTests
         var id = await host.StartAsync(episodes: 3, Seed);
         await lastSave.Reached;
 
+        await host.Clock.UntilTimerAsync(SeriesDatabase.AnswerLimit);
         host.Clock.Advance(SeriesDatabase.AnswerLimit);
         await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
         Assert.AreEqual(1, host.Store.OpenUnits, "The save that was given up keeps its own unit of work.");
@@ -237,6 +238,7 @@ public sealed class SeriesWorkerTests
         var id = await host.StartAsync(episodes: 3, Seed);
         await start.Reached;
         var recovery = host.Store.HoldRead(SeriesState.Running);
+        await host.Clock.UntilTimerAsync(SeriesDatabase.AnswerLimit);
         host.Clock.Advance(SeriesDatabase.AnswerLimit);
         await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
         host.Clock.Advance(SeriesWorker.RetryInterval);
