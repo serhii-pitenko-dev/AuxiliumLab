@@ -1,0 +1,56 @@
+namespace AiSandBox.Simulation.Contracts;
+
+/// <summary>A series as it was saved last.</summary>
+public sealed record SeriesProgress
+{
+    public required long Id { get; init; }
+
+    public required SeriesState State { get; init; }
+
+    /// <summary>Also has the number of episodes in total.</summary>
+    public required SeriesSettings Settings { get; init; }
+
+    public required long Seed { get; init; }
+
+    /// <summary>
+    /// The requested number until the series starts to run, then the number really used. Null when none was requested and
+    /// the series has not started since it was queued.
+    /// </summary>
+    public required int? Threads { get; init; }
+
+    /// <summary>Episodes that ended with <see cref="EpisodeOutcome.ExitReached"/>.</summary>
+    public required int Won { get; init; }
+
+    /// <summary>Episodes that ended with <see cref="EpisodeOutcome.TurnLimitReached"/>.</summary>
+    public required int Lost { get; init; }
+
+    /// <summary>Episodes ended by an exception. They have no result.</summary>
+    public required int Failed { get; init; }
+
+    /// <summary>Won, lost and failed.</summary>
+    public required int Done { get; init; }
+
+    public required int Left { get; init; }
+
+    /// <summary>Whole seconds over all runs, without the time in which the series did not run.</summary>
+    public required long RunningSeconds { get; init; }
+
+    /// <summary>In the latest run. Null when no episode has ended in it.</summary>
+    public required double? EpisodesPerSecond { get; init; }
+
+    /// <summary>Rounded up. Null when the series is not running or has no speed yet.</summary>
+    public required long? SecondsLeft { get; init; }
+
+    public required DateTimeOffset Created { get; init; }
+
+    public required DateTimeOffset? FirstStarted { get; init; }
+
+    /// <summary>Only when the series is completed or failed.</summary>
+    public required DateTimeOffset? Ended { get; init; }
+
+    /// <summary>Only when the series is failed.</summary>
+    public required SeriesFailureReason? FailureReason { get; init; }
+
+    /// <summary>The error code of the last failed episode. Null when none has failed.</summary>
+    public required string? LastErrorCode { get; init; }
+}

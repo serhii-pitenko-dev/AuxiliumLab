@@ -6,6 +6,10 @@ namespace AiSandBox.Simulation.Contracts;
 /// </summary>
 public sealed record EpisodeSetup
 {
+    internal const int DefaultMaxTurns = 200;
+    internal const int DefaultActorSpeed = 3;
+    internal const BrainKind DefaultActorBrain = BrainKind.Random;
+
     public required long Seed { get; init; }
 
     public MapSettings? Map { get; init; }
@@ -13,10 +17,10 @@ public sealed record EpisodeSetup
     public WorldState? InitialState { get; init; }
 
     /// <summary>1 to 10,000.</summary>
-    public int MaxTurns { get; init; } = 200;
+    public int MaxTurns { get; init; } = DefaultMaxTurns;
 
     /// <summary>The number of steps in a turn, 1 to 10.</summary>
-    public int ActorSpeed { get; init; } = 3;
+    public int ActorSpeed { get; init; } = DefaultActorSpeed;
 
-    public BrainKind ActorBrain { get; init; } = BrainKind.Random;
+    public BrainKind ActorBrain { get; init; } = DefaultActorBrain;
 }

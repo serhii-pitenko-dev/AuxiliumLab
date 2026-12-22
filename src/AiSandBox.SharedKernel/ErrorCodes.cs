@@ -10,4 +10,19 @@ public static class ErrorCodes
 
     /// <summary>The decisions of a step are not exactly one known action for each actor that was asked.</summary>
     public const string InvalidDecision = "InvalidDecision";
+
+    /// <summary>A value of a request is missing, cannot be read or is outside its limits.</summary>
+    public const string ValidationFailed = "ValidationFailed";
+
+    /// <summary>There is no series with the given id.</summary>
+    public const string SeriesNotFound = "SeriesNotFound";
+
+    /// <summary>The state of the series does not allow the command.</summary>
+    public const string SeriesStateConflict = "SeriesStateConflict";
+
+    /// <summary>The database cannot be used now; nothing was changed.</summary>
+    public const string DatabaseNotReady = "DatabaseNotReady";
+
+    /// <summary>The database was lost while a change was being saved; whether it was saved is unknown.</summary>
+    public const string DatabaseLost = "DatabaseLost";
 }
