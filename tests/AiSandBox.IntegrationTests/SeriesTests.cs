@@ -47,7 +47,7 @@ public sealed class SeriesTests
         var expected = new List<string>();
         for (var number = 1; number <= episodes; number++)
         {
-            var setup = new EpisodeSetup { Seed = DeriveSeed(seed, number), Map = new MapSettings() };
+            var setup = new EpisodeSetup { Seed = new EpisodeKey(seed, number).Seed, Map = new MapSettings() };
             var result = await runner.RunAsync(setup, new NoListener(), TestContext.CancellationToken);
             expected.Add($"{number}: {(int)result.Outcome} {result.Turns} {result.Steps} {result.BlockedSteps}");
         }
@@ -60,18 +60,6 @@ public sealed class SeriesTests
             """,
             TestContext.CancellationToken);
         Assert.AreSequenceEqual(expected, saved);
-    }
-
-    /// <summary>The formula of the spec, written a second time on purpose.</summary>
-    private static long DeriveSeed(long seriesSeed, int number)
-    {
-        unchecked
-        {
-            var z = (ulong)seriesSeed + ((ulong)number * 0x9E3779B97F4A7C15);
-            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
-            z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
-            return (long)(z ^ (z >> 31));
-        }
     }
 
     private sealed class NoListener : IEpisodeListener

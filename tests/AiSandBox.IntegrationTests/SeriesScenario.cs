@@ -1,0 +1,192 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text.Json;
+using AiSandBox.Api.Dtos;
+using AiSandBox.Simulation.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+using Serilog.Core;
+using Serilog.Events;
+
+namespace AiSandBox.IntegrationTests;
+
+/// <summary>
+/// A database, the Host that uses it, its brain and its log. Can bring a series into each state. Like
+/// <see cref="SeriesHost"/> it needs [DoNotParallelize].
+/// </summary>
+internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
+{
+    /// <summary>The number of saved results of the series in every state but Queued.</summary>
+    public const int SavedResults = 3;
+
+    /// <summary>The text of the exception of a failed episode; only the log may have it.</summary>
+    public const string FailureText = "planned-secret-failure";
+
+    public const int Processors = 8;
+
+    private const int Episodes = 20;
+
+    private readonly CancellationToken cancellationToken;
+    private readonly ConcurrentQueue<LogEvent> events = [];
+    private readonly Dictionary<string, string?> settings;
+    private SeriesHost? host;
+    private long lastSeed = 1000;
+
+    private SeriesScenario(string database, Dictionary<string, string?> settings, CancellationToken cancellationToken)
+    {
+        Database = database;
+        this.settings = settings;
+        this.cancellationToken = cancellationToken;
+    }
+
+    public string Database { get; }
+
+    public ScriptedBrain Brain { get; } = new();
+
+    public SeriesHost Host => host!;
+
+    public IReadOnlyList<LogEvent> Events => [.. events];
+
+    /// <summary>Host is started and accepts commands.</summary>
+    public static async Task<SeriesScenario> StartAsync(
+        PostgresServer server, CancellationToken cancellationToken, Dictionary<string, string?>? settings = null)
+    {
+        var scenario = new SeriesScenario(
+            await server.CreateMigratedDatabaseAsync(cancellationToken), settings ?? [], cancellationToken);
+        await scenario.RestartAsync();
+        return scenario;
+    }
+
+    /// <summary>Host is started; the database can be missing or without tables.</summary>
+    public static SeriesScenario StartWithoutWaiting(string database, CancellationToken cancellationToken)
+    {
+        var scenario = new SeriesScenario(database, [], cancellationToken);
+        scenario.StartHost();
+        return scenario;
+    }
+
+    /// <summary>A normal shutdown and a new start of Host.</summary>
+    public async Task RestartAsync()
+    {
+        await StopHostAsync();
+        StartHost();
+        await Host.WaitUntilReadyAsync(cancellationToken);
+    }
+
+    /// <summary>A normal shutdown.</summary>
+    public async Task StopHostAsync()
+    {
+        if (host is not null)
+        {
+            await host.DisposeAsync();
+            host = null;
+        }
+    }
+
+    /// <summary>A new series with a seed of its own.</summary>
+    public Task<SeriesStartedDto> StartSeriesAsync(int episodes, int? threads = null) =>
+        StartSeriesAsync(episodes, ++lastSeed, threads);
+
+    public Task<SeriesStartedDto> StartSeriesAsync(int episodes, long seed, int? threads = null)
+    {
+        Brain.Know(seed, episodes);
+        return Host.StartSeriesAsync(
+            new StartSeriesDto { Episodes = episodes, Seed = seed, Threads = threads }, cancellationToken);
+    }
+
+    public Task<SeriesDto> WaitForStateAsync(long id, string state) =>
+        Host.WaitForStateAsync(id, state, cancellationToken);
+
+    /// <summary>
+    /// A new series in this state. A Queued one waits behind another that is held back, a Running one holds its episodes
+    /// back; <see cref="ScriptedBrain.Release"/> lets both go on.
+    /// </summary>
+    public async Task<SeriesStartedDto> BringToAsync(string state)
+    {
+        if (state == "Queued")
+        {
+            await BringToAsync("Running");
+            return await StartSeriesAsync(1);
+        }
+
+        var seed = ++lastSeed;
+        Brain.Holds = key => key.SeriesSeed == seed && key.Number > SavedResults && state is not ("Completed" or "Failed");
+        Brain.Fails = key => key.SeriesSeed == seed && key.Number > SavedResults && state == "Failed"
+            ? new InvalidOperationException(FailureText)
+            : null;
+        var series = await StartSeriesAsync(state == "Completed" ? SavedResults : Episodes, seed, threads: 1);
+        if (state is "Completed" or "Failed")
+        {
+            await WaitForStateAsync(series.Id, state);
+            return series;
+        }
+
+        await Host.WaitForSeriesAsync(series.Id, item => item.Done == SavedResults, cancellationToken);
+        if (state == "Stopped")
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, await SendAsync(HttpMethod.Post, $"/{series.Id}/stop"));
+        }
+        else if (state == "Interrupted")
+        {
+            await RestartAsync();
+        }
+
+        Assert.AreEqual(state, (await GetAsync(series.Id)).State);
+        return series;
+    }
+
+    public Task<SeriesDto> GetAsync(long id) => Host.GetSeriesAsync(id, cancellationToken);
+
+    /// <summary>Sends a request without a body.</summary>
+    public async Task<HttpStatusCode> SendAsync(HttpMethod method, string path) => (await SendForCodeAsync(method, path)).Status;
+
+    /// <summary>Returns the status and the code of the ProblemDetails, null after a success.</summary>
+    public async Task<(HttpStatusCode Status, string? Code)> SendForCodeAsync(
+        HttpMethod method, string path, HttpContent? content = null)
+    {
+        using var request = new HttpRequestMessage(method, $"/api/series{path}") { Content = content };
+        using var response = await Host.Client.SendAsync(request, cancellationToken);
+        if (response.IsSuccessStatusCode)
+        {
+            return (response.StatusCode, null);
+        }
+
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        return (response.StatusCode, problem.RootElement.GetProperty("code").GetString());
+    }
+
+    /// <summary>The first column as text of every row.</summary>
+    public Task<string[]> QueryAsync(string sql) => PostgresServer.QueryAsync(Database, sql, cancellationToken);
+
+    /// <summary>The numbers of the episodes with a saved result.</summary>
+    public async Task<int[]> GetSavedNumbersAsync(long id) =>
+    [
+        .. (await QueryAsync(
+            $"SELECT number::text FROM simulation.episode_results result WHERE series_id = {id} ORDER BY result.number"))
+            .Select(int.Parse),
+    ];
+
+    /// <summary>Everything that a command could change, and all results. Not the running time, which goes on.</summary>
+    public Task<string[]> GetSnapshotAsync(long id) => QueryAsync(
+        $"""
+        SELECT concat_ws(' ', state, queue_position, requested_threads, used_threads, won, lost, failed, created,
+            first_started, ended, failure_reason, last_error_code)
+        FROM simulation.series WHERE id = {id}
+        UNION ALL
+        SELECT string_agg(result::text, ';' ORDER BY number) FROM simulation.episode_results result WHERE series_id = {id}
+        HAVING count(*) > 0
+        """);
+
+    void ILogEventSink.Emit(LogEvent logEvent) => events.Enqueue(logEvent);
+
+    public async ValueTask DisposeAsync() => await StopHostAsync();
+
+    private void StartHost() => host = SeriesHost.Start(
+        Database,
+        services =>
+        {
+            Brain.Register(services);
+            services.AddSingleton(new ProcessorCount(Processors));
+            services.AddSingleton<ILogEventSink>(this);
+        },
+        settings);
+}

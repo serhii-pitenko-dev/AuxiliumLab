@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using AiSandBox.Api.Dtos;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AiSandBox.IntegrationTests;
@@ -21,12 +22,17 @@ internal sealed class SeriesHost : IAsyncDisposable
     private readonly HostFactory factory;
     private readonly WebApplicationFactory<Program> configured;
 
-    private SeriesHost(string connectionString, Action<IServiceCollection>? configure)
+    private SeriesHost(
+        string connectionString,
+        Action<IServiceCollection>? configure,
+        IReadOnlyDictionary<string, string?>? settings)
     {
         // Without a value Host would have no database, and every test would wait in vain.
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         factory = new HostFactory(connectionString);
-        configured = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(configure ?? (_ => { })));
+        configured = factory.WithWebHostBuilder(builder => builder
+            .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(settings))
+            .ConfigureTestServices(configure ?? (_ => { })));
         Client = configured.CreateClient();
     }
 
@@ -39,8 +45,11 @@ internal sealed class SeriesHost : IAsyncDisposable
     /// For a migrated database: <see cref="PostgresServer.CreateMigratedDatabaseAsync"/>.
     /// </param>
     /// <param name="configure">Replaces services, for example the brain or the number of processors.</param>
-    public static SeriesHost Start(string connectionString, Action<IServiceCollection>? configure = null) =>
-        new(connectionString, configure);
+    /// <param name="settings">Replace those of <c>appsettings.json</c>.</param>
+    public static SeriesHost Start(
+        string connectionString,
+        Action<IServiceCollection>? configure = null,
+        IReadOnlyDictionary<string, string?>? settings = null) => new(connectionString, configure, settings);
 
     /// <summary>Starts Host and waits until it accepts commands.</summary>
     public static async Task<SeriesHost> StartReadyAsync(
@@ -107,7 +116,8 @@ internal sealed class SeriesHost : IAsyncDisposable
         await factory.DisposeAsync();
     }
 
-    private static async Task WaitUntilAsync(
+    /// <summary>Asks again and again until the condition is met. Fails with what was seen last.</summary>
+    public static async Task WaitUntilAsync(
         Func<Task<(bool Met, string Seen)>> check, CancellationToken cancellationToken)
     {
         var elapsed = Stopwatch.StartNew();

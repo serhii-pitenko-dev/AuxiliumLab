@@ -9,6 +9,9 @@ internal sealed class CollectingLog(StateWatch watch) : ILoggerProvider, ISuppor
     private readonly ConcurrentQueue<LogEntry> entries = [];
     private IExternalScopeProvider scopes = new LoggerExternalScopeProvider();
 
+    /// <summary>Called on the thread that writes the entry, so it can hold the program back at this place.</summary>
+    public Action<LogEntry> OnEntry { get; set; } = _ => { };
+
     public IReadOnlyList<LogEntry> Entries => [.. entries];
 
     public IReadOnlyList<LogEntry> Find(LogLevel level, string text) =>
@@ -29,6 +32,7 @@ internal sealed class CollectingLog(StateWatch watch) : ILoggerProvider, ISuppor
     {
         entries.Enqueue(entry);
         watch.Pulse();
+        OnEntry(entry);
     }
 
     internal sealed record LogEntry(

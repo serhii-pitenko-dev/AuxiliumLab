@@ -1,0 +1,166 @@
+using AiSandBox.Simulation.Application;
+using AiSandBox.Simulation.Contracts;
+using Microsoft.Extensions.Logging;
+
+namespace AiSandBox.Simulation.UnitTests;
+
+/// <summary>Transactions whose answer is lost or comes late, and what the program makes of the saved state.</summary>
+[TestClass]
+public sealed class SeriesDatabaseLossTests
+{
+    private const long Seed = 42;
+
+    [TestMethod]
+    public async Task LossDuringARunWithFailuresInterruptsAndAResumeCompletes()
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        host.Brain.OnPlay = key =>
+        {
+            if (key.Number <= 2)
+            {
+                throw new InvalidOperationException("planned failure");
+            }
+        };
+        host.Brain.Holds = key => key.Number > 6;
+        var id = await host.StartAsync(episodes: 10, Seed, threads: 2);
+        await host.Brain.UntilStartedAsync(8);
+        await PassOutcomeLimitAsync(host);
+        await host.Watch.UntilAsync(() => host.Store.GetResults(id).Count == 4, "the first outcomes are saved");
+
+        // One more result that is not saved any more.
+        host.Brain.Finish(new EpisodeKey(Seed, 7));
+        await host.Brain.UntilStartedAsync(9);
+        host.Store.Available = false;
+        await PassOutcomeLimitAsync(host);
+        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        host.Store.Available = true;
+        host.Clock.Advance(SeriesWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+
+        host.AssertResults(id, [3, 4, 5, 6]);
+        var series = host.Store.Find(id)!;
+        Assert.AreEqual(
+            (SeriesState.Interrupted, 4, 2, null),
+            (series.State, series.Won + series.Lost, series.Failed, series.FailureReason));
+        Assert.HasCount(2, host.Log.Entries.Where(entry => entry.Level == LogLevel.Error));
+
+        host.Brain.Holds = _ => false;
+        host.Brain.OnPlay = _ => { };
+        await host.ResumeAsync(id);
+        await host.Store.UntilStateAsync(id, SeriesState.Completed);
+        host.AssertResults(id, Enumerable.Range(1, 10));
+        Assert.AreEqual(0, host.Store.Find(id)!.Failed);
+    }
+
+    /// <summary>Given up after 30 seconds, but committed before the recovery reads.</summary>
+    [TestMethod]
+    [DataRow(false, SeriesState.Interrupted)]
+    [DataRow(true, SeriesState.Completed)]
+    public async Task SaveThatIsCommittedBeforeTheRecoveryCounts(bool lastSave, SeriesState expected)
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        host.Brain.Holds = key => key.Number > 3;
+        var held = host.Store.HoldSave(save => save.Results > 0);
+        var id = await host.StartAsync(episodes: lastSave ? 3 : 5, Seed, threads: 1);
+        if (!lastSave)
+        {
+            await host.Brain.UntilStartedAsync(4);
+            await PassOutcomeLimitAsync(host);
+        }
+
+        await held.Reached;
+        var recovery = host.Store.HoldRead(SeriesState.Running);
+        await host.Clock.UntilTimerAsync(SeriesDatabase.AnswerLimit);
+        host.Clock.Advance(SeriesDatabase.AnswerLimit);
+        await recovery.Reached;
+
+        held.Release();
+        await host.Watch.UntilAsync(() => host.Store.GetResults(id).Count == 3, "the late save is committed");
+        recovery.Release();
+        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+
+        Assert.AreEqual(expected, host.Store.Find(id)!.State);
+        host.AssertResults(id, [1, 2, 3]);
+        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
+        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "database is back"));
+    }
+
+    /// <summary>The caller cannot know it, but the series is in the list and runs.</summary>
+    [TestMethod]
+    public async Task StartThatIsSavedButReportedAsLostRunsAfterTheRecovery()
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        var save = host.Store.HoldSave(item => item.Has(SeriesState.Queued));
+        var start = host.StartAsync(episodes: 2, Seed);
+        await save.Reached;
+
+        save.SaveThenFail(new DatabaseLostException("planned"));
+
+        await Assert.ThrowsExactlyAsync<DatabaseLostException>(() => start);
+        await host.Store.UntilStateAsync(1, SeriesState.Completed);
+        host.AssertResults(1, [1, 2]);
+    }
+
+    [TestMethod]
+    public async Task StartThatIsCommittedLateRunsWithoutAnotherCommand()
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        var save = host.Store.HoldSave(item => item.Has(SeriesState.Queued));
+        var start = host.StartAsync(episodes: 2, Seed);
+        await save.Reached;
+        await host.Clock.UntilTimerAsync(SeriesDatabase.AnswerLimit);
+        host.Clock.Advance(SeriesDatabase.AnswerLimit);
+        await Assert.ThrowsExactlyAsync<DatabaseLostException>(() => start);
+        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+
+        save.Release();
+        await host.Watch.UntilAsync(() => host.Store.Find(1) is not null, "the late start is committed");
+        host.Clock.Advance(SeriesWorker.IdleInterval);
+
+        await host.Store.UntilStateAsync(1, SeriesState.Completed);
+        host.AssertResults(1, [1, 2]);
+    }
+
+    [TestMethod]
+    [DataRow("stop")]
+    [DataRow("stop all")]
+    [DataRow("cancel")]
+    public async Task CommandThatIsSavedButReportedAsLostHasHappened(string command)
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        host.Brain.Holds = _ => true;
+        var id = await host.StartAsync(episodes: 2, Seed, threads: 1);
+        await host.Brain.UntilStartedAsync(1);
+        var save = host.Store.HoldSave(item => item.Has(SeriesState.Stopped) || item.Removed.Count > 0);
+
+        var task = command switch
+        {
+            "stop" => host.StopAsync(id),
+            "stop all" => host.StopAllAsync(),
+            _ => host.CancelAsync(id),
+        };
+        await save.Reached;
+        save.SaveThenFail(new DatabaseLostException("planned"));
+
+        await Assert.ThrowsExactlyAsync<DatabaseLostException>(() => task);
+        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        Assert.AreEqual(command == "cancel" ? null : SeriesState.Stopped, host.Store.Find(id)?.State);
+        Assert.HasCount(1, host.Brain.Started);
+
+        // Commands are accepted again.
+        host.Brain.Holds = _ => false;
+        var next = await host.StartAsync(episodes: 1, Seed + 1);
+        await host.Store.UntilStateAsync(next, SeriesState.Completed);
+    }
+
+    private static async Task PassOutcomeLimitAsync(SeriesTestHost host)
+    {
+        await host.Clock.UntilTimerAsync(SeriesRun.OutcomeLimit);
+        host.Clock.Advance(SeriesRun.OutcomeLimit);
+    }
+}

@@ -60,10 +60,13 @@ internal sealed class SeriesTestHost : IAsyncDisposable
         await Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
     }
 
+    /// <summary>Asks for a normal shutdown. When it returns, a run has got the request.</summary>
+    public Task RequestShutdownAsync() => stopping.CancelAsync();
+
     /// <summary>A normal shutdown.</summary>
     public async Task StopWorkerAsync()
     {
-        await stopping.CancelAsync();
+        await RequestShutdownAsync();
         await worker.WaitAsync(StateWatch.HangLimit);
     }
 
