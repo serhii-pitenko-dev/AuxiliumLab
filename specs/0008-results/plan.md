@@ -32,7 +32,7 @@ Spec: `spec.md` (approved 2026-12-21). Branch: `feature/0008-results` from `main
 
   The exception handler logs an `AppException` with status 500 as `Error`, others stay `Warning`.
 - D-14 **Names in the API.**
-  - `POST /api/series`: `recording: { outcome, stepsFrom, stepsTo, pathFrom, pathTo, maximum }`, `startFrom: { seriesId, episode, step }`, `map: { width, height, objects }`. The block share stays `blockSharePercent` as in 0007; the examples in requirement 7 write `blockShare` (question to the user, see Risks).
+  - `POST /api/series`: `recording: { outcome, stepsFrom, stepsTo, pathFrom, pathTo, maximum }`, `startFrom: { seriesId, episode, step }`, `map: { width, height, objects }`. The block share stays `blockSharePercent` as in 0007; the examples in requirement 7 write `blockShare` (the user decided on 2026-12-22 to keep the name of 0007).
   - `SeriesDto`: `width` and `height` are the size of the map in every case, `blockSharePercent` is null for a ready map; new `mapSource: { kind, seriesId, episode, step }` with the kinds `Generated`, `Recording`, `Json`; new `recording` (null when it does not record) and `recordings` (number).
   - States and outcomes keep the form of 0007 (`ExitReached`); inside a recording and a map the names are those of requirement 6 (`exit`, `right`, `moved`). Input ignores upper and lower case.
 - ADRs that apply: 0002, 0003, 0004. No new ADR; 0002 and 0003 are updated as requirement 13 says.
@@ -139,6 +139,5 @@ In a disposable clone in the scratch folder with an own PostgreSQL container, ne
 - T-9 against requirement 13.
 
 ## Risks
-- **Names in the spec.** Requirement 7 shows `blockShare`; the API of 0007 has `blockSharePercent`, and requirement 9 says "as before". Proposed: keep `blockSharePercent`. The user decides with this plan.
 - With a filter that matches rarely every episode keeps its steps until its end. For the longest episodes this can be some hundred MB on 24 threads; OC-1 measures it.
 - A recording is text in UTF-16 for a moment while it is saved (the converter), so a batch of 16 MB needs about 50 MB for that time.
