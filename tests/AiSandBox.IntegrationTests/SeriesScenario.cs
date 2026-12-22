@@ -6,6 +6,7 @@ using System.Text.Json;
 using AiSandBox.Api.Dtos;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Serilog.Core;
 using Serilog.Events;
 
@@ -53,14 +54,23 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
 
     /// <summary>Host is started and accepts commands.</summary>
     /// <param name="clock">Replaces the one of the computer.</param>
+    /// <param name="oneConnection">
+    /// Host has a pool of one connection, so whatever it does next uses the connection of what it did before.
+    /// </param>
     public static async Task<SeriesScenario> StartAsync(
         PostgresServer server,
         CancellationToken cancellationToken,
         Dictionary<string, string?>? settings = null,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        bool oneConnection = false)
     {
-        var scenario = new SeriesScenario(
-            await server.CreateMigratedDatabaseAsync(cancellationToken), settings ?? [], clock, cancellationToken);
+        var database = await server.CreateMigratedDatabaseAsync(cancellationToken);
+        if (oneConnection)
+        {
+            database = new NpgsqlConnectionStringBuilder(database) { MaxPoolSize = 1 }.ConnectionString;
+        }
+
+        var scenario = new SeriesScenario(database, settings ?? [], clock, cancellationToken);
         await scenario.RestartAsync();
         return scenario;
     }

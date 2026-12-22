@@ -1,18 +1,18 @@
 # State: 0008-results
 
-stage: test                 # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review               # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0008-results
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 base commit: 04972d2f1f9a828d3227486c4f828d79e20be5a6
 test round: 2          # max 6
-review round: 0        # max 6
+review round: 1        # max 6
 baseline: 414 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Stage `test`, round 2: check the fix of TD-1. The decisions behind the spec:
+- Stage `review`, round 1. The decisions behind the spec:
   1. DECIDED 2026-12-21 (user): figures of a series: success rate; average, median, minimum and maximum of steps and turns of won episodes; share of blocked steps; comparison of series side by side; how many times longer than the shortest path the won episodes are (the shortest path of each map is a new number saved per episode); losses counted by reason (today only the turn limit; enemies come with a later feature).
   2. DECIDED 2026-12-21 (user): Statistics computes on request from the results saved by Simulation, through its contract; no copy of its own, no event bus in 0008 (it comes with the first feature that needs it). Reason: a copy can differ from the results after a crash. To change: ADR 0002, ADR 0003, overview, rules `statistics.md`, `simulation.md`, `host-api.md`. Measured 2026-12-21, throwaway postgres:18, 5 series of 1,000,000 synthetic results: all figures of one series 0.4 to 0.5 s, without medians 0.06 to 0.08 s, for 100,000 results 0.03 s.
   3. DECIDED 2026-12-21 (user): an optional filter given at the start of a series: outcome, steps from-to, length of the path compared with the shortest from-to; an episode is recorded when it matches all given conditions. By default nothing is recorded.
@@ -57,3 +57,4 @@ updated: 2026-12-22
 - 2026-12-22: T-6 to T-8 done (`reports/implement-3.md`), 621 unit tests and 48 integration tests green. Accepted by the Architect: the shape of the API as in the report; `ListSeriesDto` became `PageDto`, shared by both lists. Test round 1 started
 - 2026-12-22: test round 1 (`reports/test-1.md`): 22 of 23 criteria pass, 721 tests green in the Architect's own run too; TD-1 (major, speed) back to the implementer. For information, no limit in the spec: 1.8 GB peak when 12 threads record episodes of 100,000 steps
 - 2026-12-22: TD-1 fixed: big saves are prepared (`SaveBatchPreparation`); the implementer measured 15% to 24% faster than the base commit. Test round 2 started, with a test that guards the preparation
+- 2026-12-22: test round 2 passed (`reports/test-2.md`): TD-1 confirmed fixed, 14% to 17% faster than the base commit; 655 unit and 81 integration tests green. Review round 1 started
