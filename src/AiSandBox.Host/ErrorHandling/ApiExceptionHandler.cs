@@ -31,8 +31,15 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
             }
             else
             {
-                LogAppException(exception, code);
+                LogRefusedRequest(exception, code);
             }
+        }
+        else if (exception is BadHttpRequestException refused)
+        {
+            // The server cannot take the request, for example because its body is too large. It knows the status.
+            status = refused.StatusCode;
+            code = ErrorCodes.ValidationFailed;
+            LogRefusedRequest(exception, code);
         }
         else
         {
@@ -60,7 +67,7 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
     };
 
     [LoggerMessage(LogLevel.Warning, "Request failed with code {Code}")]
-    private partial void LogAppException(Exception exception, string code);
+    private partial void LogRefusedRequest(Exception exception, string code);
 
     [LoggerMessage(LogLevel.Error, "Request failed with code {Code}")]
     private partial void LogServerFault(Exception exception, string code);

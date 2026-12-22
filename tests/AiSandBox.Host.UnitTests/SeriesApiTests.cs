@@ -1,9 +1,11 @@
 using System.Net;
 using System.Text.Json;
 using AiSandBox.Simulation.Contracts;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Serilog.Events;
 using static AiSandBox.Host.UnitTests.SeriesApi;
 
 namespace AiSandBox.Host.UnitTests;
@@ -13,6 +15,27 @@ namespace AiSandBox.Host.UnitTests;
 public sealed class SeriesApiTests
 {
     public required TestContext TestContext { get; init; }
+
+    [TestMethod]
+    public async Task BodyThatIsTooLargeForTheServerIsAnErrorOfTheClient()
+    {
+        await using var host = new SeriesApi(maxBodySize: 100);
+
+        await AssertRefusedAsync(host, Json($$"""{"episodes":1{{new string(' ', 100)}}}"""), HttpStatusCode.RequestEntityTooLarge);
+
+        Assert.IsNull(host.Commands.Started);
+    }
+
+    [TestMethod]
+    [DataRow(HttpStatusCode.BadRequest)]
+    [DataRow(HttpStatusCode.RequestTimeout)]
+    public async Task RequestThatTheServerRefusesKeepsItsStatus(HttpStatusCode status)
+    {
+        await using var host = new SeriesApi();
+        host.Commands.Failure = new BadHttpRequestException("secret", (int)status);
+
+        await AssertRefusedAsync(host, Json("""{"episodes":1}"""), status);
+    }
 
     [TestMethod]
     // Limits.
@@ -222,5 +245,16 @@ public sealed class SeriesApiTests
             Called.SetResult();
             throw new InvalidOperationException("planned failure of the worker");
         }
+    }
+
+    /// <summary>The answer has nothing about the failure; the log has it once, as a warning.</summary>
+    private async Task AssertRefusedAsync(SeriesApi host, HttpContent content, HttpStatusCode status)
+    {
+        await host.AssertFailedAsync(
+            HttpMethod.Post, "/api/series", content, status, "ValidationFailed", TestContext.CancellationToken);
+        var logged = host.Log.Events.Where(entry => entry.Exception is BadHttpRequestException).ToArray();
+        Assert.HasCount(1, logged);
+        Assert.AreEqual(LogEventLevel.Warning, logged[0].Level);
+        Assert.IsFalse(host.Log.Events.Any(entry => entry.Level >= LogEventLevel.Error));
     }
 }

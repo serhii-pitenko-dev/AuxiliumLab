@@ -10,12 +10,24 @@ namespace AiSandBox.Host.Validation;
 /// </summary>
 internal sealed class MapDtoValidator : AbstractValidator<MapDto>
 {
+    /// <summary>The cells of the largest grid: in a valid map no two objects share one.</summary>
+    private const int MaxObjects = EpisodeLimits.MaxWidth * EpisodeLimits.MaxHeight;
+
+    // Host collects every error, so without a limit a small body could ask for millions of them. A list that is too long
+    // is one error, and of the others only the first damaged object is named, with all its errors.
     public MapDtoValidator()
     {
         RuleFor(dto => dto.Width).NotNull();
         RuleFor(dto => dto.Height).NotNull();
-        RuleFor(dto => dto.Objects).NotNull();
-        RuleForEach(dto => dto.Objects).NotNull().SetValidator(new MapObjectDtoValidator()!);
+        RuleFor(dto => dto.Objects)
+            .NotNull()
+            .Must(objects => objects is null or { Count: <= MaxObjects })
+            .WithMessage($"Must have at most {MaxObjects} objects.");
+        RuleForEach(dto => dto.Objects)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .SetValidator(new MapObjectDtoValidator()!)
+            .When(dto => dto.Objects is { Count: <= MaxObjects });
     }
 
     private sealed class MapObjectDtoValidator : AbstractValidator<MapObjectDto>

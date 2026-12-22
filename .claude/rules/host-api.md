@@ -11,7 +11,7 @@ paths:
 - API uses MVC controllers, not minimal API.
 - A series never runs inside an HTTP request: the endpoint saves it as `Queued` and returns its id and seed at once. The hosted service of Host only runs `ISeriesWorker` with the stopping token; the worker itself, its queue and its commands are in Simulation.
 - The progress of a series is read from the database through the API; no messages per step for a series. SignalR comes with feature 0005. Figures come from Statistics, recordings from Simulation; Host only maps them.
-- Errors: one `IExceptionHandler` maps `AppException` to `ProblemDetails` with the error code; FluentValidation failures to 400 with field errors; anything else to 500 without details and with a full log entry. An unreadable recording is an `AppException` with 500 and an `Error` in the log.
+- Errors: one `IExceptionHandler` maps `AppException` to `ProblemDetails` with the error code; FluentValidation failures to 400 with field errors; a request that the server refuses (body too large) to its own status with `ValidationFailed`; anything else to 500 without details and with a full log entry. An unreadable recording is an `AppException` with 500 and an `Error` in the log.
 - 503 of the series API: `DatabaseNotReady` means nothing changed, `DatabaseLost` means the outcome of the command is unknown.
 - On worker start no series is resumed: one still `Running` becomes `Interrupted` and waits for the user (ADR 0003). Every training run still `Running` is marked `Failed` ("interrupted") and reported to the UI (training run: see glossary; it is never resumed).
 - `AppException` and `ErrorCodes` live in `AiSandBox.SharedKernel`. Exceptions never cross HTTP: only `ProblemDetails` with the code does.

@@ -123,6 +123,11 @@ public sealed class SeriesMapsApiTests
     [DataRow("""{"width":2,"height":1,"objects":[{"id":1,"kind":"exit","x":0,"y":0},{"id":2,"kind":"actor","x":0}]}""",
         "map.objects[1].y")]
     [DataRow("""{"width":2,"height":1,"objects":[null]}""", "map.objects[0]")]
+    // Of several only the first one.
+    [DataRow("""{"width":2,"height":1,"objects":[{"id":1,"kind":"exit","x":0,"y":0},{"id":2},{},null]}""",
+        "map.objects[1].kind", "map.objects[1].x", "map.objects[1].y")]
+    [DataRow("""{"width":2,"height":1,"objects":[null,{},null]}""", "map.objects[0]")]
+    [DataRow("""{"width":2,"height":1,"objects":[5,"x",{"id":"y"}]}""", "map.objects[0]")]
     // Not valid.
     [DataRow("""{"width":2,"height":1,"objects":[{"id":1,"kind":"wall","x":0,"y":0}]}""", "map.objects[0].kind")]
     [DataRow("""{"width":2,"height":1,"objects":[{"id":1,"kind":"1","x":0,"y":0}]}""", "map.objects[0].kind")]
@@ -133,6 +138,38 @@ public sealed class SeriesMapsApiTests
         await using var host = new SeriesApi();
 
         await AssertInvalidStartAsync(host, $$"""{"episodes":1,"map":{{map}}}""", fields);
+    }
+
+    /// <summary>The largest grid has 10,000 cells.</summary>
+    [TestMethod]
+    [DataRow("null")]
+    [DataRow("{}")]
+    [DataRow("""{"id":1,"kind":"block","x":0,"y":0}""")]
+    public async Task ListWithMoreObjectsThanAGridHasCellsIsOneError(string item)
+    {
+        await using var host = new SeriesApi();
+
+        var messages = await host.AssertInvalidAsync(
+            HttpMethod.Post,
+            "/api/series",
+            Json(ManyObjects(item, 10_001)),
+            "ValidationFailed",
+            ["map.objects"],
+            TestContext.CancellationToken);
+
+        Assert.AreSequenceEqual(["Must have at most 10000 objects."], messages);
+        Assert.IsNull(host.Commands.Started);
+    }
+
+    [TestMethod]
+    public async Task ListWithAsManyObjectsAsAGridHasCellsIsLookedAt()
+    {
+        await using var host = new SeriesApi();
+
+        await AssertInvalidStartAsync(host, ManyObjects("null", 10_000), "map.objects[0]");
+        await StartAsync(host, ManyObjects("""{"id":1,"kind":"block","x":0,"y":0}""", 10_000));
+
+        Assert.HasCount(10_000, host.Commands.Started!.Map!.Objects);
     }
 
     [TestMethod]
@@ -236,6 +273,9 @@ public sealed class SeriesMapsApiTests
                 TestContext.CancellationToken);
         }
     }
+
+    private static string ManyObjects(string item, int count) =>
+        $$$"""{"episodes":1,"map":{"width":100,"height":100,"objects":[{{{string.Join(',', Enumerable.Repeat(item, count))}}}]}}""";
 
     private async Task StartAsync(SeriesApi host, string body)
     {

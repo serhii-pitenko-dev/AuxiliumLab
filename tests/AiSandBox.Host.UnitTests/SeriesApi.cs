@@ -22,7 +22,11 @@ internal sealed class SeriesApi : IAsyncDisposable
     private readonly WebApplicationFactory<Program> configured;
     private readonly HttpClient client;
 
-    public SeriesApi(Action<IServiceCollection>? configure = null)
+    /// <param name="configure">Replaces services.</param>
+    /// <param name="maxBodySize">
+    /// In bytes. When given, Host runs on Kestrel with a free port of this computer: the in-memory server has no limit.
+    /// </param>
+    public SeriesApi(Action<IServiceCollection>? configure = null, long? maxBodySize = null)
     {
         configured = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
@@ -33,6 +37,15 @@ internal sealed class SeriesApi : IAsyncDisposable
                 .AddSingleton<ILogEventSink>(Log);
             configure?.Invoke(services);
         }));
+        if (maxBodySize is not null)
+        {
+            configured.UseKestrel(options =>
+            {
+                options.Limits.MaxRequestBodySize = maxBodySize;
+                options.Listen(IPAddress.Loopback, 0);
+            });
+        }
+
         client = configured.CreateClient();
     }
 
