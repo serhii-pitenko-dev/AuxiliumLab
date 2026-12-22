@@ -1,18 +1,18 @@
 # State: 0007-series
 
-stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test                 # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0007-series
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 base commit: 1f34bb63325f9508cbf18e9b08fff6a1fbc83418
-test round: 3          # max 6
+test round: 4          # max 6
 review round: 4        # max 6
 baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Fix RV-9, then test round 4 and review round 5 (reviewer with effort xhigh, asked for by the user). Then the user decides on the merge into `main` and on `COPY` instead of EF Core for saving results (OC-2; the Architect recommends to keep EF Core).
+- Test round 4 (`reports/test-4.md`), then review round 5 (reviewer with effort xhigh, asked for by the user). Then the user decides on the merge into `main` and on `COPY` instead of EF Core for saving results (OC-2; the Architect recommends to keep EF Core).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -25,7 +25,7 @@ updated: 2026-12-22
 | RV-6 | 2 | minor | `savingFailed` has a lock and two methods that it does not need | fixed |
 | RV-7 | 2 | minor | Comment in the worker leaves out the loss noticed by a command (plan D-7 corrected) | fixed |
 | RV-8 | 2 | minor | Two tests move the clock before the timer is certain to exist | fixed |
-| RV-9 | 4 | minor | After one failed save of a command the next real loss of the database is not logged | open |
+| RV-9 | 4 | minor | After one failed save of a command the next real loss of the database is not logged | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -63,3 +63,4 @@ updated: 2026-12-22
 - 2026-12-22: review round 3: approved, no findings left; feature done
 - 2026-12-22: review round 4 by the Architect, asked for by the user: approve after RV-9 (`reports/review-4.md`)
 - 2026-12-22: the user wants RV-9 fixed. Decided: `savingFailed` is deleted; every failed command is a loss of its own
+- 2026-12-22: RV-9 fixed (`reports/implement-6.md`); test round 4 started

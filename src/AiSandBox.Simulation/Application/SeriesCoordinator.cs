@@ -26,9 +26,6 @@ internal sealed class SeriesCoordinator(
     private bool commandEndedRun;
     private bool runningWithoutRun;
 
-    /// <summary>A command could not save, and nothing was saved since then.</summary>
-    private bool savingFailed;
-
     /// <summary>Protects the fields below. Held only for a moment.</summary>
     private readonly Lock readinessGate = new();
 
@@ -60,17 +57,10 @@ internal sealed class SeriesCoordinator(
         runningWithoutRun = false;
         try
         {
-            var result = await command();
-            savingFailed = false;
-            return result;
+            return await command();
         }
         catch (DatabaseLostException lost)
         {
-            if (!lost.NothingSaved && !commandEndedRun)
-            {
-                savingFailed = true;
-            }
-
             NoticeLoss(lost.Reason);
             currentRun?.LoseDatabase(lost.Reason);
             if (lost.NothingSaved && !commandEndedRun)
@@ -142,11 +132,6 @@ internal sealed class SeriesCoordinator(
             }
 
             var choice = await database.ChangeAsync(ChooseNextAsync, stoppingToken);
-            if (choice.Interrupted.Count > 0 || choice.Next is not null)
-            {
-                savingFailed = false;
-            }
-
             EndLoss();
             foreach (var interrupted in choice.Interrupted)
             {
@@ -208,11 +193,6 @@ internal sealed class SeriesCoordinator(
                     return running;
                 },
                 stoppingToken);
-
-            if (interrupted.Count > 0)
-            {
-                savingFailed = false;
-            }
 
             BecomeReady();
             foreach (var series in interrupted)
@@ -306,17 +286,9 @@ internal sealed class SeriesCoordinator(
         }
     }
 
-    /// <summary>
-    /// After the choice of a series has succeeded. When a command could not save, a choice that had nothing to save
-    /// proves nothing: every further try of the user would be reported as a loss of its own.
-    /// </summary>
+    /// <summary>After the choice of a series has succeeded, also when there was nothing to start.</summary>
     private void EndLoss()
     {
-        if (savingFailed)
-        {
-            return;
-        }
-
         lock (readinessGate)
         {
             if (!lossLogged)

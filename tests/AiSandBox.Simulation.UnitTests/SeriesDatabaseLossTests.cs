@@ -248,9 +248,9 @@ public sealed class SeriesDatabaseLossTests
         host.AssertResults(id, [1, 2]);
     }
 
-    /// <summary>The user can try again at once, but the same loss is not reported at every try.</summary>
+    /// <summary>The user can try again at once. The database can be read, so the loss ends after every try.</summary>
     [TestMethod]
-    public async Task CommandsThatCannotBeSavedReportOneLoss()
+    public async Task EveryCommandThatCannotBeSavedIsALossOfItsOwn()
     {
         await using var host = new SeriesTestHost();
         await host.StartReadyWorkerAsync();
@@ -261,16 +261,35 @@ public sealed class SeriesDatabaseLossTests
             host.Clock.Advance(TimeSpan.FromSeconds(1));
             await Assert.ThrowsExactlyAsync<DatabaseLostException>(() => host.StartAsync(episodes: 1, Seed));
             await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+            AssertLossesThatHaveEnded(host, count);
         }
-
-        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
-        Assert.IsEmpty(host.Log.Find(LogLevel.Warning, "database is back"));
 
         host.Store.RejectsSave = _ => false;
         var id = await host.StartAsync(episodes: 1, Seed);
         await host.Store.UntilStateAsync(id, SeriesState.Completed);
-        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
-        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "database is back"));
+        AssertLossesThatHaveEnded(host, 3);
+    }
+
+    [TestMethod]
+    public async Task LossWhileNothingRunsIsReportedAlsoAfterACommandThatCouldNotBeSaved()
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        host.Store.RejectsSave = _ => true;
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        await Assert.ThrowsExactlyAsync<DatabaseLostException>(() => host.StartAsync(episodes: 1, Seed));
+        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        host.Store.RejectsSave = _ => false;
+
+        // No command: the worker notices it when it looks by itself.
+        host.Store.Available = false;
+        host.Clock.Advance(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        host.Store.Available = true;
+        host.Clock.Advance(SeriesWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+
+        AssertLossesThatHaveEnded(host, 2);
     }
 
     [TestMethod]
@@ -288,6 +307,13 @@ public sealed class SeriesDatabaseLossTests
         await host.Log.UntilAsync(LogLevel.Warning, "database is back");
         Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
     }
+
+    /// <summary>The warnings are pairs: lost, then back.</summary>
+    private static void AssertLossesThatHaveEnded(SeriesTestHost host, int count) => Assert.AreSequenceEqual(
+        Enumerable.Range(0, 2 * count).Select(index => index % 2 == 0
+            ? "The database is lost: planned. No series runs until it is back"
+            : "The database is back"),
+        host.Log.Entries.Where(entry => entry.Level == LogLevel.Warning).Select(entry => entry.Message));
 
     private static async Task PassOutcomeLimitAsync(SeriesTestHost host)
     {
