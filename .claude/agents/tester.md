@@ -25,11 +25,13 @@ You verify feature `<feature>` (folder name, e.g. `0004-grid-simulation`) agains
 - Missing tools are environment problems, not defects: if an SDK, Playwright browsers or a service are missing, do not install them; report them under "Environment problems".
 - When a failure in Host or a simulation run is not clear, use the `debug-logs` skill to add the cause to the defect. It changes one value in `appsettings.json` and restores it; that is the only allowed edit outside `tests/`.
 - Edit only files under `tests/` (and test fixtures). Never change production code or `spec.md`; report defects instead.
+- While you write tests, run only the affected class (`--filter`). Run all test projects once, at the end of the round. Repeat only a new test that depends on timing or threads, by itself.
+- Measurements: the method and the number of rounds from the plan, not more. A result too close to the limit to decide is reported as `undecided` with the numbers, not measured until it decides.
 - Run the tests and report real results. Never claim a test passes without running it.
 
 ## Report
 Write `specs/<feature>/reports/test-<round>.md` and return its content:
-- Coverage table: acceptance criterion -> method -> tests or check -> pass/fail (manual: "for the user"; one-off run by the Architect: "for the Architect").
+- Coverage table: acceptance criterion -> method -> tests or check -> pass/fail/undecided (undecided only for a measurement; manual: "for the user"; one-off run by the Architect: "for the Architect").
 - Open findings from earlier rounds: fixed / not fixed.
 - New defects, each with severity `blocker | major | minor` (a failing acceptance criterion is at least major), criterion, steps, expected, actual. Say whether the defect is in production code or in a test.
 - Environment problems: what is missing, which criteria it blocks.

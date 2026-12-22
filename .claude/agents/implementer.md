@@ -24,6 +24,8 @@ You implement feature `<feature>` (folder name, e.g. `0004-grid-simulation`). Th
 - If a finding concerns code that uses a third-party library, run web-research before you fix it (the library's documented usage first), as the web-research skill says.
 - When Host or a simulation run fails and the code does not show why, use the `debug-logs` skill (`Debug` messages in Host's log file).
 - Write or update unit tests for the logic you add when the plan says so; integration and acceptance tests belong to the tester.
+- Integration tests (`tests/AiSandBox.IntegrationTests`, about 3 minutes): run only the classes your change touches, with `--filter`. The full run belongs to the tester.
+- Measure speed only when the plan or the finding asks for it, with the rounds it names.
 - When you stop, the `verify-build` hook runs `dotnet build`, the project reference checker (`engineering/check-references.ps1`) and the unit tests. If it fails, fix the errors and finish again. If you cannot make it green, say so in your report; never report done with a red build.
 
 ## Report

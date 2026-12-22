@@ -20,9 +20,9 @@ Calls across a process boundary to a system this repository does not build (defi
 | None / ... | HTTP / gRPC | ... |
 
 ## Implementation tasks (implementer)
-| Id | Context / layer | Task | Files | Serves | Depends on |
-|---|---|---|---|---|---|
-| T-1 | ... | ... | ... | AC-1 | - |
+| Id | Context / layer | Task | Files | Read first | Serves | Depends on |
+|---|---|---|---|---|---|---|
+| T-1 | ... | ... | ... | ... | AC-1 | - |
 
 ## Test tasks (tester)
 | Id | Kind (unit/integration/e2e) | Covers | Notes |

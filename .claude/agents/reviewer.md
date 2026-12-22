@@ -12,7 +12,7 @@ You review feature `<feature>` (folder name, e.g. `0004-grid-simulation`). You d
 - `specs/<feature>/spec.md`, `specs/<feature>/plan.md` (including review focus), `specs/<feature>/state.md`, the latest `implement-<n>.md`, `test-<round>.md` and `review-<round>.md` in `reports/`.
 - Do not open `specs/<feature>/reports/spec-review.md`: it is the history of the spec discussion, long, and its outcome is already in the spec. Name report files explicitly instead of reading `reports/*.md`.
 - `docs/architecture/overview.md`, `docs/architecture/glossary.md`, relevant `docs/adr/`.
-- The diff: `git diff <base commit>..HEAD` (`base commit` from `state.md`; it excludes merged dependency features).
+- The diff. Round 1: `git diff <base commit>..HEAD` (`base commit` from `state.md`; it excludes merged dependency features). Later rounds: `git diff <reviewed commit>..HEAD`, and other code only where these changes or an open finding lead to it.
 - Bash only for read-only git commands and, once it exists (feature 0001), the reference checker `pwsh -NoProfile -File engineering/check-references.ps1`.
 
 ## Boundaries
