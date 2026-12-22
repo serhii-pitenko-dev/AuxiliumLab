@@ -14,7 +14,7 @@ Keep under 100 lines.
 - `src/AiSandBox.Simulation`, `src/AiSandBox.Decision`, `src/AiSandBox.Statistics`: bounded contexts (`Contracts/` and one DI module class public; `Domain/`, `Application/`, `Infrastructure/` internal)
 - `src/AiSandBox.Integrations.AI`: AI brain that calls a trained model (not created yet; how it plugs into Decision and the protocol are TBD, gRPC to a model service proposed)
 - `src/AiSandBox.Host`: the only external door (API, SignalR, DI); `src/AiSandBox.Api.Dtos`: DTOs for the UI
-- `src/AiSandBox.SharedKernel`: `AppException`, `ErrorCodes`, event bus interfaces, basic value objects; minimal, no dependencies
+- `src/AiSandBox.SharedKernel`: `AppException`, `ErrorCodes`, basic value objects, the random number generator of the episodes; minimal, no dependencies
 - `src/AiSandBox.UI.Web`: UI; `src/AiSandBox.Migrations`: migrations of all contexts, runner (`dotnet run --project src/AiSandBox.Migrations`), SQL scripts, seeds, views
 - `compose.yaml`: local PostgreSQL (`docker compose up -d --wait`); `engineering/setup-local-db.ps1`: its credentials, run once
 - `contracts/`: `.proto` files; `tests/AiSandBox.<Context>.UnitTests`, `tests/AiSandBox.Host.UnitTests`: unit tests; `tests/AiSandBox.IntegrationTests`: tests on PostgreSQL (need Docker); `engineering/`: checks that do not depend on Claude (`check-references.ps1`: allowed project references); `ml/`: training code
