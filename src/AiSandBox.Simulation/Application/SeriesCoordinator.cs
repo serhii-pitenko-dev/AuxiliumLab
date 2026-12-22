@@ -1,3 +1,4 @@
+using AiSandBox.Simulation.Application.Recordings;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,7 @@ internal sealed class SeriesCoordinator(
     IEpisodeRunner episodeRunner,
     ISeriesConfiguration configuration,
     ProcessorCount processors,
+    RecordingBuffer recordingBuffer,
     TimeProvider timeProvider,
     ILogger<SeriesCoordinator> logger,
     ILogger<SeriesRun> runLogger) : IDisposable
@@ -118,7 +120,8 @@ internal sealed class SeriesCoordinator(
 
     /// <summary>
     /// Starts the first series of the queue. Returns null when there is none, an interrupted series holds the queue, or
-    /// the database is not ready. The run before must have ended.
+    /// the database is not ready. Also null when the first one cannot run because of its ready map: it has failed, and
+    /// <see cref="WaitForCommandAsync"/> returns at once. The run before must have ended.
     /// </summary>
     public async Task<SeriesRun?> StartNextAsync(CancellationToken stoppingToken)
     {
@@ -136,6 +139,14 @@ internal sealed class SeriesCoordinator(
             foreach (var interrupted in choice.Interrupted)
             {
                 logger.Interrupted(interrupted);
+            }
+
+            if (choice.Unreadable is { } unreadable)
+            {
+                logger.RunEnded(unreadable.Series, unreadable.Problem);
+
+                // The worker chooses again without a pause; a command that waits can come before it.
+                workerSignal.Set();
             }
 
             if (choice.Next is not { } next)
@@ -157,8 +168,11 @@ internal sealed class SeriesCoordinator(
             logger.Started(next.Series);
             currentRun = SeriesRun.Start(
                 next.Series,
+                next.ReadyMap,
                 next.SavedEpisodeNumbers,
+                next.SavedRecordings,
                 next.FailedEpisodesLimit.Used,
+                recordingBuffer,
                 database,
                 episodeRunner,
                 timeProvider,
@@ -330,25 +344,62 @@ internal sealed class SeriesCoordinator(
 
         // Only this one is changed, so nothing is saved for the others.
         var next = open[0];
+        WorldState? readyMap;
+        try
+        {
+            readyMap = next.ReadyMap is null ? null : await ReadReadyMapAsync(unitOfWork, next.Id, cancellationToken);
+        }
+        catch (RecordingUnreadableException problem)
+        {
+            // An end of this series, not of the choice: the queue goes on.
+            next.EndByUnreadableMap(timeProvider.GetUtcNow());
+            return new Choice(interrupted, null, new UnreadableSeries(next, problem));
+        }
+
         var savedEpisodeNumbers = next.Won + next.Lost > 0
             ? await unitOfWork.GetSavedEpisodeNumbersAsync(next.Id, cancellationToken)
             : [];
+        var savedRecordings = next.Recording is null
+            ? 0
+            : await unitOfWork.CountRecordingsAsync(next.Id, cancellationToken);
         var configuredThreads = next.RequestedThreads is null ? configuration.GetThreads() : null;
         var threads = next.RequestedThreads ?? configuredThreads!.Used;
         var failedEpisodesLimit = configuration.GetFailedEpisodesLimit();
         next.Start(Math.Clamp(threads, SeriesLimits.MinThreads, processors.Value), timeProvider.GetUtcNow());
         return new Choice(
-            interrupted, new NextSeries(next, threads, configuredThreads, savedEpisodeNumbers, failedEpisodesLimit));
+            interrupted,
+            new NextSeries(
+                next, readyMap, threads, configuredThreads, savedEpisodeNumbers, savedRecordings, failedEpisodesLimit));
     }
 
-    private sealed record Choice(IReadOnlyList<Series> Interrupted, NextSeries? Next);
+    /// <exception cref="RecordingUnreadableException">The map is damaged or missing.</exception>
+    private static async Task<WorldState> ReadReadyMapAsync(
+        ISeriesUnitOfWork unitOfWork,
+        long seriesId,
+        CancellationToken cancellationToken)
+    {
+        var saved = await unitOfWork.FindReadyMapAsync(seriesId, cancellationToken)
+            ?? throw new RecordingUnreadableException("the ready map is missing");
+        return RecordingFormat.ReadReadyMap(saved.FormatVersion, saved.Body);
+    }
 
+    private sealed record Choice(
+        IReadOnlyList<Series> Interrupted,
+        NextSeries? Next,
+        UnreadableSeries? Unreadable = null);
+
+    /// <summary>It was the turn of this series, but its ready map cannot be read.</summary>
+    private sealed record UnreadableSeries(Series Series, RecordingUnreadableException Problem);
+
+    /// <param name="ReadyMap">Null when every episode generates its own map.</param>
     /// <param name="Threads">Before it was brought within the limits of this computer.</param>
     /// <param name="ConfiguredThreads">Null when the series has its own number.</param>
     private sealed record NextSeries(
         Series Series,
+        WorldState? ReadyMap,
         int Threads,
         SeriesSetting? ConfiguredThreads,
         IReadOnlyList<int> SavedEpisodeNumbers,
+        int SavedRecordings,
         SeriesSetting FailedEpisodesLimit);
 }

@@ -1,5 +1,6 @@
 using System.Collections;
 using AiSandBox.SharedKernel;
+using AiSandBox.Simulation.Application.Recordings;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
 using Microsoft.Extensions.Logging;
@@ -13,7 +14,10 @@ namespace AiSandBox.Simulation.Application;
 /// </summary>
 internal sealed class SeriesRun : IDisposable
 {
-    /// <summary>The most results of one save, and the number of waiting results at which no new episode starts.</summary>
+    /// <summary>
+    /// The most results of one save, and the number of waiting results at which no new episode starts. The bytes of
+    /// <see cref="RecordingBuffer"/> do the same.
+    /// </summary>
     internal const int BatchSize = 1000;
 
     /// <summary>The longest time that an outcome waits for a save to start.</summary>
@@ -33,6 +37,15 @@ internal sealed class SeriesRun : IDisposable
     private readonly int threads;
     private readonly int failedEpisodesLimit;
 
+    /// <summary>The bytes of the waiting recordings that make a batch full.</summary>
+    private readonly long bufferBytes;
+
+    /// <summary>Null when the run cannot record.</summary>
+    private readonly RecordingPlaces? places;
+
+    /// <summary>Whether an episode is to be recorded. Null when the run cannot record.</summary>
+    private readonly Func<SeriesEpisodeResult, bool>? matches;
+
     /// <summary>By episode number. Null when the series had no saved result.</summary>
     private readonly BitArray? savedEpisodes;
 
@@ -43,6 +56,7 @@ internal sealed class SeriesRun : IDisposable
     private readonly Lock gate = new();
 
     private readonly List<WaitingResult> waitingResults = [];
+    private long waitingBytes;
     private int nextEpisode = 1;
     private int episodesWithoutOutcome;
     private int countedFailures;
@@ -63,14 +77,18 @@ internal sealed class SeriesRun : IDisposable
 
     private SeriesRun(
         Series series,
+        WorldState? readyMap,
         IReadOnlyCollection<int> savedEpisodeNumbers,
+        int savedRecordings,
         int failedEpisodesLimit,
+        RecordingBuffer buffer,
         SeriesDatabase database,
         IEpisodeRunner episodeRunner,
         TimeProvider timeProvider,
         ILogger<SeriesRun> logger)
     {
         this.failedEpisodesLimit = failedEpisodesLimit;
+        bufferBytes = buffer.Bytes;
         this.database = database;
         this.episodeRunner = episodeRunner;
         this.timeProvider = timeProvider;
@@ -84,10 +102,17 @@ internal sealed class SeriesRun : IDisposable
         {
             Seed = 0,
             Map = settings.Map,
+            InitialState = readyMap,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
             ActorBrain = settings.ActorBrain,
         };
+
+        if (series.Recording is { } recording && recording.Maximum > savedRecordings)
+        {
+            places = new RecordingPlaces(recording.Maximum - savedRecordings);
+            matches = RecordingFilter.ToExpression(recording).Compile();
+        }
 
         episodesWithoutOutcome = settings.Episodes - savedEpisodeNumbers.Count;
         if (savedEpisodeNumbers.Count > 0)
@@ -112,18 +137,34 @@ internal sealed class SeriesRun : IDisposable
     public Task<SeriesRunEnd> Completion { get; private set; } = null!;
 
     /// <param name="series">Was just saved as running.</param>
+    /// <param name="readyMap">The map of all episodes. Null when they generate their own.</param>
     /// <param name="savedEpisodeNumbers">The episodes that are not run again.</param>
+    /// <param name="savedRecordings">
+    /// They have taken their places. Counted in the transaction that started the series.
+    /// </param>
     public static SeriesRun Start(
         Series series,
+        WorldState? readyMap,
         IReadOnlyCollection<int> savedEpisodeNumbers,
+        int savedRecordings,
         int failedEpisodesLimit,
+        RecordingBuffer buffer,
         SeriesDatabase database,
         IEpisodeRunner episodeRunner,
         TimeProvider timeProvider,
         ILogger<SeriesRun> logger)
     {
         var run = new SeriesRun(
-            series, savedEpisodeNumbers, failedEpisodesLimit, database, episodeRunner, timeProvider, logger);
+            series,
+            readyMap,
+            savedEpisodeNumbers,
+            savedRecordings,
+            failedEpisodesLimit,
+            buffer,
+            database,
+            episodeRunner,
+            timeProvider,
+            logger);
         run.Completion = Task.Run(run.RunAsync);
         return run;
     }
@@ -180,7 +221,7 @@ internal sealed class SeriesRun : IDisposable
     private async Task<SeriesRunEnd> RunAsync()
     {
         // Not Parallel.ForEachAsync: it throws when it is cancelled, while a stop is a normal end of a run. And it takes
-        // the numbers from a source, so the pause while 1,000 results wait would have to be hidden in that source. Here
+        // the numbers from a source, so the pause while a full batch waits would have to be hidden in that source. Here
         // both are plain code: a loop pauses or ends in TakeEpisodeAsync.
         var episodes = Task.WhenAll(Enumerable.Range(0, threads).Select(_ => Task.Run(RunEpisodesAsync)));
         try
@@ -263,7 +304,7 @@ internal sealed class SeriesRun : IDisposable
                     return null;
                 }
 
-                if (waitingResults.Count < BatchSize)
+                if (!FullBatchWaits)
                 {
                     return nextEpisode++;
                 }
@@ -279,10 +320,12 @@ internal sealed class SeriesRun : IDisposable
     {
         using var scope = logger.BeginEpisode(SeriesId, number);
         var setup = episodeSetup with { Seed = EpisodeSeed.Derive(seed, number) };
+        var recorder = places is { AnyFree: true } ? new EpisodeRecorder(places) : null;
         EpisodeResult result;
         try
         {
-            result = await episodeRunner.RunAsync(setup, IgnoringListener.Instance, episodesCancellation.Token);
+            result = await episodeRunner.RunAsync(
+                setup, recorder ?? (IEpisodeListener)IgnoringListener.Instance, episodesCancellation.Token);
         }
         catch (OperationCanceledException) when (episodesCancellation.IsCancellationRequested)
         {
@@ -298,11 +341,16 @@ internal sealed class SeriesRun : IDisposable
             return;
         }
 
-        AddResult(new SeriesEpisodeResult(
-            SeriesId, number, result.Outcome, result.Turns, result.Steps, result.BlockedSteps));
+        var seriesResult = new SeriesEpisodeResult(
+            SeriesId, number, result.Outcome, result.Turns, result.Steps, result.BlockedSteps, result.ShortestPath);
+
+        // Outside the lock: a long recording takes a while.
+        var recording = recorder is not null && matches!(seriesResult) ? recorder.Write() : null;
+        AddResult(seriesResult, recording);
     }
 
-    private void AddResult(SeriesEpisodeResult result)
+    /// <param name="recording">Its JSON, dropped when the last place was taken meanwhile. Null: not recorded.</param>
+    private void AddResult(SeriesEpisodeResult result, byte[]? recording)
     {
         lock (gate)
         {
@@ -311,9 +359,16 @@ internal sealed class SeriesRun : IDisposable
                 return;
             }
 
-            waitingResults.Add(new WaitingResult(result, timeProvider.GetTimestamp()));
+            // The one moment that decides which episodes are recorded.
+            if (recording is not null && !places!.TryTake())
+            {
+                recording = null;
+            }
+
+            waitingResults.Add(new WaitingResult(result, recording, timeProvider.GetTimestamp()));
+            waitingBytes += recording?.Length ?? 0;
             episodesWithoutOutcome--;
-            if (waitingResults.Count is 1 or BatchSize || episodesWithoutOutcome == 0)
+            if (waitingResults.Count == 1 || FullBatchWaits || episodesWithoutOutcome == 0)
             {
                 saveSignal.Set();
             }
@@ -388,9 +443,35 @@ internal sealed class SeriesRun : IDisposable
         }
     }
 
+    /// <summary>
+    /// Then a save starts at once and no new episode starts. Agrees with <see cref="CountBatch"/>. Called under the lock.
+    /// </summary>
+    private bool FullBatchWaits => waitingResults.Count >= BatchSize || waitingBytes >= bufferBytes;
+
+    /// <summary>
+    /// The number of results in the next batch. It takes them in their order up to the one that makes it full, so at least
+    /// one when any waits. Called under the lock.
+    /// </summary>
+    private int CountBatch()
+    {
+        if (waitingBytes < bufferBytes)
+        {
+            return Math.Min(waitingResults.Count, BatchSize);
+        }
+
+        // The waiting ones have enough bytes, so the loop ends before the list does.
+        var count = 0;
+        for (long bytes = 0; count < BatchSize && bytes < bufferBytes; count++)
+        {
+            bytes += waitingResults[count].Recording?.Length ?? 0;
+        }
+
+        return count;
+    }
+
     private TimeSpan GetTimeToNextSave()
     {
-        if (waitingResults.Count >= BatchSize)
+        if (FullBatchWaits)
         {
             return TimeSpan.Zero;
         }
@@ -415,7 +496,7 @@ internal sealed class SeriesRun : IDisposable
     {
         lock (gate)
         {
-            return waitingResults.Count > BatchSize ? TakeBatch() : null;
+            return CountBatch() < waitingResults.Count ? TakeBatch() : null;
         }
     }
 
@@ -423,15 +504,24 @@ internal sealed class SeriesRun : IDisposable
     private Batch TakeBatch()
     {
         var now = timeProvider.GetTimestamp();
-        var count = Math.Min(waitingResults.Count, BatchSize);
-        var results = new SeriesEpisodeResult[count];
-        for (var index = 0; index < count; index++)
+        var saved = timeProvider.GetUtcNow();
+        var results = new SeriesEpisodeResult[CountBatch()];
+        var recordings = new List<SavedRecording>();
+        for (var index = 0; index < results.Length; index++)
         {
-            results[index] = waitingResults[index].Result;
+            var (result, recording, _) = waitingResults[index];
+            results[index] = result;
+            if (recording is not null)
+            {
+                recordings.Add(new SavedRecording(
+                    SeriesId, result.Number, RecordingFormat.RecordingVersion, saved, recording));
+                waitingBytes -= recording.Length;
+            }
         }
 
-        var batch = new Batch(results, unsavedFailures, lastErrorCode, timeProvider.GetElapsedTime(lastSaveTime, now));
-        waitingResults.RemoveRange(0, count);
+        var batch = new Batch(
+            results, recordings, unsavedFailures, lastErrorCode, timeProvider.GetElapsedTime(lastSaveTime, now));
+        waitingResults.RemoveRange(0, results.Length);
         unsavedFailures = 0;
         lastSaveTime = now;
         OpenRoom();
@@ -525,6 +615,7 @@ internal sealed class SeriesRun : IDisposable
     {
         series.AddProgress(batch.Results, batch.Failures, batch.LastErrorCode, batch.Elapsed);
         unitOfWork.AddResults(batch.Results);
+        unitOfWork.AddRecordings(batch.Recordings);
     }
 
     private static async Task<IReadOnlyList<Series>> StopOthersAsync(
@@ -562,6 +653,7 @@ internal sealed class SeriesRun : IDisposable
     {
         dropOutcomes = true;
         waitingResults.Clear();
+        waitingBytes = 0;
         unsavedFailures = 0;
         EndEpisodes();
     }
@@ -592,17 +684,19 @@ internal sealed class SeriesRun : IDisposable
 
     private static TimeSpan Min(TimeSpan first, TimeSpan second) => first < second ? first : second;
 
-    private readonly record struct WaitingResult(SeriesEpisodeResult Result, long Time);
+    /// <param name="Recording">Has a place. Null when the episode is not recorded.</param>
+    private readonly record struct WaitingResult(SeriesEpisodeResult Result, byte[]? Recording, long Time);
 
     /// <summary>What one transaction saves.</summary>
     /// <param name="Elapsed">The running time since the batch before.</param>
     private sealed record Batch(
         IReadOnlyCollection<SeriesEpisodeResult> Results,
+        IReadOnlyCollection<SavedRecording> Recordings,
         int Failures,
         string? LastErrorCode,
         TimeSpan Elapsed);
 
-    /// <summary>The steps of a series are not kept.</summary>
+    /// <summary>For an episode that is not recorded.</summary>
     private sealed class IgnoringListener : IEpisodeListener
     {
         public static readonly IgnoringListener Instance = new();

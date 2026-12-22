@@ -33,7 +33,7 @@ internal static class EpisodeSetupValidator
                     MaxBlockSharePercent);
                 return setup;
             case { Map: null, InitialState: { } initialState }:
-                return setup with { InitialState = CopyValid(initialState) };
+                return setup with { InitialState = CopyValid(initialState, nameof(EpisodeSetup.InitialState)) };
             default:
                 throw new InvalidEpisodeSetupException(
                     nameof(EpisodeSetup.Map),
@@ -49,40 +49,44 @@ internal static class EpisodeSetupValidator
         }
     }
 
-    private static WorldState CopyValid(WorldState state)
+    /// <summary>Returns a copy of the ready state.</summary>
+    /// <param name="setting">Where the state comes from: <see cref="InvalidEpisodeSetupException.Setting"/>.</param>
+    /// <exception cref="InvalidEpisodeSetupException">The state is not valid.</exception>
+    public static WorldState CopyValid(WorldState state, string setting)
     {
         if (state.Width is < MinWidth or > MaxWidth || state.Height is < MinHeight or > MaxHeight)
         {
             throw InvalidState(
+                setting,
                 $"the size is {state.Width}x{state.Height}, but must be from {MinWidth}x{MinHeight} to {MaxWidth}x{MaxHeight}");
         }
 
         if (state.Objects is null)
         {
-            throw InvalidState("it has no list of objects");
+            throw InvalidState(setting, "it has no list of objects");
         }
 
         // Copied before the checks: what was checked is what the episode uses.
         GridObjectState[] objects = [.. state.Objects];
         var size = new GridSize(state.Width, state.Height);
-        var closed = CheckObjects(objects, size);
-        var actor = Single(objects, GridObjectKind.Actor);
-        var exit = Single(objects, GridObjectKind.Exit);
+        var closed = CheckObjects(objects, size, setting);
+        var actor = Single(objects, GridObjectKind.Actor, setting);
+        var exit = Single(objects, GridObjectKind.Exit, setting);
         if (actor.Position == exit.Position)
         {
-            throw InvalidState("the actor is already on the exit");
+            throw InvalidState(setting, "the actor is already on the exit");
         }
 
         if (PathSearch.FindPath(size, closed, actor.Position, exit.Position) is null)
         {
-            throw InvalidState("there is no path from the actor to the exit");
+            throw InvalidState(setting, "there is no path from the actor to the exit");
         }
 
         return new WorldState(state.Width, state.Height, Array.AsReadOnly(objects));
     }
 
     /// <summary>Checks each object and returns for each cell whether it has an object that is not passable.</summary>
-    private static bool[] CheckObjects(GridObjectState[] objects, GridSize size)
+    private static bool[] CheckObjects(GridObjectState[] objects, GridSize size, string setting)
     {
         var ids = new HashSet<int>();
         var closed = new bool[size.CellCount];
@@ -90,23 +94,23 @@ internal static class EpisodeSetupValidator
         {
             if (!Enum.IsDefined(item.Kind))
             {
-                throw InvalidState($"object {item.Id} has the unknown kind {item.Kind}");
+                throw InvalidState(setting, $"object {item.Id} has the unknown kind {item.Kind}");
             }
 
             if (item.Id < 1)
             {
-                throw InvalidState($"the id {item.Id} is below 1");
+                throw InvalidState(setting, $"the id {item.Id} is below 1");
             }
 
             if (!ids.Add(item.Id))
             {
-                throw InvalidState($"the id {item.Id} is used more than once");
+                throw InvalidState(setting, $"the id {item.Id} is used more than once");
             }
 
             var (x, y) = item.Position;
             if (!size.Contains(item.Position))
             {
-                throw InvalidState($"object {item.Id} at ({x}, {y}) is outside the grid");
+                throw InvalidState(setting, $"object {item.Id} at ({x}, {y}) is outside the grid");
             }
 
             if (!GridObject.Create(item).Passable)
@@ -114,7 +118,7 @@ internal static class EpisodeSetupValidator
                 var cell = size.IndexOf(item.Position);
                 if (closed[cell])
                 {
-                    throw InvalidState($"cell ({x}, {y}) has two objects that are not passable");
+                    throw InvalidState(setting, $"cell ({x}, {y}) has two objects that are not passable");
                 }
 
                 closed[cell] = true;
@@ -124,14 +128,14 @@ internal static class EpisodeSetupValidator
         return closed;
     }
 
-    private static GridObjectState Single(GridObjectState[] objects, GridObjectKind kind)
+    private static GridObjectState Single(GridObjectState[] objects, GridObjectKind kind, string setting)
     {
         var found = Array.FindAll(objects, item => item.Kind == kind);
         return found is [var single]
             ? single
-            : throw InvalidState($"it has {found.Length} objects of the kind {kind}, but must have exactly one");
+            : throw InvalidState(setting, $"it has {found.Length} objects of the kind {kind}, but must have exactly one");
     }
 
-    private static InvalidEpisodeSetupException InvalidState(string problem) =>
-        new(nameof(EpisodeSetup.InitialState), $"InitialState is not valid: {problem}.");
+    private static InvalidEpisodeSetupException InvalidState(string setting, string problem) =>
+        new(setting, $"{setting} is not valid: {problem}.");
 }

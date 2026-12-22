@@ -1,11 +1,16 @@
 using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Commands.CancelSeries;
+using AiSandBox.Simulation.Application.Commands.DeleteRecordings;
 using AiSandBox.Simulation.Application.Commands.ResumeSeries;
 using AiSandBox.Simulation.Application.Commands.StartSeries;
 using AiSandBox.Simulation.Application.Commands.StopAllSeries;
 using AiSandBox.Simulation.Application.Commands.StopSeries;
+using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
+using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
+using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
+using AiSandBox.Simulation.Application.Recordings;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +31,7 @@ public static class SimulationModule
     {
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(new ProcessorCount(Environment.ProcessorCount));
+        services.TryAddSingleton(new RecordingBuffer(RecordingBuffer.DefaultBytes));
 
         services.AddSingleton<IEpisodeRunner, EpisodeRunner>();
         services.AddSingleton<SeriesDatabase>();
@@ -37,20 +43,29 @@ public static class SimulationModule
         services.AddSingleton<IStopAllSeries, StopAllSeriesHandler>();
         services.AddSingleton<IResumeSeries, ResumeSeriesHandler>();
         services.AddSingleton<ICancelSeries, CancelSeriesHandler>();
+        services.AddSingleton<IDeleteRecordings, DeleteRecordingsHandler>();
         services.AddSingleton<IGetSeries, GetSeriesHandler>();
         services.AddSingleton<IListSeries, ListSeriesHandler>();
+        services.AddSingleton<IListRecordings, ListRecordingsHandler>();
+        services.AddSingleton<IGetRecording, GetRecordingHandler>();
+        services.AddSingleton<IGetSeriesResults, GetSeriesResultsHandler>();
 
         services.AddSingleton<ISeriesConfiguration, SeriesConfiguration>();
         services.AddSingleton<ISeriesUnitOfWorkFactory, SeriesUnitOfWorkFactory>();
         services.AddSingleton<IGetSeriesReader, SeriesReader>();
         services.AddSingleton<IListSeriesReader, SeriesReader>();
+        services.AddSingleton<IListRecordingsReader, SeriesReader>();
+        services.AddSingleton<IGetRecordingReader, SeriesReader>();
+        services.AddSingleton<IGetSeriesResultsReader, SeriesReader>();
 
         // Also registers the context itself as a scoped service, which the migration runner and dotnet ef use.
-        services.AddDbContextFactory<SimulationDbContext>(options => options.UseNpgsql(
-            configuration.GetConnectionString(SimulationDbContext.ConnectionStringName),
-            npgsql => npgsql
-                .MigrationsAssembly("AiSandBox.Migrations")
-                .MigrationsHistoryTable(HistoryRepository.DefaultTableName, SimulationDbContext.Schema)));
+        services.AddDbContextFactory<SimulationDbContext>(options => options
+            .UseNpgsql(
+                configuration.GetConnectionString(SimulationDbContext.ConnectionStringName),
+                npgsql => npgsql
+                    .MigrationsAssembly("AiSandBox.Migrations")
+                    .MigrationsHistoryTable(HistoryRepository.DefaultTableName, SimulationDbContext.Schema))
+            .AddInterceptors(SaveBatchPreparation.Instance));
         return services;
     }
 }

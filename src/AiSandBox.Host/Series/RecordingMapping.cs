@@ -1,0 +1,105 @@
+using System.Globalization;
+using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
+using AiSandBox.Simulation.Contracts;
+
+namespace AiSandBox.Host.Series;
+
+/// <summary>
+/// Recordings and maps between the DTOs of the API and the contracts of Simulation. Inside of both the names are in lower
+/// case.
+/// </summary>
+internal static class RecordingMapping
+{
+    /// <summary>The DTO must be valid. What it omits keeps the default of the contracts.</summary>
+    public static RecordingSettings ToSettings(this RecordingSettingsDto dto)
+    {
+        var defaults = new RecordingSettings();
+        return new RecordingSettings
+        {
+            Outcome = dto.Outcome is null ? null : Enum.Parse<EpisodeOutcome>(dto.Outcome, ignoreCase: true),
+            StepsFrom = dto.StepsFrom,
+            StepsTo = dto.StepsTo,
+            PathFrom = dto.PathFrom,
+            PathTo = dto.PathTo,
+            Maximum = dto.Maximum ?? defaults.Maximum,
+        };
+    }
+
+    public static RecordingSettingsDto ToDto(this RecordingSettings settings) => new()
+    {
+        Outcome = settings.Outcome?.ToString(),
+        StepsFrom = settings.StepsFrom,
+        StepsTo = settings.StepsTo,
+        PathFrom = WithoutZerosAtTheEnd(settings.PathFrom),
+        PathTo = WithoutZerosAtTheEnd(settings.PathTo),
+        Maximum = settings.Maximum,
+    };
+
+    /// <summary>The DTO must be valid.</summary>
+    public static WorldState ToState(this MapDto dto) => new(
+        dto.Width!.Value,
+        dto.Height!.Value,
+        [
+            .. dto.Objects!.Select(item => new GridObjectState(
+                Enum.Parse<GridObjectKind>(item!.Kind!, ignoreCase: true),
+                item.Id!.Value,
+                new Position(item.X!.Value, item.Y!.Value))),
+        ]);
+
+    public static RecordingListDto ToDto(this RecordingList list) => new()
+    {
+        Recordings = list.Recordings,
+        Maximum = list.Maximum,
+        Matching = list.Matching,
+        Page = [.. list.Page.Select(ToDto)],
+    };
+
+    public static RecordingDto ToDto(this Recording recording) => new(
+        recording.Summary.ToDto(),
+        new RecordingBodyDto(recording.InitialState.ToDto(), [.. recording.Steps.Select(ToDto)]));
+
+    private static RecordingSummaryDto ToDto(this RecordingSummary summary) => new()
+    {
+        Episode = summary.Episode,
+        Outcome = summary.Outcome.ToString(),
+        Turns = summary.Turns,
+        Steps = summary.Steps,
+        BlockedSteps = summary.BlockedSteps,
+        ShortestPath = summary.ShortestPath,
+        Seed = summary.Seed,
+        Saved = summary.Saved,
+    };
+
+    private static MapDto ToDto(this WorldState state) => new()
+    {
+        Width = state.Width,
+        Height = state.Height,
+        Objects =
+        [
+            .. state.Objects.Select(item => new MapObjectDto
+            {
+                Id = item.Id,
+                Kind = ToLowerCase(item.Kind),
+                X = item.Position.X,
+                Y = item.Position.Y,
+            }),
+        ],
+    };
+
+    private static RecordedStepDto ToDto(EpisodeStep step) => new(
+        step.Number,
+        step.Turn,
+        step.ActorId.Value,
+        ToLowerCase(step.Action),
+        ToLowerCase(step.Result),
+        [.. step.Changes.Select(change => new ObjectChangeDto(change.ObjectId, change.Position.X, change.Position.Y))]);
+
+    private static string ToLowerCase<T>(T value)
+        where T : struct, Enum => value.ToString().ToLowerInvariant();
+
+    /// <summary>The database gives back 1.5 as 1.50, and JSON would show it.</summary>
+    private static decimal? WithoutZerosAtTheEnd(decimal? limit) => limit is { } value
+        ? decimal.Parse(value.ToString("0.##", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
+        : null;
+}

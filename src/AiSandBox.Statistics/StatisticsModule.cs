@@ -1,3 +1,5 @@
+using AiSandBox.Statistics.Application.Queries.CompareSeries;
+using AiSandBox.Statistics.Contracts;
 using AiSandBox.Statistics.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -8,8 +10,11 @@ namespace AiSandBox.Statistics;
 
 public static class StatisticsModule
 {
+    /// <summary>The caller also registers Simulation, unless it needs only the database.</summary>
     public static IServiceCollection AddStatistics(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton<ICompareSeries, CompareSeriesHandler>();
+
         services.AddDbContext<StatisticsDbContext>(options => options.UseNpgsql(
             configuration.GetConnectionString("AiSandBox"),
             npgsql => npgsql

@@ -20,6 +20,15 @@ public static class ErrorCodes
     /// <summary>The state of the series does not allow the command.</summary>
     public const string SeriesStateConflict = "SeriesStateConflict";
 
+    /// <summary>The series has no recording of the given episode.</summary>
+    public const string RecordingNotFound = "RecordingNotFound";
+
+    /// <summary>The recording has fewer steps than the given one.</summary>
+    public const string RecordingStepNotFound = "RecordingStepNotFound";
+
+    /// <summary>The saved data of a recording or of a ready map cannot be read.</summary>
+    public const string RecordingUnreadable = "RecordingUnreadable";
+
     /// <summary>The database cannot be used now; nothing was changed.</summary>
     public const string DatabaseNotReady = "DatabaseNotReady";
 

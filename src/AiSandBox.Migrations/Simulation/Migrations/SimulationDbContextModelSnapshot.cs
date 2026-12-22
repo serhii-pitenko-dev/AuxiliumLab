@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222092226_Series";
+    public override string LastMigrationId => "20261222154434_Results";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,6 +28,54 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.SavedReadyMap", b =>
+            {
+                b.Property<long>("SeriesId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("series_id");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("body");
+
+                b.Property<int>("FormatVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("format_version");
+
+                b.HasKey("SeriesId");
+
+                b.ToTable("ready_maps", "simulation");
+            });
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.SavedRecording", b =>
+            {
+                b.Property<long>("SeriesId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("series_id");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer")
+                    .HasColumnName("number");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("body");
+
+                b.Property<int>("FormatVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("format_version");
+
+                b.Property<DateTimeOffset>("Saved")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("saved");
+
+                b.HasKey("SeriesId", "Number");
+
+                b.ToTable("recordings", "simulation");
+            });
 
         modelBuilder.Entity("AiSandBox.Simulation.Domain.Series", b =>
             {
@@ -108,6 +156,61 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("won");
 
+                b.ComplexProperty(typeof(Dictionary<string, object>), "ReadyMap", "AiSandBox.Simulation.Domain.Series.ReadyMap#ReadyMapSource", b1 =>
+                    {
+                        b1.Property<int>("Height")
+                            .HasColumnType("integer")
+                            .HasColumnName("ready_map_height");
+
+                        b1.Property<int>("Width")
+                            .HasColumnType("integer")
+                            .HasColumnName("ready_map_width");
+
+                        b1.ComplexProperty(typeof(Dictionary<string, object>), "From", "AiSandBox.Simulation.Domain.Series.ReadyMap#ReadyMapSource.From#RecordingStep", b2 =>
+                            {
+                                b2.Property<int>("Episode")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("ready_map_episode");
+
+                                b2.Property<long>("SeriesId")
+                                    .HasColumnType("bigint")
+                                    .HasColumnName("ready_map_series_id");
+
+                                b2.Property<int>("Step")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("ready_map_step");
+                            });
+                    });
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Recording", "AiSandBox.Simulation.Domain.Series.Recording#RecordingSettings", b1 =>
+                    {
+                        b1.Property<int>("Maximum")
+                            .HasColumnType("integer")
+                            .HasColumnName("recording_maximum");
+
+                        b1.Property<int?>("Outcome")
+                            .HasColumnType("integer")
+                            .HasColumnName("recording_outcome");
+
+                        b1.Property<decimal?>("PathFrom")
+                            .HasPrecision(8, 2)
+                            .HasColumnType("numeric(8,2)")
+                            .HasColumnName("recording_path_from");
+
+                        b1.Property<decimal?>("PathTo")
+                            .HasPrecision(8, 2)
+                            .HasColumnType("numeric(8,2)")
+                            .HasColumnName("recording_path_to");
+
+                        b1.Property<int?>("StepsFrom")
+                            .HasColumnType("integer")
+                            .HasColumnName("recording_steps_from");
+
+                        b1.Property<int?>("StepsTo")
+                            .HasColumnType("integer")
+                            .HasColumnName("recording_steps_to");
+                    });
+
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Settings", "AiSandBox.Simulation.Domain.Series.Settings#SeriesSettings", b1 =>
                     {
                         b1.IsRequired();
@@ -130,8 +233,6 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
 
                         b1.ComplexProperty(typeof(Dictionary<string, object>), "Map", "AiSandBox.Simulation.Domain.Series.Settings#SeriesSettings.Map#MapSettings", b2 =>
                             {
-                                b2.IsRequired();
-
                                 b2.Property<int>("BlockSharePercent")
                                     .HasColumnType("integer")
                                     .HasColumnName("map_block_share_percent");
@@ -171,6 +272,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("outcome");
 
+                b.Property<int?>("ShortestPath")
+                    .HasColumnType("integer")
+                    .HasColumnName("shortest_path");
+
                 b.Property<int>("Steps")
                     .HasColumnType("integer")
                     .HasColumnName("steps");
@@ -182,6 +287,26 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("SeriesId", "Number");
 
                 b.ToTable("episode_results", "simulation");
+            });
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.SavedReadyMap", b =>
+            {
+                b.HasOne("AiSandBox.Simulation.Domain.Series", "Series")
+                    .WithOne()
+                    .HasForeignKey("AiSandBox.Simulation.Domain.SavedReadyMap", "SeriesId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Series");
+            });
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.SavedRecording", b =>
+            {
+                b.HasOne("AiSandBox.Simulation.Domain.SeriesEpisodeResult", null)
+                    .WithOne()
+                    .HasForeignKey("AiSandBox.Simulation.Domain.SavedRecording", "SeriesId", "Number")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("AiSandBox.Simulation.Domain.SeriesEpisodeResult", b =>

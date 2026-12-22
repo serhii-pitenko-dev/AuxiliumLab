@@ -33,11 +33,41 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
                 .Select(result => result.Number)
                 .ToListAsync(cancellationToken));
 
+    public Task<SavedReadyMap?> FindReadyMapAsync(long seriesId, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(
+            () => context.ReadyMaps.AsNoTracking().SingleOrDefaultAsync(map => map.SeriesId == seriesId, cancellationToken));
+
+    public Task<SavedRecording?> FindRecordingAsync(long seriesId, int number, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(() => context.Recordings.AsNoTracking().SingleOrDefaultAsync(
+            recording => recording.SeriesId == seriesId && recording.Number == number, cancellationToken));
+
+    public Task<int> CountRecordingsAsync(long seriesId, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(
+            () => context.Recordings.CountAsync(recording => recording.SeriesId == seriesId, cancellationToken));
+
     public void Add(Series series) => context.Series.Add(series);
+
+    public void AddReadyMap(SavedReadyMap readyMap) => context.ReadyMaps.Add(readyMap);
 
     public void Remove(Series series) => context.Series.Remove(series);
 
     public void AddResults(IReadOnlyCollection<SeriesEpisodeResult> results) => context.EpisodeResults.AddRange(results);
+
+    public void AddRecordings(IReadOnlyCollection<SavedRecording> recordings) => context.Recordings.AddRange(recordings);
+
+    public Task<int> RemoveRecordingsAsync(long seriesId, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(async () =>
+        {
+            var numbers = await context.Recordings
+                .Where(recording => recording.SeriesId == seriesId)
+                .Select(recording => recording.Number)
+                .ToListAsync(cancellationToken);
+
+            // A deletion needs only the key, so the other values are not read. Not ExecuteDelete: it would delete at once,
+            // outside of the transaction of SaveAsync.
+            context.Recordings.RemoveRange(numbers.Select(number => new SavedRecording(seriesId, number, 0, default, [])));
+            return numbers.Count;
+        });
 
     public Task SaveAsync(CancellationToken cancellationToken) =>
         DatabaseErrors.GuardAsync(() => context.SaveChangesAsync(cancellationToken));

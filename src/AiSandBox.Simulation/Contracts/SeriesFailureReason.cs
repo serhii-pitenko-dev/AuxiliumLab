@@ -11,4 +11,7 @@ public enum SeriesFailureReason
 
     /// <summary>The worker itself failed, outside of any episode.</summary>
     WorkerFault = 3,
+
+    /// <summary>The ready map of the series could not be read when it was its turn; no episode has run.</summary>
+    ReadyMapUnreadable = 4,
 }

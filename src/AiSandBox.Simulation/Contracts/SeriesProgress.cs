@@ -10,6 +10,15 @@ public sealed record SeriesProgress
     /// <summary>Also has the number of episodes in total.</summary>
     public required SeriesSettings Settings { get; init; }
 
+    /// <summary>Where the map of all episodes came from. Null when every episode generates its own.</summary>
+    public required ReadyMapSource? ReadyMap { get; init; }
+
+    /// <summary>Null when the series does not record.</summary>
+    public required RecordingSettings? Recording { get; init; }
+
+    /// <summary>The recordings that the series has now.</summary>
+    public required int Recordings { get; init; }
+
     public required long Seed { get; init; }
 
     /// <summary>

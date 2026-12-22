@@ -1,6 +1,10 @@
 namespace AiSandBox.Api.Dtos;
 
-/// <summary>A new series. Only the number of episodes is required; Host fills in the default of everything else.</summary>
+/// <summary>
+/// A new series. Only the number of episodes is required; Host fills in the default of everything else. The maps have one
+/// source: generated (the default), <see cref="StartFrom"/> or <see cref="Map"/>. With one of the last two, width, height and
+/// block share must be omitted.
+/// </summary>
 public sealed record StartSeriesDto
 {
     public int? Episodes { get; init; }
@@ -23,4 +27,13 @@ public sealed record StartSeriesDto
 
     /// <summary>Episodes at the same time. Omitted: the number from Host's settings when the series starts to run.</summary>
     public int? Threads { get; init; }
+
+    /// <summary>Omitted: nothing is recorded. An empty one records every episode up to the default maximum.</summary>
+    public RecordingSettingsDto? Recording { get; init; }
+
+    /// <summary>Every episode gets the map as it was after this step.</summary>
+    public StartFromDto? StartFrom { get; init; }
+
+    /// <summary>Every episode gets this map.</summary>
+    public MapDto? Map { get; init; }
 }

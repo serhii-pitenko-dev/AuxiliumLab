@@ -16,11 +16,11 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Observation | What an actor sees at a step; input to a DecisionMaker. | |
 | Action | What an actor does at a step: up, down, left, right or stay; output of a DecisionMaker. In code `ActorAction`, because `System.Action` is imported everywhere. | |
 | Episode | One run of the world from start to an end condition. | |
-| Series | N episodes run with the same settings, for statistics; each episode has its own seed and map. Waits in a queue, one runs at a time. After a restart it is `Interrupted` until the user resumes it; then only the unfinished episodes are run. | Training run |
+| Series | N episodes run with the same settings, for statistics; each episode has its own seed, and its own generated map unless the series has a ready map. Waits in a queue, one runs at a time. After a restart it is `Interrupted` until the user resumes it; then only the unfinished episodes are run. | Training run |
 | Series states | `Queued`, `Running`, `Stopped` (by the user), `Interrupted` (Host or the database went down), `Completed`, `Failed` (because of errors). | State (of the world) |
 | Stop, stop all | The user stops one series, or the running, interrupted and all queued ones; saved results are kept, and a stopped series can be resumed. | Cancel |
 | Resume | The user puts a stopped or interrupted series back into the queue; only episodes without a saved result are run. | |
-| Cancel | The user deletes a series and all its results from the database, in any state. | Stop |
+| Cancel | The user deletes a series with all its results and recordings from the database, in any state. | Stop |
 | Series seed | The value from which, with the episode number, the seed of every episode of a series is derived. | Seed (of an episode) |
 | Episode number | The position of an episode in its series, from 1. | |
 | Failed episode | An episode ended by an exception; it has no result. | A lost episode (turn limit reached), which is a valid result |

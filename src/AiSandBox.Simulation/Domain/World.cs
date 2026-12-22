@@ -34,9 +34,15 @@ internal sealed class World
             closed[index] |= !item.Passable;
             cells[index] = WithObject(cells[index], item);
         }
+
+        // The path has both of its ends.
+        ShortestPath = PathSearch.FindPath(size, closed, actor.Position, exit.Position)!.Count - 1;
     }
 
     public ActorId ActorId => new(actor.Id);
+
+    /// <summary>The smallest number of steps from the first cell of the actor to the exit.</summary>
+    public int ShortestPath { get; }
 
     public bool ActorIsOnExit => actor.Position == exit.Position;
 

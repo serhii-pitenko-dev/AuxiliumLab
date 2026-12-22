@@ -57,7 +57,7 @@ public sealed class SeriesRequestTests
             var started = await scenario.Host.StartSeriesAsync(dto, TestContext.CancellationToken);
             var saved = await scenario.GetAsync(started.Id);
             Assert.AreEqual(
-                (dto.Episodes, dto.Width ?? 10, dto.Height ?? 10, dto.BlockSharePercent ?? 20, dto.MaxTurns ?? 200),
+                (dto.Episodes, dto.Width ?? 10, dto.Height ?? 10, (int?)(dto.BlockSharePercent ?? 20), dto.MaxTurns ?? 200),
                 (saved.Episodes, saved.Width, saved.Height, saved.BlockSharePercent, saved.MaxTurns));
             Assert.AreEqual(
                 (dto.ActorSpeed ?? 3, "Random", dto.Seed ?? started.Seed, dto.Threads, "Queued"),

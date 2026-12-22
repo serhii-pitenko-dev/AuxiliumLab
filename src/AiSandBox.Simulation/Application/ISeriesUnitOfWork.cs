@@ -26,13 +26,34 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
     /// <summary>The numbers of the episodes that have a saved result, in no particular order.</summary>
     Task<IReadOnlyList<int>> GetSavedEpisodeNumbersAsync(long seriesId, CancellationToken cancellationToken);
 
+    /// <summary>The saved ready map of a series, null when it has none.</summary>
+    Task<SavedReadyMap?> FindReadyMapAsync(long seriesId, CancellationToken cancellationToken);
+
+    /// <summary>The saved recording of an episode, null when there is none.</summary>
+    Task<SavedRecording?> FindRecordingAsync(long seriesId, int number, CancellationToken cancellationToken);
+
+    /// <summary>The number of saved recordings.</summary>
+    Task<int> CountRecordingsAsync(long seriesId, CancellationToken cancellationToken);
+
     /// <summary>The series has its id after <see cref="SaveAsync"/>.</summary>
     void Add(Series series);
 
-    /// <summary>Deletes the series and, with it, all its results.</summary>
+    /// <summary>The map of a series that is added in the same unit.</summary>
+    void AddReadyMap(SavedReadyMap readyMap);
+
+    /// <summary>Deletes the series and, with it, its ready map, all its results and all its recordings.</summary>
     void Remove(Series series);
 
     void AddResults(IReadOnlyCollection<SeriesEpisodeResult> results);
+
+    /// <summary>Recordings of results that are added in the same unit.</summary>
+    void AddRecordings(IReadOnlyCollection<SavedRecording> recordings);
+
+    /// <summary>
+    /// Marks all saved recordings of a series for deletion and returns how many there are. They are deleted by
+    /// <see cref="SaveAsync"/>. Does not read their bodies.
+    /// </summary>
+    Task<int> RemoveRecordingsAsync(long seriesId, CancellationToken cancellationToken);
 
     /// <summary>Saves all changes of this unit in one transaction. Called at most once.</summary>
     Task SaveAsync(CancellationToken cancellationToken);

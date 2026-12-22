@@ -1,11 +1,12 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using AiSandBox.Simulation.Contracts;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Serilog.Events;
+using static AiSandBox.Host.UnitTests.SeriesApi;
 
 namespace AiSandBox.Host.UnitTests;
 
@@ -13,9 +14,28 @@ namespace AiSandBox.Host.UnitTests;
 [TestClass]
 public sealed class SeriesApiTests
 {
-    private const int Processors = 4;
-
     public required TestContext TestContext { get; init; }
+
+    [TestMethod]
+    public async Task BodyThatIsTooLargeForTheServerIsAnErrorOfTheClient()
+    {
+        await using var host = new SeriesApi(maxBodySize: 100);
+
+        await AssertRefusedAsync(host, Json($$"""{"episodes":1{{new string(' ', 100)}}}"""), HttpStatusCode.RequestEntityTooLarge);
+
+        Assert.IsNull(host.Commands.Started);
+    }
+
+    [TestMethod]
+    [DataRow(HttpStatusCode.BadRequest)]
+    [DataRow(HttpStatusCode.RequestTimeout)]
+    public async Task RequestThatTheServerRefusesKeepsItsStatus(HttpStatusCode status)
+    {
+        await using var host = new SeriesApi();
+        host.Commands.Failure = new BadHttpRequestException("secret", (int)status);
+
+        await AssertRefusedAsync(host, Json("""{"episodes":1}"""), status);
+    }
 
     [TestMethod]
     // Limits.
@@ -54,7 +74,8 @@ public sealed class SeriesApiTests
     {
         await using var host = new SeriesApi();
 
-        await AssertInvalidAsync(host, HttpMethod.Post, "/api/series", Json(body), fields);
+        await host.AssertInvalidAsync(
+            HttpMethod.Post, "/api/series", Json(body), fields, TestContext.CancellationToken);
 
         Assert.IsNull(host.Commands.Started);
     }
@@ -75,7 +96,8 @@ public sealed class SeriesApiTests
     {
         await using var host = new SeriesApi();
 
-        await AssertInvalidAsync(host, new HttpMethod(method), path, null, fields);
+        await host.AssertInvalidAsync(
+            new HttpMethod(method), path, null, fields, TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -86,7 +108,8 @@ public sealed class SeriesApiTests
     {
         await using var host = new SeriesApi();
 
-        await AssertInvalidAsync(host, HttpMethod.Post, "/api/series/7/resume", Json(body), [field]);
+        await host.AssertInvalidAsync(
+            HttpMethod.Post, "/api/series/7/resume", Json(body), [field], TestContext.CancellationToken);
 
         Assert.IsNull(host.Commands.Resumed);
     }
@@ -213,79 +236,6 @@ public sealed class SeriesApiTests
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
 
-    private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
-
-    private async Task AssertInvalidAsync(
-        SeriesApi host, HttpMethod method, string path, HttpContent? content, string[] fields)
-    {
-        using var response = await host.SendAsync(method, path, content, TestContext.CancellationToken);
-
-        var body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
-        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode, body);
-        Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        using var problem = JsonDocument.Parse(body);
-        Assert.AreEqual("ValidationFailed", problem.RootElement.GetProperty("code").GetString());
-        var errors = problem.RootElement.GetProperty("errors").EnumerateObject().ToArray();
-        CollectionAssert.AreEqual(
-            fields, errors.Select(field => field.Name).Order(StringComparer.Ordinal).ToArray(), body);
-        Assert.IsTrue(
-            errors.All(field => field.Value.EnumerateArray().All(message => message.GetString() is not (null or ""))), body);
-        // No type names of the JSON reader.
-        Assert.DoesNotContain("System.", body);
-    }
-
-    /// <summary>Host with commands that only remember what they get. Reading, stop and cancel are the real ones.</summary>
-    private sealed class SeriesApi : IAsyncDisposable
-    {
-        private readonly HostFactory factory = new();
-        private readonly WebApplicationFactory<Program> configured;
-        private readonly HttpClient client;
-
-        public SeriesApi()
-        {
-            configured = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services
-                .AddSingleton(new ProcessorCount(Processors))
-                .AddSingleton<IStartSeries>(Commands)
-                .AddSingleton<IResumeSeries>(Commands)));
-            client = configured.CreateClient();
-        }
-
-        public FakeCommands Commands { get; } = new();
-
-        public async Task<HttpResponseMessage> SendAsync(
-            HttpMethod method, string path, HttpContent? content, CancellationToken cancellationToken)
-        {
-            using var request = new HttpRequestMessage(method, path) { Content = content };
-            return await client.SendAsync(request, cancellationToken);
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            client.Dispose();
-            await configured.DisposeAsync();
-            await factory.DisposeAsync();
-        }
-    }
-
-    private sealed class FakeCommands : IStartSeries, IResumeSeries
-    {
-        public StartSeriesCommand? Started { get; private set; }
-
-        public (long Id, int? Threads)? Resumed { get; private set; }
-
-        public Task<long> ExecuteAsync(StartSeriesCommand command, CancellationToken cancellationToken)
-        {
-            Started = command;
-            return Task.FromResult(7L);
-        }
-
-        public Task ExecuteAsync(long id, int? threads, CancellationToken cancellationToken)
-        {
-            Resumed = (id, threads);
-            return Task.CompletedTask;
-        }
-    }
-
     private sealed class FailingWorker : ISeriesWorker
     {
         public TaskCompletionSource Called { get; } = new();
@@ -295,5 +245,16 @@ public sealed class SeriesApiTests
             Called.SetResult();
             throw new InvalidOperationException("planned failure of the worker");
         }
+    }
+
+    /// <summary>The answer has nothing about the failure; the log has it once, as a warning.</summary>
+    private async Task AssertRefusedAsync(SeriesApi host, HttpContent content, HttpStatusCode status)
+    {
+        await host.AssertFailedAsync(
+            HttpMethod.Post, "/api/series", content, status, "ValidationFailed", TestContext.CancellationToken);
+        var logged = host.Log.Events.Where(entry => entry.Exception is BadHttpRequestException).ToArray();
+        Assert.HasCount(1, logged);
+        Assert.AreEqual(LogEventLevel.Warning, logged[0].Level);
+        Assert.IsFalse(host.Log.Events.Any(entry => entry.Level >= LogEventLevel.Error));
     }
 }

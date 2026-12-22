@@ -40,6 +40,9 @@ internal sealed partial class ScriptedBrain
     /// <summary>The exception of an episode that must fail, otherwise null.</summary>
     public Func<EpisodeKey, Exception?> Fails { get; set; } = _ => null;
 
+    /// <summary>Gets every observation before the real brain decides.</summary>
+    public Action<EpisodeKey, Observation> Observes { get; set; } = (_, _) => { };
+
     /// <summary>In the order of their first decision; an episode that ran twice is there twice.</summary>
     public IReadOnlyList<EpisodeKey> Started => [.. started];
 
@@ -108,6 +111,7 @@ internal sealed partial class ScriptedBrain
                 }
             }
 
+            brain.Observes(key, observations.Single());
             return await real.DecideAsync(observations, cancellationToken);
         }
     }

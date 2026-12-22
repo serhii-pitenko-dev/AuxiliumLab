@@ -1,7 +1,11 @@
 using System.Reflection;
+using System.Text;
 using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Queries;
+using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
+using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
+using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
@@ -14,7 +18,8 @@ namespace AiSandBox.Simulation.UnitTests;
 /// access: release it, let it fail, let it save and then report a loss, or never answer.
 /// </summary>
 internal sealed class InMemorySeriesStore(StateWatch watch)
-    : ISeriesUnitOfWorkFactory, IGetSeriesReader, IListSeriesReader
+    : ISeriesUnitOfWorkFactory, IGetSeriesReader, IListSeriesReader, IGetSeriesResultsReader, IListRecordingsReader,
+        IGetRecordingReader
 {
     private static readonly PropertyInfo[] StoredProperties =
         [.. typeof(Series).GetProperties().Where(property => property.CanWrite)];
@@ -22,6 +27,8 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
     private readonly Lock gate = new();
     private readonly Dictionary<long, Row> rows = [];
     private readonly Dictionary<(long SeriesId, int Number), SeriesEpisodeResult> results = [];
+    private readonly Dictionary<long, SavedReadyMap> readyMaps = [];
+    private readonly Dictionary<(long SeriesId, int Number), SavedRecording> recordings = [];
     private readonly List<SeriesSave> saves = [];
     private readonly List<(Func<SeriesSave, bool> Matches, HeldAccess Access)> heldSaves = [];
     private readonly List<(SeriesState State, bool AfterReading, HeldAccess Access)> heldReads = [];
@@ -82,6 +89,51 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         }
     }
 
+    /// <summary>Null when the series has none.</summary>
+    public SavedReadyMap? GetReadyMap(long seriesId)
+    {
+        lock (gate)
+        {
+            return readyMaps.GetValueOrDefault(seriesId);
+        }
+    }
+
+    public IReadOnlyList<SavedRecording> GetRecordings(long seriesId)
+    {
+        lock (gate)
+        {
+            return
+            [
+                .. recordings.Values.Where(recording => recording.SeriesId == seriesId)
+                    .OrderBy(recording => recording.Number),
+            ];
+        }
+    }
+
+    /// <summary>Damages the saved ready map of a series.</summary>
+    /// <param name="json">Null: the row is missing.</param>
+    public void ReplaceReadyMap(long seriesId, int version, string? json)
+    {
+        lock (gate)
+        {
+            readyMaps.Remove(seriesId);
+            if (json is not null)
+            {
+                readyMaps.Add(seriesId, WithoutSeries(rows[seriesId].Series, version, Encoding.UTF8.GetBytes(json)));
+            }
+        }
+    }
+
+    /// <summary>Damages a saved recording.</summary>
+    public void ReplaceRecording(long seriesId, int number, int version, string json)
+    {
+        lock (gate)
+        {
+            recordings[(seriesId, number)] = new SavedRecording(
+                seriesId, number, version, recordings[(seriesId, number)].Saved, Encoding.UTF8.GetBytes(json));
+        }
+    }
+
     public Task UntilStateAsync(long id, SeriesState state) => watch.UntilAsync(
         () => Find(id)?.State == state, $"series {id} is {state}");
 
@@ -114,7 +166,10 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
     public Task<SavedSeries?> FindAsync(long id, CancellationToken cancellationToken)
     {
         CheckAvailable();
-        return Task.FromResult(Find(id) is { } series ? ToSavedSeries(series) : null);
+        lock (gate)
+        {
+            return Task.FromResult(rows.TryGetValue(id, out var row) ? ToSavedSeries(row.Series) : null);
+        }
     }
 
     public Task<IReadOnlyList<SavedSeries>> ListAsync(int skip, int take, CancellationToken cancellationToken)
@@ -130,11 +185,90 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         }
     }
 
-    private static SavedSeries ToSavedSeries(Series series) => new()
+    /// <summary>Without the totals: they are calculated by the real database and tested there.</summary>
+    public Task<SavedSeriesResults?> FindResultsAsync(long seriesId, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            var map = readyMaps.GetValueOrDefault(seriesId);
+            return Task.FromResult(rows.TryGetValue(seriesId, out var row)
+                ? new SavedSeriesResults(
+                    ToSavedSeries(row.Series), map is null ? null : new SavedBody(map.FormatVersion, map.Body), [])
+                : null);
+        }
+    }
+
+    public Task<RecordingList?> ListRecordingsAsync(
+        long seriesId, int skip, int take, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            if (!rows.TryGetValue(seriesId, out var row))
+            {
+                return Task.FromResult<RecordingList?>(null);
+            }
+
+            if (row.Series.Recording is not { } settings)
+            {
+                return Task.FromResult<RecordingList?>(new RecordingList(0, null, null, []));
+            }
+
+            var recorded = GetRecordings(seriesId);
+            return Task.FromResult<RecordingList?>(new RecordingList(
+                recorded.Count,
+                settings.Maximum,
+                GetResults(seriesId).Count(RecordingFilter.ToExpression(settings).Compile()),
+                [.. recorded.Skip(skip).Take(take).Select(ToSummary)]));
+        }
+    }
+
+    public Task<RecordingLookup?> FindRecordingAsync(long seriesId, int episode, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            return Task.FromResult(!rows.ContainsKey(seriesId)
+                ? null
+                : new RecordingLookup(recordings.TryGetValue((seriesId, episode), out var recording)
+                    ? new FoundRecording(ToSummary(recording), new SavedBody(recording.FormatVersion, recording.Body))
+                    : null));
+        }
+    }
+
+    /// <summary>Called under the lock.</summary>
+    private RecordingSummary ToSummary(SavedRecording recording)
+    {
+        var result = results[(recording.SeriesId, recording.Number)];
+        return new RecordingSummary(
+            recording.Number,
+            result.Outcome,
+            result.Turns,
+            result.Steps,
+            result.BlockedSteps,
+            result.ShortestPath,
+            EpisodeSeed.Derive(rows[recording.SeriesId].Series.Seed, recording.Number),
+            recording.Saved);
+    }
+
+    /// <summary>Like a map that was read.</summary>
+    private static SavedReadyMap WithoutSeries(Series series, int version, byte[] body)
+    {
+        var map = new SavedReadyMap(series, version, body);
+        typeof(SavedReadyMap).GetProperty(nameof(SavedReadyMap.Series))!.SetValue(map, null);
+        return map;
+    }
+
+    /// <summary>Called under the lock.</summary>
+    private SavedSeries ToSavedSeries(Series series) => new()
     {
         Id = series.Id,
         State = series.State,
         Settings = series.Settings,
+        ReadyMap = series.ReadyMap,
+        Recording = series.Recording,
+        Recordings = recordings.Keys.Count(key => key.SeriesId == series.Id),
         Seed = series.Seed,
         RequestedThreads = series.RequestedThreads,
         UsedThreads = series.UsedThreads,
@@ -209,6 +343,9 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         private readonly List<Series> added = [];
         private readonly List<Series> removed = [];
         private readonly List<SeriesEpisodeResult> addedResults = [];
+        private readonly List<SavedReadyMap> addedMaps = [];
+        private readonly List<SavedRecording> addedRecordings = [];
+        private readonly List<(long SeriesId, int Number)> removedRecordings = [];
         private bool saved;
 
         public Task<Series?> FindAsync(long id, CancellationToken cancellationToken) =>
@@ -248,6 +385,36 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
             return Task.FromResult<IReadOnlyList<int>>([.. store.GetResults(seriesId).Select(result => result.Number)]);
         }
 
+        public Task<SavedReadyMap?> FindReadyMapAsync(long seriesId, CancellationToken cancellationToken)
+        {
+            store.CheckAvailable();
+            return Task.FromResult(store.GetReadyMap(seriesId));
+        }
+
+        public Task<SavedRecording?> FindRecordingAsync(long seriesId, int number, CancellationToken cancellationToken)
+        {
+            store.CheckAvailable();
+            return Task.FromResult(store.GetRecordings(seriesId).SingleOrDefault(recording => recording.Number == number));
+        }
+
+        public Task<int> CountRecordingsAsync(long seriesId, CancellationToken cancellationToken)
+        {
+            store.CheckAvailable();
+            return Task.FromResult(store.GetRecordings(seriesId).Count);
+        }
+
+        public void AddReadyMap(SavedReadyMap readyMap) => addedMaps.Add(readyMap);
+
+        public void AddRecordings(IReadOnlyCollection<SavedRecording> recordings) => addedRecordings.AddRange(recordings);
+
+        public Task<int> RemoveRecordingsAsync(long seriesId, CancellationToken cancellationToken)
+        {
+            store.CheckAvailable();
+            var found = store.GetRecordings(seriesId);
+            removedRecordings.AddRange(found.Select(recording => (recording.SeriesId, recording.Number)));
+            return Task.FromResult(found.Count);
+        }
+
         public void Add(Series series) => added.Add(series);
 
         public void Remove(Series series) => removed.Add(series);
@@ -264,8 +431,12 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
                 .Select(item => item.Series)
                 .ToList();
             var save = new SeriesSave(
-                [.. added, .. changed], [.. removed.Select(series => series.Id)], addedResults.Count);
-            if (save.Series.Count + save.Removed.Count + save.Results == 0)
+                [.. added, .. changed],
+                [.. removed.Select(series => series.Id)],
+                addedResults.Count,
+                addedRecordings.Count,
+                removedRecordings.Count);
+            if (save.Series.Count + save.Removed.Count + save.Results + save.Recordings + save.RemovedRecordings == 0)
             {
                 return;
             }
@@ -332,6 +503,20 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
                     throw new InvalidOperationException("An episode was saved twice.");
                 }
 
+                if (removedRecordings.Any(key => !store.recordings.ContainsKey(key)))
+                {
+                    throw new DatabaseLostException("saved by somebody else");
+                }
+
+                // The keys of the tables.
+                if (addedMaps.Any(map => !added.Contains(map.Series!))
+                    || addedRecordings.Any(recording => store.recordings.ContainsKey((recording.SeriesId, recording.Number))
+                        || !addedResults.Any(
+                            result => (result.SeriesId, result.Number) == (recording.SeriesId, recording.Number))))
+                {
+                    throw new InvalidOperationException("A ready map without its new series, or a recording without its new result.");
+                }
+
                 foreach (var result in addedResults)
                 {
                     store.results.Add((result.SeriesId, result.Number), result);
@@ -342,6 +527,22 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
                     typeof(Series).GetProperty(nameof(Series.Id))!.SetValue(series, ++store.lastId);
                 }
 
+                foreach (var map in addedMaps)
+                {
+                    var copy = WithoutSeries(map.Series!, map.FormatVersion, map.Body);
+                    store.readyMaps.Add(copy.SeriesId, copy);
+                }
+
+                foreach (var recording in addedRecordings)
+                {
+                    store.recordings.Add((recording.SeriesId, recording.Number), recording);
+                }
+
+                foreach (var key in removedRecordings)
+                {
+                    store.recordings.Remove(key);
+                }
+
                 foreach (var series in added.Concat(changed))
                 {
                     store.rows[series.Id] = new Row(Copy(series), ++store.lastVersion);
@@ -350,9 +551,11 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
                 foreach (var series in removed)
                 {
                     store.rows.Remove(series.Id);
+                    store.readyMaps.Remove(series.Id);
                     foreach (var key in store.results.Keys.Where(key => key.SeriesId == series.Id).ToList())
                     {
                         store.results.Remove(key);
+                        store.recordings.Remove(key);
                     }
                 }
 
@@ -366,7 +569,14 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
 /// <param name="Series">New and changed ones.</param>
 /// <param name="Removed">The ids of deleted ones.</param>
 /// <param name="Results">The number of new results.</param>
-internal sealed record SeriesSave(IReadOnlyList<Series> Series, IReadOnlyList<long> Removed, int Results)
+/// <param name="Recordings">The number of new recordings.</param>
+/// <param name="RemovedRecordings">The number of recordings deleted without their series.</param>
+internal sealed record SeriesSave(
+    IReadOnlyList<Series> Series,
+    IReadOnlyList<long> Removed,
+    int Results,
+    int Recordings,
+    int RemovedRecordings)
 {
     /// <summary>Saves this state of any series.</summary>
     public bool Has(SeriesState state) => Series.Any(series => series.State == state);
