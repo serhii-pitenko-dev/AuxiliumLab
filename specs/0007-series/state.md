@@ -1,7 +1,7 @@
 # State: 0007-series
 
-stage: review               # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress
+stage: done                 # spec | spec-review | preflight | plan | implement | test | review | done
+status: complete
 mode: interactive      # interactive | batch
 branch: feature/0007-series
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -12,7 +12,7 @@ baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Review round 3 (`reports/review-3.md`). Then the user decides on the merge into `main` and on `COPY` instead of EF Core for saving results (OC-2; the Architect recommends to keep EF Core).
+- The user decides on the merge into `main` and on `COPY` instead of EF Core for saving results (OC-2; the Architect recommends to keep EF Core).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -59,3 +59,4 @@ updated: 2026-12-22
 - 2026-12-22: test round 3 started; the tester also fixes the clock race in `TimeSpeedAndTimeLeftCountOnlyTheRuns`
 - 2026-12-22: test round 3: RV-6 to RV-8 confirmed, no defects; three tests made safe against clock races
 - 2026-12-22: review round 3 started
+- 2026-12-22: review round 3: approved, no findings left; feature done
