@@ -59,11 +59,13 @@ public static class SimulationModule
         services.AddSingleton<IGetSeriesResultsReader, SeriesReader>();
 
         // Also registers the context itself as a scoped service, which the migration runner and dotnet ef use.
-        services.AddDbContextFactory<SimulationDbContext>(options => options.UseNpgsql(
-            configuration.GetConnectionString(SimulationDbContext.ConnectionStringName),
-            npgsql => npgsql
-                .MigrationsAssembly("AiSandBox.Migrations")
-                .MigrationsHistoryTable(HistoryRepository.DefaultTableName, SimulationDbContext.Schema)));
+        services.AddDbContextFactory<SimulationDbContext>(options => options
+            .UseNpgsql(
+                configuration.GetConnectionString(SimulationDbContext.ConnectionStringName),
+                npgsql => npgsql
+                    .MigrationsAssembly("AiSandBox.Migrations")
+                    .MigrationsHistoryTable(HistoryRepository.DefaultTableName, SimulationDbContext.Schema))
+            .AddInterceptors(SaveBatchPreparation.Instance));
         return services;
     }
 }
