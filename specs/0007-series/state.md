@@ -1,6 +1,6 @@
 # State: 0007-series
 
-stage: review               # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0007-series
@@ -12,7 +12,7 @@ baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- The user decides whether RV-9 is fixed before the merge (recommended), on the merge into `main` and on `COPY` instead of EF Core for saving results (OC-2; the Architect recommends to keep EF Core).
+- Fix RV-9, then test round 4 and review round 5 (reviewer with effort xhigh, asked for by the user). Then the user decides on the merge into `main` and on `COPY` instead of EF Core for saving results (OC-2; the Architect recommends to keep EF Core).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -62,3 +62,4 @@ updated: 2026-12-22
 - 2026-12-22: review round 3 started
 - 2026-12-22: review round 3: approved, no findings left; feature done
 - 2026-12-22: review round 4 by the Architect, asked for by the user: approve after RV-9 (`reports/review-4.md`)
+- 2026-12-22: the user wants RV-9 fixed. Decided: `savingFailed` is deleted; every failed command is a loss of its own
