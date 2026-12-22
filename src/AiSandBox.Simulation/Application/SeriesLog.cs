@@ -57,6 +57,20 @@ internal static partial class SeriesLog
         }
     }
 
+    /// <summary>What is wrong with the configured value. No message when nothing is.</summary>
+    public static void WrongSetting(this ILogger logger, SeriesSetting setting)
+    {
+        if (setting.NotANumber is { } text)
+        {
+            logger.SettingNotANumber(setting.Key, text, setting.Used);
+        }
+
+        if (setting.TooLow is { } value)
+        {
+            logger.SettingTooLow(setting.Key, value, setting.Used);
+        }
+    }
+
     [LoggerMessage(
         LogLevel.Error,
         "Episode {EpisodeNumber} of series {SeriesId} failed: seed {Seed}, settings {Settings}")]
@@ -80,6 +94,12 @@ internal static partial class SeriesLog
 
     [LoggerMessage(LogLevel.Warning, "The database is back")]
     public static partial void DatabaseBack(this ILogger logger);
+
+    [LoggerMessage(LogLevel.Warning, "Setting {Key} is {Value}, which is not a whole number; {Used} is used")]
+    private static partial void SettingNotANumber(this ILogger logger, string key, string value, int used);
+
+    [LoggerMessage(LogLevel.Warning, "Setting {Key} is {Value}, which is too low; {Used} is used")]
+    private static partial void SettingTooLow(this ILogger logger, string key, int value, int used);
 
     [LoggerMessage(
         LogLevel.Information,

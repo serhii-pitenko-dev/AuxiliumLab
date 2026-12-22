@@ -13,12 +13,9 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
     Task<Series?> FindAsync(long id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The queued series with the lowest queue position, then the lowest id. Does not look whether another one holds the
-    /// queue.
+    /// All series in one of the states, in the order of the queue: by position, then by id. One statement, so all of them
+    /// are seen at the same moment.
     /// </summary>
-    Task<Series?> FindNextQueuedAsync(CancellationToken cancellationToken);
-
-    /// <summary>All series in one of the states, in the order of the queue: by position, then by id.</summary>
     Task<IReadOnlyList<Series>> GetByStatesAsync(
         IReadOnlyCollection<SeriesState> states,
         CancellationToken cancellationToken);

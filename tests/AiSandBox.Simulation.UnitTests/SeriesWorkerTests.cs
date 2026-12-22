@@ -255,6 +255,54 @@ public sealed class SeriesWorkerTests
         Assert.IsEmpty(host.Brain.Started);
     }
 
+    /// <summary>
+    /// The choice sees the late start as running and interrupts it, or it has read the series as queued, and its own
+    /// start of the same series is rejected. In both cases the next series of the queue does not overtake it.
+    /// </summary>
+    [TestMethod]
+    [DataRow(false, DisplayName = "Committed before the choice reads")]
+    [DataRow(true, DisplayName = "Committed after the choice has read")]
+    public async Task StartThatIsCommittedDuringTheChoiceDoesNotLetTheNextSeriesStart(bool afterReading)
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        host.Brain.Holds = _ => true;
+        await host.StartAsync(episodes: 1, Seed);
+        await host.Brain.UntilStartedAsync(1);
+        var late = await host.StartAsync(episodes: 1, OtherSeed);
+        var second = await host.StartAsync(episodes: 1, OtherSeed + 1);
+        var start = host.Store.HoldSave(
+            save => save.Series.Any(series => series.Id == late && series.State == SeriesState.Running));
+        host.Brain.Finish(new EpisodeKey(Seed, 1));
+        await start.Reached;
+        await host.Clock.UntilTimerAsync(SeriesDatabase.AnswerLimit);
+        host.Clock.Advance(SeriesDatabase.AnswerLimit);
+        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        var choice = host.Store.HoldRead(SeriesState.Interrupted, afterReading);
+        host.Clock.Advance(SeriesWorker.RetryInterval);
+        await choice.Reached;
+
+        start.Release();
+        await host.Store.UntilStateAsync(late, SeriesState.Running);
+        choice.Release();
+        await host.Watch.UntilAsync(() => host.Store.OpenUnits == 0, "the choice has ended");
+
+        Assert.AreEqual(SeriesState.Queued, host.Store.Find(second)!.State);
+        if (afterReading)
+        {
+            await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+            host.Clock.Advance(SeriesWorker.RetryInterval);
+        }
+
+        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        Assert.AreEqual(SeriesState.Interrupted, host.Store.Find(late)!.State);
+        Assert.AreEqual(SeriesState.Queued, host.Store.Find(second)!.State);
+        Assert.HasCount(1, host.Brain.Started);
+
+        // The queued series was read by every choice, but never saved again.
+        Assert.HasCount(1, host.Store.Saves.Where(save => save.Series.Any(series => series.Id == second)));
+    }
+
     [TestMethod]
     public async Task CancelDuringASaveDeletesEverything()
     {

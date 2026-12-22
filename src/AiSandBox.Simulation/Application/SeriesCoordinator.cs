@@ -143,6 +143,12 @@ internal sealed class SeriesCoordinator(
                 return null;
             }
 
+            if (next.ConfiguredThreads is { } configuredThreads)
+            {
+                logger.WrongSetting(configuredThreads);
+            }
+
+            logger.WrongSetting(next.FailedEpisodesLimit);
             if (next.Threads != next.Series.UsedThreads)
             {
                 logger.ThreadsAdjusted(next.Series.Id, next.Threads, processors.Value, next.Series.UsedThreads!.Value);
@@ -152,7 +158,7 @@ internal sealed class SeriesCoordinator(
             currentRun = SeriesRun.Start(
                 next.Series,
                 next.SavedEpisodeNumbers,
-                next.FailedEpisodesLimit,
+                next.FailedEpisodesLimit.Used,
                 database,
                 episodeRunner,
                 timeProvider,
@@ -304,36 +310,45 @@ internal sealed class SeriesCoordinator(
 
     private async Task<Choice> ChooseNextAsync(ISeriesUnitOfWork unitOfWork, CancellationToken cancellationToken)
     {
-        var holding = await unitOfWork.GetByStatesAsync(
-            [SeriesState.Running, SeriesState.Interrupted], cancellationToken);
+        // One read: a start that was given up can be committed between two reads. Then the first would not see the series
+        // as running and the second not as queued, and the next one would overtake it.
+        var open = await unitOfWork.GetByStatesAsync(
+            [SeriesState.Running, SeriesState.Interrupted, SeriesState.Queued], cancellationToken);
+        var holdsQueue = open.Any(series => series.State != SeriesState.Queued);
 
         // Nothing runs now. A start that was given up can be committed after the recovery has looked.
-        var interrupted = holding.Where(series => series.State == SeriesState.Running).ToList();
+        var interrupted = open.Where(series => series.State == SeriesState.Running).ToList();
         foreach (var series in interrupted)
         {
             series.Interrupt();
         }
 
-        if (holding.Count > 0 || await unitOfWork.FindNextQueuedAsync(cancellationToken) is not { } next)
+        if (holdsQueue || open.Count == 0)
         {
             return new Choice(interrupted, null);
         }
 
+        // Only this one is changed, so nothing is saved for the others.
+        var next = open[0];
         var savedEpisodeNumbers = next.Won + next.Lost > 0
             ? await unitOfWork.GetSavedEpisodeNumbersAsync(next.Id, cancellationToken)
             : [];
-        var threads = next.RequestedThreads ?? configuration.GetThreads();
+        var configuredThreads = next.RequestedThreads is null ? configuration.GetThreads() : null;
+        var threads = next.RequestedThreads ?? configuredThreads!.Used;
         var failedEpisodesLimit = configuration.GetFailedEpisodesLimit();
         next.Start(Math.Clamp(threads, SeriesLimits.MinThreads, processors.Value), timeProvider.GetUtcNow());
-        return new Choice(interrupted, new NextSeries(next, threads, savedEpisodeNumbers, failedEpisodesLimit));
+        return new Choice(
+            interrupted, new NextSeries(next, threads, configuredThreads, savedEpisodeNumbers, failedEpisodesLimit));
     }
 
     private sealed record Choice(IReadOnlyList<Series> Interrupted, NextSeries? Next);
 
     /// <param name="Threads">Before it was brought within the limits of this computer.</param>
+    /// <param name="ConfiguredThreads">Null when the series has its own number.</param>
     private sealed record NextSeries(
         Series Series,
         int Threads,
+        SeriesSetting? ConfiguredThreads,
         IReadOnlyList<int> SavedEpisodeNumbers,
-        int FailedEpisodesLimit);
+        SeriesSetting FailedEpisodesLimit);
 }
