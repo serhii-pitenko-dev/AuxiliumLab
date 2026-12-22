@@ -49,7 +49,7 @@ Spec: `spec.md` (approved 2026-12-21). Branch: `feature/0007-series` from `main`
 
 ## New packages, project references, migrations
 - `FluentValidation` 12.2.0 in Host (spec).
-- `Microsoft.Extensions.TimeProvider.Testing` 11.1.0, only in `AiSandBox.Simulation.UnitTests` and `AiSandBox.IntegrationTests`. **Not in the spec, needs the user's yes with this plan.** Reason: AC-17 to AC-19 need a controlled clock with timers; an own fake of timers is code that can itself be wrong.
+- `Microsoft.Extensions.TimeProvider.Testing` 11.1.0, only in `AiSandBox.Simulation.UnitTests` and `AiSandBox.IntegrationTests`. Not in the spec, approved by the user with this plan (2026-12-22). Reason: AC-17 to AC-19 need a controlled clock with timers; an own fake of timers is code that can itself be wrong.
 - Project references: none.
 - Migration `Series` of `SimulationDbContext`.
 
