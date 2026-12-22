@@ -1,7 +1,7 @@
 # State: 0007-series
 
-stage: done                 # spec | spec-review | preflight | plan | implement | test | review | done
-status: complete
+stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0007-series
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -12,7 +12,7 @@ baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- The user decides on the merge into `main`, on RV-10 and RV-11, and on `COPY` instead of EF Core for saving results (OC-2; the Architect recommends to keep EF Core).
+- Fix RV-10 and RV-11, then test round 5 and review round 6 (diff against `496120e`, the merge into `main`). Then the user decides on the merge.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -26,8 +26,8 @@ updated: 2026-12-22
 | RV-7 | 2 | minor | Comment in the worker leaves out the loss noticed by a command (plan D-7 corrected) | fixed |
 | RV-8 | 2 | minor | Two tests move the clock before the timer is certain to exist | fixed |
 | RV-9 | 4 | minor | After one failed save of a command the next real loss of the database is not logged | fixed |
-| RV-10 | 5 | minor | A start committed late between the two reads of the choice leaves two series `Running` until the next choice | minor-left |
-| RV-11 | 5 | minor | The warning about a wrong setting is repeated at every failed start | minor-left |
+| RV-10 | 5 | minor | A start committed late between the two reads of the choice leaves two series `Running` until the next choice | open |
+| RV-11 | 5 | minor | The warning about a wrong setting is repeated at every failed start | open |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -69,3 +69,5 @@ updated: 2026-12-22
 - 2026-12-22: test round 4: RV-9 confirmed, RV-1 still holds, no defects; a race in an older integration test fixed
 - 2026-12-22: review round 5 started, reviewer with effort xhigh
 - 2026-12-22: review round 5 (whole feature, effort xhigh): approved, RV-10 and RV-11 minor; feature done
+- 2026-12-22: merged into local `main` (`496120e`), not pushed
+- 2026-12-22: the user decided: saving stays with EF Core, no `COPY` (OC-2); RV-10 and RV-11 are fixed on this branch, moved forward to `main`
