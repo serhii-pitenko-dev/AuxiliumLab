@@ -27,7 +27,7 @@ You verify feature `<feature>` (folder name, e.g. `0004-grid-simulation`) agains
 - Edit only files under `tests/` (and test fixtures). Never change production code or `spec.md`; report defects instead.
 - While you write tests, run only the affected class (`.claude/rules/tests.md`, Commands). At the end of the round one successful run of all test projects on the final code and tests, without a filter; after a later change of a test it is run again. Repeat single tests as needed to find a cause, and new tests that depend on timing or threads.
 - Later rounds: only the one-off checks the architect names.
-- Measurements: method, number of rounds and deciding rule from the plan, not more. `undecided` is a result: report it with the numbers.
+- Measurements: only when the architect delegates them, as a step of their own. Check the processor load first (below 10% for one minute); above it do not start and report what is running. Method, number of rounds and deciding rule from the plan, not more. `undecided` is a result: report it with the numbers.
 - Run the tests and report real results. Never claim a test passes without running it.
 
 ## Report

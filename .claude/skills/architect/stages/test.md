@@ -6,7 +6,7 @@ Goal: every acceptance criterion verified by the method the spec gives it (`test
 2. Delegate to the `tester` subagent: feature id, round, verification tasks from the plan, open finding ids.
    - Round 1: everything the plan names.
    - Later rounds: the fixed findings, new tests only where a fix is not covered, and the full test run. A one-off check counts from an earlier round only with a pass, its report and the reason why no change since then affects it, also not indirectly (shared code, serialization, saving). In doubt repeat it. Say in the delegation which ones to repeat; the same rule holds for the checks of step 4.
-   - Measurements: the section Measurements in `stages/plan.md`.
+   - Measurements: the section Measurements in `stages/plan.md`. Delegate them separately, after the rest of the round has passed, and tell the user before and after.
 3. Read its report `reports/test-<round>.md` (the tester writes it). Its full test run counts and is not repeated when the report proves it (command without a filter, every project of `tests/`, numbers, exit code, on the final code and tests) and you commit exactly the tests it ran on. Otherwise the round is not finished.
 4. One-off checks with `Run by` Architect in the plan: run them yourself, UI checks in a browser, and add the steps, the observed result and pass/fail to the test report. A failure is a defect, at least major. A screenshot is optional and is not committed. No browser is an environment problem (step 6).
 5. Record defects in `state.md` with ids `TD-<n>`. A repeated finding: see Repeated findings in SKILL.md.
