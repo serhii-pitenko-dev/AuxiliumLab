@@ -1,7 +1,7 @@
 # State: 0007-series
 
-stage: review               # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress
+stage: done                 # spec | spec-review | preflight | plan | implement | test | review | done
+status: complete
 mode: interactive      # interactive | batch
 branch: feature/0007-series
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -12,7 +12,7 @@ baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Review round 6 (`reports/review-6.md`) (diff against `496120e`, the merge into `main`). Then the user decides on the merge.
+- The user decides on the merge of the RV-10 and RV-11 fixes into `main`.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -74,3 +74,4 @@ updated: 2026-12-22
 - 2026-12-22: RV-10 and RV-11 fixed (`reports/implement-7.md`); test round 5 started
 - 2026-12-22: test round 5: RV-10 and RV-11 confirmed, also on PostgreSQL, no defects; a choice with 1,000 queued series takes 6.7 ms (2.1 ms before)
 - 2026-12-22: review round 6 started, reviewer with effort xhigh
+- 2026-12-22: review round 6 (RV-10, RV-11): approved, no findings; feature done
