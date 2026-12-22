@@ -12,7 +12,7 @@ baseline: 414 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Done. Open: the line "event bus interfaces" in `CLAUDE.md` (RV-4) waits for the user. The decisions behind the spec:
+- Done. The decisions behind the spec:
   1. DECIDED 2026-12-21 (user): figures of a series: success rate; average, median, minimum and maximum of steps and turns of won episodes; share of blocked steps; comparison of series side by side; how many times longer than the shortest path the won episodes are (the shortest path of each map is a new number saved per episode); losses counted by reason (today only the turn limit; enemies come with a later feature).
   2. DECIDED 2026-12-21 (user): Statistics computes on request from the results saved by Simulation, through its contract; no copy of its own, no event bus in 0008 (it comes with the first feature that needs it). Reason: a copy can differ from the results after a crash. To change: ADR 0002, ADR 0003, overview, rules `statistics.md`, `simulation.md`, `host-api.md`. Measured 2026-12-21, throwaway postgres:18, 5 series of 1,000,000 synthetic results: all figures of one series 0.4 to 0.5 s, without medians 0.06 to 0.08 s, for 100,000 results 0.03 s.
   3. DECIDED 2026-12-21 (user): an optional filter given at the start of a series: outcome, steps from-to, length of the path compared with the shortest from-to; an episode is recorded when it matches all given conditions. By default nothing is recorded.
@@ -37,7 +37,7 @@ updated: 2026-12-22
 | RV-1 | review 1 | major | A list of damaged objects in `map` has no limit: 3 MB of `{}` need gigabytes of memory | fixed (`reports/implement-5.md`) |
 | RV-2 | review 1 | minor | A body above 30 MB is answered with 500 instead of an error of the client | fixed (`reports/implement-5.md`) |
 | RV-3 | review 1 | minor | A saved recording with an impossible state is not reported as unreadable | fixed (`reports/implement-5.md`) |
-| RV-4 | review 1 | minor | Outdated sentences: two in the glossary, one in `CLAUDE.md` ("event bus interfaces") | glossary fixed; `CLAUDE.md` waits for the user |
+| RV-4 | review 1 | minor | Outdated sentences: two in the glossary, one in `CLAUDE.md` ("event bus interfaces") | fixed |
 | RV-5 | review 2 | minor | ADR 0003 does not name requests that the server refuses | fixed |
 
 ## Manual checks
