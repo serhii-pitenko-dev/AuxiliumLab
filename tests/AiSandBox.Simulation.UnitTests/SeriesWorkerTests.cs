@@ -508,8 +508,13 @@ public sealed class SeriesWorkerTests
         Assert.IsNull(progress.SecondsLeft);
         await host.Clock.UntilTimerAsync(SeriesRun.OutcomeLimit);
         host.Clock.Advance(TimeSpan.FromSeconds(10));
-        await host.StopAsync(id);
 
+        // The clock moves only when the worker waits: during an access to the database it would look like a loss. The
+        // look at the queue is held until the stop has given its signal, so the worker cannot wait before that signal.
+        var look = host.Store.HoldRead(SeriesState.Interrupted);
+        await host.StopAsync(id);
+        look.Release();
+        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
         host.Clock.Advance(TimeSpan.FromHours(1));
         host.Brain.Holds = key => key.Number > 50;
         await host.ResumeAsync(id);

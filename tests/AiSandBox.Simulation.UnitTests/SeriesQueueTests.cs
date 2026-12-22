@@ -86,10 +86,10 @@ public sealed class SeriesQueueTests
         host.Brain.Know(SeedA, 10);
         host.Brain.Know(SeedB, 1);
         await host.StartReadyWorkerAsync();
-        var third = await host.StartAsync(episodes: 1, SeedC);
 
-        // The signal of the start was used up when the worker waits again.
-        await host.Watch.UntilAsync(() => host.Store.OpenUnits == 0, "the worker has looked at the queue");
+        // The clock moves, so that the timer below is a new one: the worker has looked at the queue after the start.
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        var third = await host.StartAsync(episodes: 1, SeedC);
         await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
         AssertStates(
             host, (first, SeriesState.Interrupted), (second, SeriesState.Queued), (third, SeriesState.Queued));

@@ -148,7 +148,9 @@ public sealed class SeriesDatabaseLossTests
         save.SaveThenFail(new DatabaseLostException("planned"));
 
         await Assert.ThrowsExactlyAsync<DatabaseLostException>(() => task);
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+
+        // Not the timer of the worker: it can also wait for a moment before the recovery, until the command signals.
+        await host.Log.UntilAsync(LogLevel.Warning, "database is back");
         Assert.AreEqual(command == "cancel" ? null : SeriesState.Stopped, host.Store.Find(id)?.State);
         Assert.HasCount(1, host.Brain.Started);
 
