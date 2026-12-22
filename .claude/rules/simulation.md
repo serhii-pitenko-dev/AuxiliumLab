@@ -12,8 +12,11 @@ paths:
 - The order of random draws (map generation, a brain) is part of what a seed means: do not change it without a reason.
 - Actors only execute actions. Decisions come only from `IDecisionService`: `StartEpisode(setup)` returns an `IEpisodeDecisions` session; per step call `DecideAsync(observations)` on that session for all actors at once.
 - A series runs its episodes in parallel with a configurable degree of parallelism; each episode owns its world, seeded RNG and decision session.
-- `Application/` orchestrates a series (parallel episodes, seeds, decision sessions, events, saving) and honors the `CancellationToken`; `Domain/` holds the rules (world building, step, end conditions).
-- The caller of an episode gets the initial state, every step and the result directly (`IEpisodeListener`). Events (`StepCompleted`, `EpisodeCompleted`) are planned for feature 0008 (spec 0007), not earlier.
-- Each episode's seed is derived from the series seed and the episode number, so an unfinished episode reruns identically after a restart.
-- Series state (settings, seed, completed episodes and results) is persisted after each completed episode. No per-step database writes: steps are buffered in memory and saved only when the episode matches the save rule.
+- `Application/` orchestrates a series (worker, commands, parallel episodes, saving) and honors the `CancellationToken`; `Domain/` holds the rules (world building, step, end conditions, every state transition and the final state of a series).
+- Commands and the worker's choice of the next series take effect one after another under one lock. A run never takes that lock, because a command holds it while it waits for the run to end.
+- A series is resumed only by the user, never by the worker. No `Cancelled` state: cancel deletes the series.
+- The caller of an episode gets the initial state, every step and the result directly (`IEpisodeListener`). Events (`StepCompleted`, `EpisodeCompleted`) come with feature 0008, not earlier.
+- Each episode's seed is derived from the series seed and the episode number, so an unfinished episode reruns identically after a resume.
+- Results are saved in batches, in one transaction with the counters; the last batch together with the new state. No per-step database writes; the steps of a series are not kept (recordings: feature 0008).
+- A failed episode, a lost database and a fault of the worker are three different things (spec 0007, requirements 7 and 8); do not merge their handling.
 - Game outcomes (hitting a wall, losing an episode) are results. Throw only for real failures.

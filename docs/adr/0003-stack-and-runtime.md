@@ -27,12 +27,12 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 - Domain value objects are never exposed to the UI: `AiSandBox.Api.Dtos` keeps its own DTOs and SignalR models (for example `PositionDto`). The duplication is deliberate.
 - Exceptions do not cross HTTP. Host maps an `AppException` to `ProblemDetails` carrying the code; the Web API client throws one `ApiException(code)` built from the `ProblemDetails`, and the UI switches on the code. No per-type exception factory on the client.
 - **Game outcomes are results, not exceptions.** Hitting a wall or losing an episode is a simulation result. Exceptions in the simulation loop mean real failures only.
-- The **background worker** has its own single handling point: catch, log, mark the series `Failed` with an error code, notify the UI over SignalR.
+- The **background worker** has its own single handling point for its own faults: catch, log, mark the series `Failed` with a reason code. Failed episodes and a lost database are handled as described in "Background worker and recovery". The UI is told over SignalR from feature 0005 on.
 
 ### Logging and observability
 - **Serilog + OpenTelemetry.** Full logs go to Serilog sinks, not to the database.
 - **Errors go to the log (file and console), never to the database**, in full (exception, stack trace, TraceId). There are no error records in the database: with millions of episodes they would grow without limit, and a log file is limited in size and removed automatically. Internal exceptions are not shown in the UI.
-- **The result of a series is application data, not logging:** the series itself stores its status and why it failed, and the UI shows that. Its exact fields are decided in spec 0007.
+- **The result of a series is application data, not logging:** the series itself stores its status and why it failed, and the UI shows that. A series stores a reason code and the error code of the last failed episode, never the text of an exception (spec 0007).
 - **Details for debugging are our own `Debug` messages**, not framework tracing. The level is switched in `appsettings.json` without a restart: feature 0003 (log file, switch, and a skill that lets the agent enable it, read the log and restore the level). Old log files are removed by Serilog's own limit. Feature 0007 adds the series and episode ids to the log lines.
 
 ### Randomness and reruns
@@ -47,9 +47,15 @@ Decided in spec 0004 (requirement 12).
 - Interfaces `IEventPublisher` and `IEventHandler<TEvent>` live in `AiSandBox.SharedKernel`; the implementation lives in Host. Simulation publishes its events through `IEventPublisher`; Statistics and Host (SignalR progress) implement handlers, registered through DI. Event types stay in the publishing context's `Contracts/`.
 
 ### Background worker and recovery
-- **Series state is persisted** in the database: settings, seed, completed episodes and their results.
-- **Recovery works at episode level** (and so will pausing a series, if it is added). After a restart the worker reruns only unfinished episodes. Each episode's seed is derived from the series seed and the episode number, so a rerun is identical as long as code, configuration and brains are unchanged and deterministic (exact guarantee: Randomness and reruns).
-- **No per-step database writes.** Steps are buffered in memory and saved only when the episode matches the save condition.
+Series: decided in spec 0007 (2026-12-21).
+- **Series state is persisted** in the database: settings, seed, counters and the result of every finished episode. A series is saved before its id is returned.
+- **States:** `Queued`, `Running`, `Stopped` (by the user), `Interrupted` (Host or the database went down), `Completed`, `Failed` (because of errors). There is no `Cancelled`: a cancel deletes the series with its results.
+- **The user resumes, not the worker.** When the worker starts, or the database is back after a loss, a series still `Running` becomes `Interrupted` and holds the queue until the user resumes, stops or cancels it. Reason: a series that took the computer down must not do it again at every start.
+- **Recovery works at episode level.** A resume runs only the episodes without a saved result. Each episode's seed is derived from the series seed and the episode number, so a rerun is identical as long as code, configuration and brains are unchanged and deterministic (exact guarantee: Randomness and reruns).
+- **Results are saved in batches,** at most 1,000 in one transaction with the counters, about once a second. One save per episode reaches 240 results per second and would make the database the limit (measured for spec 0007). A crash costs the episodes in progress and the results not saved yet.
+- **A failed episode does not stop its series.** It has no result and is counted; at a limit (10 by default) the series becomes `Failed`.
+- **Commands take effect one after another,** together with the worker's choice of the next series. A command has happened when its transaction is saved.
+- **No per-step database writes.** The steps of a series are not kept. Recordings (feature 0008) buffer them in memory.
 - **A training run is a non-resumable batch:** `Running -> Completed | Failed`. How a user cancels one is decided with the first training feature. A training run trains an ML model (see glossary); unlike a series it is never resumed. When the worker starts, every training run still `Running` is marked `Failed` ("interrupted") and reported to the UI.
 - Worker mechanism (hosted service type, queue) is an implementation detail.
 
@@ -88,10 +94,9 @@ The single list of open decisions; every TBD in `.claude/rules/` and the docs mu
 | How `Integrations.AI` plugs into Decision (`IDecisionMaker` is internal to Decision) | before the first AI brain | `rules/integrations.md`, `rules/decision.md` |
 | Integration protocol policy (when HTTP, when gRPC) | before the first integration | `rules/integrations.md`, `stages/plan.md` |
 | App under test and base URL for e2e tests | feature 0006 | `rules/tests.md` |
-| Series lifecycle and durability: when an accepted series is persisted (before its id is returned?), states and transitions (queued, running, cancelling, cancelled, completed, failed, interrupted), user cancellation vs shutdown vs failure, cancel/complete races, no automatic restart of a user-cancelled series | feature 0007 | - |
-| Failed episodes in a series: whether the series continues after an episode fails, and when it stops (for example after the same error repeats N times) | feature 0007 | - |
 | Statistics consistency on episode rerun: stable episode identity, idempotent results, no double counting or lost results across a crash | feature 0008 | - |
 | Event bus semantics: ordering per episode, whether publishers wait, handler failure, bounds and backpressure; a disconnected SignalR client never affects stored results | feature 0008 | - |
-| Progress volume: per-step `StepCompleted` at scale (100,000 episodes x 1,000 steps = 100 million events); what Statistics really needs; benchmark with no UI connected. Direction from the product vision: step-by-step updates over SignalR only for a single episode watched live; series send overall progress (today `rules/host-api.md` and the overview diagram still relay every step). Pacing of the live view (delay between steps or step on demand): UI spec | feature 0007 | `rules/host-api.md` |
+| What Statistics needs from a series: no message per step (decided in spec 0007: a series has only overall progress, read from the database; 100,000 episodes x 1,000 steps would be 100 million events) | feature 0008 | - |
+| Live view of a single episode, step by step over SignalR, and its pacing (delay between steps or step on demand) | feature 0005 (UI) | - |
 | Step buffer memory: limits per episode, an off switch when nothing is saved, compact deltas, policy for oversized recordings | feature 0008 | - |
 | Episode recording storage. Proposed, still to be discussed: one table for all environments in PostgreSQL; header in columns (episode, series, brains, seed, outcome, step count, environment type, format version, date); body (initial state and per-step changes) in `jsonb`; a format version in every recording so old ones stay readable; episode results and statistics stay relational. Rejected for now: a NoSQL store (another service, no measured need). Escape hatch for very large recordings: body in compressed files, header stays in PostgreSQL. Check EF Core + Npgsql `jsonb` mapping in the plan | feature 0008 | - |
