@@ -12,7 +12,7 @@ baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- T-1 to T-3 and T-9 are done. Next: T-4 to T-6, then T-7 and T-8. Then stage `test`.
+- T-1 to T-6 and T-9 are done. Next: T-7 and T-8. Then stage `test`.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -35,3 +35,4 @@ updated: 2026-12-22
 - 2026-12-21: F1 and F2 confirmed; F1 showed that a save that was given up can still be committed later (plan D-5); plan written, waits for the user
 - 2026-12-22: plan approved by the user, with the test package `Microsoft.Extensions.TimeProvider.Testing`; the user asked for a code comment on why not `Parallel.ForEachAsync` (D-9)
 - 2026-12-22: T-9 (docs) done; T-1 to T-3 done, 254 unit tests green. Docker did not start for the implementer; it runs again, and the Architect did the open checks: a conflicting save fails with `DbUpdateConcurrencyException` and leaves nothing behind (`xmin`, D-5), the migration makes no own column for it, integration tests 9 of 9 green
+- 2026-12-22: T-4 to T-6 done, 295 unit tests and 9 integration tests green. The implementer closed a gap in D-5: a start of a series that was given up and committed late is interrupted when the next series is chosen

@@ -11,4 +11,7 @@ public sealed class DatabaseLostException(string reason)
     : AppException(ErrorCodes.DatabaseLost, $"The database is lost: {reason}")
 {
     public string Reason { get; } = reason;
+
+    /// <summary>True when it is certain that nothing was saved, because the save had not started yet.</summary>
+    internal bool NothingSaved { get; init; }
 }
