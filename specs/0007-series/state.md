@@ -1,6 +1,6 @@
 # State: 0007-series
 
-stage: review               # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0007-series
@@ -12,11 +12,16 @@ baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Review round 1, report `reports/review-1.md`. Open for the user: `COPY` instead of EF Core for saving results (OC-2); the Architect recommends to keep EF Core.
+- Fix RV-1 to RV-4, then test round 2 and review round 2. Open for the user: `COPY` instead of EF Core for saving results (OC-2); the Architect recommends to keep EF Core.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| RV-1 | 1 | major | A loss while the next series is started is retried without a pause, with two warnings per try | open |
+| RV-2 | 1 | minor | Queue order undefined for equal positions | open |
+| RV-3 | 1 | minor | Commands return values that nobody uses | open |
+| RV-4 | 1 | minor | Unclear comment on the late start | open |
+| RV-5 | 1 | minor | Two places in the docs | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -40,3 +45,4 @@ updated: 2026-12-22
 - 2026-12-22: test round 1 started
 - 2026-12-22: test round 1: AC-1 to AC-27 pass, no defects; 404 unit tests, 41 integration tests. OC-2: saving limits a series from 12 threads on (28,000 episodes per second, 60,000 without saving)
 - 2026-12-22: review round 1 started
+- 2026-12-22: review round 1: 1 major, 4 minor. RV-5 fixed by the Architect. Decided for RV-1: pause 5 s after a loss while starting a series; *is back* is logged only after the next choice of a series has succeeded

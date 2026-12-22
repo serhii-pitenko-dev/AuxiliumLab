@@ -80,7 +80,7 @@ Series: decided in spec 0007 (2026-12-21).
 ## Consequences
 - Every context shares one PostgreSQL database but owns its schema; cross-context reads go through contracts, never through another schema.
 - Error codes become part of the public contract with the UI; changing one is a contract change.
-- A change of the random draws or of the seed derivation makes an unfinished series continue with other episodes than it would have had. A reference episode in the unit tests makes a change of the draws visible; the derivation gets its own reference test with feature 0007.
+- A change of the random draws or of the seed derivation makes an unfinished series continue with other episodes than it would have had. A reference episode in the unit tests makes a change of the draws visible; the derivation has its own reference test (`EpisodeSeedTests`).
 - .NET 11 support ends 2028-11-14; plan the move to .NET 12 (LTS) before then.
 
 ## Still open

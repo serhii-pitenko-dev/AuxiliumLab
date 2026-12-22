@@ -141,6 +141,7 @@ stateDiagram-v2
 ```
 
 Cancel is possible in every state and deletes the series with its results. An `Interrupted` series holds the queue until the user decides. Commands and the worker's choice of the next series take effect one after another. While the database is lost, commands get 503 and the worker tries again every 5 seconds. Decisions and reasons: ADR 0003, "Background worker and recovery"; details: `specs/0007-series/spec.md`.
+
 ## Invariants (checked by the reviewer)
 - A context never references another context's internals, only its `Contracts/`.
 - `Domain/` does not depend on `Infrastructure/` or on external libraries (`AiSandBox.SharedKernel` is allowed).
