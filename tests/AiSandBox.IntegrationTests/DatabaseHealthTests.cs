@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net;
-using AiSandBox.Tests.Shared;
 using Npgsql;
 
 namespace AiSandBox.IntegrationTests;

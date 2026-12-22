@@ -81,6 +81,18 @@ public sealed partial class LoggingTests
             log);
     }
 
+    /// <summary>EF Core logs every failed try of an unreachable database; our own message reports the loss once.</summary>
+    [TestMethod]
+    public async Task ErrorsOfEfCoreAreNotLogged()
+    {
+        await using var factory = new HostFactory();
+        var loggers = factory.Services.GetRequiredService<ILoggerFactory>();
+
+        Assert.IsFalse(loggers.CreateLogger("Microsoft.EntityFrameworkCore.Query").IsEnabled(LogLevel.Error));
+        Assert.IsTrue(loggers.CreateLogger(OwnCategory).IsEnabled(LogLevel.Error));
+        Assert.IsTrue(loggers.CreateLogger(FrameworkCategory).IsEnabled(LogLevel.Error));
+    }
+
     [TestMethod]
     public async Task DebugOfOurCodeIsInTheFileAndNotOnTheConsole()
     {

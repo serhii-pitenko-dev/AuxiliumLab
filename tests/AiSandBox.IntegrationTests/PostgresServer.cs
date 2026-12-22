@@ -40,6 +40,15 @@ internal sealed class PostgresServer : IAsyncDisposable
         return new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name }.ConnectionString;
     }
 
+    /// <summary>Creates a database with the tables of all contexts and returns its connection string.</summary>
+    public async Task<string> CreateMigratedDatabaseAsync(CancellationToken cancellationToken)
+    {
+        var database = await CreateDatabaseAsync(cancellationToken);
+        var run = await MigrationRunner.RunAsync(database, cancellationToken);
+        Assert.AreEqual(0, run.ExitCode, run.Output);
+        return database;
+    }
+
     public Task PauseAsync(CancellationToken cancellationToken) => container.PauseAsync(cancellationToken);
 
     public Task UnpauseAsync(CancellationToken cancellationToken) => container.UnpauseAsync(cancellationToken);

@@ -1,4 +1,5 @@
 using AiSandBox.SharedKernel;
+using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace AiSandBox.Host.ErrorHandling;
@@ -11,12 +12,18 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
         Exception exception,
         CancellationToken cancellationToken)
     {
+        if (exception is ValidationException validationException)
+        {
+            await InvalidRequest.ToProblem(validationException).ExecuteAsync(httpContext);
+            return true;
+        }
+
         int status;
         string code;
         if (exception is AppException appException)
         {
-            status = StatusCodes.Status400BadRequest;
             code = appException.Code;
+            status = GetStatus(code);
             LogAppException(exception, code);
         }
         else
@@ -32,6 +39,14 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
             .ExecuteAsync(httpContext);
         return true;
     }
+
+    private static int GetStatus(string code) => code switch
+    {
+        ErrorCodes.SeriesNotFound => StatusCodes.Status404NotFound,
+        ErrorCodes.SeriesStateConflict => StatusCodes.Status409Conflict,
+        ErrorCodes.DatabaseNotReady or ErrorCodes.DatabaseLost => StatusCodes.Status503ServiceUnavailable,
+        _ => StatusCodes.Status400BadRequest,
+    };
 
     [LoggerMessage(LogLevel.Warning, "Request failed with code {Code}")]
     private partial void LogAppException(Exception exception, string code);

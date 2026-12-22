@@ -1,18 +1,18 @@
 # State: 0007-series
 
-stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test                 # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0007-series
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 base commit: 1f34bb63325f9508cbf18e9b08fff6a1fbc83418
-test round: 0          # max 6
+test round: 1          # max 6
 review round: 0        # max 6
 baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- T-1 to T-6 and T-9 are done. Next: T-7 and T-8. Then stage `test`.
+- Test round 1: the tester runs TT-1 to TT-8 and OC-1 to OC-3, report `reports/test-1.md`.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -36,3 +36,5 @@ updated: 2026-12-22
 - 2026-12-22: plan approved by the user, with the test package `Microsoft.Extensions.TimeProvider.Testing`; the user asked for a code comment on why not `Parallel.ForEachAsync` (D-9)
 - 2026-12-22: T-9 (docs) done; T-1 to T-3 done, 254 unit tests green. Docker did not start for the implementer; it runs again, and the Architect did the open checks: a conflicting save fails with `DbUpdateConcurrencyException` and leaves nothing behind (`xmin`, D-5), the migration makes no own column for it, integration tests 9 of 9 green
 - 2026-12-22: T-4 to T-6 done, 295 unit tests and 9 integration tests green. The implementer closed a gap in D-5: a start of a series that was given up and committed late is interrupted when the next series is chosen
+- 2026-12-22: T-7 and T-8 done, implementation complete: 355 unit tests and 10 integration tests green. Decided: a wrong content type stays ASP.NET Core's own 415; the request line of a 503 stays an `Error` as for `/api/health/database`
+- 2026-12-22: test round 1 started
