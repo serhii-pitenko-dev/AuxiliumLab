@@ -6,7 +6,7 @@ using Serilog.Events;
 
 namespace AiSandBox.IntegrationTests;
 
-/// <summary>A database that can be read but not written while a series is queued.</summary>
+/// <summary>A database that can be read but not written, while a series is queued or when a command is saved.</summary>
 [TestClass]
 [DoNotParallelize]
 public sealed class SeriesUnwritableDatabaseTests
@@ -19,7 +19,7 @@ public sealed class SeriesUnwritableDatabaseTests
 
     [ClassInitialize]
     public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
+        server = await PostgresServer.StartAsync(context.CancellationToken, canBeStopped: true);
 
     [ClassCleanup]
     public static async Task RemoveServer()
@@ -85,6 +85,92 @@ public sealed class SeriesUnwritableDatabaseTests
         await AssertRunsAfterTheRepairAsync(scenario, clock, queued);
     }
 
+    /// <summary>A command that could not be saved with nothing queued does not hide the next loss (RV-9).</summary>
+    /// <param name="noticedByCommand">Otherwise the worker notices the second loss when it looks by itself.</param>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task LossAfterARejectedCommandIsReportedToo(bool noticedByCommand)
+    {
+        var clock = new RetryClock();
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken, clock: clock);
+        await PostgresServer.ExecuteAsync(
+            scenario.Database,
+            """
+            CREATE FUNCTION public.reject_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                RAISE EXCEPTION 'rejected by the test';
+            END $$;
+            CREATE TRIGGER reject_insert BEFORE INSERT ON simulation.series
+                FOR EACH ROW EXECUTE FUNCTION public.reject_insert();
+            """,
+            TestContext.CancellationToken);
+
+        Assert.AreEqual((HttpStatusCode.ServiceUnavailable, "DatabaseLost"), await SendStartAsync(scenario));
+        await WaitForLossesAsync(scenario, clock: null, "lost", "back");
+        await PostgresServer.ExecuteAsync(
+            scenario.Database, "DROP TRIGGER reject_insert ON simulation.series", TestContext.CancellationToken);
+        Assert.IsEmpty(await scenario.QueryAsync("SELECT id::text FROM simulation.series"));
+
+        await server.StopAsync(TestContext.CancellationToken);
+        try
+        {
+            if (noticedByCommand)
+            {
+                Assert.AreEqual(HttpStatusCode.ServiceUnavailable, (await SendStartAsync(scenario)).Status);
+                Assert.HasCount(3, GetWarnings(scenario));
+            }
+
+            await WaitForLossesAsync(scenario, clock, "lost", "back", "lost");
+        }
+        finally
+        {
+            await server.StartAgainAsync(TestContext.CancellationToken);
+        }
+
+        await WaitForLossesAsync(scenario, clock, "lost", "back", "lost", "back");
+        var next = await scenario.StartSeriesAsync(Episodes, threads: 1);
+        await scenario.WaitForStateAsync(next.Id, "Completed");
+        await WaitForLossesAsync(scenario, clock: null, "lost", "back", "lost", "back");
+    }
+
+    private static async Task<(HttpStatusCode Status, string? Code)> SendStartAsync(SeriesScenario scenario)
+    {
+        using var body = JsonContent.Create(new { episodes = 1 });
+        return await scenario.SendForCodeAsync(HttpMethod.Post, "", body);
+    }
+
+    /// <summary>
+    /// Waits until the warnings are exactly these. While one is missing, the clock moves each time the worker waits; null: it stands still.
+    /// </summary>
+    private async Task WaitForLossesAsync(SeriesScenario scenario, RetryClock? clock, params string[] expected)
+    {
+        var (pauses, idleWaits) = (0, 0);
+        await SeriesHost.WaitUntilAsync(
+            () =>
+            {
+                var warnings = GetWarnings(scenario);
+                if (clock is not null && warnings.Length < expected.Length)
+                {
+                    if (clock.IdleWaits > idleWaits)
+                    {
+                        idleWaits = clock.IdleWaits;
+                        clock.Advance(RetryClock.IdleInterval);
+                    }
+                    else if (clock.Pauses > pauses)
+                    {
+                        pauses = clock.Pauses;
+                        clock.Advance(RetryClock.RetryInterval);
+                    }
+                }
+
+                var met = warnings.Length == expected.Length && warnings.Zip(expected).All(
+                    pair => pair.First.StartsWith($"The database is {pair.Second}", StringComparison.Ordinal));
+                return Task.FromResult((met, $"Warnings: {string.Join("; ", warnings)}"));
+            },
+            TestContext.CancellationToken);
+    }
+
     /// <summary>Returns the number of tries. The clock stands still in between, so without a pause this would not end.</summary>
     private async Task<int> AssertTriesWithPausesAsync(SeriesScenario scenario, RetryClock clock, long id)
     {
@@ -115,7 +201,7 @@ public sealed class SeriesUnwritableDatabaseTests
     /// <summary>Without a restart of Host.</summary>
     private async Task AssertRunsAfterTheRepairAsync(SeriesScenario scenario, RetryClock clock, SeriesStartedDto series)
     {
-        // The first try can meet a connection that the repair has closed.
+        // The clock moves once for each pause of the worker.
         var moved = 0;
         await SeriesHost.WaitUntilAsync(
             async () =>

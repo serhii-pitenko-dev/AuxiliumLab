@@ -68,7 +68,7 @@ internal sealed class PostgresServer : IAsyncDisposable
 
     /// <summary>
     /// A database that can be read but not written, or writable again. The setting counts only for new connections, so the
-    /// open ones are closed.
+    /// open ones are closed, also in the pool: otherwise the next request of a test could get a dead one and a 503.
     /// </summary>
     public async Task SetReadOnlyAsync(string connectionString, bool readOnly, CancellationToken cancellationToken)
     {
@@ -82,6 +82,7 @@ internal sealed class PostgresServer : IAsyncDisposable
             container.GetConnectionString(),
             $"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{name}'",
             cancellationToken);
+        NpgsqlConnection.ClearAllPools();
     }
 
     public static async Task ExecuteAsync(string connectionString, string sql, CancellationToken cancellationToken)
