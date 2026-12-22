@@ -1,18 +1,18 @@
 # State: 0007-series
 
-stage: test                 # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review               # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0007-series
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 base commit: 1f34bb63325f9508cbf18e9b08fff6a1fbc83418
 test round: 5          # max 6
-review round: 5        # max 6
+review round: 6        # max 6
 baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Test round 5 (`reports/test-5.md`), then review round 6 (diff against `496120e`, the merge into `main`). Then the user decides on the merge.
+- Review round 6 (`reports/review-6.md`) (diff against `496120e`, the merge into `main`). Then the user decides on the merge.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -72,3 +72,5 @@ updated: 2026-12-22
 - 2026-12-22: merged into local `main` (`496120e`), not pushed
 - 2026-12-22: the user decided: saving stays with EF Core, no `COPY` (OC-2); RV-10 and RV-11 are fixed on this branch, moved forward to `main`
 - 2026-12-22: RV-10 and RV-11 fixed (`reports/implement-7.md`); test round 5 started
+- 2026-12-22: test round 5: RV-10 and RV-11 confirmed, also on PostgreSQL, no defects; a choice with 1,000 queued series takes 6.7 ms (2.1 ms before)
+- 2026-12-22: review round 6 started, reviewer with effort xhigh
