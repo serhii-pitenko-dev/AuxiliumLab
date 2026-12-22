@@ -1,0 +1,173 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using AiSandBox.SharedKernel;
+using AiSandBox.Simulation.Application.Recordings;
+using AiSandBox.Simulation.Contracts;
+
+namespace AiSandBox.Simulation.UnitTests;
+
+/// <summary>The saved JSON of recordings and ready maps, written and read.</summary>
+[TestClass]
+public sealed class RecordingFormatTests
+{
+    private const string Map =
+        """{"width":3,"height":2,"objects":[{"id":1,"kind":"actor","x":0,"y":0},{"id":2,"kind":"exit","x":2,"y":0},{"id":3,"kind":"block","x":1,"y":1}]}""";
+
+    /// <summary>The example of requirement 6.</summary>
+    private const string Recorded =
+        $$"""
+        {"initialState":{{Map}},"steps":[
+        {"number":1,"turn":1,"actor":1,"action":"right","result":"moved","changes":[{"id":1,"x":1,"y":0}]},
+        {"number":2,"turn":1,"actor":1,"action":"up","result":"blocked","changes":[]},
+        {"number":3,"turn":1,"actor":1,"action":"right","result":"moved","changes":[{"id":1,"x":2,"y":0}]}]}
+        """;
+
+    private static readonly WorldState World = new(3, 2,
+    [
+        new(GridObjectKind.Actor, 1, new Position(0, 0)),
+        new(GridObjectKind.Exit, 2, new Position(2, 0)),
+        new(GridObjectKind.Block, 3, new Position(1, 1)),
+    ]);
+
+    private static readonly EpisodeStep[] Steps =
+    [
+        new(1, 1, new ActorId(1), ActorAction.Right, StepResult.Moved, [new ObjectMove(1, new Position(1, 0))]),
+        new(2, 1, new ActorId(1), ActorAction.Up, StepResult.Blocked, []),
+        new(3, 1, new ActorId(1), ActorAction.Right, StepResult.Moved, [new ObjectMove(1, new Position(2, 0))]),
+    ];
+
+    [TestMethod]
+    public void WritesTheDocumentedForm()
+    {
+        Assert.AreEqual(
+            Recorded.ReplaceLineEndings(string.Empty), Encoding.UTF8.GetString(RecordingFormat.WriteRecording(World, Steps)));
+        Assert.AreEqual(Map, Encoding.UTF8.GetString(RecordingFormat.WriteReadyMap(World)));
+    }
+
+    [TestMethod]
+    public void ReadsTheDocumentedForm()
+    {
+        var recorded = RecordingFormat.ReadRecording(1, Encoding.UTF8.GetBytes(Recorded));
+
+        AssertEqual(World, Steps, recorded.InitialState, recorded.Steps);
+        Assert.AreEqual(
+            TextWorld.Describe(World), TextWorld.Describe(RecordingFormat.ReadReadyMap(1, Encoding.UTF8.GetBytes(Map))));
+    }
+
+    [TestMethod]
+    public void EveryKindActionAndResultComesBack()
+    {
+        var steps = Enum.GetValues<ActorAction>()
+            .SelectMany(action => Enum.GetValues<StepResult>().Select(result => (action, result)))
+            .Select((item, index) => new EpisodeStep(index + 1, index + 1, new ActorId(1), item.action, item.result, []))
+            .ToArray();
+        Assert.IsTrue(Enum.GetValues<GridObjectKind>().All(kind => World.Objects.Any(item => item.Kind == kind)));
+
+        var recorded = RecordingFormat.ReadRecording(1, RecordingFormat.WriteRecording(World, steps));
+
+        AssertEqual(World, steps, recorded.InitialState, recorded.Steps);
+    }
+
+    [TestMethod]
+    public void EveryMissingOrNullFieldIsUnreadable()
+    {
+        // The map: 3 fields and 4 of each object. The recording: 2, the map, 6 of each step and 3 of each change.
+        Assert.AreEqual(3 + (3 * 4), CheckFields(Map, ReadMap));
+        Assert.AreEqual(2 + 15 + (3 * 6) + (2 * 3), CheckFields(Recorded, ReadRecording));
+
+        static int CheckFields(string json, Action<string> read)
+        {
+            var count = GetFields(JsonNode.Parse(json)).Count();
+            for (var index = 0; index < count; index++)
+            {
+                var missing = JsonNode.Parse(json)!;
+                var (parent, name) = GetFields(missing).ElementAt(index);
+                parent.Remove(name);
+                AssertUnreadable(() => read(missing.ToJsonString()));
+
+                var isNull = JsonNode.Parse(json)!;
+                (parent, name) = GetFields(isNull).ElementAt(index);
+                parent[name] = null;
+                AssertUnreadable(() => read(isNull.ToJsonString()));
+            }
+
+            return count;
+        }
+    }
+
+    [TestMethod]
+    [DataRow("\"actor\",", "\"Actor\",", DisplayName = "Upper case")]
+    [DataRow("\"exit\"", "\"door\"", DisplayName = "Unknown kind")]
+    [DataRow("\"exit\"", "2", DisplayName = "Number instead of a text")]
+    [DataRow("\"up\"", "\"jump\"", DisplayName = "Unknown action")]
+    [DataRow("\"blocked\"", "\"lost\"", DisplayName = "Unknown result")]
+    [DataRow("\"width\":3", "\"width\":\"3\"", DisplayName = "Text instead of a number")]
+    [DataRow("\"width\":3", "\"width\":3.5", DisplayName = "Not a whole number")]
+    [DataRow("\"width\":3", "\"width\":3000000000", DisplayName = "Too large")]
+    [DataRow("\"number\":2", "\"number\":4", DisplayName = "A gap in the numbers")]
+    [DataRow("\"actor\":1", "\"actor\":9", DisplayName = "Unknown actor")]
+    [DataRow("[{\"id\":1,\"x\":2", "[{\"id\":9,\"x\":2", DisplayName = "Change of an unknown object")]
+    [DataRow("\"changes\":[]", "\"changes\":[null]", DisplayName = "Null in a list")]
+    [DataRow("\"changes\":[]", "\"changes\":{}", DisplayName = "Object instead of a list")]
+    public void WrongValueIsUnreadable(string old, string changed)
+    {
+        Assert.Contains(old, Recorded);
+        AssertUnreadable(() => ReadRecording(Recorded.Replace(old, changed, StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    [DataRow("null")]
+    [DataRow("[]")]
+    [DataRow("{}")]
+    [DataRow("")]
+    [DataRow("""{"initialState":""")]
+    public void OtherJsonIsUnreadable(string json)
+    {
+        AssertUnreadable(() => ReadRecording(json));
+        AssertUnreadable(() => ReadMap(json));
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(2)]
+    [DataRow(-1)]
+    public void UnknownVersionIsUnreadable(int version)
+    {
+        AssertUnreadable(() => RecordingFormat.ReadRecording(version, Encoding.UTF8.GetBytes(Recorded)));
+        AssertUnreadable(() => RecordingFormat.ReadReadyMap(version, Encoding.UTF8.GetBytes(Map)));
+    }
+
+    /// <summary>Its form is right, but no episode could start from it.</summary>
+    [TestMethod]
+    [DataRow("\"exit\"", "\"actor\"")]
+    [DataRow("\"id\":2", "\"id\":1")]
+    [DataRow("\"width\":3", "\"width\":2")]
+    public void InvalidReadyMapIsUnreadable(string old, string changed)
+    {
+        Assert.Contains(old, Map);
+        AssertUnreadable(() => ReadMap(Map.Replace(old, changed, StringComparison.Ordinal)));
+    }
+
+    private static void ReadRecording(string json) => RecordingFormat.ReadRecording(1, Encoding.UTF8.GetBytes(json));
+
+    private static void ReadMap(string json) => RecordingFormat.ReadReadyMap(1, Encoding.UTF8.GetBytes(json));
+
+    private static void AssertUnreadable(Action read) => Assert.AreEqual(
+        ErrorCodes.RecordingUnreadable, Assert.ThrowsExactly<RecordingUnreadableException>(read).Code);
+
+    /// <summary>All fields of all objects in it.</summary>
+    private static IEnumerable<(JsonObject Parent, string Name)> GetFields(JsonNode? node) => node switch
+    {
+        JsonObject item => item.SelectMany(field => GetFields(field.Value).Prepend((item, field.Key))),
+        JsonArray list => list.SelectMany(GetFields),
+        _ => [],
+    };
+
+    private static void AssertEqual(
+        WorldState expectedState, IEnumerable<EpisodeStep> expectedSteps, WorldState state, IEnumerable<EpisodeStep> steps)
+    {
+        Assert.AreEqual(TextWorld.Describe(expectedState), TextWorld.Describe(state));
+        CollectionAssert.AreEqual(
+            expectedSteps.Select(TextWorld.Describe).ToList(), steps.Select(TextWorld.Describe).ToList());
+    }
+}

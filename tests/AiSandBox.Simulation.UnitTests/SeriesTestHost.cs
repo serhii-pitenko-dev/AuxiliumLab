@@ -1,6 +1,10 @@
 using AiSandBox.Simulation.Application;
+using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
+using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
+using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
+using AiSandBox.Simulation.Application.Recordings;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,7 +21,9 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     /// <param name="processors">The number of logical processors.</param>
     /// <param name="before">A host that was stopped: this one starts with its database and its clock.</param>
-    public SeriesTestHost(int processors = 12, SeriesTestHost? before = null)
+    /// <param name="bufferBytes">The bytes of waiting recordings that start a save and pause the episodes.</param>
+    public SeriesTestHost(
+        int processors = 12, SeriesTestHost? before = null, long bufferBytes = RecordingBuffer.DefaultBytes)
     {
         Watch = before?.Watch ?? new StateWatch();
         Clock = before?.Clock ?? new TestClock(Watch);
@@ -28,6 +34,7 @@ internal sealed class SeriesTestHost : IAsyncDisposable
         services = new ServiceCollection()
             .AddSingleton<TimeProvider>(Clock)
             .AddSingleton(new ProcessorCount(processors))
+            .AddSingleton(new RecordingBuffer(bufferBytes))
             .AddSingleton<IConfiguration>(configuration)
             .AddSingleton<IDecisionService>(Brain)
             .AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Log))
@@ -35,6 +42,9 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             .AddSingleton<ISeriesUnitOfWorkFactory>(Store)
             .AddSingleton<IGetSeriesReader>(Store)
             .AddSingleton<IListSeriesReader>(Store)
+            .AddSingleton<IGetSeriesResultsReader>(Store)
+            .AddSingleton<IListRecordingsReader>(Store)
+            .AddSingleton<IGetRecordingReader>(Store)
             .BuildServiceProvider();
     }
 
@@ -70,12 +80,17 @@ internal sealed class SeriesTestHost : IAsyncDisposable
         await worker.WaitAsync(StateWatch.HangLimit);
     }
 
-    public Task<long> StartAsync(int episodes, long seed, int? threads = null)
+    public Task<long> StartAsync(int episodes, long seed, int? threads = null, RecordingSettings? recording = null) =>
+        StartAsync(new StartSeriesCommand(
+            new SeriesSettings { Episodes = episodes, Map = SeriesBrain.Map, MaxTurns = 1, ActorSpeed = 1 },
+            seed,
+            threads,
+            recording));
+
+    public Task<long> StartAsync(StartSeriesCommand command)
     {
-        Brain.Know(seed, episodes);
-        var settings = new SeriesSettings { Episodes = episodes, Map = SeriesBrain.Map, MaxTurns = 1, ActorSpeed = 1 };
-        return Limit(Get<IStartSeries>().ExecuteAsync(
-            new StartSeriesCommand(settings, seed, threads), CancellationToken.None));
+        Brain.Know(command.Seed, command.Settings.Episodes);
+        return Limit(Get<IStartSeries>().ExecuteAsync(command, CancellationToken.None));
     }
 
     public Task StopAsync(long id) => Limit(Get<IStopSeries>().ExecuteAsync(id, CancellationToken.None));
@@ -87,8 +102,20 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     public Task CancelAsync(long id) => Limit(Get<ICancelSeries>().ExecuteAsync(id, CancellationToken.None));
 
+    public Task DeleteRecordingsAsync(long id) =>
+        Limit(Get<IDeleteRecordings>().ExecuteAsync(id, CancellationToken.None));
+
     public Task<SeriesProgress> GetAsync(long id) =>
         Limit(Get<IGetSeries>().ExecuteAsync(id, CancellationToken.None));
+
+    public Task<SeriesResults> GetResultsAsync(long id) =>
+        Limit(Get<IGetSeriesResults>().ExecuteAsync(id, CancellationToken.None));
+
+    public Task<Recording> GetRecordingAsync(long id, int episode) =>
+        Limit(Get<IGetRecording>().ExecuteAsync(id, episode, CancellationToken.None));
+
+    public Task<RecordingList> ListRecordingsAsync(long id, int skip, int take) =>
+        Limit(Get<IListRecordings>().ExecuteAsync(id, skip, take, CancellationToken.None));
 
     /// <summary>Exactly these episodes are saved, each with the result that it must have.</summary>
     public void AssertResults(long id, IEnumerable<int> numbers) => CollectionAssert.AreEqual(

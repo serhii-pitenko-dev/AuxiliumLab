@@ -15,7 +15,18 @@ internal static partial class SeriesLog
         EpisodeScope(logger, seriesId, episodeNumber);
 
     public static void Accepted(this ILogger logger, Series series) =>
-        logger.Accepted(series.Id, series.Settings, series.Seed, series.RequestedThreads);
+        logger.Accepted(
+            series.Id,
+            series.Settings,
+            series.Seed,
+            series.RequestedThreads,
+            series.ReadyMap switch
+            {
+                null => "generated",
+                { From: { } from } => $"from step {from.Step} of episode {from.Episode} of series {from.SeriesId}",
+                _ => "from JSON",
+            },
+            series.Recording is { } recording ? recording : "off");
 
     public static void Started(this ILogger logger, Series series) =>
         logger.Started(series.Id, series.UsedThreads, series.Left);
@@ -101,11 +112,21 @@ internal static partial class SeriesLog
     [LoggerMessage(LogLevel.Warning, "Setting {Key} is {Value}, which is too low; {Used} is used")]
     private static partial void SettingTooLow(this ILogger logger, string key, int value, int used);
 
+    [LoggerMessage(LogLevel.Information, "{Recordings} recordings of series {SeriesId} deleted")]
+    public static partial void RecordingsDeleted(this ILogger logger, int recordings, long seriesId);
+
     [LoggerMessage(
         LogLevel.Information,
-        "Series {SeriesId} accepted: settings {Settings}, seed {Seed}, requested threads {Threads}")]
+        "Series {SeriesId} accepted: settings {Settings}, seed {Seed}, requested threads {Threads}, "
+        + "map {MapSource}, recording {Recording}")]
     private static partial void Accepted(
-        this ILogger logger, long seriesId, SeriesSettings settings, long seed, int? threads);
+        this ILogger logger,
+        long seriesId,
+        SeriesSettings settings,
+        long seed,
+        int? threads,
+        string mapSource,
+        object recording);
 
     [LoggerMessage(LogLevel.Information, "Series {SeriesId} started: {Threads} threads, {Left} episodes left")]
     private static partial void Started(this ILogger logger, long seriesId, int? threads, int left);

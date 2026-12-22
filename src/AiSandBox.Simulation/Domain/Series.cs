@@ -207,6 +207,16 @@ internal sealed class Series
         Fail(SeriesFailureReason.ReadyMapUnreadable, now);
     }
 
+    /// <summary>The saved recordings can be deleted only while no run adds new ones.</summary>
+    /// <exception cref="SeriesStateException">The series is running.</exception>
+    public void CheckRecordingsCanBeDeleted()
+    {
+        if (State == SeriesState.Running)
+        {
+            throw new SeriesStateException(Id, State);
+        }
+    }
+
     /// <summary>Host or the database went down while the series ran.</summary>
     public void Interrupt()
     {

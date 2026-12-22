@@ -1,7 +1,11 @@
 using System.Reflection;
+using System.Text;
 using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Queries;
+using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
+using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
+using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
@@ -14,7 +18,8 @@ namespace AiSandBox.Simulation.UnitTests;
 /// access: release it, let it fail, let it save and then report a loss, or never answer.
 /// </summary>
 internal sealed class InMemorySeriesStore(StateWatch watch)
-    : ISeriesUnitOfWorkFactory, IGetSeriesReader, IListSeriesReader
+    : ISeriesUnitOfWorkFactory, IGetSeriesReader, IListSeriesReader, IGetSeriesResultsReader, IListRecordingsReader,
+        IGetRecordingReader
 {
     private static readonly PropertyInfo[] StoredProperties =
         [.. typeof(Series).GetProperties().Where(property => property.CanWrite)];
@@ -105,6 +110,30 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         }
     }
 
+    /// <summary>Damages the saved ready map of a series.</summary>
+    /// <param name="json">Null: the row is missing.</param>
+    public void ReplaceReadyMap(long seriesId, int version, string? json)
+    {
+        lock (gate)
+        {
+            readyMaps.Remove(seriesId);
+            if (json is not null)
+            {
+                readyMaps.Add(seriesId, WithoutSeries(rows[seriesId].Series, version, Encoding.UTF8.GetBytes(json)));
+            }
+        }
+    }
+
+    /// <summary>Damages a saved recording.</summary>
+    public void ReplaceRecording(long seriesId, int number, int version, string json)
+    {
+        lock (gate)
+        {
+            recordings[(seriesId, number)] = new SavedRecording(
+                seriesId, number, version, recordings[(seriesId, number)].Saved, Encoding.UTF8.GetBytes(json));
+        }
+    }
+
     public Task UntilStateAsync(long id, SeriesState state) => watch.UntilAsync(
         () => Find(id)?.State == state, $"series {id} is {state}");
 
@@ -137,7 +166,10 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
     public Task<SavedSeries?> FindAsync(long id, CancellationToken cancellationToken)
     {
         CheckAvailable();
-        return Task.FromResult(Find(id) is { } series ? ToSavedSeries(series) : null);
+        lock (gate)
+        {
+            return Task.FromResult(rows.TryGetValue(id, out var row) ? ToSavedSeries(row.Series) : null);
+        }
     }
 
     public Task<IReadOnlyList<SavedSeries>> ListAsync(int skip, int take, CancellationToken cancellationToken)
@@ -153,11 +185,90 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         }
     }
 
-    private static SavedSeries ToSavedSeries(Series series) => new()
+    /// <summary>Without the totals: they are calculated by the real database and tested there.</summary>
+    public Task<SavedSeriesResults?> FindResultsAsync(long seriesId, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            var map = readyMaps.GetValueOrDefault(seriesId);
+            return Task.FromResult(rows.TryGetValue(seriesId, out var row)
+                ? new SavedSeriesResults(
+                    ToSavedSeries(row.Series), map is null ? null : new SavedBody(map.FormatVersion, map.Body), [])
+                : null);
+        }
+    }
+
+    public Task<RecordingList?> ListRecordingsAsync(
+        long seriesId, int skip, int take, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            if (!rows.TryGetValue(seriesId, out var row))
+            {
+                return Task.FromResult<RecordingList?>(null);
+            }
+
+            if (row.Series.Recording is not { } settings)
+            {
+                return Task.FromResult<RecordingList?>(new RecordingList(0, null, null, []));
+            }
+
+            var recorded = GetRecordings(seriesId);
+            return Task.FromResult<RecordingList?>(new RecordingList(
+                recorded.Count,
+                settings.Maximum,
+                GetResults(seriesId).Count(RecordingFilter.ToExpression(settings).Compile()),
+                [.. recorded.Skip(skip).Take(take).Select(ToSummary)]));
+        }
+    }
+
+    public Task<RecordingLookup?> FindRecordingAsync(long seriesId, int episode, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            return Task.FromResult(!rows.ContainsKey(seriesId)
+                ? null
+                : new RecordingLookup(recordings.TryGetValue((seriesId, episode), out var recording)
+                    ? new FoundRecording(ToSummary(recording), new SavedBody(recording.FormatVersion, recording.Body))
+                    : null));
+        }
+    }
+
+    /// <summary>Called under the lock.</summary>
+    private RecordingSummary ToSummary(SavedRecording recording)
+    {
+        var result = results[(recording.SeriesId, recording.Number)];
+        return new RecordingSummary(
+            recording.Number,
+            result.Outcome,
+            result.Turns,
+            result.Steps,
+            result.BlockedSteps,
+            result.ShortestPath,
+            EpisodeSeed.Derive(rows[recording.SeriesId].Series.Seed, recording.Number),
+            recording.Saved);
+    }
+
+    /// <summary>Like a map that was read.</summary>
+    private static SavedReadyMap WithoutSeries(Series series, int version, byte[] body)
+    {
+        var map = new SavedReadyMap(series, version, body);
+        typeof(SavedReadyMap).GetProperty(nameof(SavedReadyMap.Series))!.SetValue(map, null);
+        return map;
+    }
+
+    /// <summary>Called under the lock.</summary>
+    private SavedSeries ToSavedSeries(Series series) => new()
     {
         Id = series.Id,
         State = series.State,
         Settings = series.Settings,
+        ReadyMap = series.ReadyMap,
+        Recording = series.Recording,
+        Recordings = recordings.Keys.Count(key => key.SeriesId == series.Id),
         Seed = series.Seed,
         RequestedThreads = series.RequestedThreads,
         UsedThreads = series.UsedThreads,
@@ -418,9 +529,7 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
 
                 foreach (var map in addedMaps)
                 {
-                    // Without the series, like a map that was read.
-                    var copy = new SavedReadyMap(Copy(map.Series!), map.FormatVersion, map.Body);
-                    typeof(SavedReadyMap).GetProperty(nameof(SavedReadyMap.Series))!.SetValue(copy, null);
+                    var copy = WithoutSeries(map.Series!, map.FormatVersion, map.Body);
                     store.readyMaps.Add(copy.SeriesId, copy);
                 }
 

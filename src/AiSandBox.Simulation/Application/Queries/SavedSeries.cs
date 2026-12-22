@@ -11,6 +11,12 @@ internal sealed record SavedSeries
 
     public required SeriesSettings Settings { get; init; }
 
+    public required ReadyMapSource? ReadyMap { get; init; }
+
+    public required RecordingSettings? Recording { get; init; }
+
+    public required int Recordings { get; init; }
+
     public required long Seed { get; init; }
 
     public required int? RequestedThreads { get; init; }
@@ -49,6 +55,9 @@ internal sealed record SavedSeries
             Id = Id,
             State = State,
             Settings = Settings,
+            ReadyMap = ReadyMap,
+            Recording = Recording,
+            Recordings = Recordings,
             Seed = Seed,
             Threads = UsedThreads ?? RequestedThreads,
             Won = Won,
