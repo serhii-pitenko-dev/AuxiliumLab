@@ -50,3 +50,4 @@ updated: 2026-12-22
 - 2026-12-22: preflight passed, no FAIL. WARN, all expected: Compose database not created, ports not configured, no Playwright project
 - 2026-12-22: plan written; four assumptions checked with a throwaway program (P1 to P4), all confirmed; waits for the user
 - 2026-12-22: plan approved by the user; the block share stays `blockSharePercent` in the API
+- 2026-12-22: T-9 (docs) done; T-1 and T-2 delegated to the implementer

@@ -20,7 +20,7 @@ paths:
 - Use the terms from `docs/architecture/glossary.md`: `Actor` (never "Agent"), `DecisionMaker` (never "Policy"), `Observation`, `Action`, `Episode`.
 - Use cases are plain handler classes called directly, each a command or a query (`.claude/rules/application.md`, ADR 0004). No MediatR or other mediator library.
 - API DTOs are validated with FluentValidation in Host, before they are mapped to context contracts (contexts never see API DTOs). The domain enforces its own invariants in its own code.
-- Events between contexts go through the in-process event bus: publish with `IEventPublisher`, handle with `IEventHandler<TEvent>` (both in `AiSandBox.SharedKernel`; the bus is implemented in Host).
+- There are no events between contexts yet; a context asks another one through its `Contracts/`. The event bus comes with the first feature that needs it, only when its plan says so (ADR 0003).
 - Failures throw typed exceptions from the `AppException` hierarchy with an error code. Do not catch them locally to translate them; Host and the worker each have one handling point. `AppException` and `ErrorCodes` live in `AiSandBox.SharedKernel` (ADR 0003).
 - Expected outcomes (an actor hits a wall, an episode is lost) are results, never exceptions.
 - Log through `ILogger` (Serilog and OpenTelemetry are configured in Host). Do not write logs to the database.

@@ -7,7 +7,7 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 
 ## Principles
 - Backend is a modular monolith. Each bounded context is one project with its own onion as folders: `Contracts/` (public), `Domain/`, `Application/`, `Infrastructure/` (internal), plus one public DI module class that Host and the migration runner call (ADR 0003).
-- Contexts use each other only through `Contracts/` and in-process events (bus interfaces in SharedKernel, implementation in Host; ADR 0003).
+- Contexts use each other only through `Contracts/`. In-process events are planned for the first feature that needs them (ADR 0003).
 - API DTOs are validated with FluentValidation in Host; contexts never see API DTOs (ADR 0003).
 - Application use cases are commands or queries (lightweight CQRS): commands change state through the domain; queries read through read ports straight into DTOs, bypassing the domain. Folders `Application/Commands/<Name>/` and `Application/Queries/<Name>/`; one database, no separate read store. The simulation loop is not split (ADR 0004).
 - `AiSandBox.Host` is the only external door. The UI talks only to the Host API.
@@ -20,13 +20,13 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 ## Projects
 | Project | Responsibility | Contents |
 |---|---|---|
-| `src/AiSandBox.Simulation` | World, episode loop, series | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of a series, `ISeriesWorker`, the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, end conditions, the states and counters of a series, the seed of an episode. `Application/`: the episode loop with cancellation and `Debug` messages; the worker that runs series, their commands and queries. `Infrastructure/`: tables `series` and `episode_results`. Later: recordings and events (0008), enemies. |
+| `src/AiSandBox.Simulation` | World, episode loop, series | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of a series, `ISeriesWorker`, the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded episode and its state after any step. `Application/`: the episode loop with cancellation and `Debug` messages; the worker that runs series and records episodes, the commands and queries, the format of recordings and ready maps. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results` and `recordings`; the totals that Statistics asks for. Later: enemies. |
 | `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: internal `IDecisionMaker`, `RandomDecisionMaker`. `Application/`: the service and its session. Later: A*, Scripted; the session groups actors per brain and batches AI calls. |
-| `src/AiSandBox.Statistics` | Results and comparison | Handles Simulation events (`IEventHandler<TEvent>`). `Domain/`: success rate, steps, brain comparison; thread-safe, events arrive concurrently. `Application/`: event handlers and queries. `Infrastructure/`: storage. |
+| `src/AiSandBox.Statistics` | Results and comparison | `Contracts/`: `ICompareSeries`, the figures of 1 to 10 series side by side and whether they have the *same conditions*. `Application/`: that query; it asks Simulation (`IGetSeriesResults`) and calculates rates and averages. Stores nothing: its schema is empty. |
 | `src/AiSandBox.Integrations.AI` | AI brain (provisional) | Calls a trained model (gRPC to a model service proposed; in-process ONNX also open). How it plugs into Decision is TBD (ADR): `IDecisionMaker` is internal to Decision, so the project cannot implement it as described today. |
-| `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, event bus interfaces (`IEventPublisher`, `IEventHandler<TEvent>`), basic value objects such as `Position`, the random number generator `Pcg32`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Dtos and Host (ADR 0003). |
+| `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, basic value objects such as `Position`, the random number generator `Pcg32`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Dtos and Host (ADR 0003). |
 | `src/AiSandBox.Api.Dtos` | Data exchanged with the UI | DTOs (for example `PositionDto`) and SignalR event models; domain value objects are never exposed to the UI. Referenced by Host and Web. |
-| `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, DI composition (calls each context's module), Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails, the hosted service that runs `ISeriesWorker`. Later: SignalR hubs (0005), the in-process event bus (0008). References Web only to serve its static files. |
+| `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, DI composition (calls each context's module), Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails, the hosted service that runs `ISeriesWorker`. Later: SignalR hubs (0005), the in-process event bus (with its first user). References Web only to serve its static files. |
 | `src/AiSandBox.UI.Web` | UI | Blazor WebAssembly; internal UI architecture TBD (ADR, before feature 0005, UI). |
 | `src/AiSandBox.Migrations` | Database schema | EF Core migrations of all contexts (`MigrationsAssembly`), console runner, SQL scripts, seeds, statistics views. |
 | `tests/AiSandBox.IntegrationTests` | Tests that need PostgreSQL | MSTest, Testcontainers: the runner as a process, Host through the in-memory test host. |
@@ -74,7 +74,7 @@ Host starts without a database; `GET /api/health/database` tells whether it is r
 Host logs to the console and to `logs/host-<date>.log` in its working directory (`src/AiSandBox.Host/logs/` with `dotnet run`; git-ignored, at most 10 files of 100 MB). Our `Debug` messages go only to the file. They are switched on without a restart: `Serilog:MinimumLevel:Override:AiSandBox` in `src/AiSandBox.Host/appsettings.json`; the committed value stays `Information`. The skill `debug-logs` describes how the agent uses it; what is logged at which level: `.claude/rules/shared.md`.
 
 ## Flow: run an episode
-Exists since feature 0004. A series calls it for each of its episodes; there is no API for a single episode yet.
+Exists since feature 0004. A series calls it for each of its episodes; a single episode is a series of 1.
 
 ```mermaid
 sequenceDiagram
@@ -98,9 +98,11 @@ sequenceDiagram
 The initial state plus the changes of the steps gives the state after every step. The same setup, seed and code version give the same episode when the brain is deterministic (ADR 0003, Randomness and reruns).
 
 ## Flow: run a series
-Exists since feature 0007. Events, statistics and recordings come with 0008, progress over SignalR and the UI with 0005.
+Exists since feature 0007, recordings, ready maps and statistics since 0008. Progress over SignalR and the UI come with 0005.
 
-A series never runs inside an HTTP request. The request saves it as `Queued` and returns its id; the worker, started by Host, runs one series at a time in the order of the queue, its episodes in parallel. Results are saved in batches together with the counters; steps are not kept. The API reads the progress from the database.
+A series never runs inside an HTTP request. The request saves it as `Queued` and returns its id; the worker, started by Host, runs one series at a time in the order of the queue, its episodes in parallel. Results are saved in batches together with the counters. The API reads the progress from the database.
+
+All episodes run on generated maps, each on its own, or all on one ready map: a step of a recording or a map given as JSON, of which the series keeps its own copy. A series can record the episodes that match its filter: their steps are kept in memory until the episode ends and are saved with its result.
 
 ```mermaid
 sequenceDiagram
@@ -118,7 +120,7 @@ sequenceDiagram
         S->>E: RunAsync(setup, token)
         E-->>S: result, or an exception (failed episode)
     and one save at a time
-        S->>DB: batch of results and counters
+        S->>DB: batch of results, recordings and counters
     end
     S->>DB: last batch and the new state, one transaction
     C->>H: GET /api/series/{id}
@@ -131,6 +133,7 @@ stateDiagram-v2
     [*] --> Queued: start
     Queued --> Running: worker
     Queued --> Stopped: stop
+    Queued --> Failed: its ready map cannot be read
     Running --> Stopped: stop
     Running --> Interrupted: Host or database went down
     Running --> Completed
@@ -140,7 +143,29 @@ stateDiagram-v2
     Interrupted --> Stopped: stop
 ```
 
-Cancel is possible in every state and deletes the series with its results. An `Interrupted` series holds the queue until the user decides. Commands and the worker's choice of the next series take effect one after another. While the database is lost, commands get 503 and the worker tries again every 5 seconds. Decisions and reasons: ADR 0003, "Background worker and recovery"; details: `specs/0007-series/spec.md`.
+Cancel is possible in every state and deletes the series with its results and recordings. The recordings alone can be deleted unless the series is running. An `Interrupted` series holds the queue until the user decides. Commands and the worker's choice of the next series take effect one after another. While the database is lost, commands get 503 and the worker tries again every 5 seconds. Decisions and reasons: ADR 0003, "Background worker and recovery"; details: `specs/0007-series/spec.md`.
+
+## Flow: read the figures
+Exists since feature 0008. Decisions and reasons: ADR 0003, "Results, statistics and recordings".
+
+```mermaid
+sequenceDiagram
+    participant C as API client
+    participant H as Host API
+    participant T as Statistics (ICompareSeries)
+    participant S as Simulation (IGetSeriesResults)
+    participant DB as PostgreSQL (schema simulation)
+    C->>H: GET /api/statistics?seriesId=1&seriesId=2
+    H->>T: ids
+    loop each series
+        T->>S: id
+        S->>DB: series, ready map, totals per outcome, in one snapshot
+        S-->>T: SeriesResults
+    end
+    T->>T: rates, averages, same conditions
+    T-->>H: SeriesComparison
+    H-->>C: figures in the order asked for
+```
 
 ## Invariants (checked by the reviewer)
 - A context never references another context's internals, only its `Contracts/`.
@@ -152,7 +177,7 @@ Cancel is possible in every state and deletes the series with its results. An `I
 Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI. Feature order: `specs/queue.md`.
 
 ## Open decisions
-The single list is "Still open" in ADR 0003 (UI architecture, ML inference and training stack, Integrations.AI plug-in, integration protocol policy, e2e test setup, the live view of an episode, and the results and event bus questions of feature 0008). Episode save format, cleanup and the worker mechanism are implementation details, not ADRs.
+The single list is "Still open" in ADR 0003 (UI architecture, ML inference and training stack, Integrations.AI plug-in, integration protocol policy, e2e test setup, the live view of an episode, the event bus). The worker mechanism and the cleanup are implementation details, not ADRs.
 
 ## ADR index
 Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its own file and removed from this list.
@@ -161,5 +186,5 @@ Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its ow
 |---|---|
 | [0001](../adr/0001-agentic-development-workflow.md) | Agentic development workflow: architect skill, subagents, hooks, specs. |
 | [0002](../adr/0002-modular-monolith.md) | Backend as a modular monolith of bounded contexts; series run in a background worker, episodes in parallel. |
-| [0003](../adr/0003-stack-and-runtime.md) | .NET 11, Blazor WebAssembly, MVC controllers, plain handlers, FluentValidation, typed errors, Serilog + OpenTelemetry, in-process event bus, episode-level recovery, PostgreSQL with a schema per context. |
+| [0003](../adr/0003-stack-and-runtime.md) | .NET 11, Blazor WebAssembly, MVC controllers, plain handlers, FluentValidation, typed errors, Serilog + OpenTelemetry, episode-level recovery, statistics on request without a copy, recordings in `jsonb` with a format version, PostgreSQL with a schema per context. |
 | [0004](../adr/0004-lightweight-cqrs.md) | Lightweight CQRS: application use cases are commands (through the domain) or queries (read ports straight to DTOs, bypassing the domain); same database, no read store. |

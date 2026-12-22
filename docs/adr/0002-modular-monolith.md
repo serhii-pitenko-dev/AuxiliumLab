@@ -10,19 +10,19 @@ We need clear boundaries that agents can follow and reviewers can check, without
 ## Decision
 - The backend is a **modular monolith**. Each module is a **bounded context** with its own onion: `Domain/`, `Application/`, `Infrastructure/`, plus a public `Contracts/`.
 - **One project per context**; layers are folders inside it. Only `Contracts/` is public; everything else is `internal` (amended by ADR 0003: plus one public DI module class, and `InternalsVisibleTo` for Migrations and unit tests).
-- Contexts talk to each other **only through contracts**: interfaces and models in `Contracts/`, and events over an in-process event bus.
+- Contexts talk to each other **only through contracts**: interfaces and models in `Contracts/`, and events over an in-process event bus. (The bus does not exist yet: it comes with the first feature that needs it, spec 0008.)
 - **`AiSandBox.Host` is the only external door**. The UI talks only to the Host API (HTTP and SignalR) using `AiSandBox.Api.Dtos`.
 - The UI and integrations do **not** use the onion; they have a simplified structure.
 - Contexts:
   - `AiSandBox.Simulation`: world, actors, episode loop, end conditions, saving episodes.
   - `AiSandBox.Decision`: the single entry point for decisions; assigns a brain per actor, groups actors per brain, batches AI calls.
-  - `AiSandBox.Statistics`: consumes simulation events, aggregates results, answers queries.
+  - `AiSandBox.Statistics`: the meaning of the results: rates, averages, comparison of series. Asks Simulation through its contract at the moment of a query and stores nothing (amended by spec 0008; before: consumes simulation events).
 - Dependencies: Simulation -> none; Decision, Statistics, Integrations.AI -> `Simulation.Contracts`; Api.Dtos -> none; Host -> all contexts and Api.Dtos; Web -> Api.Dtos. (Amended by ADR 0003: all of these except Web may also reference `AiSandBox.SharedKernel`; current picture in `docs/architecture/overview.md`.)
 - Determinism: all randomness in logic comes from the episode-seeded RNG, so an episode can be replayed from its seed (what exactly a rerun guarantees: "Randomness and reruns" in ADR 0003).
 - **Episodes of a series run in parallel and independently.** Consequences:
   1. `IDecisionService.StartEpisode(setup)` returns a per-episode session (`IEpisodeDecisions`); `DecideAsync` is called on that session. The service itself keeps no per-episode state.
   2. No shared mutable state between episodes: each has its own world, its own seeded RNG and its own decision session.
-  3. Statistics and the in-process event bus are thread-safe: events from many episodes arrive concurrently.
+  3. The in-process event bus, when it comes, is thread-safe: events from many episodes arrive concurrently.
   4. The degree of parallelism is configurable: Random and A* are CPU-bound, the AI brain is bound by the capacity of the model service.
   The concrete mechanism (for example `Parallel.ForEachAsync`) is a plan detail.
 - **A series runs in a background worker, never inside an HTTP request.** The request queues the series and returns a `seriesId` immediately; a series can be stopped, resumed and cancelled. The UI reads the progress from the API; progress over SignalR comes with feature 0005 (amended by spec 0007). Responsibilities:
@@ -40,8 +40,8 @@ Structure, flow and diagrams: `docs/architecture/overview.md`. Terms: `docs/arch
 ## Consequences
 - The compiler enforces boundaries (`internal`), and reviewers check one simple invariant: no reference to another context except its `Contracts/`.
 - Adding a brain touches only Decision (or an integration that plugs into it).
-- Parallel episodes make series fast on many cores, at the price of thread-safety requirements on Statistics and the event bus.
-- Statistics can grow without touching Simulation, as long as events carry enough data.
+- Parallel episodes make series fast on many cores, at the price of thread safety where their results come together (the run of a series, later the event bus).
+- Statistics can grow without touching Simulation, as long as Simulation's contract offers enough data (amended by spec 0008).
 - More projects and contract types than a single-project app; acceptable for the boundaries gained.
 
 ## Open (separate ADRs)

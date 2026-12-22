@@ -23,7 +23,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 - Failures are **typed exceptions** (an `AppException` hierarchy with an error code), handled in **one** place: an `IExceptionHandler` in Host that returns `ProblemDetails` with the error code.
   - FluentValidation failures -> 400 with field errors.
   - Any other exception -> 500, no details exposed to the client, full log entry.
-- **`AiSandBox.SharedKernel`**: a project with no dependencies that holds the `AppException` base, the `ErrorCodes` constants and basic shared value objects such as `Position`. It also holds the event bus interfaces (see Event bus) and the random number generator of the episodes (see Randomness and reruns), which Simulation and Decision both need. It stays minimal: no context-specific domain types. Bounded contexts, `AiSandBox.Integrations.AI`, `AiSandBox.Api.Dtos` and Host reference it; it is the one allowed shared reference besides another context's `Contracts/`.
+- **`AiSandBox.SharedKernel`**: a project with no dependencies that holds the `AppException` base, the `ErrorCodes` constants and basic shared value objects such as `Position`. It also holds the event bus interfaces, once they are needed (see Event bus), and the random number generator of the episodes (see Randomness and reruns), which Simulation and Decision both need. It stays minimal: no context-specific domain types. Bounded contexts, `AiSandBox.Integrations.AI`, `AiSandBox.Api.Dtos` and Host reference it; it is the one allowed shared reference besides another context's `Contracts/`.
 - Domain value objects are never exposed to the UI: `AiSandBox.Api.Dtos` keeps its own DTOs and SignalR models (for example `PositionDto`). The duplication is deliberate.
 - Exceptions do not cross HTTP. Host maps an `AppException` to `ProblemDetails` carrying the code; the Web API client throws one `ApiException(code)` built from the `ProblemDetails`, and the UI switches on the code. No per-type exception factory on the client.
 - **Game outcomes are results, not exceptions.** Hitting a wall or losing an episode is a simulation result. Exceptions in the simulation loop mean real failures only.
@@ -43,8 +43,9 @@ Decided in spec 0004 (requirement 12).
 - **No guarantee across versions:** a change of the rules or of a brain can change what a seed gives. So an old episode is viewed from its recording, which needs no brain and no rules, and is not run again.
 
 ### Event bus
+- **Not built yet:** it comes with the first feature that needs it. Statistics does not (spec 0008, see Results, statistics and recordings). What follows is how it will look.
 - A **simple in-process event bus of our own**, thread-safe (events from parallel episodes arrive concurrently).
-- Interfaces `IEventPublisher` and `IEventHandler<TEvent>` live in `AiSandBox.SharedKernel`; the implementation lives in Host. Simulation publishes its events through `IEventPublisher`; Statistics and Host (SignalR progress) implement handlers, registered through DI. Event types stay in the publishing context's `Contracts/`.
+- Interfaces `IEventPublisher` and `IEventHandler<TEvent>` will live in `AiSandBox.SharedKernel`, the implementation in Host. A context publishes its events through `IEventPublisher`; whoever needs them implements handlers, registered through DI. Event types stay in the publishing context's `Contracts/`.
 
 ### Background worker and recovery
 Series: decided in spec 0007 (2026-12-21).
@@ -55,9 +56,18 @@ Series: decided in spec 0007 (2026-12-21).
 - **Results are saved in batches,** at most 1,000 in one transaction with the counters, about once a second. One save per episode reaches 240 results per second and would make the database the limit (measured for spec 0007). A crash costs the episodes in progress and the results not saved yet.
 - **A failed episode does not stop its series.** It has no result and is counted; at a limit (10 by default) the series becomes `Failed`.
 - **Commands take effect one after another,** together with the worker's choice of the next series. A command has happened when its transaction is saved.
-- **No per-step database writes.** The steps of a series are not kept. Recordings (feature 0008) buffer them in memory.
+- **No per-step database writes.** The steps of a series are kept only for a recording: in memory until the episode has ended, then saved with its result.
 - **A training run is a non-resumable batch:** `Running -> Completed | Failed`. How a user cancels one is decided with the first training feature. A training run trains an ML model (see glossary); unlike a series it is never resumed. When the worker starts, every training run still `Running` is marked `Failed` ("interrupted") and reported to the UI.
 - Worker mechanism (hosted service type, queue) is an implementation detail.
+
+### Results, statistics and recordings
+Decided in spec 0008 (2026-12-21).
+- **One place for results:** the schema of Simulation. Statistics asks Simulation through its contract when somebody wants the figures, and stores nothing. Reason: a copy filled by events can differ from the results after a crash, and keeping both equal needs identities, idempotent handlers and repair. The database calculates counts, sums and medians of 1,000,000 results in about half a second (measured), so a copy would gain nothing. All values about one series are read in one snapshot.
+- **A recording** is the initial state of an episode and all its steps with their changes, for episodes that match a filter given at the start of the series; nothing is recorded by default. It is saved in one transaction with the result of its episode. A series has at most 1,000.
+- **Memory:** steps are kept only while the series can still record. A save starts when 16 MB of recordings wait, and no new episode starts while 16 MB more wait. A recording is never split or refused for its size.
+- **Storage:** PostgreSQL, one row per recording. Header in columns, body in `jsonb` with readable names. Short arrays instead of names would save only about a quarter of the stored size (measured).
+- **Format version** in every recording and in every ready map that a series keeps. Whoever changes a format raises the version and keeps the reading of all earlier ones; the API always answers in the current form.
+- **Only the user deletes,** nothing is removed automatically.
 
 ### Database
 - **PostgreSQL, EF Core Code First, one schema per context.** Each context's `DbContext` and entity mappings live in its own `Infrastructure/`. A context gets a `DbContext` and a schema when it has data to store (Decision has none yet).
@@ -74,6 +84,8 @@ Series: decided in spec 0007 (2026-12-21).
 - **MediatR or another mediator:** adds indirection and a licensed dependency; plain handlers are enough for an in-process call.
 - **Result types for errors:** one exception path and one handler are simpler to keep consistent across controllers and the worker; game outcomes are modeled as results anyway.
 - **Error records in the database** (the first version of this ADR, changed 2026-12-21): unbounded growth when many episodes fail, and cleaning needs a script.
+- **Statistics with a copy of its own, filled by events:** see Results, statistics and recordings.
+- **A NoSQL store for recordings:** another service without a measured need. If recordings become very large, their bodies can move to compressed files while the headers stay in PostgreSQL.
 - **Per-step persistence:** too many writes for parallel episodes; episode-level recovery with derived seeds gives the same guarantees.
 - **Business logic in the database:** splits rules between C# and SQL and breaks context boundaries.
 
@@ -94,9 +106,5 @@ The single list of open decisions; every TBD in `.claude/rules/` and the docs mu
 | How `Integrations.AI` plugs into Decision (`IDecisionMaker` is internal to Decision) | before the first AI brain | `rules/integrations.md`, `rules/decision.md` |
 | Integration protocol policy (when HTTP, when gRPC) | before the first integration | `rules/integrations.md`, `stages/plan.md` |
 | App under test and base URL for e2e tests | feature 0006 | `rules/tests.md` |
-| Statistics consistency on episode rerun: stable episode identity, idempotent results, no double counting or lost results across a crash | feature 0008 | - |
-| Event bus semantics: ordering per episode, whether publishers wait, handler failure, bounds and backpressure; a disconnected SignalR client never affects stored results | feature 0008 | - |
-| What Statistics needs from a series: no message per step (decided in spec 0007: a series has only overall progress, read from the database; 100,000 episodes x 1,000 steps would be 100 million events) | feature 0008 | - |
+| Event bus semantics: ordering per episode, whether publishers wait, handler failure, bounds and backpressure; a disconnected SignalR client never affects stored results | with the first feature that needs the bus | - |
 | Live view of a single episode, step by step over SignalR, and its pacing (delay between steps or step on demand) | feature 0005 (UI) | - |
-| Step buffer memory: limits per episode, an off switch when nothing is saved, compact deltas, policy for oversized recordings | feature 0008 | - |
-| Episode recording storage. Proposed, still to be discussed: one table for all environments in PostgreSQL; header in columns (episode, series, brains, seed, outcome, step count, environment type, format version, date); body (initial state and per-step changes) in `jsonb`; a format version in every recording so old ones stay readable; episode results and statistics stay relational. Rejected for now: a NoSQL store (another service, no measured need). Escape hatch for very large recordings: body in compressed files, header stays in PostgreSQL. Check EF Core + Npgsql `jsonb` mapping in the plan | feature 0008 | - |

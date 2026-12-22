@@ -15,8 +15,11 @@ paths:
 - `Application/` orchestrates a series (worker, commands, parallel episodes, saving) and honors the `CancellationToken`; `Domain/` holds the rules (world building, step, end conditions, every state transition and the final state of a series).
 - Commands and the worker's choice of the next series take effect one after another under one lock. A run never takes that lock, because a command holds it while it waits for the run to end.
 - A series is resumed only by the user, never by the worker. No `Cancelled` state: cancel deletes the series.
-- The caller of an episode gets the initial state, every step and the result directly (`IEpisodeListener`). Events (`StepCompleted`, `EpisodeCompleted`) come with feature 0008, not earlier.
+- The caller of an episode gets the initial state, every step and the result directly (`IEpisodeListener`). There are no events: the event bus comes with the first feature that needs it (ADR 0003).
 - Each episode's seed is derived from the series seed and the episode number, so an unfinished episode reruns identically after a resume.
-- Results are saved in batches, in one transaction with the counters; the last batch together with the new state. No per-step database writes; the steps of a series are not kept (recordings: feature 0008).
+- Results are saved in batches, in one transaction with the counters; the last batch together with the new state. No per-step database writes: the steps of an episode are kept in memory only while the series can still record, and are saved with its result as a recording.
+- A recording takes its place when its result joins the results that wait to be saved, under the lock of the run: the only way to never exceed the maximum.
+- Saved recordings and ready maps have a format version. Whoever changes the format raises it and keeps the reading of all earlier versions; a file of each version stays in the tests. The saved JSON has its own types, never those of `Contracts/`.
+- Results stay in this context. Statistics gets them through `IGetSeriesResults`, calculated by the database and read in one snapshot.
 - A failed episode, a lost database and a fault of the worker are three different things (spec 0007, requirements 7 and 8); do not merge their handling.
 - Game outcomes (hitting a wall, losing an episode) are results. Throw only for real failures.

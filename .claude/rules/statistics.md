@@ -5,8 +5,7 @@ paths:
 # Statistics context
 
 - References only `AiSandBox.Simulation` `Contracts/` and `AiSandBox.SharedKernel`.
-- Gets data only from Simulation events (`StepCompleted`, `EpisodeCompleted`) over the in-process event bus: its handlers implement `IEventHandler<TEvent>` and are registered by its DI module. Never calls Simulation.
-- Event handlers and aggregates are thread-safe: events from parallel episodes arrive concurrently.
-- `Domain/` aggregates success rate, steps and brain comparison; `Application/` has event handlers and queries.
-- The event bus is our own simple in-process implementation in Host and is thread-safe.
-- Storage: own PostgreSQL schema. Statistics views or materialized views (in `AiSandBox.Migrations`) read only this schema.
+- Asks Simulation through its contract (`IGetSeriesResults`) at the moment of the query. Stores no results and no copy of them: a copy can differ from the results after a crash (ADR 0003).
+- Simulation gives counts, sums, medians and extremes; their meaning (rates, averages, comparison, *same conditions*) belongs here, in the query (`Application/Queries/`).
+- A figure without any episode to calculate it from is `null`, never 0. No rounding here; the UI rounds.
+- Its own PostgreSQL schema is empty; it never reads the schema of Simulation.
