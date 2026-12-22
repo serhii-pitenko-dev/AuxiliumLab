@@ -1,0 +1,25 @@
+using AiSandBox.Api.Dtos;
+using AiSandBox.Statistics.Contracts;
+
+namespace AiSandBox.Host.Series;
+
+/// <summary>From the contracts of Statistics to the DTOs of the API.</summary>
+internal static class StatisticsMapping
+{
+    public static SeriesComparisonDto ToDto(this SeriesComparison comparison) =>
+        new(comparison.SameConditions, [.. comparison.Series.Select(ToDto)]);
+
+    private static SeriesFiguresDto ToDto(SeriesFigures figures) => new()
+    {
+        Series = figures.Series.ToDto(),
+        SuccessRate = figures.SuccessRate,
+        Losses = [.. figures.Losses.Select(loss => new LossCountDto(loss.Outcome.ToString(), loss.Episodes))],
+        WonSteps = figures.WonSteps.ToDto(),
+        WonTurns = figures.WonTurns.ToDto(),
+        BlockedStepShare = figures.BlockedStepShare,
+        PathRatio = figures.PathRatio,
+    };
+
+    private static ValueSpreadDto? ToDto(this ValueSpread? spread) =>
+        spread is null ? null : new ValueSpreadDto(spread.Average, spread.Median, spread.Min, spread.Max);
+}

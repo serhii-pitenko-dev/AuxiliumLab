@@ -1,0 +1,303 @@
+using System.Net;
+using AiSandBox.SharedKernel;
+using AiSandBox.Simulation.Contracts;
+using AiSandBox.Statistics.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+using Serilog.Events;
+
+namespace AiSandBox.Host.UnitTests;
+
+/// <summary>The requests for recordings and figures and the JSON of their answers, without a database.</summary>
+[TestClass]
+public sealed class ResultsApiTests
+{
+    private static readonly DateTimeOffset Time = new(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+
+    private static readonly SeriesProgress Series = new()
+    {
+        Id = 12,
+        State = SeriesState.Completed,
+        Settings = new SeriesSettings { Episodes = 4 },
+        ReadyMap = null,
+        Recording = null,
+        Recordings = 0,
+        Seed = 5,
+        Threads = 1,
+        Won = 2,
+        Lost = 1,
+        Failed = 1,
+        Done = 4,
+        Left = 0,
+        RunningSeconds = 0,
+        EpisodesPerSecond = null,
+        SecondsLeft = null,
+        Created = Time,
+        FirstStarted = Time,
+        Ended = Time,
+        FailureReason = null,
+        LastErrorCode = "Unexpected",
+    };
+
+    public required TestContext TestContext { get; init; }
+
+    [TestMethod]
+    [DataRow("GET", "/api/series/abc/recordings", "id")]
+    [DataRow("GET", "/api/series/1/recordings?skip=-1", "skip")]
+    [DataRow("GET", "/api/series/1/recordings?skip=abc", "skip")]
+    [DataRow("GET", "/api/series/1/recordings?take=0", "take")]
+    [DataRow("GET", "/api/series/1/recordings?take=101", "take")]
+    [DataRow("GET", "/api/series/1/recordings/abc", "number")]
+    [DataRow("GET", "/api/series/1/recordings/2147483648", "number")]
+    [DataRow("GET", "/api/series/abc/recordings/1", "id")]
+    [DataRow("DELETE", "/api/series/abc/recordings", "id")]
+    [DataRow("GET", "/api/statistics", "seriesId")]
+    [DataRow("GET", "/api/statistics?seriesId=", "seriesId")]
+    [DataRow("GET", "/api/statistics?seriesId=abc", "seriesId")]
+    [DataRow("GET", "/api/statistics?seriesId=1&seriesId=abc", "seriesId")]
+    [DataRow("GET", "/api/statistics?seriesId=1,2", "seriesId")]
+    [DataRow("GET", "/api/statistics?seriesId=9223372036854775808", "seriesId")]
+    [DataRow("GET", "/api/statistics?seriesId=1&seriesId=2&seriesId=1", "seriesId")]
+    [DataRow(
+        "GET",
+        "/api/statistics?seriesId=1&seriesId=2&seriesId=3&seriesId=4&seriesId=5&seriesId=6&seriesId=7&seriesId=8&seriesId=9&seriesId=10&seriesId=11",
+        "seriesId")]
+    public async Task RequestThatIsNotValidIsRejected(string method, string path, string field)
+    {
+        await using var host = new SeriesApi();
+
+        await host.AssertInvalidAsync(new HttpMethod(method), path, null, [field], TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    [DataRow("GET", "/api/series/1/recordings")]
+    [DataRow("GET", "/api/series/1/recordings/1")]
+    [DataRow("DELETE", "/api/series/1/recordings")]
+    [DataRow("GET", "/api/statistics?seriesId=1")]
+    [DataRow(
+        "GET",
+        "/api/statistics?seriesId=1&seriesId=2&seriesId=3&seriesId=4&seriesId=5&seriesId=6&seriesId=7&seriesId=8&seriesId=9&seriesId=10")]
+    public async Task WithoutADatabaseTheAnswerIsNotReady(string method, string path)
+    {
+        await using var host = new SeriesApi();
+
+        await host.AssertFailedAsync(
+            new HttpMethod(method),
+            path,
+            null,
+            HttpStatusCode.ServiceUnavailable,
+            "DatabaseNotReady",
+            TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    public async Task SeriesHasItsSourceAndItsRecordingSettings()
+    {
+        var saved = new SavedData();
+        await using var host = new SeriesApi(saved.Register);
+
+        saved.Series = Series;
+        var text = await host.GetAsync("/api/series/12", TestContext.CancellationToken);
+        Assert.Contains("""
+            "width":10,"height":10,"blockSharePercent":20,"mapSource":{"kind":"Generated","seriesId":null,"episode":null,"step":null},"recording":null,"recordings":0,
+            """, text);
+
+        // As the database gives the limits back.
+        saved.Series = Series with
+        {
+            Settings = Series.Settings with { Map = null },
+            ReadyMap = new ReadyMapSource { Width = 3, Height = 2, From = new RecordingStep(11, 345, 40) },
+            Recording = new RecordingSettings { Outcome = EpisodeOutcome.ExitReached, PathFrom = 1.00m, PathTo = 1.50m },
+            Recordings = 7,
+        };
+        text = await host.GetAsync("/api/series/12", TestContext.CancellationToken);
+        Assert.Contains("""
+            "width":3,"height":2,"blockSharePercent":null,"mapSource":{"kind":"Recording","seriesId":11,"episode":345,"step":40},"recording":{"outcome":"ExitReached","stepsFrom":null,"stepsTo":null,"pathFrom":1,"pathTo":1.5,"maximum":100},"recordings":7,
+            """, text);
+
+        saved.Series = saved.Series with { ReadyMap = new ReadyMapSource { Width = 3, Height = 2 } };
+        text = await host.GetAsync("/api/series/12", TestContext.CancellationToken);
+        Assert.Contains("""
+            "mapSource":{"kind":"Json","seriesId":null,"episode":null,"step":null}
+            """, text);
+    }
+
+    [TestMethod]
+    public async Task RecordingHasTheFormOfTheSpec()
+    {
+        var saved = new SavedData();
+        await using var host = new SeriesApi(saved.Register);
+
+        var text = await host.GetAsync("/api/series/12/recordings/345", TestContext.CancellationToken);
+
+        const string expected = """
+            {"summary":{"episode":345,"outcome":"ExitReached","turns":1,"steps":3,"blockedSteps":1,"shortestPath":2,"seed":-9,"saved":"2026-12-22T10:00:00+00:00"},
+            "body":{"initialState":{"width":3,"height":2,"objects":[
+            {"id":1,"kind":"actor","x":0,"y":0},
+            {"id":2,"kind":"exit","x":2,"y":0},
+            {"id":3,"kind":"block","x":1,"y":1}]},
+            "steps":[
+            {"number":1,"turn":1,"actor":1,"action":"right","result":"moved","changes":[{"id":1,"x":1,"y":0}]},
+            {"number":2,"turn":1,"actor":1,"action":"up","result":"blocked","changes":[]},
+            {"number":3,"turn":1,"actor":1,"action":"right","result":"moved","changes":[{"id":1,"x":2,"y":0}]}]}}
+            """;
+        Assert.AreEqual(expected.ReplaceLineEndings(""), text);
+        Assert.AreEqual((12L, 345), saved.AskedRecording);
+    }
+
+    [TestMethod]
+    public async Task ListOfRecordingsHasTheNumbersOfTheSeries()
+    {
+        var saved = new SavedData();
+        await using var host = new SeriesApi(saved.Register);
+
+        var text = await host.GetAsync("/api/series/12/recordings?skip=2&take=1", TestContext.CancellationToken);
+        Assert.AreEqual((12L, 2, 1), saved.AskedPage);
+        Assert.AreEqual(
+            """
+            {"recordings":3,"maximum":5,"matching":8,"page":[{"episode":345,"outcome":"ExitReached","turns":1,"steps":3,"blockedSteps":1,"shortestPath":2,"seed":-9,"saved":"2026-12-22T10:00:00+00:00"}]}
+            """,
+            text);
+
+        saved.Recordings = new RecordingList(0, null, null, []);
+        text = await host.GetAsync("/api/series/12/recordings", TestContext.CancellationToken);
+        Assert.AreEqual((12L, 0, 20), saved.AskedPage);
+        Assert.AreEqual("""{"recordings":0,"maximum":null,"matching":null,"page":[]}""", text);
+    }
+
+    [TestMethod]
+    public async Task UnreadableRecordingIsOneErrorInTheLog()
+    {
+        const string secret = "a detail for the log";
+        var saved = new SavedData { Failure = new RecordingUnreadableException(secret) };
+        await using var host = new SeriesApi(saved.Register);
+
+        await host.AssertFailedAsync(
+            HttpMethod.Get,
+            "/api/series/12/recordings/345",
+            null,
+            HttpStatusCode.InternalServerError,
+            "RecordingUnreadable",
+            TestContext.CancellationToken);
+
+        var error = host.Log.Events.Single(entry => entry.Exception == saved.Failure);
+        Assert.AreEqual(LogEventLevel.Error, error.Level);
+    }
+
+    [TestMethod]
+    public async Task MissingRecordingIsAWarningInTheLog()
+    {
+        var saved = new SavedData { Failure = new RecordingNotFoundException(12, 345) };
+        await using var host = new SeriesApi(saved.Register);
+
+        await host.AssertFailedAsync(
+            HttpMethod.Get,
+            "/api/series/12/recordings/345",
+            null,
+            HttpStatusCode.NotFound,
+            "RecordingNotFound",
+            TestContext.CancellationToken);
+
+        var warning = host.Log.Events.Single(entry => entry.Exception == saved.Failure);
+        Assert.AreEqual(LogEventLevel.Warning, warning.Level);
+    }
+
+    [TestMethod]
+    public async Task StatisticsHaveEveryFigureOrNull()
+    {
+        var saved = new SavedData();
+        await using var host = new SeriesApi(saved.Register);
+
+        var text = await host.GetAsync("/api/statistics?seriesId=13&seriesId=12", TestContext.CancellationToken);
+
+        Assert.AreSequenceEqual([13L, 12L], saved.AskedSeries!);
+        Assert.StartsWith("""{"sameConditions":false,"series":[{"series":{"id":13,"state":"Completed","episodes":4,""", text);
+        Assert.Contains(""" "won":2,"lost":1,"failed":1, """.Trim(), text);
+        Assert.Contains("""
+            "successRate":0.6666666666666666,"losses":[{"outcome":"TurnLimitReached","episodes":1}],"wonSteps":{"average":2.5,"median":2.5,"min":2,"max":3},"wonTurns":{"average":1,"median":1,"min":1,"max":1},"blockedStepShare":0.1,"pathRatio":1.25},{"series":{"id":12,
+            """, text);
+        Assert.EndsWith("""
+            "successRate":null,"losses":[{"outcome":"TurnLimitReached","episodes":0}],"wonSteps":null,"wonTurns":null,"blockedStepShare":null,"pathRatio":null}]}
+            """, text);
+    }
+
+    /// <summary>Answers of Simulation and Statistics.</summary>
+    private sealed class SavedData : IGetSeries, IListRecordings, IGetRecording, ICompareSeries
+    {
+        private static readonly RecordingSummary Summary =
+            new(345, EpisodeOutcome.ExitReached, Turns: 1, Steps: 3, BlockedSteps: 1, ShortestPath: 2, Seed: -9, Time);
+
+        public SeriesProgress Series { get; set; } = ResultsApiTests.Series;
+
+        public RecordingList Recordings { get; set; } = new(3, 5, 8, [Summary]);
+
+        /// <summary>Thrown for a recording when it is set.</summary>
+        public Exception? Failure { get; init; }
+
+        public (long Id, int Skip, int Take)? AskedPage { get; private set; }
+
+        public (long Id, int Number)? AskedRecording { get; private set; }
+
+        public IReadOnlyList<long>? AskedSeries { get; private set; }
+
+        public void Register(IServiceCollection services) => services
+            .AddSingleton<IGetSeries>(this)
+            .AddSingleton<IListRecordings>(this)
+            .AddSingleton<IGetRecording>(this)
+            .AddSingleton<ICompareSeries>(this);
+
+        public Task<SeriesProgress> ExecuteAsync(long id, CancellationToken cancellationToken) => Task.FromResult(Series);
+
+        public Task<RecordingList> ExecuteAsync(long seriesId, int skip, int take, CancellationToken cancellationToken)
+        {
+            AskedPage = (seriesId, skip, take);
+            return Task.FromResult(Recordings);
+        }
+
+        public Task<Recording> ExecuteAsync(long seriesId, int episode, CancellationToken cancellationToken)
+        {
+            AskedRecording = (seriesId, episode);
+            var actor = new ActorId(1);
+            return Failure is not null
+                ? Task.FromException<Recording>(Failure)
+                : Task.FromResult(new Recording(
+                    Summary,
+                    new WorldState(3, 2,
+                    [
+                        new GridObjectState(GridObjectKind.Actor, 1, new Position(0, 0)),
+                        new GridObjectState(GridObjectKind.Exit, 2, new Position(2, 0)),
+                        new GridObjectState(GridObjectKind.Block, 3, new Position(1, 1)),
+                    ]),
+                    [
+                        new EpisodeStep(1, 1, actor, ActorAction.Right, StepResult.Moved, [new ObjectMove(1, new Position(1, 0))]),
+                        new EpisodeStep(2, 1, actor, ActorAction.Up, StepResult.Blocked, []),
+                        new EpisodeStep(3, 1, actor, ActorAction.Right, StepResult.Moved, [new ObjectMove(1, new Position(2, 0))]),
+                    ]));
+        }
+
+        public Task<SeriesComparison> ExecuteAsync(IReadOnlyList<long> seriesIds, CancellationToken cancellationToken)
+        {
+            AskedSeries = seriesIds;
+            var nothing = new SeriesFigures
+            {
+                Series = Series,
+                SuccessRate = null,
+                Losses = [new LossCount(EpisodeOutcome.TurnLimitReached, 0)],
+                WonSteps = null,
+                WonTurns = null,
+                BlockedStepShare = null,
+                PathRatio = null,
+            };
+            var everything = nothing with
+            {
+                Series = Series with { Id = 13 },
+                SuccessRate = 2 / 3.0,
+                Losses = [new LossCount(EpisodeOutcome.TurnLimitReached, 1)],
+                WonSteps = new ValueSpread(2.5, 2.5, 2, 3),
+                WonTurns = new ValueSpread(1, 1, 1, 1),
+                BlockedStepShare = 0.1,
+                PathRatio = 1.25,
+            };
+            return Task.FromResult(new SeriesComparison(false, [everything, nothing]));
+        }
+    }
+}

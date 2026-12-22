@@ -14,5 +14,6 @@
     <Project Path="tests/AiSandBox.Host.UnitTests/AiSandBox.Host.UnitTests.csproj" />
     <Project Path="tests/AiSandBox.IntegrationTests/AiSandBox.IntegrationTests.csproj" />
     <Project Path="tests/AiSandBox.Simulation.UnitTests/AiSandBox.Simulation.UnitTests.csproj" />
+    <Project Path="tests/AiSandBox.Statistics.UnitTests/AiSandBox.Statistics.UnitTests.csproj" />
   </Folder>
 </Solution>

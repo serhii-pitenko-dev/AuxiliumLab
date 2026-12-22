@@ -25,15 +25,14 @@ public sealed class SeriesController : ControllerBase
         validator.ValidateAndThrow(dto);
 
         var seed = dto.Seed ?? BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long)));
-        var id = await startSeries.ExecuteAsync(
-            new StartSeriesCommand(dto.ToSettings(), seed, dto.Threads), cancellationToken);
+        var id = await startSeries.ExecuteAsync(dto.ToCommand(seed), cancellationToken);
         return CreatedAtAction(nameof(Get), new { id }, new SeriesStartedDto(id, seed));
     }
 
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<SeriesDto>>> List(
-        [FromQuery] ListSeriesDto page,
-        [FromServices] IValidator<ListSeriesDto> validator,
+        [FromQuery] PageDto page,
+        [FromServices] IValidator<PageDto> validator,
         [FromServices] IListSeries listSeries,
         CancellationToken cancellationToken)
     {

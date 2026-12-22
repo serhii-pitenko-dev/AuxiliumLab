@@ -1,0 +1,23 @@
+namespace AiSandBox.Api.Dtos;
+
+/// <summary>
+/// Which episodes of a series are recorded. An episode must meet all given conditions; both ends of a range are included.
+/// </summary>
+public sealed record RecordingSettingsDto
+{
+    /// <summary>ExitReached or TurnLimitReached. Null: any.</summary>
+    public string? Outcome { get; init; }
+
+    public int? StepsFrom { get; init; }
+
+    public int? StepsTo { get; init; }
+
+    /// <summary>Steps / shortest path, at most 2 decimals. Only episodes that reached the exit can match.</summary>
+    public decimal? PathFrom { get; init; }
+
+    /// <inheritdoc cref="PathFrom"/>
+    public decimal? PathTo { get; init; }
+
+    /// <summary>The most recordings of the series. An answer always has it; omitted in a request: 100.</summary>
+    public int? Maximum { get; init; }
+}

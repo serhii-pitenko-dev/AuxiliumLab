@@ -1,4 +1,5 @@
 using AiSandBox.SharedKernel;
+using AiSandBox.Simulation.Contracts;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 
@@ -24,7 +25,14 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
         {
             code = appException.Code;
             status = GetStatus(code);
-            LogAppException(exception, code);
+            if (status == StatusCodes.Status500InternalServerError)
+            {
+                LogServerFault(exception, code);
+            }
+            else
+            {
+                LogAppException(exception, code);
+            }
         }
         else
         {
@@ -33,23 +41,29 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
             LogUnexpectedException(exception);
         }
 
-        // Writes application/problem+json whatever the request's Accept header says.
-        await TypedResults
-            .Problem(statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code })
-            .ExecuteAsync(httpContext);
+        // Both write application/problem+json whatever the request's Accept header says.
+        IResult problem = exception is InvalidEpisodeSetupException invalidSetup
+            ? InvalidRequest.ToProblem(invalidSetup)
+            : TypedResults.Problem(statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code });
+        await problem.ExecuteAsync(httpContext);
         return true;
     }
 
     private static int GetStatus(string code) => code switch
     {
-        ErrorCodes.SeriesNotFound => StatusCodes.Status404NotFound,
+        ErrorCodes.SeriesNotFound or ErrorCodes.RecordingNotFound or ErrorCodes.RecordingStepNotFound =>
+            StatusCodes.Status404NotFound,
         ErrorCodes.SeriesStateConflict => StatusCodes.Status409Conflict,
+        ErrorCodes.RecordingUnreadable => StatusCodes.Status500InternalServerError,
         ErrorCodes.DatabaseNotReady or ErrorCodes.DatabaseLost => StatusCodes.Status503ServiceUnavailable,
         _ => StatusCodes.Status400BadRequest,
     };
 
     [LoggerMessage(LogLevel.Warning, "Request failed with code {Code}")]
     private partial void LogAppException(Exception exception, string code);
+
+    [LoggerMessage(LogLevel.Error, "Request failed with code {Code}")]
+    private partial void LogServerFault(Exception exception, string code);
 
     [LoggerMessage(LogLevel.Error, "Request failed with an unexpected exception")]
     private partial void LogUnexpectedException(Exception exception);

@@ -1,7 +1,7 @@
 namespace AiSandBox.Api.Dtos;
 
-/// <summary>Which part of the list of series is asked for.</summary>
-public sealed record ListSeriesDto
+/// <summary>Which part of a list is asked for.</summary>
+public sealed record PageDto
 {
     public const int MinTake = 1;
     public const int MaxTake = 100;

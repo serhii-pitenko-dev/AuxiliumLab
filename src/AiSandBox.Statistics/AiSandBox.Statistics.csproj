@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AiSandBox.Migrations" />
+    <InternalsVisibleTo Include="AiSandBox.Statistics.UnitTests" />
   </ItemGroup>
 
   <ItemGroup>

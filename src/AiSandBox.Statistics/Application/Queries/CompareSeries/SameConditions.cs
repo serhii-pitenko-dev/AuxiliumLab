@@ -1,0 +1,36 @@
+using AiSandBox.Simulation.Contracts;
+
+namespace AiSandBox.Statistics.Application.Queries.CompareSeries;
+
+/// <summary>Whether the results of several series can be compared fairly: only their brains differ.</summary>
+internal static class SameConditions
+{
+    /// <summary>
+    /// One series always has the same conditions, also when its ready map cannot be read.
+    /// </summary>
+    public static bool AreMet(IReadOnlyList<SeriesResults> series) =>
+        series.Skip(1).All(other => HaveSameSettings(series[0], other) && HaveSameMaps(series[0], other));
+
+    /// <summary>The whole records, so that a setting that is added later is compared too.</summary>
+    private static bool HaveSameSettings(SeriesResults one, SeriesResults other)
+    {
+        var settings = one.Progress.Settings;
+        return settings with { ActorBrain = other.Progress.Settings.ActorBrain } == other.Progress.Settings;
+    }
+
+    private static bool HaveSameMaps(SeriesResults one, SeriesResults other) =>
+        (one.Progress.ReadyMap, other.Progress.ReadyMap) switch
+        {
+            // Generated from the settings, which are compared above, and the seed.
+            (null, null) => one.Progress.Seed == other.Progress.Seed,
+            (not null, not null) => AreEqual(one.ReadyMap, other.ReadyMap),
+            _ => false,
+        };
+
+    /// <summary>A map that is missing, because it cannot be read, is not equal to anything.</summary>
+    private static bool AreEqual(WorldState? one, WorldState? other) =>
+        one is not null
+        && other is not null
+        && (one.Width, one.Height, one.Objects.Count) == (other.Width, other.Height, other.Objects.Count)
+        && one.Objects.ToHashSet().SetEquals(other.Objects);
+}

@@ -11,11 +11,21 @@ public sealed record SeriesDto
     /// <summary>In total.</summary>
     public required int Episodes { get; init; }
 
+    /// <summary>The size of the map, generated or not.</summary>
     public required int Width { get; init; }
 
     public required int Height { get; init; }
 
-    public required int BlockSharePercent { get; init; }
+    /// <summary>Null when the maps are not generated.</summary>
+    public required int? BlockSharePercent { get; init; }
+
+    public required MapSourceDto MapSource { get; init; }
+
+    /// <summary>Null when the series does not record.</summary>
+    public required RecordingSettingsDto? Recording { get; init; }
+
+    /// <summary>The number of recordings that the series has now.</summary>
+    public required int Recordings { get; init; }
 
     public required int MaxTurns { get; init; }
 
@@ -59,7 +69,7 @@ public sealed record SeriesDto
     public required DateTimeOffset? Ended { get; init; }
 
     /// <summary>
-    /// Only of a failed series: FailedEpisodesLimitReached, NoValidResult or WorkerFault.
+    /// Only of a failed series: FailedEpisodesLimitReached, NoValidResult, WorkerFault or ReadyMapUnreadable.
     /// </summary>
     public required string? FailureReason { get; init; }
 
