@@ -66,6 +66,24 @@ internal sealed class PostgresServer : IAsyncDisposable
 
     public ValueTask DisposeAsync() => container.DisposeAsync();
 
+    /// <summary>
+    /// A database that can be read but not written, or writable again. The setting counts only for new connections, so the
+    /// open ones are closed.
+    /// </summary>
+    public async Task SetReadOnlyAsync(string connectionString, bool readOnly, CancellationToken cancellationToken)
+    {
+        // Not from inside the database: a read-only one could not be repaired.
+        var name = new NpgsqlConnectionStringBuilder(connectionString).Database;
+        await ExecuteAsync(
+            container.GetConnectionString(),
+            $"ALTER DATABASE {name} SET default_transaction_read_only = {(readOnly ? "on" : "off")}",
+            cancellationToken);
+        await ExecuteAsync(
+            container.GetConnectionString(),
+            $"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{name}'",
+            cancellationToken);
+    }
+
     public static async Task ExecuteAsync(string connectionString, string sql, CancellationToken cancellationToken)
     {
         await using var dataSource = NpgsqlDataSource.Create(connectionString);

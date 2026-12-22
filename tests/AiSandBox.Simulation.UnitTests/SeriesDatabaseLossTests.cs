@@ -198,6 +198,54 @@ public sealed class SeriesDatabaseLossTests
         Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "database is back"));
     }
 
+    /// <summary>The series is saved as running but has no run. Commands wait for the recovery, which comes after the pause.</summary>
+    [TestMethod]
+    public async Task StartThatIsSavedButReportedAsLostIsInterruptedAfterThePause()
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        var save = host.Store.HoldSave(item => item.Has(SeriesState.Running));
+        var id = await host.StartAsync(episodes: 2, Seed);
+        await save.Reached;
+        save.SaveThenFail(new DatabaseLostException("planned"));
+        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+
+        await Assert.ThrowsExactlyAsync<DatabaseNotReadyException>(() => host.CancelAsync(id));
+        Assert.AreEqual(SeriesState.Running, host.Store.Find(id)!.State);
+        host.Clock.Advance(SeriesWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+
+        Assert.AreEqual(SeriesState.Interrupted, host.Store.Find(id)!.State);
+        Assert.IsEmpty(host.Brain.Started);
+        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
+        Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "database is back"));
+
+        await host.ResumeAsync(id);
+        await host.Store.UntilStateAsync(id, SeriesState.Completed);
+        host.AssertResults(id, [1, 2]);
+    }
+
+    [TestMethod]
+    public async Task ShutdownEndsThePauseAndTheNextStartRunsTheSeries()
+    {
+        await using var before = new SeriesTestHost();
+        await before.StartReadyWorkerAsync();
+        before.Store.RejectsSave = save => save.Has(SeriesState.Running);
+        var id = await before.StartAsync(episodes: 2, Seed);
+        await before.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+
+        // The clock stands still.
+        await before.StopWorkerAsync();
+        Assert.AreEqual(SeriesState.Queued, before.Store.Find(id)!.State);
+
+        before.Store.RejectsSave = _ => false;
+        await using var host = new SeriesTestHost(before: before);
+        host.Brain.Know(Seed, 2);
+        host.StartWorker();
+        await host.Store.UntilStateAsync(id, SeriesState.Completed);
+        host.AssertResults(id, [1, 2]);
+    }
+
     /// <summary>The user can try again at once, but the same loss is not reported at every try.</summary>
     [TestMethod]
     public async Task CommandsThatCannotBeSavedReportOneLoss()

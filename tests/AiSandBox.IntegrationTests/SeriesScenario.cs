@@ -28,13 +28,16 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
     private readonly CancellationToken cancellationToken;
     private readonly ConcurrentQueue<LogEvent> events = [];
     private readonly Dictionary<string, string?> settings;
+    private readonly TimeProvider? clock;
     private SeriesHost? host;
     private long lastSeed = 1000;
 
-    private SeriesScenario(string database, Dictionary<string, string?> settings, CancellationToken cancellationToken)
+    private SeriesScenario(
+        string database, Dictionary<string, string?> settings, TimeProvider? clock, CancellationToken cancellationToken)
     {
         Database = database;
         this.settings = settings;
+        this.clock = clock;
         this.cancellationToken = cancellationToken;
     }
 
@@ -47,11 +50,15 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
     public IReadOnlyList<LogEvent> Events => [.. events];
 
     /// <summary>Host is started and accepts commands.</summary>
+    /// <param name="clock">Replaces the one of the computer.</param>
     public static async Task<SeriesScenario> StartAsync(
-        PostgresServer server, CancellationToken cancellationToken, Dictionary<string, string?>? settings = null)
+        PostgresServer server,
+        CancellationToken cancellationToken,
+        Dictionary<string, string?>? settings = null,
+        TimeProvider? clock = null)
     {
         var scenario = new SeriesScenario(
-            await server.CreateMigratedDatabaseAsync(cancellationToken), settings ?? [], cancellationToken);
+            await server.CreateMigratedDatabaseAsync(cancellationToken), settings ?? [], clock, cancellationToken);
         await scenario.RestartAsync();
         return scenario;
     }
@@ -59,7 +66,7 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
     /// <summary>Host is started; the database can be missing or without tables.</summary>
     public static SeriesScenario StartWithoutWaiting(string database, CancellationToken cancellationToken)
     {
-        var scenario = new SeriesScenario(database, [], cancellationToken);
+        var scenario = new SeriesScenario(database, [], clock: null, cancellationToken);
         scenario.StartHost();
         return scenario;
     }
@@ -180,13 +187,18 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
 
     public async ValueTask DisposeAsync() => await StopHostAsync();
 
-    private void StartHost() => host = SeriesHost.Start(
+    /// <summary>After <see cref="StopHostAsync"/>. Does not wait until commands are accepted.</summary>
+    public void StartHost() => host = SeriesHost.Start(
         Database,
         services =>
         {
             Brain.Register(services);
             services.AddSingleton(new ProcessorCount(Processors));
             services.AddSingleton<ILogEventSink>(this);
+            if (clock is not null)
+            {
+                services.AddSingleton(clock);
+            }
         },
         settings);
 }

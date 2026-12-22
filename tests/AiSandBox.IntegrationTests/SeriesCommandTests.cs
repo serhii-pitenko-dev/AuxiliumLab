@@ -245,6 +245,35 @@ public sealed class SeriesCommandTests
         await scenario.WaitForStateAsync(next.Id, "Completed");
     }
 
+    /// <summary>Possible after a start that was given up and committed late.</summary>
+    [TestMethod]
+    public async Task SeriesWithTheSameQueuePositionRunInTheOrderOfTheirIds()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        await scenario.BringToAsync("Running");
+        var series = new[]
+        {
+            await scenario.StartSeriesAsync(1), await scenario.StartSeriesAsync(1), await scenario.StartSeriesAsync(1),
+        };
+
+        // The highest id first, so that the rows lie in the table in the opposite order.
+        foreach (var item in series.Reverse())
+        {
+            await PostgresServer.ExecuteAsync(
+                scenario.Database,
+                $"UPDATE simulation.series SET queue_position = 50 WHERE id = {item.Id}",
+                TestContext.CancellationToken);
+        }
+
+        scenario.Brain.Release();
+        await scenario.WaitForStateAsync(series[^1].Id, "Completed");
+        await scenario.WaitForStateAsync(series[0].Id, "Completed");
+
+        var seeds = series.Select(item => item.Seed).ToArray();
+        Assert.AreSequenceEqual(
+            seeds, scenario.Brain.Started.Select(key => key.SeriesSeed).Where(seed => seeds.Contains(seed)));
+    }
+
     private static LogEvent[] GetCancelledMessages(SeriesScenario scenario) =>
     [
         .. scenario.Events.Where(
