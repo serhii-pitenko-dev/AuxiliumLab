@@ -1,0 +1,24 @@
+namespace AiSandBox.Simulation.Contracts;
+
+/// <summary>
+/// Which episodes of a series are recorded, and how many at most. An episode matches when it meets every condition that is
+/// not null; both ends of a range are included. The limits are <see cref="RecordingLimits"/>.
+/// </summary>
+public sealed record RecordingSettings
+{
+    public EpisodeOutcome? Outcome { get; init; }
+
+    public int? StepsFrom { get; init; }
+
+    public int? StepsTo { get; init; }
+
+    /// <summary>
+    /// Steps / shortest path. This and <see cref="PathTo"/> match only episodes with
+    /// <see cref="EpisodeOutcome.ExitReached"/>, so they cannot be combined with another outcome.
+    /// </summary>
+    public decimal? PathFrom { get; init; }
+
+    public decimal? PathTo { get; init; }
+
+    public int Maximum { get; init; } = 100;
+}

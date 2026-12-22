@@ -101,7 +101,7 @@ public sealed class EpisodeCancellationTests : IDisposable
         var result = await RunAsync(decisions, CancellingListener(2), maxTurns: 1);
 
         Assert.IsTrue(cancellation.IsCancellationRequested);
-        Assert.AreEqual(new EpisodeResult(outcome, 1, 2, 0, 1), result);
+        Assert.AreEqual(new EpisodeResult(outcome, 1, 2, 0, 1, 2), result);
     }
 
     private RecordingListener CancellingListener(int cancellingStep) => new()

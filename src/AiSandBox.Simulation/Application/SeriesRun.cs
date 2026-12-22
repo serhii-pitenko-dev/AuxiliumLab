@@ -299,7 +299,7 @@ internal sealed class SeriesRun : IDisposable
         }
 
         AddResult(new SeriesEpisodeResult(
-            SeriesId, number, result.Outcome, result.Turns, result.Steps, result.BlockedSteps));
+            SeriesId, number, result.Outcome, result.Turns, result.Steps, result.BlockedSteps, result.ShortestPath));
     }
 
     private void AddResult(SeriesEpisodeResult result)

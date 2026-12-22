@@ -70,5 +70,5 @@ internal sealed class Episode(World world, EpisodeSetup setup)
     }
 
     private void End(EpisodeOutcome outcome) =>
-        Result = new EpisodeResult(outcome, turn, steps, blockedSteps, setup.Seed);
+        Result = new EpisodeResult(outcome, turn, steps, blockedSteps, setup.Seed, world.ShortestPath);
 }

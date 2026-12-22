@@ -72,7 +72,7 @@ public sealed class EpisodeRulesTests
         ];
         AssertSteps(expected);
         AssertStepsLeft(decisions, 3, 2, 1);
-        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.TurnLimitReached, 1, 3, 0, Seed), result);
+        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.TurnLimitReached, 1, 3, 0, Seed, 2), result);
     }
 
     [TestMethod]
@@ -89,7 +89,7 @@ public sealed class EpisodeRulesTests
         ];
         AssertSteps(expected);
         AssertStepsLeft(decisions, 1, 1, 1, 1);
-        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.TurnLimitReached, 4, 4, 1, Seed), result);
+        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.TurnLimitReached, 4, 4, 1, Seed, 2), result);
     }
 
     [TestMethod]
@@ -104,7 +104,7 @@ public sealed class EpisodeRulesTests
         StepResult?[] previousResults = [null, StepResult.Blocked, StepResult.Stayed];
         CollectionAssert.AreEqual(
             previousResults, decisions.Observations.Select(observation => observation.PreviousResult).ToArray());
-        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.TurnLimitReached, 2, 3, 1, Seed), result);
+        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.TurnLimitReached, 2, 3, 1, Seed, 3), result);
     }
 
     [TestMethod]
@@ -118,7 +118,7 @@ public sealed class EpisodeRulesTests
 
         var result = await RunAsync("A.E.", decisions, speed, maxTurns);
 
-        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.ExitReached, 1, 2, 0, Seed), result);
+        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.ExitReached, 1, 2, 0, Seed, 2), result);
         AssertSteps(["1 1 actor 1 Right Moved 1 to (1, 0)", "2 1 actor 1 Right Moved 1 to (2, 0)"]);
     }
 

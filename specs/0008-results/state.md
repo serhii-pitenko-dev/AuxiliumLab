@@ -12,7 +12,7 @@ baseline: 414 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Stage `implement`: T-1 and T-2, then T-3 to T-5, then T-6 to T-8 (implementer); T-9 (Architect). The decisions behind the spec:
+- Stage `implement`: T-1, T-2 and T-9 are done. Next T-3 to T-5, then T-6 to T-8 (implementer). The decisions behind the spec:
   1. DECIDED 2026-12-21 (user): figures of a series: success rate; average, median, minimum and maximum of steps and turns of won episodes; share of blocked steps; comparison of series side by side; how many times longer than the shortest path the won episodes are (the shortest path of each map is a new number saved per episode); losses counted by reason (today only the turn limit; enemies come with a later feature).
   2. DECIDED 2026-12-21 (user): Statistics computes on request from the results saved by Simulation, through its contract; no copy of its own, no event bus in 0008 (it comes with the first feature that needs it). Reason: a copy can differ from the results after a crash. To change: ADR 0002, ADR 0003, overview, rules `statistics.md`, `simulation.md`, `host-api.md`. Measured 2026-12-21, throwaway postgres:18, 5 series of 1,000,000 synthetic results: all figures of one series 0.4 to 0.5 s, without medians 0.06 to 0.08 s, for 100,000 results 0.03 s.
   3. DECIDED 2026-12-21 (user): an optional filter given at the start of a series: outcome, steps from-to, length of the path compared with the shortest from-to; an episode is recorded when it matches all given conditions. By default nothing is recorded.
@@ -51,3 +51,4 @@ updated: 2026-12-22
 - 2026-12-22: plan written; four assumptions checked with a throwaway program (P1 to P4), all confirmed; waits for the user
 - 2026-12-22: plan approved by the user; the block share stays `blockSharePercent` in the API
 - 2026-12-22: T-9 (docs) done; T-1 and T-2 delegated to the implementer
+- 2026-12-22: T-1 and T-2 done (`reports/implement-1.md`), 472 unit tests and 47 integration tests green; T-3 to T-5 delegated to the implementer

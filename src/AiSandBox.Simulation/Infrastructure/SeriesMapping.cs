@@ -19,13 +19,35 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
             settings.Property(item => item.Episodes).HasColumnName("episodes");
             settings.ComplexProperty(item => item.Map, map =>
             {
-                map.Property(item => item.Width).HasColumnName("map_width");
-                map.Property(item => item.Height).HasColumnName("map_height");
-                map.Property(item => item.BlockSharePercent).HasColumnName("map_block_share_percent");
+                map.Property(item => item!.Width).HasColumnName("map_width");
+                map.Property(item => item!.Height).HasColumnName("map_height");
+                map.Property(item => item!.BlockSharePercent).HasColumnName("map_block_share_percent");
             });
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
             settings.Property(item => item.ActorSpeed).HasColumnName("actor_speed");
             settings.Property(item => item.ActorBrain).HasColumnName("actor_brain");
+        });
+
+        // Optional groups: all their columns are null when the group is.
+        builder.ComplexProperty(series => series.ReadyMap, readyMap =>
+        {
+            readyMap.Property(item => item!.Width).HasColumnName("ready_map_width");
+            readyMap.Property(item => item!.Height).HasColumnName("ready_map_height");
+            readyMap.ComplexProperty(item => item!.From, from =>
+            {
+                from.Property(item => item!.SeriesId).HasColumnName("ready_map_series_id");
+                from.Property(item => item!.Episode).HasColumnName("ready_map_episode");
+                from.Property(item => item!.Step).HasColumnName("ready_map_step");
+            });
+        });
+        builder.ComplexProperty(series => series.Recording, recording =>
+        {
+            recording.Property(item => item!.Outcome).HasColumnName("recording_outcome");
+            recording.Property(item => item!.StepsFrom).HasColumnName("recording_steps_from");
+            recording.Property(item => item!.StepsTo).HasColumnName("recording_steps_to");
+            recording.Property(item => item!.PathFrom).HasColumnName("recording_path_from").HasPrecision(8, 2);
+            recording.Property(item => item!.PathTo).HasColumnName("recording_path_to").HasPrecision(8, 2);
+            recording.Property(item => item!.Maximum).HasColumnName("recording_maximum");
         });
         builder.Property(series => series.Seed).HasColumnName("seed");
         builder.Property(series => series.RequestedThreads).HasColumnName("requested_threads");

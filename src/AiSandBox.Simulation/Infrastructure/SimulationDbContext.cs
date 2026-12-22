@@ -12,10 +12,16 @@ internal sealed class SimulationDbContext(DbContextOptions<SimulationDbContext> 
 
     public DbSet<SeriesEpisodeResult> EpisodeResults => Set<SeriesEpisodeResult>();
 
+    public DbSet<SavedReadyMap> ReadyMaps => Set<SavedReadyMap>();
+
+    public DbSet<SavedRecording> Recordings => Set<SavedRecording>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfiguration(new SeriesMapping());
         modelBuilder.ApplyConfiguration(new SeriesEpisodeResultMapping());
+        modelBuilder.ApplyConfiguration(new SavedReadyMapMapping());
+        modelBuilder.ApplyConfiguration(new SavedRecordingMapping());
     }
 }

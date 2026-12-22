@@ -10,13 +10,14 @@ internal static class SeriesMapping
     public static SeriesSettings ToSettings(this StartSeriesDto dto)
     {
         var defaults = new SeriesSettings { Episodes = dto.Episodes!.Value };
+        var defaultMap = new MapSettings();
         return defaults with
         {
             Map = new MapSettings
             {
-                Width = dto.Width ?? defaults.Map.Width,
-                Height = dto.Height ?? defaults.Map.Height,
-                BlockSharePercent = dto.BlockSharePercent ?? defaults.Map.BlockSharePercent,
+                Width = dto.Width ?? defaultMap.Width,
+                Height = dto.Height ?? defaultMap.Height,
+                BlockSharePercent = dto.BlockSharePercent ?? defaultMap.BlockSharePercent,
             },
             MaxTurns = dto.MaxTurns ?? defaults.MaxTurns,
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
@@ -24,14 +25,15 @@ internal static class SeriesMapping
         };
     }
 
+    /// <summary>The maps are generated: the API cannot start a series on a ready map yet.</summary>
     public static SeriesDto ToDto(this SeriesProgress progress) => new()
     {
         Id = progress.Id,
         State = progress.State.ToString(),
         Episodes = progress.Settings.Episodes,
-        Width = progress.Settings.Map.Width,
-        Height = progress.Settings.Map.Height,
-        BlockSharePercent = progress.Settings.Map.BlockSharePercent,
+        Width = progress.Settings.Map!.Width,
+        Height = progress.Settings.Map!.Height,
+        BlockSharePercent = progress.Settings.Map!.BlockSharePercent,
         MaxTurns = progress.Settings.MaxTurns,
         ActorSpeed = progress.Settings.ActorSpeed,
         Brain = progress.Settings.ActorBrain.ToString(),

@@ -9,7 +9,8 @@ internal sealed class SeriesEpisodeResult(
     EpisodeOutcome outcome,
     int turns,
     int steps,
-    int blockedSteps)
+    int blockedSteps,
+    int? shortestPath)
 {
     public long SeriesId { get; } = seriesId;
 
@@ -23,4 +24,7 @@ internal sealed class SeriesEpisodeResult(
     public int Steps { get; } = steps;
 
     public int BlockedSteps { get; } = blockedSteps;
+
+    /// <summary>Null when the result was saved before feature 0008, which added the shortest path.</summary>
+    public int? ShortestPath { get; } = shortestPath;
 }

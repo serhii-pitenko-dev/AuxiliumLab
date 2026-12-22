@@ -17,12 +17,15 @@ public sealed class SeriesTests
     private static readonly DateTimeOffset Started = Created.AddMinutes(1);
     private static readonly DateTimeOffset Later = Created.AddHours(2);
 
+    private static readonly SeriesSettings OnReadyMap = new() { Episodes = 5, Map = null };
+
     [TestMethod]
     public void NewSeriesIsQueuedWithItsSettings()
     {
         var settings = new SeriesSettings { Episodes = 5 };
 
-        var series = Series.Create(settings, seed: -3, threads: 8, Processors, FirstPosition, Created);
+        var series = Series.Create(
+            settings, readyMap: null, recording: null, seed: -3, threads: 8, Processors, FirstPosition, Created);
 
         Assert.AreEqual(SeriesState.Queued, series.State);
         Assert.AreEqual((settings, -3L, FirstPosition, Created), (series.Settings, series.Seed, series.QueuePosition, series.Created));
@@ -80,7 +83,7 @@ public sealed class SeriesTests
         }
 
         var exception = Assert.ThrowsExactly<InvalidEpisodeSetupException>(
-            () => Series.Create(settings, 1, threads, Processors, FirstPosition, Created));
+            () => Series.Create(settings, null, null, 1, threads, Processors, FirstPosition, Created));
 
         Assert.AreEqual(setting, exception.Setting);
     }
@@ -161,7 +164,8 @@ public sealed class SeriesTests
     [TestMethod]
     public void ThreadsOfAResumeReplaceTheRequestedOnes()
     {
-        var series = Series.Create(new SeriesSettings { Episodes = 5 }, 1, threads: 3, Processors, FirstPosition, Created);
+        var series = Series.Create(
+            new SeriesSettings { Episodes = 5 }, readyMap: null, recording: null, 1, threads: 3, Processors, FirstPosition, Created);
         series.Start(3, Started);
         series.Interrupt();
 
@@ -288,8 +292,90 @@ public sealed class SeriesTests
         Assert.AreEqual(3, series.Left);
     }
 
+    [TestMethod]
+    public void SeriesOnAReadyMapKnowsItsSourceAndItsRecording()
+    {
+        var from = new RecordingStep(12, 345, 40);
+        var recording = new RecordingSettings { StepsTo = 9 };
+
+        var series = Series.Create(
+            OnReadyMap, ReadyMap.Create(TextWorld.Parse("..E/A#."), from), recording, 1, threads: null, Processors,
+            FirstPosition, Created);
+
+        Assert.AreEqual(new ReadyMapSource { Width = 3, Height = 2, From = from }, series.ReadyMap);
+        Assert.AreEqual(recording, series.Recording);
+        Assert.IsNull(series.Settings.Map);
+    }
+
+    [TestMethod]
+    public void SeriesHasExactlyOneSourceOfItsMaps()
+    {
+        var readyMap = ReadyMap.Create(TextWorld.Parse("..E/A#."), from: null);
+
+        foreach (var (settings, map) in new[] { (OnReadyMap, null), (new SeriesSettings { Episodes = 5 }, readyMap) })
+        {
+            var exception = Assert.ThrowsExactly<InvalidEpisodeSetupException>(
+                () => Series.Create(settings, map, null, 1, null, Processors, FirstPosition, Created));
+
+            Assert.AreEqual("Map", exception.Setting);
+        }
+    }
+
+    [TestMethod]
+    public void WrongRecordingSettingIsRejected()
+    {
+        var exception = Assert.ThrowsExactly<InvalidEpisodeSetupException>(() => Series.Create(
+            new SeriesSettings { Episodes = 5 }, null, new RecordingSettings { Maximum = 0 }, 1, null, Processors,
+            FirstPosition, Created));
+
+        Assert.AreEqual("Maximum", exception.Setting);
+    }
+
+    [TestMethod]
+    [DataRow(false, "Map")]
+    [DataRow(true, "StartFrom")]
+    public void ProblemOfAReadyMapNamesItsSource(bool fromRecording, string setting)
+    {
+        var from = fromRecording ? new RecordingStep(1, 1, 7) : null;
+
+        var exception = Assert.ThrowsExactly<InvalidEpisodeSetupException>(
+            () => ReadyMap.Create(TextWorld.Parse("..X/.#."), from));
+
+        Assert.AreEqual(setting, exception.Setting);
+        Assert.AreEqual($"{setting} is not valid: the actor is already on the exit.", exception.Message);
+    }
+
+    [TestMethod]
+    public void QueuedSeriesWithAnUnreadableMapFails()
+    {
+        var series = InState(SeriesState.Queued);
+
+        series.EndByUnreadableMap(Later);
+
+        Assert.AreEqual(
+            (SeriesState.Failed, SeriesFailureReason.ReadyMapUnreadable, Later),
+            (series.State, series.FailureReason, series.Ended));
+        Assert.IsNull(series.FirstStarted);
+    }
+
+    [TestMethod]
+    [DataRow(SeriesState.Running)]
+    [DataRow(SeriesState.Stopped)]
+    [DataRow(SeriesState.Interrupted)]
+    [DataRow(SeriesState.Completed)]
+    [DataRow(SeriesState.Failed)]
+    public void OnlyAQueuedSeriesFailsByItsMap(SeriesState state)
+    {
+        var series = InState(state);
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => series.EndByUnreadableMap(Later));
+        Assert.AreEqual(state, series.State);
+    }
+
     private static Series New(int episodes) =>
-        Series.Create(new SeriesSettings { Episodes = episodes }, 1, threads: null, Processors, FirstPosition, Created);
+        Series.Create(
+            new SeriesSettings { Episodes = episodes }, readyMap: null, recording: null, 1, threads: null, Processors, FirstPosition,
+            Created);
 
     private static Series InState(SeriesState state)
     {
@@ -329,7 +415,8 @@ public sealed class SeriesTests
             number <= won ? EpisodeOutcome.ExitReached : EpisodeOutcome.TurnLimitReached,
             turns: 1,
             steps: 1,
-            blockedSteps: 0)),
+            blockedSteps: 0,
+            shortestPath: 1)),
     ];
 
     private static void AssertConflict(SeriesState state, Action<Series> command)

@@ -19,6 +19,12 @@ internal sealed class Series
 
     public SeriesSettings Settings { get; private set; } = null!;
 
+    /// <summary>Where the map of all episodes comes from. Null when every episode generates its own.</summary>
+    public ReadyMapSource? ReadyMap { get; private set; }
+
+    /// <summary>Null when nothing is recorded.</summary>
+    public RecordingSettings? Recording { get; private set; }
+
     public long Seed { get; private set; }
 
     /// <summary>The number from the last request that had one. Null when no request had one.</summary>
@@ -64,10 +70,16 @@ internal sealed class Series
     public int Left => Settings.Episodes - Won - Lost - Failed;
 
     /// <summary>A new series, queued.</summary>
+    /// <param name="readyMap">Null: <see cref="SeriesSettings.Map"/> has the settings of generated maps.</param>
+    /// <param name="recording">Null: nothing is recorded.</param>
     /// <param name="queuePosition">Behind all other series.</param>
-    /// <exception cref="InvalidEpisodeSetupException">A setting or the number of threads is outside its limits.</exception>
+    /// <exception cref="InvalidEpisodeSetupException">
+    /// A setting or the number of threads is outside its limits, or there is not exactly one source of the maps.
+    /// </exception>
     public static Series Create(
         SeriesSettings settings,
+        ReadyMap? readyMap,
+        RecordingSettings? recording,
         long seed,
         int? threads,
         ProcessorCount processors,
@@ -80,14 +92,22 @@ internal sealed class Series
         {
             Seed = seed,
             Map = settings.Map,
+            InitialState = readyMap?.State,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
             ActorBrain = settings.ActorBrain,
         });
+        if (recording is not null)
+        {
+            RecordingFilter.Check(recording);
+        }
+
         CheckThreads(threads, processors);
         return new Series
         {
             Settings = settings,
+            ReadyMap = readyMap?.Source,
+            Recording = recording,
             Seed = seed,
             RequestedThreads = threads,
             State = SeriesState.Queued,
@@ -178,6 +198,13 @@ internal sealed class Series
     {
         Require(SeriesState.Running);
         Fail(SeriesFailureReason.WorkerFault, now);
+    }
+
+    /// <summary>It is the turn of the series, but its saved ready map cannot be read.</summary>
+    public void EndByUnreadableMap(DateTimeOffset now)
+    {
+        Require(SeriesState.Queued);
+        Fail(SeriesFailureReason.ReadyMapUnreadable, now);
     }
 
     /// <summary>Host or the database went down while the series ran.</summary>

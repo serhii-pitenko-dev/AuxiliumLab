@@ -19,5 +19,6 @@ internal sealed class SeriesEpisodeResultMapping : IEntityTypeConfiguration<Seri
         builder.Property(result => result.Turns).HasColumnName("turns");
         builder.Property(result => result.Steps).HasColumnName("steps");
         builder.Property(result => result.BlockedSteps).HasColumnName("blocked_steps");
+        builder.Property(result => result.ShortestPath).HasColumnName("shortest_path");
     }
 }

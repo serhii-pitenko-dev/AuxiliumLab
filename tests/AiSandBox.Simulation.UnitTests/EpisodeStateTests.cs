@@ -63,7 +63,7 @@ public sealed class EpisodeStateTests
         Assert.IsNull(decisions.Observations[0].PreviousResult);
         Assert.HasCount(1, decisions.Setups);
         Assert.AreEqual("1 1 actor 1 Up Blocked", TextWorld.Describe(listener.Steps[0]));
-        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.ExitReached, 1, 3, 1, Seed), result);
+        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.ExitReached, 1, 3, 1, Seed, 2), result);
     }
 
     [TestMethod]

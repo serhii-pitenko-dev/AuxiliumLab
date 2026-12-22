@@ -371,7 +371,7 @@ public sealed class SeriesQueueTests
         await using var unitOfWork = host.Store.Create();
         unitOfWork.Add(Series.Create(
             new SeriesSettings { Episodes = 1, Map = SeriesBrain.Map, MaxTurns = 1, ActorSpeed = 1 },
-            seed, threads: null, new ProcessorCount(12), position, host.Clock.GetUtcNow()));
+            readyMap: null, recording: null, seed, threads: null, new ProcessorCount(12), position, host.Clock.GetUtcNow()));
         await unitOfWork.SaveAsync(CancellationToken.None);
     }
 

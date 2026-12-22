@@ -21,6 +21,8 @@ internal sealed class StartSeriesHandler(
                 {
                     var created = Series.Create(
                         command.Settings,
+                        readyMap: null,
+                        command.Recording,
                         command.Seed,
                         command.Threads,
                         processors,
