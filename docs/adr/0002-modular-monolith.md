@@ -25,7 +25,7 @@ We need clear boundaries that agents can follow and reviewers can check, without
   3. Statistics and the in-process event bus are thread-safe: events from many episodes arrive concurrently.
   4. The degree of parallelism is configurable: Random and A* are CPU-bound, the AI brain is bound by the capacity of the model service.
   The concrete mechanism (for example `Parallel.ForEachAsync`) is a plan detail.
-- **A series runs in a background worker, never inside an HTTP request.** The request queues the series and returns a `seriesId` immediately; progress and results go to the UI over SignalR; a series can be cancelled (`CancellationToken`). Responsibilities:
+- **A series runs in a background worker, never inside an HTTP request.** The request queues the series and returns a `seriesId` immediately; a series can be stopped, resumed and cancelled. The UI reads the progress from the API; progress over SignalR comes with feature 0005 (amended by spec 0007). Responsibilities:
   - Host accepts the request, hosts the background worker and relays progress.
   - `Simulation.Application` orchestrates the series: parallel episodes, seeds, decision sessions, events, saving.
   - `Simulation.Domain` holds the rules: world building, step, end conditions.

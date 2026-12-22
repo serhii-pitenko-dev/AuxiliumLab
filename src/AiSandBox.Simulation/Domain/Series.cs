@@ -1,0 +1,256 @@
+using AiSandBox.Simulation.Contracts;
+
+namespace AiSandBox.Simulation.Domain;
+
+/// <summary>
+/// Many episodes with the same settings. Has the counters and every change of <see cref="SeriesState"/>. A command that
+/// the state does not allow is a <see cref="SeriesStateException"/>; a wrong call of the worker is a fault of the program
+/// (<see cref="InvalidOperationException"/>).
+/// </summary>
+internal sealed class Series
+{
+    /// <summary>For EF Core.</summary>
+    private Series()
+    {
+    }
+
+    /// <summary>Given by the database when the series is saved for the first time.</summary>
+    public long Id { get; private set; }
+
+    public SeriesSettings Settings { get; private set; } = null!;
+
+    public long Seed { get; private set; }
+
+    /// <summary>The number from the last request that had one. Null when no request had one.</summary>
+    public int? RequestedThreads { get; private set; }
+
+    /// <summary>The number really used by the latest run. Null until the series has started since it was queued.</summary>
+    public int? UsedThreads { get; private set; }
+
+    public SeriesState State { get; private set; }
+
+    /// <summary>The queued series with the lowest number is the next one.</summary>
+    public long QueuePosition { get; private set; }
+
+    /// <summary>Saved results with <see cref="EpisodeOutcome.ExitReached"/>.</summary>
+    public int Won { get; private set; }
+
+    /// <summary>Saved results with <see cref="EpisodeOutcome.TurnLimitReached"/>.</summary>
+    public int Lost { get; private set; }
+
+    /// <summary>Failed episodes since the series was started or resumed last.</summary>
+    public int Failed { get; private set; }
+
+    /// <summary>Over all runs, up to the last save.</summary>
+    public TimeSpan RunningTime { get; private set; }
+
+    /// <summary>Episodes that ended in the latest run, also the failed ones.</summary>
+    public int LatestRunEpisodes { get; private set; }
+
+    public TimeSpan LatestRunTime { get; private set; }
+
+    public DateTimeOffset Created { get; private set; }
+
+    public DateTimeOffset? FirstStarted { get; private set; }
+
+    public DateTimeOffset? Ended { get; private set; }
+
+    public SeriesFailureReason? FailureReason { get; private set; }
+
+    /// <summary>The error code of the last counted failed episode.</summary>
+    public string? LastErrorCode { get; private set; }
+
+    /// <summary>Episodes without a saved result that have not failed since the last start or resume.</summary>
+    public int Left => Settings.Episodes - Won - Lost - Failed;
+
+    /// <summary>A new series, queued.</summary>
+    /// <param name="queuePosition">Behind all other series.</param>
+    /// <exception cref="InvalidEpisodeSetupException">A setting or the number of threads is outside its limits.</exception>
+    public static Series Create(
+        SeriesSettings settings,
+        long seed,
+        int? threads,
+        ProcessorCount processors,
+        long queuePosition,
+        DateTimeOffset now)
+    {
+        EpisodeSetupValidator.CheckLimits(
+            nameof(SeriesSettings.Episodes), settings.Episodes, SeriesLimits.MinEpisodes, SeriesLimits.MaxEpisodes);
+        EpisodeSetupValidator.Validate(new EpisodeSetup
+        {
+            Seed = seed,
+            Map = settings.Map,
+            MaxTurns = settings.MaxTurns,
+            ActorSpeed = settings.ActorSpeed,
+            ActorBrain = settings.ActorBrain,
+        });
+        CheckThreads(threads, processors);
+        return new Series
+        {
+            Settings = settings,
+            Seed = seed,
+            RequestedThreads = threads,
+            State = SeriesState.Queued,
+            QueuePosition = queuePosition,
+            Created = now,
+        };
+    }
+
+    /// <summary>The worker starts a run of the queued series.</summary>
+    public void Start(int threads, DateTimeOffset now)
+    {
+        Require(SeriesState.Queued);
+        ArgumentOutOfRangeException.ThrowIfLessThan(threads, SeriesLimits.MinThreads);
+        State = SeriesState.Running;
+        UsedThreads = threads;
+        FirstStarted ??= now;
+        LatestRunEpisodes = 0;
+        LatestRunTime = TimeSpan.Zero;
+    }
+
+    /// <summary>Counts what happened in the run since the last call. Saved together with the results.</summary>
+    /// <param name="results">The results that are saved with it.</param>
+    /// <param name="failures">Counted failed episodes.</param>
+    /// <param name="lastErrorCode">The error code of the last one of them; ignored without failures.</param>
+    /// <param name="elapsed">The running time since the last call.</param>
+    public void AddProgress(
+        IReadOnlyCollection<SeriesEpisodeResult> results,
+        int failures,
+        string? lastErrorCode,
+        TimeSpan elapsed)
+    {
+        Require(SeriesState.Running);
+        ArgumentOutOfRangeException.ThrowIfNegative(failures);
+        ArgumentOutOfRangeException.ThrowIfLessThan(elapsed, TimeSpan.Zero);
+        if (results.Count + failures > Left)
+        {
+            throw new InvalidOperationException(
+                $"Series {Id} has {Left} episodes left, but {results.Count} results and {failures} failures were added.");
+        }
+
+        var won = results.Count(result => result.Outcome == EpisodeOutcome.ExitReached);
+        Won += won;
+        Lost += results.Count - won;
+        Failed += failures;
+        if (failures > 0)
+        {
+            LastErrorCode = lastErrorCode;
+        }
+
+        RunningTime += elapsed;
+        LatestRunEpisodes += results.Count + failures;
+        LatestRunTime += elapsed;
+    }
+
+    /// <summary>
+    /// Decides the state after a run whose episodes have all ended or were cancelled, and whose progress was added. What
+    /// the episodes gave counts more than the request: a stop can come too late. After a shutdown the series stays
+    /// <see cref="SeriesState.Running"/> and is interrupted by the next start of the worker.
+    /// </summary>
+    public void EndRun(RunEndRequest request, int failedEpisodesLimit, DateTimeOffset now)
+    {
+        Require(SeriesState.Running);
+        if (Failed >= failedEpisodesLimit)
+        {
+            Fail(SeriesFailureReason.FailedEpisodesLimitReached, now);
+        }
+        else if (Left == 0 && Won + Lost == 0)
+        {
+            Fail(SeriesFailureReason.NoValidResult, now);
+        }
+        else if (Left == 0)
+        {
+            State = SeriesState.Completed;
+            Ended = now;
+        }
+        else if (request == RunEndRequest.Stop)
+        {
+            State = SeriesState.Stopped;
+        }
+        else if (request != RunEndRequest.Shutdown)
+        {
+            throw new InvalidOperationException($"The run of series {Id} ended with {Left} episodes left.");
+        }
+    }
+
+    /// <summary>The worker itself failed while it ran the series.</summary>
+    public void EndByWorkerFault(DateTimeOffset now)
+    {
+        Require(SeriesState.Running);
+        Fail(SeriesFailureReason.WorkerFault, now);
+    }
+
+    /// <summary>Host or the database went down while the series ran.</summary>
+    public void Interrupt()
+    {
+        Require(SeriesState.Running);
+        State = SeriesState.Interrupted;
+    }
+
+    /// <summary>
+    /// Stops a series that has no run. A running one is stopped by ending its run, see <see cref="EndRun"/>.
+    /// </summary>
+    /// <exception cref="SeriesStateException">The series is stopped or has ended.</exception>
+    public void Stop()
+    {
+        if (State == SeriesState.Running)
+        {
+            throw new InvalidOperationException($"Series {Id} is running; only the end of its run can stop it.");
+        }
+
+        if (State is not (SeriesState.Queued or SeriesState.Interrupted))
+        {
+            throw new SeriesStateException(Id, State);
+        }
+
+        State = SeriesState.Stopped;
+    }
+
+    /// <summary>Puts the series back into the queue; its failed episodes will be run again.</summary>
+    /// <param name="threads">Replaces the requested number when it is not null.</param>
+    /// <param name="endOfQueue">The position behind all other series. An interrupted series keeps its own.</param>
+    /// <exception cref="SeriesStateException">The series is neither stopped nor interrupted.</exception>
+    /// <exception cref="InvalidEpisodeSetupException">The number of threads is outside its limits.</exception>
+    public void Resume(int? threads, ProcessorCount processors, long endOfQueue)
+    {
+        if (State is not (SeriesState.Stopped or SeriesState.Interrupted))
+        {
+            throw new SeriesStateException(Id, State);
+        }
+
+        CheckThreads(threads, processors);
+        if (State == SeriesState.Stopped)
+        {
+            QueuePosition = endOfQueue;
+        }
+
+        State = SeriesState.Queued;
+        RequestedThreads = threads ?? RequestedThreads;
+        UsedThreads = null;
+        Failed = 0;
+        LastErrorCode = null;
+    }
+
+    private void Fail(SeriesFailureReason reason, DateTimeOffset now)
+    {
+        State = SeriesState.Failed;
+        FailureReason = reason;
+        Ended = now;
+    }
+
+    private void Require(SeriesState state)
+    {
+        if (State != state)
+        {
+            throw new InvalidOperationException($"Series {Id} is {State}, but must be {state}.");
+        }
+    }
+
+    private static void CheckThreads(int? threads, ProcessorCount processors)
+    {
+        if (threads is { } value)
+        {
+            EpisodeSetupValidator.CheckLimits(nameof(StartSeriesCommand.Threads), value, SeriesLimits.MinThreads, processors.Value);
+        }
+    }
+}

@@ -1,0 +1,392 @@
+using System.Reflection;
+using AiSandBox.Simulation.Application;
+using AiSandBox.Simulation.Application.Queries;
+using AiSandBox.Simulation.Application.Queries.GetSeries;
+using AiSandBox.Simulation.Application.Queries.ListSeries;
+using AiSandBox.Simulation.Contracts;
+using AiSandBox.Simulation.Domain;
+
+namespace AiSandBox.Simulation.UnitTests;
+
+/// <summary>
+/// The database of the unit tests. Copies on read and on save, so nothing is shared with the program. A save is one
+/// transaction and fails when a changed series was saved by somebody else since it was read. A test can hold back an
+/// access: release it, let it fail, let it save and then report a loss, or never answer.
+/// </summary>
+internal sealed class InMemorySeriesStore(StateWatch watch)
+    : ISeriesUnitOfWorkFactory, IGetSeriesReader, IListSeriesReader
+{
+    private static readonly PropertyInfo[] StoredProperties =
+        [.. typeof(Series).GetProperties().Where(property => property.CanWrite)];
+
+    private readonly Lock gate = new();
+    private readonly Dictionary<long, Row> rows = [];
+    private readonly Dictionary<(long SeriesId, int Number), SeriesEpisodeResult> results = [];
+    private readonly List<SeriesSave> saves = [];
+    private readonly List<(Func<SeriesSave, bool> Matches, HeldAccess Access)> heldSaves = [];
+    private readonly List<(SeriesState State, HeldAccess Access)> heldReads = [];
+    private long lastId;
+    private long lastVersion;
+    private int openUnits;
+    private bool available = true;
+    private Func<SeriesSave, bool> rejectsSave = _ => false;
+
+    /// <summary>False: every access fails at once.</summary>
+    public bool Available
+    {
+        get => Volatile.Read(ref available);
+        set => Volatile.Write(ref available, value);
+    }
+
+    /// <summary>Every save for which it returns true fails and saves nothing. Reads go on to work.</summary>
+    public Func<SeriesSave, bool> RejectsSave
+    {
+        get => Volatile.Read(ref rejectsSave);
+        set => Volatile.Write(ref rejectsSave, value);
+    }
+
+    /// <summary>Units of work that are not disposed yet.</summary>
+    public int OpenUnits => Volatile.Read(ref openUnits);
+
+    public IReadOnlyList<SeriesSave> Saves
+    {
+        get
+        {
+            lock (gate)
+            {
+                return [.. saves];
+            }
+        }
+    }
+
+    public ISeriesUnitOfWork Create()
+    {
+        Interlocked.Increment(ref openUnits);
+        return new UnitOfWork(this);
+    }
+
+    /// <summary>A copy of the saved series, null when there is none.</summary>
+    public Series? Find(long id)
+    {
+        lock (gate)
+        {
+            return rows.TryGetValue(id, out var row) ? Copy(row.Series) : null;
+        }
+    }
+
+    public IReadOnlyList<SeriesEpisodeResult> GetResults(long seriesId)
+    {
+        lock (gate)
+        {
+            return [.. results.Values.Where(result => result.SeriesId == seriesId).OrderBy(result => result.Number)];
+        }
+    }
+
+    public Task UntilStateAsync(long id, SeriesState state) => watch.UntilAsync(
+        () => Find(id)?.State == state, $"series {id} is {state}");
+
+    /// <summary>Holds back the next save that matches.</summary>
+    public HeldAccess HoldSave(Func<SeriesSave, bool> matches)
+    {
+        var access = new HeldAccess();
+        lock (gate)
+        {
+            heldSaves.Add((matches, access));
+        }
+
+        return access;
+    }
+
+    /// <summary>Holds back the next query for series in this state.</summary>
+    public HeldAccess HoldRead(SeriesState state)
+    {
+        var access = new HeldAccess();
+        lock (gate)
+        {
+            heldReads.Add((state, access));
+        }
+
+        return access;
+    }
+
+    public Task<SavedSeries?> FindAsync(long id, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        return Task.FromResult(Find(id) is { } series ? ToSavedSeries(series) : null);
+    }
+
+    public Task<IReadOnlyList<SavedSeries>> ListAsync(int skip, int take, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            return Task.FromResult<IReadOnlyList<SavedSeries>>(
+            [
+                .. rows.Values.Select(row => row.Series).OrderByDescending(series => series.Id)
+                    .Skip(skip).Take(take).Select(ToSavedSeries),
+            ]);
+        }
+    }
+
+    private static SavedSeries ToSavedSeries(Series series) => new()
+    {
+        Id = series.Id,
+        State = series.State,
+        Settings = series.Settings,
+        Seed = series.Seed,
+        RequestedThreads = series.RequestedThreads,
+        UsedThreads = series.UsedThreads,
+        Won = series.Won,
+        Lost = series.Lost,
+        Failed = series.Failed,
+        RunningTime = series.RunningTime,
+        LatestRunEpisodes = series.LatestRunEpisodes,
+        LatestRunTime = series.LatestRunTime,
+        Created = series.Created,
+        FirstStarted = series.FirstStarted,
+        Ended = series.Ended,
+        FailureReason = series.FailureReason,
+        LastErrorCode = series.LastErrorCode,
+    };
+
+    private static Series Copy(Series series) =>
+        (Series)typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(series, null)!;
+
+    private static bool AreEqual(Series first, Series second) =>
+        StoredProperties.All(property => Equals(property.GetValue(first), property.GetValue(second)));
+
+    private void Pulse() => watch.Pulse();
+
+    private void CheckAvailable()
+    {
+        if (!Available)
+        {
+            throw new DatabaseLostException("planned");
+        }
+    }
+
+    private HeldAccess? TakeHeldRead(IReadOnlyCollection<SeriesState> states)
+    {
+        lock (gate)
+        {
+            var index = heldReads.FindIndex(item => states.Contains(item.State));
+            if (index < 0)
+            {
+                return null;
+            }
+
+            var access = heldReads[index].Access;
+            heldReads.RemoveAt(index);
+            return access;
+        }
+    }
+
+    private HeldAccess? TakeHeldSave(SeriesSave save)
+    {
+        lock (gate)
+        {
+            var index = heldSaves.FindIndex(item => item.Matches(save));
+            if (index < 0)
+            {
+                return null;
+            }
+
+            var access = heldSaves[index].Access;
+            heldSaves.RemoveAt(index);
+            return access;
+        }
+    }
+
+    private sealed record Row(Series Series, long Version);
+
+    private sealed class UnitOfWork(InMemorySeriesStore store) : ISeriesUnitOfWork
+    {
+        private readonly Dictionary<long, (Series Series, Row Read)> loaded = [];
+        private readonly List<Series> added = [];
+        private readonly List<Series> removed = [];
+        private readonly List<SeriesEpisodeResult> addedResults = [];
+        private bool saved;
+
+        public Task<Series?> FindAsync(long id, CancellationToken cancellationToken) =>
+            Task.FromResult(Load(rows => rows.Where(row => row.Series.Id == id)).SingleOrDefault());
+
+        public Task<Series?> FindNextQueuedAsync(CancellationToken cancellationToken) => Task.FromResult(
+            Load(rows => rows.Where(row => row.Series.State == SeriesState.Queued).Take(1)).SingleOrDefault());
+
+        public async Task<IReadOnlyList<Series>> GetByStatesAsync(
+            IReadOnlyCollection<SeriesState> states,
+            CancellationToken cancellationToken)
+        {
+            if (store.TakeHeldRead(states) is { } held)
+            {
+                await held.WaitAsync();
+            }
+
+            return Load(rows => rows.Where(row => states.Contains(row.Series.State)));
+        }
+
+        public Task<long> GetEndOfQueueAsync(CancellationToken cancellationToken)
+        {
+            store.CheckAvailable();
+            lock (store.gate)
+            {
+                return Task.FromResult(
+                    store.rows.Values.Select(row => row.Series.QueuePosition).DefaultIfEmpty().Max() + 1);
+            }
+        }
+
+        public Task<IReadOnlyList<int>> GetSavedEpisodeNumbersAsync(long seriesId, CancellationToken cancellationToken)
+        {
+            store.CheckAvailable();
+            return Task.FromResult<IReadOnlyList<int>>([.. store.GetResults(seriesId).Select(result => result.Number)]);
+        }
+
+        public void Add(Series series) => added.Add(series);
+
+        public void Remove(Series series) => removed.Add(series);
+
+        public void AddResults(IReadOnlyCollection<SeriesEpisodeResult> results) => addedResults.AddRange(results);
+
+        public async Task SaveAsync(CancellationToken cancellationToken)
+        {
+            Assert.IsFalse(saved, "A unit of work is saved once.");
+            saved = true;
+            store.CheckAvailable();
+            var changed = loaded.Values
+                .Where(item => !removed.Contains(item.Series) && !AreEqual(item.Series, item.Read.Series))
+                .Select(item => item.Series)
+                .ToList();
+            var save = new SeriesSave(
+                [.. added, .. changed], [.. removed.Select(series => series.Id)], addedResults.Count);
+            if (save.Series.Count + save.Removed.Count + save.Results == 0)
+            {
+                return;
+            }
+
+            if (store.RejectsSave(save))
+            {
+                throw new DatabaseLostException("planned");
+            }
+
+            var failure = store.TakeHeldSave(save) is { } held ? await held.WaitAsync() : null;
+            Commit(changed, save);
+            store.Pulse();
+            if (failure is not null)
+            {
+                throw failure;
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Interlocked.Decrement(ref store.openUnits);
+            store.Pulse();
+            return ValueTask.CompletedTask;
+        }
+
+        private List<Series> Load(Func<IEnumerable<Row>, IEnumerable<Row>> query)
+        {
+            store.CheckAvailable();
+            lock (store.gate)
+            {
+                var found = new List<Series>();
+                foreach (var row in query(
+                    store.rows.Values.OrderBy(row => row.Series.QueuePosition).ThenBy(row => row.Series.Id)))
+                {
+                    var id = row.Series.Id;
+                    if (!loaded.TryGetValue(id, out var item))
+                    {
+                        item = (Copy(row.Series), row);
+                        loaded.Add(id, item);
+                    }
+
+                    found.Add(item.Series);
+                }
+
+                return found;
+            }
+        }
+
+        private void Commit(List<Series> changed, SeriesSave save)
+        {
+            lock (store.gate)
+            {
+                foreach (var series in changed.Concat(removed))
+                {
+                    if (!store.rows.TryGetValue(series.Id, out var row)
+                        || row.Version != loaded[series.Id].Read.Version)
+                    {
+                        throw new DatabaseLostException("saved by somebody else");
+                    }
+                }
+
+                if (addedResults.Any(result => store.results.ContainsKey((result.SeriesId, result.Number))))
+                {
+                    throw new InvalidOperationException("An episode was saved twice.");
+                }
+
+                foreach (var result in addedResults)
+                {
+                    store.results.Add((result.SeriesId, result.Number), result);
+                }
+
+                foreach (var series in added)
+                {
+                    typeof(Series).GetProperty(nameof(Series.Id))!.SetValue(series, ++store.lastId);
+                }
+
+                foreach (var series in added.Concat(changed))
+                {
+                    store.rows[series.Id] = new Row(Copy(series), ++store.lastVersion);
+                }
+
+                foreach (var series in removed)
+                {
+                    store.rows.Remove(series.Id);
+                    foreach (var key in store.results.Keys.Where(key => key.SeriesId == series.Id).ToList())
+                    {
+                        store.results.Remove(key);
+                    }
+                }
+
+                store.saves.Add(save with { Series = [.. save.Series.Select(Copy)] });
+            }
+        }
+    }
+}
+
+/// <summary>What one transaction saves.</summary>
+/// <param name="Series">New and changed ones.</param>
+/// <param name="Removed">The ids of deleted ones.</param>
+/// <param name="Results">The number of new results.</param>
+internal sealed record SeriesSave(IReadOnlyList<Series> Series, IReadOnlyList<long> Removed, int Results)
+{
+    /// <summary>Saves this state of any series.</summary>
+    public bool Has(SeriesState state) => Series.Any(series => series.State == state);
+}
+
+/// <summary>An access that waits for the test. Without an answer it never ends, also when it is cancelled.</summary>
+internal sealed class HeldAccess
+{
+    private readonly TaskCompletionSource reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<Exception?> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Ends when the program has got to the access.</summary>
+    public Task Reached => reached.Task.WaitAsync(StateWatch.HangLimit);
+
+    public void Release() => answer.SetResult(null);
+
+    /// <summary>Nothing is saved.</summary>
+    public void Fail(Exception exception) => answer.SetException(exception);
+
+    /// <summary>Everything is saved, but the program gets the exception.</summary>
+    public void SaveThenFail(Exception exception) => answer.SetResult(exception);
+
+    /// <summary>Returns the exception to throw after the save.</summary>
+    public Task<Exception?> WaitAsync()
+    {
+        reached.TrySetResult();
+        return answer.Task;
+    }
+}

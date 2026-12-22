@@ -1,21 +1,11 @@
 using AiSandBox.Simulation.Contracts;
+using static AiSandBox.Simulation.Contracts.EpisodeLimits;
 
 namespace AiSandBox.Simulation.Domain;
 
-/// <summary>The limits of the settings of an episode and the rules of a ready initial state.</summary>
+/// <summary>Checks <see cref="EpisodeLimits"/> and the rules of a ready initial state.</summary>
 internal static class EpisodeSetupValidator
 {
-    private const int MinWidth = 2;
-    private const int MaxWidth = 100;
-    private const int MinHeight = 1;
-    private const int MaxHeight = 100;
-    private const int MinBlockSharePercent = 0;
-    private const int MaxBlockSharePercent = 50;
-    private const int MinTurns = 1;
-    private const int MaxTurns = 10_000;
-    private const int MinActorSpeed = 1;
-    private const int MaxActorSpeed = 10;
-
     /// <summary>
     /// Returns the valid setup with its own copy of the ready state, so that the caller can go on using its objects.
     /// </summary>
@@ -51,7 +41,7 @@ internal static class EpisodeSetupValidator
         }
     }
 
-    private static void CheckLimits(string setting, int value, int min, int max)
+    public static void CheckLimits(string setting, int value, int min, int max)
     {
         if (value < min || value > max)
         {

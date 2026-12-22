@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using AiSandBox.Tests.Shared;
 
 namespace AiSandBox.Host.UnitTests;
 

@@ -1,0 +1,233 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using AiSandBox.Api.Dtos;
+using Serilog.Events;
+
+namespace AiSandBox.IntegrationTests;
+
+/// <summary>What a request saves and returns, and what the log and the answers contain.</summary>
+[TestClass]
+[DoNotParallelize]
+public sealed class SeriesRequestTests
+{
+    private const string EpisodeNumber = "EpisodeNumber";
+    private const string SeriesId = "SeriesId";
+
+    private static PostgresServer server = null!;
+
+    public required TestContext TestContext { get; init; }
+
+    [ClassInitialize]
+    public static async Task StartServer(TestContext context) =>
+        server = await PostgresServer.StartAsync(context.CancellationToken);
+
+    [ClassCleanup]
+    public static async Task RemoveServer()
+    {
+        if (server is not null)
+        {
+            await server.DisposeAsync();
+        }
+    }
+
+    [TestMethod]
+    public async Task EveryLimitIsAcceptedAndNothingOutsideIsSaved()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+
+        // The first one is held back, so the big ones only wait.
+        await scenario.BringToAsync("Running");
+        var defaults = new StartSeriesDto { Episodes = 1 };
+        StartSeriesDto[] valid =
+        [
+            defaults,
+            defaults with { Episodes = 1_000_000 },
+            defaults with { Width = 2 }, defaults with { Width = 100 },
+            defaults with { Height = 1 }, defaults with { Height = 100 },
+            defaults with { BlockSharePercent = 0 }, defaults with { BlockSharePercent = 50 },
+            defaults with { MaxTurns = 1 }, defaults with { MaxTurns = 10_000 },
+            defaults with { ActorSpeed = 1 }, defaults with { ActorSpeed = 10 },
+            defaults with { Threads = 1 }, defaults with { Threads = SeriesScenario.Processors },
+            defaults with { Seed = long.MinValue }, defaults with { Seed = long.MaxValue },
+            defaults with { Brain = "Random" },
+        ];
+        foreach (var dto in valid)
+        {
+            var started = await scenario.Host.StartSeriesAsync(dto, TestContext.CancellationToken);
+            var saved = await scenario.GetAsync(started.Id);
+            Assert.AreEqual(
+                (dto.Episodes, dto.Width ?? 10, dto.Height ?? 10, dto.BlockSharePercent ?? 20, dto.MaxTurns ?? 200),
+                (saved.Episodes, saved.Width, saved.Height, saved.BlockSharePercent, saved.MaxTurns));
+            Assert.AreEqual(
+                (dto.ActorSpeed ?? 3, "Random", dto.Seed ?? started.Seed, dto.Threads, "Queued"),
+                (saved.ActorSpeed, saved.Brain, saved.Seed, saved.Threads, saved.State));
+        }
+
+        var count = await CountSeriesAsync(scenario);
+        StartSeriesDto[] invalid =
+        [
+            new(), defaults with { Episodes = 0 }, defaults with { Episodes = 1_000_001 }, defaults with { Width = 1 },
+            defaults with { Height = 101 }, defaults with { BlockSharePercent = 51 }, defaults with { MaxTurns = 10_001 },
+            defaults with { ActorSpeed = 11 }, defaults with { Threads = SeriesScenario.Processors + 1 },
+            defaults with { Brain = "Clever" },
+        ];
+        foreach (var dto in invalid)
+        {
+            using var body = JsonContent.Create(dto);
+            Assert.AreEqual(
+                (HttpStatusCode.BadRequest, "ValidationFailed"),
+                await scenario.SendForCodeAsync(HttpMethod.Post, "", body),
+                dto.ToString());
+        }
+
+        Assert.AreEqual(count, await CountSeriesAsync(scenario));
+    }
+
+    [TestMethod]
+    public async Task ListHasTheNewestFirstInPages()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        scenario.Brain.Holds = _ => true;
+        var ids = new List<long>
+        {
+            (await scenario.StartSeriesAsync(1, long.MinValue)).Id,
+            (await scenario.StartSeriesAsync(1, long.MaxValue)).Id,
+        };
+        while (ids.Count < 25)
+        {
+            ids.Add((await scenario.StartSeriesAsync(1)).Id);
+        }
+
+        ids.Reverse();
+        Assert.AreSequenceEqual(Enumerable.Range(1, 25).Select(id => (long)id).Reverse(), ids);
+        await AssertPageAsync("", ids.Take(20));
+        await AssertPageAsync("?skip=20", ids.Skip(20));
+        await AssertPageAsync("?take=100", ids);
+        await AssertPageAsync("?take=1", ids.Take(1));
+        await AssertPageAsync("?skip=3&take=2", ids.Skip(3).Take(2));
+        await AssertPageAsync("?skip=25", []);
+        foreach (var query in new[] { "?skip=-1", "?take=0", "?take=101", "?take=x", "/abc", "/9223372036854775808" })
+        {
+            Assert.AreEqual(
+                (HttpStatusCode.BadRequest, "ValidationFailed"),
+                await scenario.SendForCodeAsync(HttpMethod.Get, query),
+                query);
+        }
+
+        // As text: a number of JSON has no fixed size.
+        var text = await scenario.Host.Client.GetStringAsync("/api/series?take=100", TestContext.CancellationToken);
+        Assert.Contains("\"seed\":-9223372036854775808", text);
+        Assert.Contains("\"seed\":9223372036854775807", text);
+        Assert.AreEqual(long.MinValue, (await scenario.GetAsync(1)).Seed);
+        Assert.AreEqual(long.MaxValue, (await scenario.GetAsync(2)).Seed);
+
+        async Task AssertPageAsync(string query, IEnumerable<long> expected)
+        {
+            var page = await scenario.Host.Client.GetFromJsonAsync<SeriesDto[]>(
+                $"/api/series{query}", TestContext.CancellationToken);
+            Assert.AreSequenceEqual(expected, page!.Select(series => series.Id), query);
+        }
+    }
+
+    [TestMethod]
+    public async Task UnreadableResumeChangesNothing()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var series = await scenario.BringToAsync("Stopped");
+        var before = await scenario.GetSnapshotAsync(series.Id);
+
+        foreach (var text in new[] { "nonsense", """{"threads":"many"}""", """{"threads":9}""", """{"threads":0}""" })
+        {
+            using var body = new StringContent(text, Encoding.UTF8, "application/json");
+            Assert.AreEqual(
+                (HttpStatusCode.BadRequest, "ValidationFailed"),
+                await scenario.SendForCodeAsync(HttpMethod.Post, $"/{series.Id}/resume", body),
+                text);
+        }
+
+        Assert.AreSequenceEqual(before, await scenario.GetSnapshotAsync(series.Id));
+    }
+
+    [TestMethod]
+    public async Task TextOfAnExceptionIsOnlyInTheLog()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+
+        var series = await scenario.BringToAsync("Failed");
+
+        var progress = await scenario.GetAsync(series.Id);
+        Assert.AreEqual(
+            ("FailedEpisodesLimitReached", "Unexpected", 10, SeriesScenario.SavedResults),
+            (progress.FailureReason, progress.LastErrorCode, progress.Failed, progress.Won + progress.Lost));
+        var answers = await scenario.Host.Client.GetStringAsync("/api/series", TestContext.CancellationToken)
+            + await scenario.Host.Client.GetStringAsync($"/api/series/{series.Id}", TestContext.CancellationToken);
+        Assert.DoesNotContain(SeriesScenario.FailureText, answers);
+        var rows = await scenario.QueryAsync(
+            "SELECT s::text FROM simulation.series s UNION ALL SELECT r::text FROM simulation.episode_results r");
+        Assert.HasCount(1 + SeriesScenario.SavedResults, rows);
+        Assert.IsFalse(rows.Any(row => row.Contains(SeriesScenario.FailureText, StringComparison.Ordinal)));
+        Assert.AreEqual(10, scenario.Events.Count(entry => entry.Exception?.Message == SeriesScenario.FailureText));
+    }
+
+    [TestMethod]
+    public async Task LinesOfAnEpisodeHaveItsIdsAndOtherLinesDoNot()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(
+            server,
+            TestContext.CancellationToken,
+            new Dictionary<string, string?> { ["Serilog:MinimumLevel:Override:AiSandBox"] = "Debug" });
+        scenario.Brain.Holds = _ => true;
+        const long seed = 500;
+        var series = await scenario.StartSeriesAsync(6, seed, threads: 2);
+        await SeriesHost.WaitUntilAsync(
+            () => Task.FromResult((scenario.Brain.Started.Count == 2, "Two episodes are held back.")),
+            TestContext.CancellationToken);
+
+        // Requests while both episodes run.
+        await scenario.GetAsync(series.Id);
+        var next = await scenario.StartSeriesAsync(3);
+        scenario.Brain.Release();
+        await scenario.WaitForStateAsync(next.Id, "Completed");
+
+        var events = scenario.Events;
+        var inside = events.Where(entry => entry.Properties.ContainsKey(EpisodeNumber)).ToArray();
+        var engine = events.Where(entry => IsFrom(entry, "AiSandBox.Simulation.Application.EpisodeRunner")).ToArray();
+        var brain = events.Where(entry => IsFrom(entry, "AiSandBox.Decision")).ToArray();
+        Assert.HasCount(6 + 3, brain);
+        Assert.HasCount(engine.Length + brain.Length, inside);
+
+        // Lines with the seed of their episode prove that the ids are those of the same episode.
+        foreach (var entry in engine.Concat(brain).Where(entry => entry.Properties.ContainsKey("Seed")))
+        {
+            var id = (long)GetValue(entry, SeriesId);
+            var key = new EpisodeKey(id == series.Id ? series.Seed : next.Seed, (int)GetValue(entry, EpisodeNumber));
+            Assert.AreEqual(key.Seed, GetValue(entry, "Seed"));
+        }
+
+        // The other lines are the steps: each episode has as many as its result says.
+        var steps = engine
+            .Where(entry => entry.MessageTemplate.Text.StartsWith("Step ", StringComparison.Ordinal))
+            .GroupBy(entry => (Id: (long)GetValue(entry, SeriesId), Number: (int)GetValue(entry, EpisodeNumber)))
+            .OrderBy(group => group.Key)
+            .Select(group => $"{group.Key.Id} {group.Key.Number} {group.Count()}");
+        Assert.AreSequenceEqual(
+            await scenario.QueryAsync(
+                "SELECT concat_ws(' ', series_id, number, steps) FROM simulation.episode_results ORDER BY series_id, number"),
+            steps);
+
+        var requests = events.Where(entry => IsFrom(entry, "Serilog.AspNetCore.RequestLoggingMiddleware")).ToArray();
+        Assert.IsGreaterThanOrEqualTo(4, requests.Length);
+        Assert.IsFalse(requests.Any(
+            entry => entry.Properties.ContainsKey(EpisodeNumber) || entry.Properties.ContainsKey(SeriesId)));
+    }
+
+    private static bool IsFrom(LogEvent entry, string category) =>
+        entry.Properties.TryGetValue("SourceContext", out var source)
+        && ((string)((ScalarValue)source).Value!).StartsWith(category, StringComparison.Ordinal);
+
+    private static object GetValue(LogEvent entry, string property) => ((ScalarValue)entry.Properties[property]).Value!;
+
+    private static async Task<string> CountSeriesAsync(SeriesScenario scenario) =>
+        (await scenario.QueryAsync("SELECT count(*)::text FROM simulation.series")).Single();
+}

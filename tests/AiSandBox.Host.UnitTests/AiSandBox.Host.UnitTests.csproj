@@ -20,9 +20,11 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\HealthTestHost.cs" Link="Shared\HealthTestHost.cs" />
+    <Compile Include="..\Shared\HostFactory.cs" Link="Shared\HostFactory.cs" />
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="AiSandBox.Tests.Shared" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
   </ItemGroup>
 

@@ -1,8 +1,12 @@
+using AiSandBox.Api.Dtos;
 using AiSandBox.Decision;
 using AiSandBox.Host.ErrorHandling;
 using AiSandBox.Host.Health;
+using AiSandBox.Host.Series;
+using AiSandBox.Host.Validation;
 using AiSandBox.Simulation;
 using AiSandBox.Statistics;
+using FluentValidation;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using Serilog;
@@ -35,13 +39,27 @@ builder.Services.AddOpenTelemetry()
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = InvalidRequest.ToResponse)
+    // The messages of the JSON reader name our types.
+    .AddJsonOptions(options => options.AllowInputFormatterExceptionMessages = false);
 builder.Services.AddSingleton<DatabaseHealthCheck>();
+
+// Otherwise the validators would answer in the language of the computer.
+ValidatorOptions.Global.LanguageManager.Enabled = false;
+builder.Services.AddSingleton<IValidator<StartSeriesDto>, StartSeriesDtoValidator>();
+builder.Services.AddSingleton<IValidator<ResumeSeriesDto>, ResumeSeriesDtoValidator>();
+builder.Services.AddSingleton<IValidator<ListSeriesDto>, ListSeriesDtoValidator>();
 
 builder.Services
     .AddSimulation(builder.Configuration)
     .AddDecision(builder.Configuration)
     .AddStatistics(builder.Configuration);
+
+// The worker handles its own faults. One that it does not handle is logged by the framework and must not stop the API.
+builder.Services.Configure<HostOptions>(options =>
+    options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
+builder.Services.AddHostedService<SeriesWorkerService>();
 
 var app = builder.Build();
 

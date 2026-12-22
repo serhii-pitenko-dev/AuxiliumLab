@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="MSTest" />
     <PackageReference Include="Npgsql" />
     <PackageReference Include="Testcontainers.PostgreSql" />
@@ -28,9 +29,11 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\HealthTestHost.cs" Link="Shared\HealthTestHost.cs" />
+    <Compile Include="..\Shared\HostFactory.cs" Link="Shared\HostFactory.cs" />
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="AiSandBox.Tests.Shared" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
   </ItemGroup>
 
