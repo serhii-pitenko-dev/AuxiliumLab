@@ -5,7 +5,7 @@ status: in progress    # in progress | waiting for user | waiting for external r
 mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
-reviewed commit:       # HEAD of the last finished review round; empty before round 1
+reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit:           # HEAD after the dependency merges; the reviewer diffs against it
 test round: 0          # max 6
 review round: 0        # max 6

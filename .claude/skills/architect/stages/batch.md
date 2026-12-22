@@ -68,7 +68,7 @@ A parked or interrupted feature has `from: batch/<...>`: its branch contains the
 1. The user has decided about the run (Accepting a run). A dependency of the feature that is not `done` on `main`: stop, the feature cannot continue without it.
 2. Keep the old state: `git branch old/<feature> feature/<feature>`.
 3. Put only the commits of this feature on top of `main`: `git rebase --onto main <base commit> feature/<feature>`. Solve conflicts together with the user. An empty `base commit` (setup not finished): use `git merge-base feature/<feature> batch/<...>`.
-4. In `state.md`: `from: main`, `base commit` the commit of `main`, `baseline` from preflight on `main` before the rebase; note the move and the old base commit in the `Log`. This is the one exception to keeping these values (Resuming in SKILL.md). The reviewer's diff then shows only this feature.
+4. In `state.md`: `from: main`, `base commit` the commit of `main`, `baseline` from preflight on `main` before the rebase, `reviewed commit` empty; note the move and the old base commit in the `Log`. This is the one exception to keeping these values (Resuming in SKILL.md). The reviewer's diff then shows only this feature.
 5. Test and review results from before the move do not count any more: a feature that was at `review` or `done` continues at `test`. The round counters and finding ids stay.
 
 ## Run summary

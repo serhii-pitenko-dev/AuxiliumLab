@@ -54,8 +54,8 @@ flowchart TD
 | preflight | Architect + script | feature branch created; no FAIL | blocker | [stages/preflight.md](stages/preflight.md) |
 | plan | Architect (+ user in interactive mode) | tasks, tests and review focus written | blocker if the spec cannot be planned | [stages/plan.md](stages/plan.md) |
 | implement | implementer + hook | assigned tasks/findings done, build and tests green | hook returns errors; spec conflict or out-of-plan change → blocker | [stages/implement.md](stages/implement.md) |
-| test | tester + Architect (one-off UI checks) | no blocker/major defects (minor go to the final summary only); every one-off check has a recorded result | back to implement; round 7 → blocker; repeated finding → see Repeated findings | [stages/test.md](stages/test.md) |
-| review | reviewer | no blocker/major findings (minor go to the final summary only) | back to implement, then test again; round 7 → blocker; repeated finding → see Repeated findings | [stages/review.md](stages/review.md) |
+| test | tester + Architect (one-off UI checks) | no blocker/major defects (minor go to the final summary only); every one-off check has passed in this or an earlier round that still counts; an undecided measurement is decided by the user | back to implement; round 7 → blocker; repeated finding → see Repeated findings | [stages/test.md](stages/test.md) |
+| review | reviewer | complete report, no blocker/major findings (minor go to the final summary only) | back to implement, then test again; round 7 → blocker; repeated finding → see Repeated findings | [stages/review.md](stages/review.md) |
 | done | Architect | state done, committed on the feature branch; interactive mode: every manual check confirmed or waived by the user | - | [stages/review.md](stages/review.md#done) |
 
 - Test and review loops are counted separately, max **6 rounds each**; counters in `state.md`.
@@ -67,7 +67,7 @@ flowchart TD
 - Final summary: interactive mode, the summary for the user at done; batch mode, the run summary.
 - Read a stage file right before running that stage, not earlier.
 
-**Decision: implement -> test -> review.** Tests first prove the spec is met; review then looks at a working, tested change, so review rounds are not spent on code that will change for failing tests.
+**Decision: implement -> test -> review.** Tests first prove the spec is met; review then looks at a working, tested change, so review rounds are not spent on code that will change for failing tests. Deferred: a first look of the reviewer while test round 1 still runs, so that both kinds of findings go into one fix round. Decide after the next feature has run with the shorter loops; it must not run during measurements and would not replace the review.
 
 ## Blockers
 A blocker stops work on the feature:
