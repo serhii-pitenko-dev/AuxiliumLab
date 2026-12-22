@@ -6,13 +6,13 @@ mode: interactive      # interactive | batch
 branch: feature/0007-series
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 base commit: 1f34bb63325f9508cbf18e9b08fff6a1fbc83418
-test round: 4          # max 6
-review round: 5        # max 6
+test round: 5          # max 6
+review round: 6        # max 6
 baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- The user decides on the merge into `main`, on RV-10 and RV-11, and on `COPY` instead of EF Core for saving results (OC-2; the Architect recommends to keep EF Core).
+- The user decides on the merge of the RV-10 and RV-11 fixes into `main`.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -26,8 +26,8 @@ updated: 2026-12-22
 | RV-7 | 2 | minor | Comment in the worker leaves out the loss noticed by a command (plan D-7 corrected) | fixed |
 | RV-8 | 2 | minor | Two tests move the clock before the timer is certain to exist | fixed |
 | RV-9 | 4 | minor | After one failed save of a command the next real loss of the database is not logged | fixed |
-| RV-10 | 5 | minor | A start committed late between the two reads of the choice leaves two series `Running` until the next choice | minor-left |
-| RV-11 | 5 | minor | The warning about a wrong setting is repeated at every failed start | minor-left |
+| RV-10 | 5 | minor | A start committed late between the two reads of the choice leaves two series `Running` until the next choice | fixed |
+| RV-11 | 5 | minor | The warning about a wrong setting is repeated at every failed start | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -69,3 +69,9 @@ updated: 2026-12-22
 - 2026-12-22: test round 4: RV-9 confirmed, RV-1 still holds, no defects; a race in an older integration test fixed
 - 2026-12-22: review round 5 started, reviewer with effort xhigh
 - 2026-12-22: review round 5 (whole feature, effort xhigh): approved, RV-10 and RV-11 minor; feature done
+- 2026-12-22: merged into local `main` (`496120e`), not pushed
+- 2026-12-22: the user decided: saving stays with EF Core, no `COPY` (OC-2); RV-10 and RV-11 are fixed on this branch, moved forward to `main`
+- 2026-12-22: RV-10 and RV-11 fixed (`reports/implement-7.md`); test round 5 started
+- 2026-12-22: test round 5: RV-10 and RV-11 confirmed, also on PostgreSQL, no defects; a choice with 1,000 queued series takes 6.7 ms (2.1 ms before)
+- 2026-12-22: review round 6 started, reviewer with effort xhigh
+- 2026-12-22: review round 6 (RV-10, RV-11): approved, no findings; feature done

@@ -12,14 +12,6 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
         DatabaseErrors.GuardAsync(
             () => context.Series.SingleOrDefaultAsync(series => series.Id == id, cancellationToken));
 
-    public Task<Series?> FindNextQueuedAsync(CancellationToken cancellationToken) =>
-        DatabaseErrors.GuardAsync(
-            () => context.Series
-                .Where(series => series.State == SeriesState.Queued)
-                .OrderBy(series => series.QueuePosition)
-                .ThenBy(series => series.Id)
-                .FirstOrDefaultAsync(cancellationToken));
-
     public Task<IReadOnlyList<Series>> GetByStatesAsync(
         IReadOnlyCollection<SeriesState> states,
         CancellationToken cancellationToken) =>

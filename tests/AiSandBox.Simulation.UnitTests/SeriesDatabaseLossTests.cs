@@ -200,6 +200,43 @@ public sealed class SeriesDatabaseLossTests
         Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "database is back"));
     }
 
+    [TestMethod]
+    [DataRow(null, true)]
+    [DataRow(1, false, DisplayName = "The series has its own number of threads")]
+    public async Task WrongSettingsAreReportedOnceWhenTheStartIsSaved(int? threads, bool threadsReported)
+    {
+        await using var host = new SeriesTestHost();
+        host.Settings["Series:FailedEpisodesLimit"] = "0";
+        host.Settings["Series:Threads"] = "many";
+        await host.StartReadyWorkerAsync();
+        host.Store.RejectsSave = save => save.Has(SeriesState.Running);
+        var id = await host.StartAsync(episodes: 2, Seed, threads);
+        for (var count = 1; count <= 3; count++)
+        {
+            await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+            host.Clock.Advance(SeriesWorker.RetryInterval);
+        }
+
+        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        Assert.IsEmpty(host.Log.Find(LogLevel.Warning, "Setting "));
+
+        host.Store.RejectsSave = _ => false;
+        host.Clock.Advance(SeriesWorker.RetryInterval);
+        await host.Store.UntilStateAsync(id, SeriesState.Completed);
+
+        // The worker has looked at the empty queue again.
+        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        string[] expected = threadsReported
+            ?
+            [
+                "Setting Series:Threads is many, which is not a whole number; 12 is used",
+                "Setting Series:FailedEpisodesLimit is 0, which is too low; 1 is used",
+            ]
+            : ["Setting Series:FailedEpisodesLimit is 0, which is too low; 1 is used"];
+        Assert.AreSequenceEqual(
+            expected, host.Log.Find(LogLevel.Warning, "Setting ").Select(entry => entry.Message));
+    }
+
     /// <summary>The series is saved as running but has no run. Commands wait for the recovery, which comes after the pause.</summary>
     [TestMethod]
     public async Task StartThatIsSavedButReportedAsLostIsInterruptedAfterThePause()

@@ -24,7 +24,7 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
     private readonly Dictionary<(long SeriesId, int Number), SeriesEpisodeResult> results = [];
     private readonly List<SeriesSave> saves = [];
     private readonly List<(Func<SeriesSave, bool> Matches, HeldAccess Access)> heldSaves = [];
-    private readonly List<(SeriesState State, HeldAccess Access)> heldReads = [];
+    private readonly List<(SeriesState State, bool AfterReading, HeldAccess Access)> heldReads = [];
     private long lastId;
     private long lastVersion;
     private int openUnits;
@@ -98,12 +98,14 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
     }
 
     /// <summary>Holds back the next query for series in this state.</summary>
-    public HeldAccess HoldRead(SeriesState state)
+    /// <param name="state">One of the states of the query.</param>
+    /// <param name="afterReading">The query has already read, so it returns what was saved before it was held.</param>
+    public HeldAccess HoldRead(SeriesState state, bool afterReading = false)
     {
         var access = new HeldAccess();
         lock (gate)
         {
-            heldReads.Add((state, access));
+            heldReads.Add((state, afterReading, access));
         }
 
         return access;
@@ -166,11 +168,12 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         }
     }
 
-    private HeldAccess? TakeHeldRead(IReadOnlyCollection<SeriesState> states)
+    private HeldAccess? TakeHeldRead(IReadOnlyCollection<SeriesState> states, bool afterReading)
     {
         lock (gate)
         {
-            var index = heldReads.FindIndex(item => states.Contains(item.State));
+            var index = heldReads.FindIndex(
+                item => item.AfterReading == afterReading && states.Contains(item.State));
             if (index < 0)
             {
                 return null;
@@ -211,19 +214,22 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         public Task<Series?> FindAsync(long id, CancellationToken cancellationToken) =>
             Task.FromResult(Load(rows => rows.Where(row => row.Series.Id == id)).SingleOrDefault());
 
-        public Task<Series?> FindNextQueuedAsync(CancellationToken cancellationToken) => Task.FromResult(
-            Load(rows => rows.Where(row => row.Series.State == SeriesState.Queued).Take(1)).SingleOrDefault());
-
         public async Task<IReadOnlyList<Series>> GetByStatesAsync(
             IReadOnlyCollection<SeriesState> states,
             CancellationToken cancellationToken)
         {
-            if (store.TakeHeldRead(states) is { } held)
+            if (store.TakeHeldRead(states, afterReading: false) is { } held)
             {
                 await held.WaitAsync();
             }
 
-            return Load(rows => rows.Where(row => states.Contains(row.Series.State)));
+            var found = Load(rows => rows.Where(row => states.Contains(row.Series.State)));
+            if (store.TakeHeldRead(states, afterReading: true) is { } heldAfterwards)
+            {
+                await heldAfterwards.WaitAsync();
+            }
+
+            return found;
         }
 
         public Task<long> GetEndOfQueueAsync(CancellationToken cancellationToken)
