@@ -1,7 +1,7 @@
 # State: 0007-series
 
-stage: review               # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress
+stage: done                 # spec | spec-review | preflight | plan | implement | test | review | done
+status: complete
 mode: interactive      # interactive | batch
 branch: feature/0007-series
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -12,7 +12,7 @@ baseline: 166 passed in 3 projects, all green
 updated: 2026-12-22
 
 ## Next step
-- Review round 2 (`reports/review-2.md`). Open for the user: `COPY` instead of EF Core for saving results (OC-2); the Architect recommends to keep EF Core.
+- The user decides on the merge into `main`, on the three minor findings, and on `COPY` instead of EF Core for saving results (OC-2; the Architect recommends to keep EF Core).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -22,6 +22,9 @@ updated: 2026-12-22
 | RV-3 | 1 | minor | Commands return values that nobody uses | fixed |
 | RV-4 | 1 | minor | Unclear comment on the late start | fixed |
 | RV-5 | 1 | minor | Two places in the docs | fixed |
+| RV-6 | 2 | minor | `savingFailed` has a lock and two methods that it does not need | minor-left |
+| RV-7 | 2 | minor | Comment in the worker leaves out the loss noticed by a command (plan D-7 corrected) | minor-left |
+| RV-8 | 2 | minor | Two tests move the clock before the timer is certain to exist | minor-left |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -50,3 +53,4 @@ updated: 2026-12-22
 - 2026-12-22: test round 2 started
 - 2026-12-22: test round 2: RV-1 to RV-4 confirmed, no defects; 409 unit tests, 44 integration tests
 - 2026-12-22: review round 2 started
+- 2026-12-22: review round 2: approved, 3 minor findings left; feature done
