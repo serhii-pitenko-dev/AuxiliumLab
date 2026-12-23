@@ -45,10 +45,9 @@ public sealed record MapGeometry(int Width, int Height)
     public string ViewBox =>
         Text($"{-LeftMargin:0.####} 0 {Width + LeftMargin:0.####} {Height + BottomMargin:0.####}");
 
-    /// <summary>The largest width of the drawing on the screen, for CSS.</summary>
-    /// <param name="height">The height that is there for it, in CSS.</param>
-    public string GetWidth(string height) =>
-        Text($"min(100%, {(Width + LeftMargin) * LargestCell:0}px, calc({height} * {(Width + LeftMargin) / (Height + BottomMargin):0.####}))");
+    /// <summary>The largest width of the drawing that fits its size container, for CSS.</summary>
+    public string LargestWidth =>
+        Text($"min(100cqw, {(Width + LeftMargin) * LargestCell:0}px, calc(100cqh * {(Width + LeftMargin) / (Height + BottomMargin):0.####}))");
 
     /// <summary>The grid without the labels, for an element over the drawing.</summary>
     public string GridStyle => Text(

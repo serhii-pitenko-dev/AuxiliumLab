@@ -7,6 +7,7 @@ using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
 
 namespace AiSandBox.UI.Web.UnitTests.Features.Sandbox.Run;
 
@@ -216,6 +217,96 @@ public sealed class RunPageTests
     }
 
     [TestMethod]
+    public async Task SettingsCollapseAfterAStartAndKeepTheirValues()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        Assert.IsTrue(AreSettingsOpen(page));
+        await GetInput(page, "Width").ChangeAsync("12");
+
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        Assert.IsFalse(AreSettingsOpen(page));
+
+        // The next start is sent with the same values, from the collapsed form.
+        kept = kept! with { State = LiveRunStates.Completed };
+        await AdvanceAsync(context, page, 5);
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Run")));
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(2, starts));
+        Assert.AreEqual(12, starts[1].Width);
+        Assert.AreEqual(starts[0], starts[1]);
+        Assert.IsFalse(AreSettingsOpen(page));
+    }
+
+    [TestMethod]
+    public async Task SettingsStayAsTheUserHasSetThemUntilTheNextStart()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Running);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(AreSettingsOpen(page)));
+
+        Click(page, "Settings");
+        Assert.IsTrue(AreSettingsOpen(page));
+        kept = kept with { State = LiveRunStates.Completed };
+        await AdvanceAsync(context, page, 20);
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Run")));
+        Assert.IsTrue(AreSettingsOpen(page));
+
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.IsFalse(AreSettingsOpen(page)));
+        await AdvanceAsync(context, page, 20);
+        Assert.IsFalse(AreSettingsOpen(page));
+    }
+
+    [TestMethod]
+    public async Task WrongFieldOpensTheSettings()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Completed);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(AreSettingsOpen(page)));
+        await GetInput(page, "Width").ChangeAsync("1000");
+        Assert.IsFalse(AreSettingsOpen(page));
+
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.IsTrue(AreSettingsOpen(page)));
+        Assert.AreEqual("true", GetInput(page, "Width").GetAttribute("aria-invalid"));
+        Assert.IsEmpty(starts);
+    }
+
+    [TestMethod]
+    public async Task RefusedValueOpensTheSettings()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Completed);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(AreSettingsOpen(page)));
+        context.Api.StartLiveRun = (_, _) => throw TestData.Refused("width", "Not ten.");
+
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.IsTrue(AreSettingsOpen(page)));
+        page.WaitForAssertion(() => Assert.Contains("Not ten.", page.Markup));
+    }
+
+    [TestMethod]
+    public async Task LiveRunOfAnotherTabDoesNotCloseTheSettings()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.Contains("Host keeps no live run now.", page.Markup));
+
+        kept = Create(SecondId, LiveRunStates.Running);
+        await AdvanceAsync(context, page, 5);
+
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        Assert.IsTrue(AreSettingsOpen(page));
+    }
+
+    [TestMethod]
     public async Task WithoutADatabaseTheBarStaysAndALiveRunWorks()
     {
         await using var context = CreateContext();
@@ -308,6 +399,18 @@ public sealed class RunPageTests
 
     private static string GetPosition(IRenderedComponent<MainLayout> page) =>
         page.Find(".player-position").TextContent.Trim();
+
+    /// <summary>What the button says and what the block does have to be the same.</summary>
+    private static bool AreSettingsOpen(IRenderedComponent<MainLayout> page)
+    {
+        var isExpanded = page.FindComponents<MudCollapse>()
+            .Single(item => item.FindAll("form").Count > 0).Instance.Expanded;
+        Assert.AreEqual(isExpanded ? "true" : "false", GetButton(page, "Settings").GetAttribute("aria-expanded"));
+        return isExpanded;
+    }
+
+    private static IElement GetInput(IRenderedComponent<MainLayout> page, string label) =>
+        page.Find($"#{page.FindAll("label").First(item => item.TextContent.Trim() == label).GetAttribute("for")}");
 
     private static int CountCalls(UiTestContext context, string call) => context.Api.Calls.Count(made => made == call);
 

@@ -41,18 +41,37 @@ h1:focus {
     gap: 1rem;
 }
 
-.player-map {
-    flex: 3 1 26rem;
+/*
+ * With its journal as high as the window below the title of the page, so that it can be watched without scrolling.
+ * 8.5rem: app bar, paddings and title.
+ */
+.player-map, .journal {
+    height: calc(100vh - 8.5rem - var(--unavailable-bar-height, 0rem));
+    min-height: 24rem;
     min-width: 0;
+}
+
+.mud-main-content:has(.unavailable-bar) {
+    --unavailable-bar-height: 2.5rem;
+}
+
+.player-map {
+    display: flex;
+    flex: 3 1 26rem;
+    flex-direction: column;
+}
+
+/* What is left under the texts and the buttons, also when they need more than one line. The map takes its size from it. */
+.player-map-space {
+    container-type: size;
+    flex: 1;
+    min-height: 0;
 }
 
 .journal {
     display: flex;
     flex: 2 1 22rem;
     flex-direction: column;
-    height: calc(100vh - 9rem);
-    min-height: 16rem;
-    min-width: 0;
 }
 
 .journal-end {

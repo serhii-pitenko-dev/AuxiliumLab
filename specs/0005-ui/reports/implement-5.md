@@ -73,3 +73,41 @@ Everything in the plan's section: the recording of 100,000 steps by SQL, Release
 
 ## Open questions
 Only the reading of requirement 4 above.
+
+## Fix after the look of the Architect
+Done: on Run the settings collapse, and the whole map is visible without scrolling. Not committed.
+
+**Settings**
+- `MudCollapse` around preset, settings and seed. Its source (v9.17.0) always renders the content and only hides it, so values, errors and `ValidateAsync()` stay. `MudExpansionPanel` can do this too, but has a header row of its own.
+- The button *Settings* is next to *Run*. The block opens on a wrong field and on a 400 with field errors.
+- Two cases that you did not name:
+  - After a start without an answer, or one refused because another live run is running, the block collapses when the page finds the kept one.
+  - When a live run of another tab appears later by polling, the block stays as it is, because the user can be typing.
+
+**Height of the map**
+- Map and journal column are as high as the window below the title. The map takes what is left under the texts and buttons (CSS size container, no JavaScript), so it also fits when they wrap or the bar *unavailable* is shown.
+- The line with the state, *Stop* and *Save* moved into the left column (`EpisodePlayerView` has a `ChildContent`). The journal starts higher.
+- The minimum height of the column is 24rem. In a window lower than about 520 px the page scrolls.
+
+**Seen in the headless Edge** (own Host and PostgreSQL, removed). Each with 100x100 and 10x10, the longest seed, with and without a database:
+
+| Window | Map 100x100 with labels, pixels | Visible without scrolling |
+|---|---|---|
+| 1500x950 | 652 x 646, with the bar 612 x 607 | whole |
+| 1280x800 | 501 x 496, with the bar 460 x 456 | whole |
+| 1920x1080 | 783 x 776 | whole |
+| 1100x700 | 282 x 279 | whole |
+
+Also seen: collapsed after a start and after a reload; a wrong width opens it; opened by hand it stays so over 11 s of polling; the Tab key does not go into the collapsed block. The 400 is only in a unit test.
+
+**Recordings** uses the same player. At 1500x950 the 100x100 map is whole without scrolling (444 px wide, as before). At 1280x800 the player is under the list: after scrolling to it the map is whole.
+
+**Files:** `RunPage.razor`, `EpisodePlayerView.razor`, `PlayerMap.razor`, `MapView.razor`, `MapGeometry.cs`, `app.css`; `RunPageTests.cs` (5 new tests).
+
+| Check | Result |
+|---|---|
+| `dotnet build AiSandBox.slnx --no-incremental` | 0 warnings, 0 errors |
+| `check-references.ps1` | no violations |
+| UI.Web tests | 211 passed, 10 runs in a row |
+
+**Please look at:** with the settings opened by hand while a live run is shown, the map is pushed down again and the page scrolls.

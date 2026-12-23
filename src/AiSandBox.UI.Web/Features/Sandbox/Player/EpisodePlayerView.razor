@@ -1,6 +1,7 @@
 @* The player: an episode step by step, the same for a live run and a recording. The page owns the EpisodePlayer. *@
 <div class="player">
     <div class="player-map">
+        @ChildContent
         <PlayerStatus Player="Player" />
         <PlayerControls Player="Player" />
         <PlayerMap Player="Player" />
@@ -11,4 +12,8 @@
 @code {
     [Parameter, EditorRequired]
     public EpisodePlayer Player { get; set; } = null!;
+
+    /// <summary>What the page says about the episode, over the map. The map gets the height that is left.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
 }

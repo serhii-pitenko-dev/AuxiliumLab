@@ -1,5 +1,5 @@
-@* The map after a step, in layers from the bottom. It fits its panel and the height of the window. *@
-<div class="map" style="aspect-ratio: @geometry.AspectRatio; width: @geometry.GetWidth("(100vh - 14rem)")">
+@* The map after a step, in layers from the bottom. It fits the element around it, a size container. *@
+<div class="map" style="aspect-ratio: @geometry.AspectRatio; width: @geometry.LargestWidth">
     <svg viewBox="@geometry.ViewBox" preserveAspectRatio="none" role="img" aria-label="The map after the shown step">
         <MapFloor Width="Map.Width" Height="Map.Height" />
         <MapThings Shown="Map.Things" Geometry="geometry" />

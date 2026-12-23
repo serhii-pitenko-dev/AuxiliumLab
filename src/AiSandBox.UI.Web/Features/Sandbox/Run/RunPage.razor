@@ -6,37 +6,46 @@
 <PageHeader Title="Run">
     <BusyButton Text="Run" Variant="Variant.Filled" Size="Size.Medium" Busy="isStarting" Disabled="@(!CanRun)"
                 OnClick="RunAsync" />
+    <MudButton Variant="Variant.Text" OnClick="ToggleSettings" aria-expanded="@(areSettingsOpen ? "true" : "false")"
+               aria-controls="@SettingsId"
+               EndIcon="@(areSettingsOpen ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)">
+        Settings
+    </MudButton>
 </PageHeader>
 
-@if (form is null)
-{
-    <MudText Class="mb-4">Reading the limits and defaults...</MudText>
-}
-else
-{
-    <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
-        <EpisodeSettingsFields @ref="fields" Form="form" Presets="Presets" PresetsChanged="ReadPresetsAgain"
-                               Disabled="isStarting" />
-        <MudForm @ref="seedForm" Class="mt-2" Disabled="isStarting">
-            <MudNumericField T="long?" Label="Seed" @bind-Value="seed" Clearable="true" HideSpinButtons="true"
-                             HelperText="Empty: drawn by Host" Style="max-width: 20rem" />
-        </MudForm>
-    </MudPaper>
-}
+@* It keeps its content when it is collapsed, so the fields can still be validated. *@
+<MudCollapse id="@SettingsId" Expanded="areSettingsOpen">
+    @if (form is null)
+    {
+        <MudText Class="mb-4">Reading the limits and defaults...</MudText>
+    }
+    else
+    {
+        <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
+            <EpisodeSettingsFields @ref="fields" Form="form" Presets="Presets" PresetsChanged="ReadPresetsAgain"
+                                   Disabled="isStarting" />
+            <MudForm @ref="seedForm" Class="mt-2" Disabled="isStarting">
+                <MudNumericField T="long?" Label="Seed" @bind-Value="seed" Clearable="true" HideSpinButtons="true"
+                                 HelperText="Empty: drawn by Host" Style="max-width: 20rem" />
+            </MudForm>
+        </MudPaper>
+    }
+</MudCollapse>
 
 @if (live is not null)
 {
-    <div class="d-flex flex-wrap align-center gap-4 mb-2">
-        <MudText><b>@LiveRunTexts.GetProgress(live.State)</b></MudText>
-        <BusyButton Text="Stop" Busy="live.IsStopping" Disabled="@(!live.IsRunning)" OnClick="@(() => StopAsync(live))" />
-        <BusyButton Text="Save" Busy="live.IsSaving" Disabled="@(!live.CanSave)" OnClick="@(() => SaveAsync(live))" />
-        @if (live.SavedAs is { } seriesId)
-        {
-            <MudLink Href="@Routes.GetRecordings(seriesId)">Saved as series @seriesId</MudLink>
-        }
-        <MudText Typo="Typo.body2">@LiveRunTexts.GetSettings(live.State)</MudText>
-    </div>
-    <EpisodePlayerView Player="live.Player" />
+    <EpisodePlayerView Player="live.Player">
+        <div class="d-flex flex-wrap align-center gap-4 mb-2">
+            <MudText><b>@LiveRunTexts.GetProgress(live.State)</b></MudText>
+            <BusyButton Text="Stop" Busy="live.IsStopping" Disabled="@(!live.IsRunning)" OnClick="@(() => StopAsync(live))" />
+            <BusyButton Text="Save" Busy="live.IsSaving" Disabled="@(!live.CanSave)" OnClick="@(() => SaveAsync(live))" />
+            @if (live.SavedAs is { } seriesId)
+            {
+                <MudLink Href="@Routes.GetRecordings(seriesId)">Saved as series @seriesId</MudLink>
+            }
+            <MudText Typo="Typo.body2">@LiveRunTexts.GetSettings(live.State)</MudText>
+        </div>
+    </EpisodePlayerView>
 }
 else if (!isLooking)
 {
@@ -44,6 +53,8 @@ else if (!isLooking)
 }
 
 @code {
+    private const string SettingsId = "run-settings";
+
     private EpisodeForm? form;
     private EpisodeSettingsFields fields = null!;
     private MudForm seedForm = null!;
@@ -51,6 +62,10 @@ else if (!isLooking)
     private ShownLiveRun? live;
     private Poller state = null!;
     private bool isStarting;
+    private bool areSettingsOpen = true;
+
+    /// <summary>The user has opened or closed the settings since the last start: they stay so until the next one.</summary>
+    private bool areSettingsChosen;
 
     /// <summary>Which live run Host keeps has to be asked: when the page opens, and when a start did not say it.</summary>
     private bool isLooking = true;
@@ -116,6 +131,12 @@ else if (!isLooking)
 
     private void ShowCurrent(LiveRunDto? current)
     {
+        // Not for a live run of another tab that comes later: the user can be in the middle of the fields.
+        if (current is not null && isLooking && !areSettingsChosen)
+        {
+            areSettingsOpen = false;
+        }
+
         isLooking = false;
         if (current is not null && current.Id == live?.State.Id)
         {
@@ -140,12 +161,19 @@ else if (!isLooking)
         _ = live.Player.OpenAsync();
     }
 
+    private void ToggleSettings()
+    {
+        areSettingsOpen = !areSettingsOpen;
+        areSettingsChosen = true;
+    }
+
     private async Task RunAsync()
     {
         form!.Refusal = null;
         await seedForm.ValidateAsync();
         if (!await fields.ValidateAsync() || !seedForm.IsValid)
         {
+            areSettingsOpen = true;
             return;
         }
 
@@ -161,6 +189,7 @@ else if (!isLooking)
             Seed = seed,
         };
         isStarting = true;
+        areSettingsChosen = false;
         try
         {
             var started = await Commands.SendAsync(token => Api.StartLiveRunAsync(start, token));
@@ -168,6 +197,7 @@ else if (!isLooking)
             {
                 Show(ShownLiveRun.CreateState(start, started));
                 live!.Player.Play();
+                areSettingsOpen = areSettingsChosen && areSettingsOpen;
             }
         }
         catch (ApiException exception)
@@ -181,6 +211,7 @@ else if (!isLooking)
             else
             {
                 form.Refusal = new Refusal(start, exception);
+                areSettingsOpen |= exception.FieldErrors.Count > 0;
             }
         }
 
