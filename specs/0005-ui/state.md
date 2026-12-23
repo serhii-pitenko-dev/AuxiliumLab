@@ -1,7 +1,7 @@
 # State: 0005-ui
 
 stage: plan          # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0005-ui #  feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline: 676 passed in 4 projects, all green #  unit tests before the feature, 
 updated: 2026-12-23
 
 ## Next step
-- Write `plan.md`, then review it with the user (interactive mode; announce the measurement AC-22).
+- The user reviews `plan.md`. After the go-ahead: stage `implement`, first the rules of T-11, then T-1 and T-2.
 - Decisions behind the spec (user, 2026-12-22 and 2026-12-23):
   1. One spec for the whole UI (not split into series and results).
   2. MudBlazor; as much of its built-in functionality as possible; own components only for the map and the player.
@@ -59,3 +59,4 @@ updated: 2026-12-23
 - 2026-12-23: review round 1 decided: 11 accepted, 3 partly (`reports/spec-review.md`); spec updated
 - 2026-12-23: spec approved by the user; 0006 moved to the end of the queue
 - 2026-12-23: preflight passed: no FAIL; WARN for the Compose database (not started), ports and Playwright (not there yet)
+- 2026-12-23: plan written (three parts: backend, series and statistics screens, live run and player), waiting for the user
