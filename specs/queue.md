@@ -17,5 +17,6 @@ Rules:
 | 0005 | UI | 0008 |
 | 0009 | Actor vision: limited sight, objects that are not transparent block it (before the first trained model) | 0004 |
 | 0006 | Basic end-to-end tests (Playwright), separate test project | 0005 |
+| 0010 | Small improvements of the UI, collected in one spec (not urgent; the place in the order is decided when the user wants to build it) | 0005 |
 
 First batch run: `/architect queue 0002 0003 0004` (user decision, 2026-12-21).
