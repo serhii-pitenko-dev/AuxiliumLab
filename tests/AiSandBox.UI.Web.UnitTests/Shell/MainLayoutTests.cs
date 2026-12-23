@@ -51,4 +51,48 @@ public sealed class MainLayoutTests
         Assert.AreEqual(0, context.History.Unread);
         Assert.HasCount(2, context.History.Entries);
     }
+
+    [TestMethod]
+    public async Task HistoryKeepsTheLastHundredWithoutSuccessesUntilItIsCleared()
+    {
+        await using var context = new UiTestContext();
+        var layout = context.RenderPage<NotFoundPage>();
+        var notifications = context.Services.GetRequiredService<Notifications>();
+        await layout.InvokeAsync(() =>
+        {
+            for (var number = 1; number <= 105; number++)
+            {
+                if (number % 40 == 1)
+                {
+                    notifications.Success($"Success {number}");
+                }
+
+                if (number % 2 == 0)
+                {
+                    notifications.Warning($"Entry {number}");
+                }
+                else
+                {
+                    notifications.Error(new ApiException(ErrorCodes.Unexpected, 500), text: $"Entry {number}");
+                }
+            }
+        });
+
+        Assert.AreSequenceEqual(
+            Enumerable.Range(6, 100).Reverse().Select(number => $"Entry {number}"),
+            context.History.Entries.Select(entry => entry.Text));
+        layout.WaitForAssertion(() => Assert.AreEqual(105, layout.FindComponent<MudBadge>().Instance.Content));
+        await layout.Find("[aria-label='Errors and warnings']").ClickAsync();
+        layout.WaitForAssertion(() => Assert.IsFalse(layout.FindComponent<MudBadge>().Instance.Visible));
+        await layout.InvokeAsync(() => notifications.Warning("One more."));
+        layout.WaitForAssertion(() => Assert.AreEqual(1, layout.FindComponent<MudBadge>().Instance.Content));
+
+        var drawer = layout.FindComponent<NotificationDrawer>();
+        Assert.HasCount(100, drawer.FindAll(".mud-alert"));
+        await drawer.FindAll("button").Single(button => button.TextContent.Trim() == "Clear").ClickAsync();
+
+        Assert.IsEmpty(context.History.Entries);
+        layout.WaitForAssertion(() => Assert.Contains("There are none.", drawer.Markup));
+        Assert.IsFalse(layout.FindComponent<MudBadge>().Instance.Visible);
+    }
 }

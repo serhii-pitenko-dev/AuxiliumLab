@@ -1,5 +1,6 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Features.Sandbox.Player;
+using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -82,6 +83,33 @@ public sealed class MapViewTests
 
         Task MoveAsync(double x, double y) => map.Find(".map-pointer")
             .TriggerEventAsync("onpointermove", new PointerEventArgs { OffsetX = x, OffsetY = y });
+    }
+
+    /// <summary>What comes later in the drawing is over what came before.</summary>
+    [TestMethod]
+    public async Task LayersAreInTheOrderOfTheSpec()
+    {
+        await using var context = new UiTestContext();
+        context.Services.AddScoped<IResizeObserverFactory, FixedSizeObserverFactory>();
+        var map = Render(context, CreateMap(Exit), OneMove);
+        await map.Find(".map-pointer").TriggerEventAsync("onpointermove", new PointerEventArgs { OffsetX = 350, OffsetY = 50 });
+
+        // The actor is on the exit, and over it.
+        var (actor, exit) = (map.Find(".map-actor"), map.Find(".map-exit"));
+        Assert.AreEqual(("3.5", "0.5"), (actor.GetAttribute("cx"), actor.GetAttribute("cy")));
+        Assert.AreEqual(("3", "0"), (exit.GetAttribute("x"), exit.GetAttribute("y")));
+        var all = map.FindAll("*").ToList();
+        (int First, int Last)[] layers =
+        [
+            GetPlaces(".map-floor", ".map-border"), GetPlaces(".map-block", ".map-exit"), GetPlaces(".map-actor", ".map-actor-id"),
+            GetPlaces(".map-trail", ".map-stay"), GetPlaces(".map-label", ".map-label"), GetPlaces(".map-tooltip", ".map-tooltip"),
+        ];
+        var places = layers.SelectMany(layer => new[] { layer.First, layer.Last }).ToList();
+        Assert.AreSequenceEqual(places.Order(), places);
+        Assert.HasCount(1, map.FindAll("pattern"));
+
+        (int First, int Last) GetPlaces(string first, string last) =>
+            (all.FindIndex(item => item.Matches(first)), all.FindLastIndex(item => item.Matches(last)));
     }
 
     private static IRenderedComponent<MapView> Render(UiTestContext context, EpisodeMap map, Trail trail) =>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -201,6 +202,149 @@ public sealed class LiveRunsApiTests
         Assert.AreEqual($"live:{id}", host.Commands.Started?.RequestKey);
     }
 
+    /// <summary>The steps come in pieces of at most 100, each with the cells before it.</summary>
+    [TestMethod]
+    public async Task StepsOfALongLiveRunFitTogether()
+    {
+        await using var host = new SeriesApi();
+        using var response = await SendAsync(
+            host, HttpMethod.Post, "/api/live-runs", """{"width":14,"height":11,"blockSharePercent":15,"seed":5}""");
+        var id = (await ReadAsync<LiveRunStartedDto>(response)).Id;
+        var path = $"/api/live-runs/{id}";
+        var total = (await WaitForEndAsync(host, id)).Steps;
+        Assert.IsGreaterThan(200, total);
+        var steps = new List<ViewedStepDto>();
+        while (steps.Count < total)
+        {
+            // Omitted, from is 1 and take is 100.
+            var query = steps.Count == 0 ? "" : $"?from={steps.Count + 1}&take=100";
+            var page = await GetAsync<PagedListDto<ViewedStepDto>>(host, $"{path}/steps{query}");
+            Assert.AreEqual((Math.Min(100, total - steps.Count), total), (page.Items.Count, page.Total));
+            steps.AddRange(page.Items);
+        }
+
+        var one = await GetAsync<PagedListDto<ViewedStepDto>>(host, $"{path}/steps?from=101&take=1");
+        Assert.AreEqual((101, 1, total), (one.Items[0].Number, one.Items.Count, one.Total));
+        foreach (var from in new[] { total + 1, int.MaxValue })
+        {
+            var behind = await GetAsync<PagedListDto<ViewedStepDto>>(host, $"{path}/steps?from={from}");
+            Assert.AreEqual((0, total), (behind.Items.Count, behind.Total));
+        }
+
+        var map = await GetAsync<MapDto>(host, $"{path}/state?step=0");
+        var actor = map.Objects!.Single(item => item!.Kind == "actor")!;
+        var cell = new PositionDto(actor.X!.Value, actor.Y!.Value);
+        Assert.AreSequenceEqual(Enumerable.Range(1, total), steps.Select(step => step.Number));
+        var (turn, stepsOfTurn) = (1, 0);
+        foreach (var step in steps)
+        {
+            Assert.AreEqual((actor.Id, cell), (step.Actor, step.ActorPosition), $"Step {step.Number}");
+            Assert.AreEqual(turn, step.Turn);
+
+            // The turn ends with its third step or with a stay.
+            (turn, stepsOfTurn) = step.Action == "stay" || stepsOfTurn == 2 ? (turn + 1, 0) : (turn, stepsOfTurn + 1);
+            if (step.Result == "moved")
+            {
+                var change = step.Changes.Single();
+                Assert.AreEqual((actor.Id, cell), (change.Id, change.From));
+                Assert.AreEqual(1, Math.Abs(change.To.X - cell.X) + Math.Abs(change.To.Y - cell.Y));
+                cell = change.To;
+            }
+            else
+            {
+                Assert.AreEqual(step.Action == "stay" ? "stayed" : "blocked", step.Result);
+                Assert.IsEmpty(step.Changes);
+            }
+
+            if (step.Number % 60 == 0 || step.Number == total)
+            {
+                var after = await GetAsync<MapDto>(host, $"{path}/state?step={step.Number}");
+                Assert.AreSequenceEqual(
+                    map.Objects!.Select(item => item == actor ? item with { X = cell.X, Y = cell.Y } : item), after.Objects!);
+            }
+        }
+
+        // Every kind of step was there.
+        Assert.HasCount(3, steps.Select(step => step.Result).Distinct());
+    }
+
+    [TestMethod]
+    public async Task BrainThatFailsAtTheSetUpLeavesNoMap()
+    {
+        const string secret = "a detail for the log";
+        var brain = new Brain(_ => throw new InvalidOperationException()) { SetUpFailure = new InvalidOperationException(secret) };
+        await using var host = new SeriesApi(brain.Register);
+        using var response = await SendAsync(host, HttpMethod.Post, "/api/live-runs");
+        var id = (await ReadAsync<LiveRunStartedDto>(response)).Id;
+
+        var ended = await WaitForEndAsync(host, id);
+
+        Assert.AreEqual(("Failed", 0, null), (ended.State, ended.Steps, ended.Outcome));
+        var error = host.Log.Events.Single(entry => entry.Level == LogEventLevel.Error);
+        Assert.AreEqual(secret, error.Exception?.Message);
+        Assert.AreEqual(new LiveRunFailureDto("Unexpected", 1, error.TraceId?.ToHexString()), ended.Failure);
+        Assert.DoesNotContain(secret, await host.GetAsync($"/api/live-runs/{id}", TestContext.CancellationToken));
+        await AssertFailedAsync(
+            host, HttpMethod.Get, $"/api/live-runs/{id}/state?step=0", HttpStatusCode.NotFound, "StepNotPlayed");
+        Assert.AreEqual(0, (await GetAsync<PagedListDto<ViewedStepDto>>(host, $"/api/live-runs/{id}/steps")).Total);
+    }
+
+    [TestMethod]
+    public async Task LiveRunIsStoppedWhileItsMapIsMade()
+    {
+        var runner = new HeldRunner();
+        await using var host = new SeriesApi(runner.Register);
+        using var response = await SendAsync(host, HttpMethod.Post, "/api/live-runs");
+        var path = $"/api/live-runs/{(await ReadAsync<LiveRunStartedDto>(response)).Id}";
+        await runner.Reached.WaitAsync(WaitLimit, TestContext.CancellationToken);
+
+        Assert.AreEqual("Running", (await GetAsync<LiveRunDto>(host, path)).State);
+        await AssertFailedAsync(host, HttpMethod.Get, $"{path}/state?step=0", HttpStatusCode.NotFound, "StepNotPlayed");
+        using var stopped = await SendAsync(host, HttpMethod.Post, $"{path}/stop");
+
+        Assert.AreEqual(HttpStatusCode.NoContent, stopped.StatusCode);
+        var ended = await GetAsync<LiveRunDto>(host, path);
+        Assert.AreEqual(("Stopped", 0, 0, null, null), (ended.State, ended.Steps, ended.Turns, ended.Outcome, ended.Failure));
+        await AssertFailedAsync(host, HttpMethod.Post, $"{path}/stop", HttpStatusCode.Conflict, "LiveRunStateConflict");
+        await AssertFailedAsync(host, HttpMethod.Post, $"{path}/save", HttpStatusCode.Conflict, "LiveRunStateConflict");
+    }
+
+    [TestMethod]
+    public async Task RestartOfHostEndsTheLiveRunAndItsIdIsNotUsedAgain()
+    {
+        var ids = new HashSet<Guid>();
+        for (var start = 0; start < 3; start++)
+        {
+            var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var brain = new Brain(token =>
+            {
+                asked.TrySetResult();
+                return new TaskCompletionSource<ActorAction>().Task.WaitAsync(token);
+            });
+            await using var host = new SeriesApi(brain.Register);
+            Assert.AreEqual(
+                HttpStatusCode.NoContent, (await SendAsync(host, HttpMethod.Get, "/api/live-runs/current")).StatusCode);
+            foreach (var old in ids)
+            {
+                await AssertFailedAsync(
+                    host, HttpMethod.Get, $"/api/live-runs/{old}", HttpStatusCode.NotFound, "LiveRunNotFound");
+            }
+
+            using var response = await SendAsync(host, HttpMethod.Post, "/api/live-runs", """{"seed":1}""");
+            var id = (await ReadAsync<LiveRunStartedDto>(response)).Id;
+            Assert.IsTrue(ids.Add(id));
+            await asked.Task.WaitAsync(WaitLimit, TestContext.CancellationToken);
+
+            // A shutdown in the middle of the episode.
+            await host.DisposeAsync();
+
+            var message = $"Live run {id} stopped after 0 steps";
+            Assert.HasCount(1, host.Log.Events.Where(entry =>
+                entry.RenderMessage(CultureInfo.InvariantCulture).Replace("\"", "", StringComparison.Ordinal) == message));
+            Assert.DoesNotContain(entry => entry.Level >= LogEventLevel.Error, host.Log.Events);
+        }
+    }
+
     private Task<HttpResponseMessage> SendAsync(SeriesApi host, HttpMethod method, string path, string? body = null) =>
         host.SendAsync(method, path, body is null ? null : Json(body), TestContext.CancellationToken);
 
@@ -236,12 +380,41 @@ public sealed class LiveRunsApiTests
     /// <summary>Decides as the test wants.</summary>
     private sealed class Brain(Func<CancellationToken, Task<ActorAction>> decide) : IDecisionService, IEpisodeDecisions
     {
+        /// <summary>Thrown before the first decision.</summary>
+        public Exception? SetUpFailure { get; init; }
+
         public void Register(IServiceCollection services) => services.AddSingleton<IDecisionService>(this);
 
-        public IEpisodeDecisions StartEpisode(DecisionSetup setup) => this;
+        public IEpisodeDecisions StartEpisode(DecisionSetup setup) => SetUpFailure is null ? this : throw SetUpFailure;
 
         public async ValueTask<IReadOnlyList<ActorDecision>> DecideAsync(
             IReadOnlyList<Observation> observations, CancellationToken cancellationToken) =>
             [new ActorDecision(observations.Single().ActorId, await decide(cancellationToken))];
+    }
+
+    /// <summary>The real runner, but the map takes until the episode is stopped.</summary>
+    private sealed class HeldRunner
+    {
+        private readonly TaskCompletionSource reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Reached => reached.Task;
+
+        public void Register(IServiceCollection services)
+        {
+            var real = services.Last(service => service.ServiceType == typeof(IEpisodeRunner)).ImplementationType!;
+            services.AddSingleton<IEpisodeRunner>(provider =>
+                new Runner(this, (IEpisodeRunner)ActivatorUtilities.CreateInstance(provider, real)));
+        }
+
+        private sealed class Runner(HeldRunner hold, IEpisodeRunner real) : IEpisodeRunner
+        {
+            public async Task<EpisodeResult> RunAsync(
+                EpisodeSetup setup, IEpisodeListener listener, CancellationToken cancellationToken)
+            {
+                hold.reached.SetResult();
+                await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                return await real.RunAsync(setup, listener, cancellationToken);
+            }
+        }
     }
 }

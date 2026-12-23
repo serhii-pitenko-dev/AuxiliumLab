@@ -180,6 +180,40 @@ public sealed class SeriesFiguresPageTests
         Assert.IsTrue(GetCompare(page).IsDisabled());
     }
 
+    [TestMethod]
+    public async Task PageThatIsGoneIsReplacedByTheLastOne()
+    {
+        await using var context = CreateContext([.. Enumerable.Range(1, 25).Reverse().Select(id => (long)id)]);
+        var page = context.RenderPage<SeriesFiguresPage>();
+        await page.InvokeAsync(() => page.FindComponent<MudPagination>().Instance.SelectedChanged.InvokeAsync(3));
+        page.WaitForAssertion(() => Assert.IsNotNull(GetRow(page, 1)));
+
+        list = list[..15];
+        await PollAsync(context, page);
+
+        page.WaitForAssertion(() => Assert.IsNotNull(GetRow(page, 11)));
+        Assert.HasCount(5, page.FindAll("tbody tr"));
+        Assert.IsEmpty(context.History.Entries);
+    }
+
+    /// <summary>The slow part is the read of the figures.</summary>
+    [TestMethod]
+    public async Task FiguresOfAPageThatWasLeftAreDropped()
+    {
+        await using var context = CreateContext([.. Enumerable.Range(1, 12).Reverse().Select(id => (long)id)]);
+        var page = context.RenderPage<SeriesFiguresPage>();
+        var late = new TaskCompletionSource<SeriesComparisonDto>();
+        context.Api.Figures = (ids, _) => ids.Contains(1) ? late.Task : Task.FromResult(Compare(ids));
+        await page.InvokeAsync(() => page.FindComponent<MudPagination>().Instance.SelectedChanged.InvokeAsync(2));
+        await page.InvokeAsync(() => page.FindComponent<MudPagination>().Instance.SelectedChanged.InvokeAsync(1));
+
+        await page.InvokeAsync(() => late.SetResult(Compare([2, 1])));
+
+        page.WaitForAssertion(() => Assert.IsNotNull(GetRow(page, 12)));
+        Assert.HasCount(10, page.FindAll("tbody tr"));
+        Assert.AreEqual("80.3%", GetCells(page, 12)[4]);
+    }
+
     private UiTestContext CreateContext(params long[] ids)
     {
         list = [.. ids.Select(id => TestData.CreateSeries(id, SeriesStates.Completed))];

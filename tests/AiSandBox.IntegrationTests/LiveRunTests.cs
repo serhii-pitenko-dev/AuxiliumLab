@@ -1,0 +1,258 @@
+using System.Net;
+using System.Text.Json;
+using AiSandBox.Api.Dtos;
+using Serilog.Events;
+
+namespace AiSandBox.IntegrationTests;
+
+/// <summary>A live run next to the series, and its save as a series of its own.</summary>
+[TestClass]
+[DoNotParallelize]
+public sealed class LiveRunTests
+{
+    /// <summary>With this seed the episode needs several pieces of 100 steps.</summary>
+    private static readonly StartLiveRunDto LongRun = new()
+    {
+        Width = 14,
+        Height = 11,
+        BlockSharePercent = 15,
+        MaxTurns = 90,
+        ActorSpeed = 4,
+        Seed = 5,
+    };
+
+    private static PostgresServer server = null!;
+
+    public required TestContext TestContext { get; init; }
+
+    [ClassInitialize]
+    public static async Task StartServer(TestContext context) =>
+        server = await PostgresServer.StartAsync(context.CancellationToken);
+
+    [ClassCleanup]
+    public static async Task RemoveServer()
+    {
+        if (server is not null)
+        {
+            await server.DisposeAsync();
+        }
+    }
+
+    [TestMethod]
+    public async Task SavedLiveRunIsOneSeriesWhoseRecordingHasTheSameSteps()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var liveRun = await PlayAsync(scenario, LongRun);
+        Assert.IsGreaterThan(200, liveRun.Steps);
+        var played = await ReadEpisodeAsync(scenario, $"/live-runs/{liveRun.Id}", liveRun.Steps);
+
+        // Twice: the series of the first time is cancelled, so the second time needs a new one.
+        var ids = new List<long>();
+        for (var time = 0; time < 2; time++)
+        {
+            var answers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => SaveAsync(scenario, liveRun.Id)));
+            var saved = answers.Select(answer => answer.Series).Distinct().Single()!;
+            Assert.AreSequenceEqual(
+                [HttpStatusCode.Created, .. Enumerable.Repeat(HttpStatusCode.OK, 7)],
+                answers.Select(answer => answer.Status).OrderDescending());
+            Assert.AreEqual(liveRun.Seed, saved.Seed);
+            Assert.DoesNotContain(saved.Id, ids);
+            ids.Add(saved.Id);
+
+            var series = await scenario.WaitForStateAsync(saved.Id, "Completed");
+            Assert.AreEqual(
+                (1, 14, 11, (int?)15, 90, 4, "Random", 5L, new MapSourceDto(MapSourceDto.Generated)),
+                (series.Episodes, series.Width, series.Height, series.BlockSharePercent, series.MaxTurns, series.ActorSpeed,
+                    series.Brain, series.Seed, series.MapSource));
+            Assert.AreEqual((new RecordingSettingsDto { Maximum = 1 }, 1), (series.Recording, series.Recordings));
+
+            // Once more after it has run.
+            Assert.AreEqual((HttpStatusCode.OK, saved), await SaveAsync(scenario, liveRun.Id));
+            Assert.AreSequenceEqual(["1"], await scenario.QueryAsync("SELECT count(*)::text FROM simulation.series"));
+
+            var recording = $"/series/{saved.Id}/recordings/1";
+            Assert.AreSequenceEqual(played, await ReadEpisodeAsync(scenario, recording, liveRun.Steps));
+            var summary = (await scenario.ReadAsync<RecordingListDto>($"/series/{saved.Id}/recordings")).Items.Single();
+            Assert.AreEqual(
+                (liveRun.Outcome, liveRun.Turns, liveRun.Steps), (summary.Outcome, summary.Turns, summary.Steps));
+
+            Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Delete, $"/{saved.Id}"));
+        }
+
+        Assert.HasCount(2, GetMessages(scenario, liveRun.Id).Where(entry => entry.Contains(" saved as ")));
+    }
+
+    /// <summary>The key of the save has a colon, so nobody else can take or guess it.</summary>
+    [TestMethod]
+    public async Task SeriesWithTheIdOfTheLiveRunAsItsKeyIsNeverTheAnswer()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var liveRun = await PlayAsync(scenario, new StartLiveRunDto { Seed = 3 });
+        var other = new StartSeriesDto { Episodes = 1, Seed = 8 };
+        scenario.Brain.Know(8, 1);
+        var (status, text, _) = await scenario.PostAsync("/series", other, $"{liveRun.Id}");
+        Assert.AreEqual(HttpStatusCode.Created, status);
+        var stranger = JsonSerializer.Deserialize<SeriesStartedDto>(text, JsonSerializerOptions.Web)!;
+        Assert.AreEqual(
+            (HttpStatusCode.BadRequest, "ValidationFailed"), await SendAsync($"live:{liveRun.Id}"));
+
+        var (saveStatus, saved) = await SaveAsync(scenario, liveRun.Id);
+
+        Assert.AreEqual(HttpStatusCode.Created, saveStatus);
+        Assert.AreNotEqual(stranger.Id, saved!.Id);
+        Assert.AreEqual(3, saved.Seed);
+        Assert.AreEqual((HttpStatusCode.OK, null), await SendAsync($"{liveRun.Id}"));
+        Assert.AreEqual((HttpStatusCode.OK, saved), await SaveAsync(scenario, liveRun.Id));
+        Assert.AreSequenceEqual(["2"], await scenario.QueryAsync("SELECT count(*)::text FROM simulation.series"));
+
+        async Task<(HttpStatusCode Status, string? Code)> SendAsync(string key)
+        {
+            var answer = await scenario.PostAsync("/series", other, key);
+            return (answer.Status, answer.Code);
+        }
+    }
+
+    [TestMethod]
+    public async Task SaveBeforeTheWorkerIsReadyCreatesNothingAndWorksLater()
+    {
+        var database = await server.CreateMigratedDatabaseAsync(TestContext.CancellationToken);
+        await using var blocker = await TestTransaction.BeginAsync(
+            database, "LOCK TABLE simulation.series IN ACCESS EXCLUSIVE MODE", TestContext.CancellationToken);
+        await using var scenario = SeriesScenario.StartWithoutWaiting(database, TestContext.CancellationToken);
+
+        // The worker looks for interrupted series and waits there.
+        await scenario.WaitForBlockedAsync("simulation.series");
+        var liveRun = await PlayAsync(scenario, new StartLiveRunDto { Seed = 3 });
+        var refused = await scenario.PostAsync($"/live-runs/{liveRun.Id}/save");
+        Assert.AreEqual((HttpStatusCode.ServiceUnavailable, "DatabaseNotReady"), (refused.Status, refused.Code));
+
+        await blocker.RollbackAsync(TestContext.CancellationToken);
+        await scenario.Host.WaitUntilReadyAsync(TestContext.CancellationToken);
+        Assert.AreSequenceEqual(["0"], await scenario.QueryAsync("SELECT count(*)::text FROM simulation.series"));
+        var (status, saved) = await SaveAsync(scenario, liveRun.Id);
+        Assert.AreEqual(HttpStatusCode.Created, status);
+        Assert.AreEqual(1, (await scenario.WaitForStateAsync(saved!.Id, "Completed")).Recordings);
+    }
+
+    [TestMethod]
+    public async Task LiveRunEndsWhileASeriesIsHeldBackAndDoesNotChangeIt()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var series = await scenario.BringToAsync("Running");
+        var before = await scenario.GetSnapshotAsync(series.Id);
+        var started = scenario.Brain.Started.Count;
+
+        var liveRun = await PlayAsync(scenario, LongRun);
+
+        Assert.AreEqual("Completed", liveRun.State);
+        Assert.AreSequenceEqual(before, await scenario.GetSnapshotAsync(series.Id));
+        Assert.HasCount(started + 1, scenario.Brain.Started);
+        Assert.AreEqual("Running", (await scenario.GetAsync(series.Id)).State);
+        scenario.Brain.Release();
+        await scenario.WaitForStateAsync(series.Id, "Completed");
+        Assert.AreSequenceEqual(["1"], await scenario.QueryAsync("SELECT count(*)::text FROM simulation.series"));
+    }
+
+    [TestMethod]
+    public async Task EveryLineOfALiveRunHasItsId()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(
+            server,
+            TestContext.CancellationToken,
+            new Dictionary<string, string?> { ["Serilog:MinimumLevel:Override:AiSandBox"] = "Debug" });
+        var before = GetOwnEvents().Count;
+
+        // The worker has nothing to do, so between the two moments all lines of the contexts are those of the live runs.
+        var first = await PlayAsync(scenario, LongRun);
+        var middle = GetOwnEvents().Count;
+        var second = await PlayAsync(scenario, LongRun with { Seed = 6 });
+        var after = GetOwnEvents();
+
+        AssertRun(first, after[before..middle]);
+        AssertRun(second, after[middle..]);
+
+        // The save belongs to the live run, the run of the series that it creates does not.
+        var (_, saved) = await SaveAsync(scenario, second.Id);
+        await scenario.WaitForStateAsync(saved!.Id, "Completed");
+        var ofSeries = GetOwnEvents().Skip(after.Count).ToArray();
+        Assert.AreSequenceEqual(
+            [$"Live run {second.Id} saved as series {saved.Id}"],
+            ofSeries.Where(entry => entry.MessageTemplate.Text.StartsWith("Live run", StringComparison.Ordinal)).Select(Render));
+        var episode = ofSeries.Where(entry => entry.Properties.ContainsKey("EpisodeNumber")).ToArray();
+        Assert.IsNotEmpty(episode);
+        Assert.IsFalse(episode.Any(entry => entry.Properties.ContainsKey("LiveRunId")));
+
+        void AssertRun(LiveRunDto liveRun, IReadOnlyList<LogEvent> events)
+        {
+            Assert.IsTrue(
+                events.All(entry => entry.Properties.TryGetValue("LiveRunId", out var id) && $"{id}" == $"{liveRun.Id}"),
+                string.Join(Environment.NewLine, events.Select(entry => $"{Render(entry)} {string.Join(' ', entry.Properties)}")));
+            Assert.Contains(entry => entry.Level == LogEventLevel.Debug, events);
+            var messages = events.Where(entry => entry.Level == LogEventLevel.Information).Select(Render).ToArray();
+            Assert.HasCount(2, messages);
+            Assert.StartsWith($"Live run {liveRun.Id} started: settings ", messages[0]);
+            Assert.EndsWith($", seed {liveRun.Seed}", messages[0]);
+            Assert.AreEqual(
+                $"Live run {liveRun.Id} completed: {liveRun.Outcome}, {liveRun.Turns} turns, {liveRun.Steps} steps",
+                messages[1]);
+        }
+
+        List<LogEvent> GetOwnEvents() =>
+        [
+            .. scenario.Events.Where(entry =>
+                $"{entry.Properties.GetValueOrDefault("SourceContext")}".Trim('"') is var source
+                && (source.StartsWith("AiSandBox.Simulation", StringComparison.Ordinal)
+                    || source.StartsWith("AiSandBox.Decision", StringComparison.Ordinal))),
+        ];
+    }
+
+    /// <summary>Starts a live run and waits for its end.</summary>
+    private async Task<LiveRunDto> PlayAsync(SeriesScenario scenario, StartLiveRunDto settings)
+    {
+        scenario.Brain.Know(settings.Seed!.Value, 1);
+        var (status, text, _) = await scenario.PostAsync("/live-runs", settings);
+        Assert.AreEqual(HttpStatusCode.Created, status, text);
+        var id = JsonSerializer.Deserialize<LiveRunStartedDto>(text, JsonSerializerOptions.Web)!.Id;
+        LiveRunDto? liveRun = null;
+        await SeriesHost.WaitUntilAsync(
+            async () =>
+            {
+                liveRun = await scenario.ReadAsync<LiveRunDto>($"/live-runs/{id}");
+                return (liveRun.State != "Running", $"Last seen: {liveRun}");
+            },
+            TestContext.CancellationToken);
+        Assert.AreEqual("Completed", liveRun!.State);
+        return liveRun;
+    }
+
+    private static async Task<(HttpStatusCode Status, SeriesStartedDto? Series)> SaveAsync(SeriesScenario scenario, Guid id)
+    {
+        var (status, text, code) = await scenario.PostAsync($"/live-runs/{id}/save");
+        Assert.IsNull(code, text);
+        return (status, JsonSerializer.Deserialize<SeriesStartedDto>(text, JsonSerializerOptions.Web));
+    }
+
+    /// <summary>All steps in their pieces and some states, as the API writes them.</summary>
+    private static async Task<List<string>> ReadEpisodeAsync(SeriesScenario scenario, string path, int steps)
+    {
+        var answers = new List<string>();
+        for (var from = 1; from <= steps; from += 100)
+        {
+            answers.Add((await scenario.ReadAsync<JsonElement>($"{path}/steps?from={from}")).GetRawText());
+        }
+
+        Assert.AreEqual(
+            steps, answers.Sum(answer => JsonElement.Parse(answer).GetProperty("items").GetArrayLength()));
+        foreach (var step in new[] { 0, 1, steps / 2, steps })
+        {
+            answers.Add((await scenario.ReadAsync<JsonElement>($"{path}/state?step={step}")).GetRawText());
+        }
+
+        return answers;
+    }
+
+    private static IEnumerable<string> GetMessages(SeriesScenario scenario, Guid id) =>
+        scenario.Events.Select(Render).Where(text => text.Contains($"Live run {id}", StringComparison.Ordinal));
+
+    private static string Render(LogEvent entry) => entry.RenderMessage(System.Globalization.CultureInfo.InvariantCulture);
+}

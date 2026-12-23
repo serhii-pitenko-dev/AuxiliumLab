@@ -32,15 +32,21 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
     private readonly ConcurrentQueue<LogEvent> events = [];
     private readonly Dictionary<string, string?> settings;
     private readonly TimeProvider? clock;
+    private readonly Action<IServiceCollection>? configure;
     private SeriesHost? host;
     private long lastSeed = 1000;
 
     private SeriesScenario(
-        string database, Dictionary<string, string?> settings, TimeProvider? clock, CancellationToken cancellationToken)
+        string database,
+        Dictionary<string, string?> settings,
+        TimeProvider? clock,
+        Action<IServiceCollection>? configure,
+        CancellationToken cancellationToken)
     {
         Database = database;
         this.settings = settings;
         this.clock = clock;
+        this.configure = configure;
         this.cancellationToken = cancellationToken;
     }
 
@@ -57,12 +63,14 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
     /// <param name="oneConnection">
     /// Host has a pool of one connection, so whatever it does next uses the connection of what it did before.
     /// </param>
+    /// <param name="configure">Replaces more services of Host.</param>
     public static async Task<SeriesScenario> StartAsync(
         PostgresServer server,
         CancellationToken cancellationToken,
         Dictionary<string, string?>? settings = null,
         TimeProvider? clock = null,
-        bool oneConnection = false)
+        bool oneConnection = false,
+        Action<IServiceCollection>? configure = null)
     {
         var database = await server.CreateMigratedDatabaseAsync(cancellationToken);
         if (oneConnection)
@@ -70,7 +78,7 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
             database = new NpgsqlConnectionStringBuilder(database) { MaxPoolSize = 1 }.ConnectionString;
         }
 
-        var scenario = new SeriesScenario(database, settings ?? [], clock, cancellationToken);
+        var scenario = new SeriesScenario(database, settings ?? [], clock, configure, cancellationToken);
         await scenario.RestartAsync();
         return scenario;
     }
@@ -78,7 +86,7 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
     /// <summary>Host is started; the database can be missing or without tables.</summary>
     public static SeriesScenario StartWithoutWaiting(string database, CancellationToken cancellationToken)
     {
-        var scenario = new SeriesScenario(database, [], clock: null, cancellationToken);
+        var scenario = new SeriesScenario(database, [], clock: null, configure: null, cancellationToken);
         scenario.StartHost();
         return scenario;
     }
@@ -134,6 +142,28 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
         using var content = new StringContent(json, Encoding.UTF8, "application/json");
         using var response = await Host.Client.PostAsync("/api/series", content, cancellationToken);
         return (response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    /// <summary>Sends a POST. Text has the answer, Code that of its ProblemDetails, null after a success.</summary>
+    /// <param name="path">After /api.</param>
+    /// <param name="key">The header Idempotency-Key.</param>
+    public async Task<(HttpStatusCode Status, string Text, string? Code)> PostAsync(
+        string path, object? body = null, string? key = null, CancellationToken giveUp = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api{path}")
+        {
+            Content = body is null ? null : JsonContent.Create(body, body.GetType()),
+        };
+        if (key is not null)
+        {
+            Assert.IsTrue(request.Headers.TryAddWithoutValidation("Idempotency-Key", key));
+        }
+
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, giveUp);
+        using var response = await Host.Client.SendAsync(request, either.Token);
+        var text = await response.Content.ReadAsStringAsync(either.Token);
+        return (response.StatusCode, text,
+            response.IsSuccessStatusCode ? null : JsonElement.Parse(text).GetProperty("code").GetString());
     }
 
     public Task ExecuteAsync(string sql) => PostgresServer.ExecuteAsync(Database, sql, cancellationToken);
@@ -248,6 +278,8 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
             {
                 services.AddSingleton(clock);
             }
+
+            configure?.Invoke(services);
         },
         settings);
 }

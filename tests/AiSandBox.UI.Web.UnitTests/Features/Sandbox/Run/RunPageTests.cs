@@ -350,6 +350,99 @@ public sealed class RunPageTests
         Assert.HasCount(calls, context.Api.Calls);
     }
 
+    [TestMethod]
+    public async Task FailureBeforeTheMapIsShownWithoutAMap()
+    {
+        await using var context = CreateContext();
+        const string TraceId = "0123456789abcdef0123456789abcdef";
+        kept = Create(FirstId, LiveRunStates.Failed) with
+        {
+            Steps = 0, Turns = 0, Failure = new LiveRunFailureDto(ErrorCodes.Unexpected, 1, TraceId),
+        };
+        context.Api.Steps = (_, _, _) => Task.FromResult(new PagedListDto<ViewedStepDto>([], 0));
+        context.Api.Map = (_, _) => throw new ApiException(ErrorCodes.StepNotPlayed, 404);
+
+        var page = context.RenderPage<RunPage>();
+
+        page.WaitForAssertion(() => Assert.Contains("Failed at step 1: Something unexpected went wrong.", page.Markup));
+        Assert.Contains($"({ErrorCodes.Unexpected})", page.Markup);
+        Assert.Contains(TraceId, page.Markup);
+        Assert.IsEmpty(page.FindComponents<MapView>());
+        Assert.StartsWith("There is no map", GetPosition(page));
+        Assert.IsTrue(IsDisabled(page, "Save"));
+        Assert.IsTrue(IsDisabled(page, "Stop"));
+        Assert.IsFalse(IsDisabled(page, "Run"));
+        await AdvanceAsync(context, page, 10);
+        Assert.IsEmpty(context.History.Entries);
+    }
+
+    [TestMethod]
+    [DataRow(long.MinValue)]
+    [DataRow(long.MaxValue)]
+    public async Task WholeSeedIsSent(long seed)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+
+        await GetInput(page, "Seed").ChangeAsync(seed.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, starts));
+        Assert.AreEqual(seed, starts[0].Seed);
+    }
+
+    /// <summary>The steps and maps for the player are reads of their own.</summary>
+    [TestMethod]
+    public async Task PlayerDoesNotMoveThePolling()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Completed);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Run")));
+        var player = page.FindComponent<EpisodePlayerView>().Instance.Player;
+        var reads = new List<TimeSpan>();
+        context.Api.LiveRun = (_, _) =>
+        {
+            reads.Add(context.Clock.GetUtcNow() - TestData.Now);
+            return Task.FromResult(kept);
+        };
+
+        // Jumps with a read each, the player plays and the user steps.
+        for (var second = 1; second <= 17; second++)
+        {
+            await AdvanceAsync(context, page, 1);
+            await page.InvokeAsync(() => second % 3 == 0 ? player.StepBackAsync() : player.GoToAsync(second * 2));
+            await page.InvokeAsync(player.Play);
+        }
+
+        Assert.AreSequenceEqual([TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15)], reads);
+    }
+
+    /// <summary>The answer is lost because Host was restarted: it keeps nothing, also not what the page still shows.</summary>
+    [TestMethod]
+    public async Task StartWithoutAnAnswerDoesNotLeaveTheOldOneInPlace()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Completed);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Save")));
+        context.Api.StartLiveRun = (start, _) =>
+        {
+            starts.Add(start);
+            kept = null;
+            throw new ApiException(ApiException.NoAnswer);
+        };
+
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.AreEqual(2, CountCalls(context, "current live run")));
+        await AdvanceAsync(context, page, 5);
+
+        page.WaitForAssertion(() => Assert.Contains("The live run is gone", page.Markup));
+        Assert.IsTrue(IsDisabled(page, "Save"));
+        Assert.IsFalse(IsDisabled(page, "Run"));
+        Assert.HasCount(1, starts);
+    }
+
     private UiTestContext CreateContext()
     {
         var context = new UiTestContext();

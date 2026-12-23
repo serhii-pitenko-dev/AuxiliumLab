@@ -437,6 +437,37 @@ public sealed class LiveRunTests
         }
     }
 
+    /// <summary>The scope of a live run ends with it, however it ends.</summary>
+    [TestMethod]
+    public async Task LinesOfAFailedAndOfAStoppedOneHaveTheirId()
+    {
+        await using var host = new SeriesTestHost();
+        host.Brain.Plays = (_, number) => number == 3 ? throw new InvalidOperationException("planned") : Walk(number);
+        var failed = host.StartLiveRun(Large, Seed);
+        await host.UntilLiveRunEndedAsync(failed);
+        var middle = host.Log.Entries.Count;
+        host.Brain.Plays = (_, _) => throw new OperationCanceledException();
+        var second = host.StartLiveRun(Large, Seed);
+        await host.UntilLiveRunEndedAsync(second);
+
+        var lines = host.Log.Entries.ToArray();
+        Assert.IsTrue(lines[..middle].All(line => Equals(line.Scope.GetValueOrDefault("LiveRunId"), failed)));
+        Assert.IsTrue(lines[middle..].All(line => Equals(line.Scope.GetValueOrDefault("LiveRunId"), second)));
+        Assert.AreSequenceEqual(
+            [$"Live run {failed} failed at step 3", $"Live run {second} failed at step 1"],
+            lines.Where(line => line.Level == LogLevel.Error).Select(line => line.Message.Split(':')[0]));
+
+        var brain = new HeldDecisionService();
+        await using var other = new SeriesTestHost(decisions: brain);
+        var stopped = other.StartLiveRun(Large, Seed);
+        (await brain.NextAsync(TestContext.CancellationToken)).Give(ActorAction.Stay);
+        await brain.NextAsync(TestContext.CancellationToken);
+        await other.StopLiveRunAsync(stopped);
+
+        Assert.IsTrue(other.Log.Entries.All(line => Equals(line.Scope.GetValueOrDefault("LiveRunId"), stopped)));
+        Assert.HasCount(1, other.Log.Find(LogLevel.Information, $"Live run {stopped} stopped after 1 steps"));
+    }
+
     [TestMethod]
     [DataRow(null, 4, 4, DisplayName = "The default of 12 is too much for this computer")]
     [DataRow("3", 4, 3)]

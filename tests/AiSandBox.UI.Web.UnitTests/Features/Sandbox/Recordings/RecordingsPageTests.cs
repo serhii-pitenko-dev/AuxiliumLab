@@ -173,6 +173,47 @@ public sealed class RecordingsPageTests
         Assert.AreEqual(ServerAvailability.UnavailableText, context.History.Entries.Single().Text);
     }
 
+    [TestMethod]
+    public async Task PageThatIsGoneIsReplacedByTheLastOne()
+    {
+        recorded = 45;
+        await using var context = CreateContext();
+        var page = Open(context, "/recordings?series=16");
+        page.WaitForElement(".recordings-list tbody tr");
+        await page.InvokeAsync(() => page.FindComponent<MudPagination>().Instance.SelectedChanged.InvokeAsync(3));
+        page.WaitForAssertion(() => Assert.HasCount(5, page.FindAll(".recordings-list tbody tr")));
+
+        recorded = 25;
+        await AdvanceAsync(context, page, 5);
+
+        page.WaitForAssertion(() =>
+            Assert.AreEqual("21", page.Find(".recordings-list tbody td").TextContent.Trim()));
+        Assert.HasCount(5, page.FindAll(".recordings-list tbody tr"));
+        Assert.Contains("25 of 100 recorded", page.Markup);
+        Assert.AreEqual("recordings 16 20 20", context.Api.Calls[^1]);
+        Assert.IsEmpty(context.History.Entries);
+    }
+
+    /// <summary>Both reads of the series before are still running when another one is chosen.</summary>
+    [TestMethod]
+    public async Task AnswerForASeriesThatWasLeftIsDropped()
+    {
+        await using var context = CreateContext();
+        var late = new TaskCompletionSource<SeriesDto>();
+        var second = TestData.CreateSeries(17, SeriesStates.Completed) with { Brain = "Other" };
+        context.Api.Series = (id, _) => id == 16 ? late.Task : Task.FromResult(second);
+        var page = Open(context, "/recordings?series=16");
+
+        await page.InvokeAsync(() =>
+            context.Services.GetRequiredService<NavigationManager>().NavigateTo("/recordings?series=17"));
+        await page.InvokeAsync(() => late.SetResult(series));
+
+        page.WaitForAssertion(() => Assert.Contains("Series 17 · Other · 12 recordings", page.Markup));
+        Assert.DoesNotContain("Series 16 · Random", page.Find(".recordings-list").TextContent);
+        Assert.IsTrue(context.Api.Calls.Where(call => call.StartsWith("recordings", StringComparison.Ordinal))
+            .All(call => call == "recordings 17 0 20" || call == "recordings 16 0 20"));
+    }
+
     private UiTestContext CreateContext()
     {
         var context = new UiTestContext();

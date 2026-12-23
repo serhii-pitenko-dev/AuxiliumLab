@@ -247,6 +247,75 @@ public sealed class ExecutionsPageTests
         Assert.HasCount(1, context.Api.Calls);
     }
 
+    /// <summary>
+    /// The answer of a read that began before the command is older than it, also when it comes last and the read did not obey
+    /// its token.
+    /// </summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task AnswerFromBeforeACommandIsDropped(bool comesBeforeTheNewOne)
+    {
+        await using var context = CreateContext(TestData.CreateSeries(16, SeriesStates.Running));
+        var page = context.RenderPage<ExecutionsPage>();
+        List<TaskCompletionSource<PagedListDto<SeriesDto>>> answers = [];
+        context.Api.SeriesList = (_, _, _) =>
+        {
+            answers.Add(new TaskCompletionSource<PagedListDto<SeriesDto>>());
+            return answers[^1].Task;
+        };
+        await page.InvokeAsync(() => context.Clock.Advance(Poller.Interval));
+        Assert.HasCount(1, answers);
+
+        Click(page, 16, "Stop");
+        await AnswerAsync(0, SeriesStates.Running);
+        page.WaitForAssertion(() => Assert.HasCount(2, answers));
+        if (!comesBeforeTheNewOne)
+        {
+            // Another command while the new read is running.
+            Click(page, 16, "Stop");
+            await AnswerAsync(1, SeriesStates.Queued);
+            page.WaitForAssertion(() => Assert.HasCount(3, answers));
+        }
+
+        Assert.AreEqual("Stop,Cancel", GetButtonTexts(page, 16));
+        await AnswerAsync(answers.Count - 1, SeriesStates.Stopped);
+
+        page.WaitForAssertion(() => Assert.AreEqual("Resume,Cancel", GetButtonTexts(page, 16)));
+        Assert.DoesNotContain(SeriesStates.Queued, GetRow(page, 16).TextContent);
+
+        // And then again five seconds after the end of the last read.
+        var count = answers.Count;
+        await page.InvokeAsync(() => context.Clock.Advance(Poller.Interval - TimeSpan.FromMilliseconds(1)));
+        Assert.HasCount(count, answers);
+        await page.InvokeAsync(() => context.Clock.Advance(TimeSpan.FromMilliseconds(1)));
+        Assert.HasCount(count + 1, answers);
+
+        Task AnswerAsync(int read, string state) => page.InvokeAsync(() => answers[read].SetResult(
+            new PagedListDto<SeriesDto>([TestData.CreateSeries(16, state)], 1)));
+    }
+
+    [TestMethod]
+    public async Task AnswerForAPageThatWasLeftIsDropped()
+    {
+        await using var context = CreateContext(
+            [.. Enumerable.Range(1, 45).Reverse().Select(id => TestData.CreateSeries(id, SeriesStates.Completed))]);
+        var page = context.RenderPage<ExecutionsPage>();
+        var old = new TaskCompletionSource<PagedListDto<SeriesDto>>();
+        var now = context.Api.SeriesList!;
+        context.Api.SeriesList = (skip, take, token) => skip == 20 ? old.Task : now(skip, take, token);
+        await GoToAsync(2);
+        await GoToAsync(3);
+
+        await page.InvokeAsync(() => old.SetResult(new PagedListDto<SeriesDto>([.. list.Skip(20).Take(20)], 45)));
+
+        page.WaitForAssertion(() => Assert.IsNotNull(GetRow(page, 5)));
+        Assert.HasCount(5, page.FindAll("tbody tr"));
+
+        Task GoToAsync(int number) =>
+            page.InvokeAsync(() => page.FindComponent<MudPagination>().Instance.SelectedChanged.InvokeAsync(number));
+    }
+
     private UiTestContext CreateContext(params SeriesDto[] series)
     {
         list = [.. series];

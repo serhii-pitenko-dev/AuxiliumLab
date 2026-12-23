@@ -138,6 +138,39 @@ public sealed class RecordingKeeperTests : IDisposable
         }
     }
 
+    /// <summary>The end of the load and the drop at the same moment. Whoever asks after the drop never gets the recording.</summary>
+    [TestMethod]
+    public async Task DropDuringTheEndOfALoadIsNeverLost()
+    {
+        for (var round = 1; round <= 200; round++)
+        {
+            database.Deleted = null;
+            var load = database.Loads + 1;
+            var readers = new[] { GetAsync(), GetAsync() };
+            await database.UntilLoadsAsync(load);
+            using var start = new Barrier(2);
+            var deletion = Task.Run(() =>
+            {
+                database.Deleted = new RecordingNotFoundException(Series, 1);
+                start.SignalAndWait();
+                keeper.Drop(Series);
+            });
+            start.SignalAndWait();
+            database.Answer(load);
+            await deletion;
+
+            await Assert.ThrowsExactlyAsync<RecordingNotFoundException>(() => GetAsync());
+            foreach (var reader in readers)
+            {
+                // One that ended before the drop has the recording, as before the deletion.
+                await ((Task)reader).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                Assert.IsTrue(
+                    reader.IsCompletedSuccessfully || reader.Exception?.InnerException is RecordingNotFoundException,
+                    $"Round {round}: {reader.Exception}");
+            }
+        }
+    }
+
     /// <summary>Two tabs with different recordings.</summary>
     [TestMethod]
     public async Task ReaderOfAReplacedRecordingGetsItWithoutAnotherLoad()
