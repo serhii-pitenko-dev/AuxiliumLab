@@ -30,7 +30,7 @@ You review feature `<feature>` (folder name, e.g. `0004-grid-simulation`). You d
   - only Host and the migration runner (`AiSandBox.Migrations`) call `Add<Context>` module methods;
   - Host code uses no `AiSandBox.UI.Web` type (Host references Web only to serve its static files);
   - production `AppException` subtypes take their codes from `ErrorCodes`.
-- Commands and queries (ADR 0004): every use case is in `Application/Commands/<Name>/` or `Application/Queries/<Name>/`; query handlers and read ports do not use `Domain/` types or aggregate repositories; command handlers return nothing, a `Task`, or an id. The two exceptions (state kept only in memory; seed and "created" next to the id) are in the ADR.
+- Commands and queries (ADR 0004): every use case is in `Application/Commands/<Name>/` or `Application/Queries/<Name>/`; query handlers and read ports do not use `Domain/` types or aggregate repositories; command handlers return nothing, a `Task`, or an id. The two exceptions (an episode kept in memory for viewing; seed and "created" next to the id) are in the ADR.
 - Names of types, members and events match the glossary.
 - Correctness: edge cases, error handling, concurrency, data access (N+1, transactions).
 - Security: input validation, secrets, authorization.

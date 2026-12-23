@@ -1,11 +1,11 @@
 # State: 0005-ui
 
 stage: review        # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0005-ui #  feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
-reviewed commit: 21e98e7 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: f2fb976 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 2a55843 #  HEAD after the dependency merges; the reviewer diffs against it
 test round: 2          # max 6
 review round: 2        # max 6
@@ -13,7 +13,7 @@ baseline: 676 passed in 4 projects, all green #  unit tests before the feature, 
 updated: 2026-12-23
 
 ## Next step
-- Implement, part A (T-1 to T-4) done, endpoints and DTOs in `reports/implement-2.md`. Part B: T-5 and T-6 done, shared UI classes in `reports/implement-3.md`; T-7 and T-8 done, form of the episode settings in `reports/implement-4.md`; pages looked at. Part C: T-9 and T-10 done, pages looked at. Test round 1 passed with 3 minor defects (`reports/test-1.md`). Review round 1: approved, 2 minor findings (`reports/review-1.md`). The 5 minor findings are fixed (`reports/implement-6.md`; RV-2 in ADR 0004). Test round 2 passed, OC-5 repeated (`reports/test-2.md`). Review round 2 is running. AC-23 waits for the user; the look Host on port 5091 stays usable for it. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md`, the rules and `overview.md` are done.
+- Implement, part A (T-1 to T-4) done, endpoints and DTOs in `reports/implement-2.md`. Part B: T-5 and T-6 done, shared UI classes in `reports/implement-3.md`; T-7 and T-8 done, form of the episode settings in `reports/implement-4.md`; pages looked at. Part C: T-9 and T-10 done, pages looked at. Test round 1 passed with 3 minor defects (`reports/test-1.md`). Review round 1: approved, 2 minor findings (`reports/review-1.md`). The 5 minor findings are fixed (`reports/implement-6.md`; RV-2 in ADR 0004). Test round 2 passed, OC-5 repeated (`reports/test-2.md`). Review round 2: approved (`reports/review-2.md`); RV-4 (text) fixed, RV-3 (rare, minor) left: it goes into the next fix round if the user has remarks on the player, otherwise the user decides. AC-23 waits for the user; the look Host on port 5091 stays usable for it. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md`, the rules and `overview.md` are done.
 - Decisions behind the spec (user, 2026-12-22 and 2026-12-23):
   1. One spec for the whole UI (not split into series and results).
   2. MudBlazor; as much of its built-in functionality as possible; own components only for the map and the player.
@@ -48,6 +48,8 @@ updated: 2026-12-23
 | TD-3 | 1 | minor | After a jump in a running live run the shown step can be greater than the number of steps (`EpisodePlayer.JumpAsync`) | fixed |
 | RV-1 | 1 | minor | The *Resume* dialog reads the options without `needsDatabase: false`, so it removes the bar while the database is away | fixed |
 | RV-2 | 1 | minor | ADR 0004 does not mention two exceptions decided in the plan: queries on what is kept in memory, a start that returns also seed and created | fixed |
+| RV-3 | 2 | minor | When the read of one piece is refused, the journal also loses the lines that the browser still has (`Journal.GetLinesAsync`) | minor-left |
+| RV-4 | 2 | minor | ADR 0004 said that a viewed recording has no store | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -79,3 +81,4 @@ updated: 2026-12-23
 - 2026-12-23: the Architect decided to fix the 5 minor findings now, while the user is away (small, on the feature branch, can be reverted); the user was asked and has not answered yet
 - 2026-12-23: the 5 minor findings fixed, 1,097 unit tests green; test round 2 started. The implementer deleted the scratch folder of the Architect by mistake (look copy, scripts of OC-5); rebuilt by the Architect, nothing of the repository was affected
 - 2026-12-23: test round 2 passed: 1,209 tests, all findings fixed, OC-5 repeated without a relevant difference; review round 2 started
+- 2026-12-23: review round 2: approved, 2 minor findings; RV-4 fixed at once (text only, after the reviewed commit)
