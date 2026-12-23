@@ -10,7 +10,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 
 ### Platform and UI
 - **.NET 11** (STS, released 2026-11-10, supported until 2028-11-14; [support policy](https://dotnet.microsoft.com/platform/support/policy/dotnet-core)).
-- **Blazor WebAssembly** for the UI. UI internal architecture: open, decided before feature 0005 (UI).
+- **Blazor WebAssembly** for the UI. UI internal architecture: ADR 0005.
 - **API: MVC controllers**, not minimal API.
 
 ### Application code
@@ -25,10 +25,10 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
   - A request that the server refuses (for example a body that is too large) -> its own status with the code `ValidationFailed`, logged as a warning.
   - Any other exception -> 500, no details exposed to the client, full log entry.
 - **`AiSandBox.SharedKernel`**: a project with no dependencies that holds the `AppException` base, the `ErrorCodes` constants and basic shared value objects such as `Position`. It also holds the event bus interfaces, once they are needed (see Event bus), and the random number generator of the episodes (see Randomness and reruns), which Simulation and Decision both need. It stays minimal: no context-specific domain types. Bounded contexts, `AiSandBox.Integrations.AI`, `AiSandBox.Api.Dtos` and Host reference it; it is the one allowed shared reference besides another context's `Contracts/`.
-- Domain value objects are never exposed to the UI: `AiSandBox.Api.Dtos` keeps its own DTOs and SignalR models (for example `PositionDto`). The duplication is deliberate.
+- Domain value objects are never exposed to the UI: `AiSandBox.Api.Dtos` keeps its own DTOs (for example `PositionDto`). The duplication is deliberate.
 - Exceptions do not cross HTTP. Host maps an `AppException` to `ProblemDetails` carrying the code; the Web API client throws one `ApiException(code)` built from the `ProblemDetails`, and the UI switches on the code. No per-type exception factory on the client.
 - **Game outcomes are results, not exceptions.** Hitting a wall or losing an episode is a simulation result. Exceptions in the simulation loop mean real failures only.
-- The **background worker** has its own single handling point for its own faults: catch, log, mark the series `Failed` with a reason code. Failed episodes and a lost database are handled as described in "Background worker and recovery". The UI is told over SignalR from feature 0005 on.
+- The **background worker** has its own single handling point for its own faults: catch, log, mark the series `Failed` with a reason code. Failed episodes and a lost database are handled as described in "Background worker and recovery". The UI sees the state and the reason code when it reads the series (ADR 0005).
 
 ### Logging and observability
 - **Serilog + OpenTelemetry.** Full logs go to Serilog sinks, not to the database.
@@ -78,7 +78,7 @@ Decided in spec 0008 (2026-12-21).
 - **No business logic in the database:** no data-changing triggers or stored procedures. Views and materialized views for statistics are allowed, but a context's views read only its own schema.
 
 ## Resolves (from ADR 0002 "Open")
-.NET version; UI hosting (UI architecture still open); database; background worker mechanism (behavior decided, mechanism left to implementation).
+.NET version; UI hosting (UI architecture: ADR 0005); database; background worker mechanism (behavior decided, mechanism left to implementation).
 
 ## Rejected alternatives
 - **Minimal API:** equivalent capabilities in .NET 11 (endpoint filters, built-in validation, versioning) and identical to clients. Controllers were chosen because one class per resource with fully attributed actions is easier for humans to read and review, and gives agent-written endpoints one uniform convention.
@@ -101,11 +101,11 @@ The single list of open decisions; every TBD in `.claude/rules/` and the docs mu
 
 | Open decision | When | TBD marker in |
 |---|---|---|
-| UI internal architecture and component library (MudBlazor proposed) | before feature 0005 (UI) | `rules/frontend.md` |
 | ML inference: in-process ONNX vs model service in Docker | before the first AI brain | `rules/ml.md` |
 | ML training language and frameworks (Python, Stable-Baselines3 proposed) | before the first training feature | `rules/ml.md` |
 | How `Integrations.AI` plugs into Decision (`IDecisionMaker` is internal to Decision) | before the first AI brain | `rules/integrations.md`, `rules/decision.md` |
 | Integration protocol policy (when HTTP, when gRPC) | before the first integration | `rules/integrations.md`, `stages/plan.md` |
 | App under test and base URL for e2e tests | feature 0006 | `rules/tests.md` |
-| Event bus semantics: ordering per episode, whether publishers wait, handler failure, bounds and backpressure; a disconnected SignalR client never affects stored results | with the first feature that needs the bus | - |
-| Live view of a single episode, step by step over SignalR, and its pacing (delay between steps or step on demand) | feature 0005 (UI) | - |
+| Event bus semantics: ordering per episode, whether publishers wait, handler failure, bounds and backpressure | with the first feature that needs the bus | - |
+
+Decided since: UI architecture and the live view of an episode (ADR 0005).

@@ -7,17 +7,17 @@ Keep under 100 lines.
 ## Stack
 - Backend: .NET 11 modular monolith of bounded contexts (ADR 0002, 0003): MVC controllers, plain handler classes (no MediatR) split into commands and queries (lightweight CQRS, ADR 0004), FluentValidation, Serilog + OpenTelemetry.
 - Database: PostgreSQL, EF Core Code First, one schema and `DbContext` per context that stores data; migrations in `AiSandBox.Migrations` (ADR 0003).
-- Frontend: Blazor WebAssembly; UI internal architecture and component library: TBD (ADR, before feature 0005, UI).
+- Frontend: Blazor WebAssembly with MudBlazor, folders by feature, one typed API client, progress by polling (ADR 0005).
 - ML: training stack TBD (Python with Stable-Baselines3 proposed); model inference in-process (ONNX) vs model service in Docker: TBD (ADR).
 
 ## Repository map
 - `src/AiSandBox.Simulation`, `src/AiSandBox.Decision`, `src/AiSandBox.Statistics`: bounded contexts (`Contracts/` and one DI module class public; `Domain/`, `Application/`, `Infrastructure/` internal)
 - `src/AiSandBox.Integrations.AI`: AI brain that calls a trained model (not created yet; how it plugs into Decision and the protocol are TBD, gRPC to a model service proposed)
-- `src/AiSandBox.Host`: the only external door (API, SignalR, DI); `src/AiSandBox.Api.Dtos`: DTOs for the UI
+- `src/AiSandBox.Host`: the only external door (API, DI); `src/AiSandBox.Api.Dtos`: DTOs for the UI
 - `src/AiSandBox.SharedKernel`: `AppException`, `ErrorCodes`, basic value objects, the random number generator of the episodes; minimal, no dependencies
 - `src/AiSandBox.UI.Web`: UI; `src/AiSandBox.Migrations`: migrations of all contexts, runner (`dotnet run --project src/AiSandBox.Migrations`), SQL scripts, seeds, views
 - `compose.yaml`: local PostgreSQL (`docker compose up -d --wait`); `engineering/setup-local-db.ps1`: its credentials, run once
-- `contracts/`: `.proto` files; `tests/AiSandBox.<Context>.UnitTests`, `tests/AiSandBox.Host.UnitTests`: unit tests; `tests/AiSandBox.IntegrationTests`: tests on PostgreSQL (need Docker); `engineering/`: checks that do not depend on Claude (`check-references.ps1`: allowed project references); `ml/`: training code
+- `contracts/`: `.proto` files; `tests/AiSandBox.<Context>.UnitTests`, `tests/AiSandBox.Host.UnitTests`, `tests/AiSandBox.UI.Web.UnitTests`: unit tests; `tests/AiSandBox.IntegrationTests`: tests on PostgreSQL (need Docker); `engineering/`: checks that do not depend on Claude (`check-references.ps1`: allowed project references); `ml/`: training code
 - Logs of Host: `src/AiSandBox.Host/logs/` (git-ignored); `Debug` of our code: `Serilog:MinimumLevel:Override:AiSandBox` in `appsettings.json`, no restart; skill `debug-logs`
 - `docs/product-vision.md`: where the product is going (direction, not commitment); `docs/architecture/`: `overview.md` (structure, dependencies, flow), `glossary.md` (terms); `docs/adr/`: decisions
 - `specs/queue.md`: feature order and dependencies (the only place for dependencies); `specs/<NNNN-short-name>/`: one folder per feature: `spec.md`, `plan.md`, `state.md`, `reports/`

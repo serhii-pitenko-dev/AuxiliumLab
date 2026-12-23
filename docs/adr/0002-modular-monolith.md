@@ -11,7 +11,7 @@ We need clear boundaries that agents can follow and reviewers can check, without
 - The backend is a **modular monolith**. Each module is a **bounded context** with its own onion: `Domain/`, `Application/`, `Infrastructure/`, plus a public `Contracts/`.
 - **One project per context**; layers are folders inside it. Only `Contracts/` is public; everything else is `internal` (amended by ADR 0003: plus one public DI module class, and `InternalsVisibleTo` for Migrations and unit tests).
 - Contexts talk to each other **only through contracts**: interfaces and models in `Contracts/`, and events over an in-process event bus. (The bus does not exist yet: it comes with the first feature that needs it, spec 0008.)
-- **`AiSandBox.Host` is the only external door**. The UI talks only to the Host API (HTTP and SignalR) using `AiSandBox.Api.Dtos`.
+- **`AiSandBox.Host` is the only external door**. The UI talks only to the Host API (HTTP) using `AiSandBox.Api.Dtos`.
 - The UI and integrations do **not** use the onion; they have a simplified structure.
 - Contexts:
   - `AiSandBox.Simulation`: world, actors, episode loop, end conditions, saving episodes.
@@ -25,8 +25,8 @@ We need clear boundaries that agents can follow and reviewers can check, without
   3. The in-process event bus, when it comes, is thread-safe: events from many episodes arrive concurrently.
   4. The degree of parallelism is configurable: Random and A* are CPU-bound, the AI brain is bound by the capacity of the model service.
   The concrete mechanism (for example `Parallel.ForEachAsync`) is a plan detail.
-- **A series runs in a background worker, never inside an HTTP request.** The request queues the series and returns a `seriesId` immediately; a series can be stopped, resumed and cancelled. The UI reads the progress from the API; progress over SignalR comes with feature 0005 (amended by spec 0007). Responsibilities:
-  - Host accepts the request, hosts the background worker and relays progress.
+- **A series runs in a background worker, never inside an HTTP request.** The request queues the series and returns a `seriesId` immediately; a series can be stopped, resumed and cancelled. The UI reads the progress from the API; the UI polls it (amended by spec 0007 and ADR 0005). Responsibilities:
+  - Host accepts the request, hosts the background worker and answers questions about the progress.
   - `Simulation.Application` orchestrates the series: parallel episodes, seeds, decision sessions, events, saving.
   - `Simulation.Domain` holds the rules: world building, step, end conditions.
 
@@ -47,7 +47,7 @@ Structure, flow and diagrams: `docs/architecture/overview.md`. Terms: `docs/arch
 ## Open (separate ADRs)
 Kept as written for history. Current status: "Still open" in ADR 0003.
 - How `Integrations.AI` plugs into Decision. (still open)
-- UI hosting (Blazor Server vs WebAssembly) and UI architecture. (hosting resolved by ADR 0003; UI architecture still open)
+- UI hosting (Blazor Server vs WebAssembly) and UI architecture. (hosting resolved by ADR 0003, UI architecture by ADR 0005)
 - Database. (resolved by ADR 0003)
 - .NET version. (resolved by ADR 0003)
 - ML inference: in-process ONNX vs model service in Docker. (still open)
