@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.Series;
@@ -6,6 +7,20 @@ namespace AiSandBox.UI.Web.Features.Series;
 /// <summary>The values of a <see cref="SeriesDto"/> in words.</summary>
 internal static class SeriesTexts
 {
+    /// <summary>Everything that was given at the start, except the number of episodes.</summary>
+    public static IReadOnlyList<(string Label, string Value)> GetSettings(SeriesDto series) =>
+    [
+        ("Map", $"{series.Width} x {series.Height}"),
+        ("Block share", series.BlockSharePercent is { } share ? $"{share}%" : Format.None),
+        ("Map source", GetMapSource(series.MapSource)),
+        ("Maximum turns", Format.Count(series.MaxTurns)),
+        ("Actor speed", $"{series.ActorSpeed} steps per turn"),
+        ("Brain", series.Brain),
+        ("Seed", series.Seed.ToString(Format.Culture)),
+        ("Threads", series.Threads?.ToString(Format.Culture) ?? "as in appsettings.json"),
+        ("Recording", GetRecording(series.Recording)),
+    ];
+
     public static string GetFailureReason(string reason) => reason switch
     {
         "FailedEpisodesLimitReached" => "Too many episodes failed.",
@@ -17,8 +32,8 @@ internal static class SeriesTexts
 
     public static string GetOutcome(string outcome) => outcome switch
     {
-        "ExitReached" => "exit reached",
-        "TurnLimitReached" => "turn limit reached",
+        EpisodeOutcomes.ExitReached => "exit reached",
+        EpisodeOutcomes.TurnLimitReached => "turn limit reached",
         _ => outcome,
     };
 

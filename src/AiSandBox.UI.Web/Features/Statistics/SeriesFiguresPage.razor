@@ -1,3 +1,154 @@
 @attribute [Route(Routes.SeriesFigures)]
+@using AiSandBox.SharedKernel
+@inherits PollingComponent
+@inject IDialogService Dialogs
 
-<PageHeader Title="Series figures" />
+<PageHeader Title="Series figures">
+    <BusyButton Text="Compare selected" Disabled="@(!table.CanCompare)" OnClick="CompareAsync" />
+    @if (table.Ticked is { Count: > 0 } ticked)
+    {
+        <MudText Typo="Typo.body2">@ticked.Count selected, 2 to 10 can be compared</MudText>
+        <BusyButton Text="Clear selection" Variant="Variant.Text" OnClick="@(() => table.Untick(ticked))" />
+    }
+</PageHeader>
+
+@* The ticks are not the selection of MudTable: with Items it forgets the rows that are not on the shown page. *@
+<MudTable Items="@(table.Rows ?? [])" Loading="@(table.Rows is null)" Hover="true" Dense="true"
+          Breakpoint="Breakpoint.None" T="FiguresRow" OnRowClick="@(click => Toggle(click.Item))">
+    <HeaderContent>
+        <MudTh></MudTh>
+        <MudTh>Id</MudTh>
+        <MudTh>Brain</MudTh>
+        <MudTh>State</MudTh>
+        <MudTh Style="text-align: right">Episodes</MudTh>
+        <MudTh Style="text-align: right">Success rate</MudTh>
+        <MudTh Style="text-align: right">Average steps of won episodes</MudTh>
+        <MudTh Style="text-align: right">Path compared with the shortest</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd>
+            @* A click on the box does not open the panel. *@
+            <div class="d-inline-flex" @onclick:stopPropagation="true">
+                <MudCheckBox T="bool" @bind-Value="context.IsTicked" Dense="true"
+                             aria-label="@($"Select series {context.Series.Id}")" />
+            </div>
+        </MudTd>
+        <MudTd>@context.Series.Id</MudTd>
+        <MudTd>@context.Series.Brain</MudTd>
+        <MudTd>@context.Series.State</MudTd>
+        <MudTd Style="text-align: right">@Format.Count(context.Series.Episodes)</MudTd>
+        @if (context.Figures is { } figures)
+        {
+            <MudTd Style="text-align: right"><FigureValue Figure="FigureTexts.GetSuccessRate(figures)" /></MudTd>
+            <MudTd Style="text-align: right"><FigureValue Figure="FigureTexts.GetAverage(figures.WonSteps)" /></MudTd>
+            <MudTd Style="text-align: right"><FigureValue Figure="FigureTexts.GetPath(figures)" /></MudTd>
+        }
+        else
+        {
+            <MudTd colspan="3" Style="text-align: right">Reading the figures...</MudTd>
+        }
+    </RowTemplate>
+    <ChildRowContent>
+        @if (context is { IsOpen: true, Figures: { } figures })
+        {
+            <MudTr>
+                <td colspan="8">
+                    <FiguresPanel Figures="figures" />
+                </td>
+            </MudTr>
+        }
+    </ChildRowContent>
+    <NoRecordsContent>
+        <MudText>There are no series yet. <MudLink Href="@Routes.StartSeries">Start one</MudLink></MudText>
+    </NoRecordsContent>
+    <LoadingContent>
+        <MudText>Loading...</MudText>
+    </LoadingContent>
+</MudTable>
+
+@if (table.Paging.PageCount > 1)
+{
+    <MudPagination Class="mt-4" Count="table.Paging.PageCount" Selected="table.Paging.Page" SelectedChanged="GoTo" />
+}
+
+@code {
+    private readonly FiguresTable table = new();
+    private Poller figures = null!;
+
+    protected override void OnInitialized() => figures = Poll(ReadAsync);
+
+    /// <summary>The series, which are shown at once, and then the figures that are missing or have changed.</summary>
+    private async Task<Action> ReadAsync(CancellationToken cancellationToken)
+    {
+        await ReadSeriesAsync(cancellationToken);
+        try
+        {
+            return await ReadFiguresAsync(cancellationToken);
+        }
+        catch (ApiException exception) when (exception.Code == ErrorCodes.SeriesNotFound)
+        {
+            // A series was cancelled between the two requests.
+            await ReadSeriesAsync(cancellationToken);
+            return await ReadFiguresAsync(cancellationToken);
+        }
+    }
+
+    private async Task ReadSeriesAsync(CancellationToken cancellationToken)
+    {
+        PagedListDto<SeriesDto> answer;
+        do
+        {
+            answer = await Reader.ReadAsync(
+                token => Api.GetSeriesListAsync(table.Paging.Skip, table.Paging.Size, token), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        while (!table.Show(answer));
+
+        StateHasChanged();
+    }
+
+    private async Task<Action> ReadFiguresAsync(CancellationToken cancellationToken)
+    {
+        var ids = table.GetIdsToRead();
+        if (ids.Count == 0)
+        {
+            return () => { };
+        }
+
+        var answer = await Reader.ReadAsync(
+            token => Api.GetFiguresAsync(ids, token), ApiReader.FiguresLimit, cancellationToken);
+        return () => table.Show(answer);
+    }
+
+    private void GoTo(int page)
+    {
+        table.Paging.GoTo(page);
+        figures.ReadNow();
+    }
+
+    private static void Toggle(FiguresRow? row)
+    {
+        if (row is not null)
+        {
+            row.IsOpen = !row.IsOpen;
+        }
+    }
+
+    private Task CompareAsync()
+    {
+        var parameters = new DialogParameters<ComparisonDialog>
+        {
+            { dialog => dialog.SeriesIds, table.Ticked },
+            {
+                dialog => dialog.Gone,
+                ids =>
+                {
+                    table.Untick(ids);
+                    StateHasChanged();
+                }
+            },
+        };
+        return Dialogs.ShowAsync<ComparisonDialog>(
+            "Compare series", parameters, new DialogOptions { MaxWidth = MaxWidth.ExtraLarge });
+    }
+}

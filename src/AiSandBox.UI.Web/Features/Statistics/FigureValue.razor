@@ -1,0 +1,16 @@
+@* One figure. When there is none, the tooltip says why. *@
+@if (Figure.Reason is null)
+{
+    @Figure.Text
+}
+else
+{
+    <MudTooltip Text="@Figure.Reason">
+        <span aria-label="@Figure.Reason">@Figure.Text</span>
+    </MudTooltip>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public FigureText Figure { get; set; } = null!;
+}

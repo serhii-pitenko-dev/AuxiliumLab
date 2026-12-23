@@ -61,6 +61,39 @@ internal static class TestData
         LastErrorCode = null,
     };
 
+    public static readonly PresetDto DefaultPreset = new()
+    {
+        Id = 1,
+        Name = "Default",
+        Width = 10,
+        Height = 10,
+        BlockSharePercent = 20,
+        MaxTurns = 100,
+        ActorSpeed = 3,
+        Brain = "Random",
+    };
+
+    /// <summary>Figures of a series with won episodes. The average of the steps depends on the id.</summary>
+    public static SeriesFiguresDto CreateFigures(SeriesDto series) => new()
+    {
+        Series = series,
+        SuccessRate = 0.80321,
+        Losses = [new LossCountDto("TurnLimitReached", series.Lost)],
+        WonSteps = new ValueSpreadDto(1000.25 + series.Id, 900.5, 7, 4321),
+        WonTurns = new ValueSpreadDto(33.33, 30, 3, 1441),
+        BlockedStepShare = 0.12345,
+        PathRatio = 1.2367,
+    };
+
+    /// <summary>What the client throws when a series does not exist.</summary>
+    public static ApiException SeriesNotFound() => new(ErrorCodes.SeriesNotFound, 404);
+
+    /// <summary>What the client throws when values are refused.</summary>
+    public static ApiException Refused(string field, string error) => new(
+        ErrorCodes.ValidationFailed,
+        400,
+        fieldErrors: new Dictionary<string, IReadOnlyList<string>> { [field] = [error] });
+
     /// <summary>What the client throws when the database cannot be used.</summary>
     public static ApiException NotReady() => new(ErrorCodes.DatabaseNotReady, 503);
 

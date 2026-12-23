@@ -1,0 +1,15 @@
+@* Small labels with their values, in columns. *@
+<MudGrid Spacing="2">
+    @foreach (var (label, value) in Lines)
+    {
+        <MudItem xs="12" sm="6" md="3" @key="label">
+            <MudText Typo="Typo.caption">@label</MudText>
+            <MudText Typo="Typo.body2">@value</MudText>
+        </MudItem>
+    }
+</MudGrid>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<(string Label, string Value)> Lines { get; set; } = [];
+}

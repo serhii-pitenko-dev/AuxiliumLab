@@ -67,15 +67,32 @@ public abstract class PollingComponent : ComponentBase, IDisposable
         Action<T> show,
         Func<ApiException, bool>? handle = null,
         TimeSpan? limit = null,
-        bool untilSuccess = false)
+        bool untilSuccess = false) =>
+        Poll(
+            async token =>
+            {
+                var answer = await Reader.ReadAsync(read, limit ?? ApiReader.DefaultLimit, token);
+                return () => show(answer);
+            },
+            handle,
+            untilSuccess);
+
+    /// <summary>The same for a read of several calls, which can show a part of the answer earlier.</summary>
+    /// <param name="read">
+    /// Uses <see cref="Reader"/> itself. Returns the action that shows the answer; it is not called for a dropped answer.
+    /// </param>
+    /// <param name="handle">Returns true when the page deals with a failure itself.</param>
+    /// <param name="untilSuccess">Read again only after a failure and on <see cref="Poller.ReadNow"/>.</param>
+    private protected Poller Poll(
+        Func<CancellationToken, Task<Action>> read, Func<ApiException, bool>? handle = null, bool untilSuccess = false)
     {
         var poller = new Poller(
             async token =>
             {
-                var answer = await Reader.ReadAsync(read, limit ?? ApiReader.DefaultLimit, token);
+                var show = await read(token);
                 return () =>
                 {
-                    show(answer);
+                    show();
                     StateHasChanged();
                 };
             },

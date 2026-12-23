@@ -1,0 +1,71 @@
+using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
+using AiSandBox.UI.Web.Api;
+
+namespace AiSandBox.UI.Web.Features.Statistics;
+
+/// <summary>The figures of several series side by side.</summary>
+/// <param name="seriesIds">2 to 10 series.</param>
+/// <param name="api">The API.</param>
+/// <param name="reader">Reads it.</param>
+internal sealed class Comparison(IReadOnlyList<long> seriesIds, IApiClient api, ApiReader reader)
+{
+    private const int MinSeries = 2;
+
+    /// <summary>Without those that are gone.</summary>
+    public IReadOnlyList<long> SeriesIds { get; private set; } = seriesIds;
+
+    /// <summary>Null before the first answer, and when fewer than two series are left.</summary>
+    public SeriesComparisonDto? Answer { get; private set; }
+
+    public bool HasTooFewSeries => SeriesIds.Count < MinSeries;
+
+    /// <summary>Reads the figures. When series no longer exist, the rest is compared.</summary>
+    /// <param name="reportGone">Gets the series that no longer exist.</param>
+    /// <param name="cancellationToken">Ends the read.</param>
+    /// <exception cref="ApiException">The figures could not be read. The earlier ones are still there.</exception>
+    public async Task ReadAsync(Action<IReadOnlyList<long>> reportGone, CancellationToken cancellationToken)
+    {
+        while (!HasTooFewSeries)
+        {
+            try
+            {
+                Answer = await reader.ReadAsync(
+                    token => api.GetFiguresAsync(SeriesIds, token), ApiReader.FiguresLimit, cancellationToken);
+                return;
+            }
+            catch (ApiException exception) when (exception.Code == ErrorCodes.SeriesNotFound)
+            {
+                // The answer does not say which one.
+                var gone = await FindGoneAsync(cancellationToken);
+                if (gone.Count == 0)
+                {
+                    throw;
+                }
+
+                SeriesIds = [.. SeriesIds.Except(gone)];
+                reportGone(gone);
+            }
+        }
+
+        Answer = null;
+    }
+
+    private async Task<IReadOnlyList<long>> FindGoneAsync(CancellationToken cancellationToken)
+    {
+        List<long> gone = [];
+        foreach (var id in SeriesIds)
+        {
+            try
+            {
+                await reader.ReadAsync(token => api.GetSeriesAsync(id, token), cancellationToken);
+            }
+            catch (ApiException exception) when (exception.Code == ErrorCodes.SeriesNotFound)
+            {
+                gone.Add(id);
+            }
+        }
+
+        return gone;
+    }
+}

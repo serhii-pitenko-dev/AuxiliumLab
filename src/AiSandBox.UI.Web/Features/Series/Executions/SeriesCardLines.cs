@@ -10,15 +10,7 @@ internal static class SeriesCardLines
     {
         List<(string Label, string Value)> lines =
         [
-            ("Map", $"{series.Width} x {series.Height}"),
-            ("Block share", series.BlockSharePercent is { } share ? $"{share}%" : Format.None),
-            ("Map source", SeriesTexts.GetMapSource(series.MapSource)),
-            ("Maximum turns", Format.Count(series.MaxTurns)),
-            ("Actor speed", $"{series.ActorSpeed} steps per turn"),
-            ("Brain", series.Brain),
-            ("Seed", series.Seed.ToString(Format.Culture)),
-            ("Threads", series.Threads?.ToString(Format.Culture) ?? "as in appsettings.json"),
-            ("Recording", SeriesTexts.GetRecording(series.Recording)),
+            .. SeriesTexts.GetSettings(series),
             ("Episodes", Format.Count(series.Episodes)),
             ("Won", Format.Count(series.Won)),
             ("Lost", Format.Count(series.Lost)),

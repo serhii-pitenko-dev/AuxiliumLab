@@ -1,0 +1,46 @@
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="form">
+            <MudTextField T="string" @bind-Value="name" Label="Name" AutoFocus="true" Disabled="isSending"
+                          Validation="@(new Func<string?, string?>(GetError))" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Disabled="isSending" OnClick="@(() => Dialog.Cancel())">Back</MudButton>
+        <BusyButton Text="Save" Variant="Variant.Filled" Size="Size.Medium" Busy="isSending" OnClick="SaveAsync" />
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudForm form = null!;
+    private string? name;
+    private bool isSending;
+
+    /// <summary>What the server said about a name, shown as long as the field has this name.</summary>
+    private (string? Name, string Error)? refused;
+
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = null!;
+
+    /// <summary>Saves the preset. Returns what is wrong with its name, or null when the dialog is done.</summary>
+    [Parameter]
+    public Func<string?, Task<string?>> Send { get; set; } = null!;
+
+    // The rules for a name are only in Host.
+    private string? GetError(string? value) => refused?.Name == value ? refused?.Error : null;
+
+    private async Task SaveAsync()
+    {
+        isSending = true;
+        var error = await Send(name);
+        isSending = false;
+        if (error is null)
+        {
+            Dialog.Close(DialogResult.Ok(true));
+            return;
+        }
+
+        refused = (name, error);
+        await form.ValidateAsync();
+    }
+}

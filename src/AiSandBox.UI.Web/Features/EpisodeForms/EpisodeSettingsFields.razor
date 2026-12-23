@@ -1,0 +1,175 @@
+@* The settings of an episode with their presets. The page gives the state; see EpisodeFormPage. *@
+@using AiSandBox.SharedKernel
+@inherits PollingComponent
+@inject IDialogService Dialogs
+
+<MudForm @ref="form" Disabled="Disabled">
+    <div class="d-flex flex-wrap align-center gap-2 mb-2">
+        <div style="width: 20rem">
+            <MudSelect T="PresetDto" Label="Preset" Placeholder="Own settings" Value="Chosen" ValueChanged="Choose"
+                       ToStringFunc="@(preset => preset?.Name)" Disabled="@(!Presets.IsAvailable)"
+                       HelperText="@Presets.Hint">
+                @foreach (var preset in Presets.Items)
+                {
+                    <MudSelectItem @key="preset.Id" T="PresetDto" Value="preset" />
+                }
+            </MudSelect>
+        </div>
+        <BusyButton Text="Save as preset" Variant="Variant.Text" Disabled="@(Disabled || !Presets.IsAvailable)"
+                    OnClick="SaveAsync" />
+        <BusyButton Text="Delete preset" Variant="Variant.Text" Color="Color.Error" Busy="isDeleting"
+                    Disabled="@(Disabled || !Presets.IsAvailable || Chosen is null)" OnClick="DeleteAsync" />
+    </div>
+    <MudGrid Spacing="4">
+        <MudItem xs="6" sm="4" md="2">
+            <LimitedNumberField Label="Width" Limits="Form.Options.Width" Required="true"
+                                @bind-Value="Form.Settings.Width"
+                                Check="@(value => Form.GetRefusal("width", sent => sent.Width, value))" />
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <LimitedNumberField Label="Height" Limits="Form.Options.Height" Required="true"
+                                @bind-Value="Form.Settings.Height"
+                                Check="@(value => Form.GetRefusal("height", sent => sent.Height, value))" />
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <LimitedNumberField Label="Block share, %" Limits="Form.Options.BlockSharePercent" Required="true"
+                                @bind-Value="Form.Settings.BlockSharePercent"
+                                Check="@(value =>
+                                    Form.GetRefusal("blockSharePercent", sent => sent.BlockSharePercent, value))" />
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <LimitedNumberField Label="Maximum turns" Limits="Form.Options.MaxTurns" Required="true"
+                                @bind-Value="Form.Settings.MaxTurns"
+                                Check="@(value => Form.GetRefusal("maxTurns", sent => sent.MaxTurns, value))" />
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <LimitedNumberField Label="Actor speed, steps per turn" Limits="Form.Options.ActorSpeed" Required="true"
+                                @bind-Value="Form.Settings.ActorSpeed"
+                                Check="@(value => Form.GetRefusal("actorSpeed", sent => sent.ActorSpeed, value))" />
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <MudSelect T="string" Label="Brain" @bind-Value="Form.Settings.Brain"
+                       Validation="@(new Func<string?, string?>(Form.GetBrainError))">
+                @foreach (var brain in Form.Options.Brains)
+                {
+                    <MudSelectItem @key="brain" T="string" Value="brain" />
+                }
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+</MudForm>
+
+@code {
+    private MudForm form = null!;
+    private (EpisodeSettings? Settings, Refusal? Refusal) validated;
+    private bool isDeleting;
+
+    [Parameter, EditorRequired]
+    public EpisodeForm Form { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public PresetList Presets { get; set; } = null!;
+
+    /// <summary>A preset was saved or deleted, or it is not known whether it was: read them again.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback PresetsChanged { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Not a preset that was deleted meanwhile, also from another form of the page.</summary>
+    private PresetDto? Chosen => Presets.Items.Contains(Form.Preset) ? Form.Preset : null;
+
+    /// <summary>Shows the errors of all fields. False when there is one: then nothing may be sent.</summary>
+    public async Task<bool> ValidateAsync()
+    {
+        await form.ValidateAsync();
+        return form.IsValid;
+    }
+
+    /// <summary>
+    /// A preset can be outside the limits, and the server can refuse a value: the fields say so without being touched.
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!ReferenceEquals(validated.Settings, Form.Settings) || !ReferenceEquals(validated.Refusal, Form.Refusal))
+        {
+            validated = (Form.Settings, Form.Refusal);
+            await form.ValidateAsync();
+        }
+    }
+
+    private void Choose(PresetDto? preset)
+    {
+        if (preset is not null)
+        {
+            Form.Fill(preset);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        Form.Refusal = null;
+        if (!await ValidateAsync())
+        {
+            return;
+        }
+
+        var parameters = new DialogParameters<SavePresetDialog> { { dialog => dialog.Send, SendAsync } };
+        // The dialog shows the error of the name, so it stays until the command has been answered.
+        var options = new DialogOptions { BackdropClick = false, CloseOnEscapeKey = false };
+        await Dialogs.ShowAsync<SavePresetDialog>("Save as preset", parameters, options);
+    }
+
+    /// <returns>What is wrong with the name, null when the dialog is done.</returns>
+    private async Task<string?> SendAsync(string? name)
+    {
+        string? nameError = null;
+        var preset = Form.ToPreset(name);
+        try
+        {
+            var saved = await Commands.SendAsync(cancellationToken => Api.SavePresetAsync(preset, cancellationToken));
+            Presets.Add(saved);
+            Form.Fill(saved);
+            Notifications.Success($"Preset {saved.Name} is saved.");
+        }
+        catch (ApiException exception)
+        {
+            nameError = exception.GetFieldError("name")
+                ?? (exception.Code == ErrorCodes.PresetNameTaken ? ErrorTexts.Get(exception.Code) : null);
+            if (nameError is null)
+            {
+                Notifications.Error(exception, "Preset");
+                Form.Refusal = new Refusal(preset, exception);
+            }
+        }
+
+        StateHasChanged();
+        await PresetsChanged.InvokeAsync();
+        return nameError;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (Chosen is not { } preset
+            || !await ConfirmDialog.AskAsync(Dialogs, "Delete preset", $"Delete preset {preset.Name}?", "Delete preset"))
+        {
+            return;
+        }
+
+        isDeleting = true;
+        try
+        {
+            await Commands.SendAsync(cancellationToken => Api.DeletePresetAsync(preset.Id, cancellationToken));
+            Presets.Remove(preset);
+            Notifications.Success($"Preset {preset.Name} is deleted.");
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, $"Preset {preset.Name}");
+        }
+
+        isDeleting = false;
+        await PresetsChanged.InvokeAsync();
+    }
+}

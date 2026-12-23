@@ -29,6 +29,18 @@ public sealed class FormatTests
     }
 
     [TestMethod]
+    [DataRow(0, "0.0", "0.00", "0.0%")]
+    [DataRow(2.25, "2.3", "2.25", "225.0%")]
+    [DataRow(0.125, "0.1", "0.13", "12.5%")]
+    [DataRow(0.99996, "1.0", "1.00", "100.0%")]
+    public void FiguresAreRounded(double value, string oneDecimal, string twoDecimals, string percent)
+    {
+        Assert.AreEqual(oneDecimal, Format.OneDecimal(value));
+        Assert.AreEqual(twoDecimals, Format.TwoDecimals(value));
+        Assert.AreEqual(percent, Format.Percent(value));
+    }
+
+    [TestMethod]
     [DataRow(0L, "0 s")]
     [DataRow(59L, "59 s")]
     [DataRow(60L, "1 min 0 s")]

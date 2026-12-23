@@ -17,6 +17,17 @@ internal sealed class FakeApi : IApiClient
 
     public Func<CancellationToken, Task<OptionsDto>>? Options { get; set; }
 
+    public Func<CancellationToken, Task<IReadOnlyList<PresetDto>>>? Presets { get; set; }
+
+    public Func<SavePresetDto, CancellationToken, Task<PresetDto>>? SavePreset { get; set; }
+
+    /// <summary>Done at once by default.</summary>
+    public Func<CancellationToken, Task> DeletePreset { get; set; } = _ => Task.CompletedTask;
+
+    public Func<long, CancellationToken, Task<SeriesDto>>? Series { get; set; }
+
+    public Func<IReadOnlyList<long>, CancellationToken, Task<SeriesComparisonDto>>? Figures { get; set; }
+
     public Func<int, int, CancellationToken, Task<PagedListDto<SeriesDto>>>? SeriesList { get; set; }
 
     public Func<StartSeriesDto, string, CancellationToken, Task<SeriesStartedDto>>? StartSeries { get; set; }
@@ -47,12 +58,13 @@ internal sealed class FakeApi : IApiClient
         Record($"cancel {id}", SeriesCommand)(cancellationToken);
 
     public Task<IReadOnlyList<PresetDto>> GetPresetsAsync(CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Record("presets", Presets)(cancellationToken);
 
     public Task<PresetDto> SavePresetAsync(SavePresetDto preset, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Record($"save preset {preset.Name}", SavePreset)(preset, cancellationToken);
 
-    public Task DeletePresetAsync(long id, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task DeletePresetAsync(long id, CancellationToken cancellationToken) =>
+        Record($"delete preset {id}", DeletePreset)(cancellationToken);
 
     public Task<LiveRunStartedDto> StartLiveRunAsync(StartLiveRunDto liveRun, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
@@ -75,7 +87,7 @@ internal sealed class FakeApi : IApiClient
         throw new NotSupportedException();
 
     public Task<SeriesDto> GetSeriesAsync(long id, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Record($"series {id}", Series)(id, cancellationToken);
 
     public Task<RecordingListDto> GetRecordingsAsync(
         long seriesId, int skip, int take, CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -91,7 +103,8 @@ internal sealed class FakeApi : IApiClient
         throw new NotSupportedException();
 
     public Task<SeriesComparisonDto> GetFiguresAsync(
-        IReadOnlyList<long> seriesIds, CancellationToken cancellationToken) => throw new NotSupportedException();
+        IReadOnlyList<long> seriesIds, CancellationToken cancellationToken) =>
+        Record($"figures {string.Join(' ', seriesIds)}", Figures)(seriesIds, cancellationToken);
 
     private T Record<T>(string call, T? answer)
         where T : Delegate
