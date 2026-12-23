@@ -14,7 +14,7 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Actor | A body in the world (hero, enemy). Only executes actions; does not decide. | "Agent" is not used for in-world entities. |
 | DecisionMaker ("brain") | Chooses the next action for an actor: Random, A*, Scripted, AI. | "Policy" is not used for this in .NET code. |
 | Observation | What an actor sees at a step; input to a DecisionMaker. | |
-| Action | What an actor does at a step: up, down, left, right or stay; output of a DecisionMaker. In code `ActorAction`, because `System.Action` is imported everywhere. | |
+| Action | What an actor does at a step: one of eight moves (up, down, left, right and the four diagonals up-left, up-right, down-left, down-right) or stay; output of a DecisionMaker. In code `ActorAction`, because `System.Action` is imported everywhere. | |
 | Episode | One run of the world from start to an end condition. | |
 | Series | N episodes run with the same settings, for statistics; each episode has its own seed, and its own generated map unless the series has a ready map. Waits in a queue, one runs at a time. After a restart it is `Interrupted` until the user resumes it; then only the unfinished episodes are run. | Training run |
 | Series states | `Queued`, `Running`, `Stopped` (by the user), `Interrupted` (Host or the database went down), `Completed`, `Failed` (because of errors). | State (of the world) |
