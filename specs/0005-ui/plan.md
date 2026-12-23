@@ -157,3 +157,41 @@ In a disposable clone in the scratch folder with its own PostgreSQL container, n
 - The diff is large. The parts are committed separately, so the reviewer can read them one after another.
 - A deletion that was given up and is committed late can leave a recording readable in memory for at most 10 minutes. Requirement 12 accepts it (dropped, then read again).
 - bUnit does not draw: how smooth the map is and the mouse position are seen only in the browser (OC-3, AC-23).
+
+# Part D: changes after the user has tried the pages
+
+Spec approved again on 2026-12-23 (commit `708e735`). What changed: `git diff 2a55843 708e735 -- specs/0005-ui/spec.md`. Where part D differs from the plan above, part D counts (D-14 addresses, D-22 as a whole).
+
+## Decisions
+- D-23 **Cancel of a live run.** Command `ICancelLiveRun` (`Contracts/`), `LiveRunKeeper.CancelAsync`: notes under the lock that the entry is given up, cancels its episode when it runs, waits for the end outside the lock. The end of a given up entry forgets it, so it also goes when the request that asked for it was given up. One that has ended is forgotten at once. A stop and a cancel at the same time: the stop answers as before, the entry is gone. Until the end it still counts as running (a start is 409). Message `Information`: cancelled.
+- D-24 **Origin of a series** comes from the request key: the prefix `live:` (D-6) becomes one constant used by the save and by the filter. No column and no migration: the key is saved with the series and never changes. In the contract and the API it is an enum (`Series`, `LiveRun`), so a column can replace the key later without a change outside `Infrastructure/`.
+- D-25 **Filters of the list.** `IListSeries` gets one filter object (origin, states; both optional); `GET /api/series` maps `origin` and `unfinished` to it. Items and total stay in one snapshot.
+- D-26 **`GET /api/statistics/series`**: query `IListSeriesFigures` of Statistics. It takes the page of `Completed` series from `IListSeries` and their results from `IGetSeriesResults`, one after another, and calculates with the existing `FiguresCalculator`. `Completed` is final, so the figures fit the page; when a series is cancelled in between, the page is read again. Time limit of the UI for it: the one of figures (60 s).
+- D-27 **Player**: the pause is a second value next to the steps per second; the wait before a step is the pause when the step has another turn than the shown one, otherwise the time of a step. A change of either value counts for the wait that is running, from its begin. When the player has caught up with Host, nothing is added to that waiting.
+- D-28 **Addresses**: `/recordings?series=16&episode=2`, `/statistics?compare=16`. *Previous* and *Next* are links to the neighbour; at the edge of a page of the list the neighbour page is read.
+- D-29 **Mark of the other list**: a second read `GET /api/series?origin=...&unfinished=true&take=1` in the same poll; `total` > 0 is the mark.
+
+## Implementation tasks (implementer)
+| Id | Context / layer | Task | Serves | Depends on |
+|---|---|---|---|---|
+| T-12 | Simulation, Statistics, Host, Api.Dtos | D-23 to D-26 with unit tests; overview of the changed DTOs in the report | AC-30, AC-37, AC-39 | - |
+| T-13 | Web: Run, Player, forms | Cancel, Stop simulation and the text of Host, pause between turns (D-27), seed fields, RV-3 | AC-28, AC-37, AC-38 | T-12 |
+| T-14 | Web: Recordings | List over the full width, player in its place, line with Previous, Next, Back to recordings, address (D-28) | AC-24 | T-13 |
+| T-15 | Web: Executions, Statistics | Switch with mark (D-29), Stop all text, Compare with..., Series figures without polling, pages of 30, Refresh, selection text | AC-31, AC-32 | T-12 |
+
+Runs: T-12; T-13; T-14 and T-15. After each one the Architect builds, tests and commits; after the last one the pages are looked at in the browser.
+
+## Doc tasks (Architect)
+T-16: `overview.md` (endpoints, flow), ADR 0005 where it says that figures are polled, glossary (*Executions*), rules if they name the old behavior.
+
+## Tests, round 3 (tester)
+AC-3, AC-24, AC-28, AC-30, AC-31, AC-32, AC-37, AC-38, AC-39; cancel against stop, end, start, save and expiry at the same time (20 times); the filters on PostgreSQL with series of 0008 that have no key; full run at the end.
+
+## One-off checks, round 3
+OC-1 (tester), OC-2 to OC-4 (Architect), OC-5 again, because the player changes: last, after everything has passed; the user is told before and after. In addition the Architect looks at Recordings, Executions and Series figures at 1700 and 2560 px.
+
+## Manual check (user)
+AC-23 again on the new build: also pause between turns, Cancel, Recordings, *Compare with...*.
+
+## Review focus, round 3
+The whole feature again, because the spec was reopened. New: the end of a cancelled live run is decided once and leaves no task or timer; origin and total of the filters; no polling of figures but a failed read is repeated; the waits of the player.
