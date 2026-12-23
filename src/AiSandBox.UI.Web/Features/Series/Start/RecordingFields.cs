@@ -57,10 +57,7 @@ public sealed class RecordingFields
     internal string? GetPathToError(decimal? value) => !HasPath ? null : GetPathError(value);
 
     private string? GetPathError(decimal? value) =>
-        LimitTexts.GetError(options.Path, value)
-        ?? (value is { } path && decimal.Round(path, options.PathDecimals) != path
-            ? $"Must have at most {options.PathDecimals} decimals."
-            : null);
+        LimitTexts.GetError(options.Path, value) ?? LimitTexts.GetErrorOfDecimals(options.PathDecimals, value);
 
     private static string? GetOrderError(decimal? from, decimal? to) =>
         from > to ? "Must not be greater than the other end." : null;

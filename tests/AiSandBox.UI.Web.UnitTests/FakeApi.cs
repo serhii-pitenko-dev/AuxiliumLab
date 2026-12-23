@@ -45,6 +45,9 @@ internal sealed class FakeApi : IApiClient
     /// <summary>Stop. Done at once by default.</summary>
     public Func<CancellationToken, Task> StopLiveRun { get; set; } = _ => Task.CompletedTask;
 
+    /// <summary>Done at once by default.</summary>
+    public Func<CancellationToken, Task> CancelLiveRun { get; set; } = _ => Task.CompletedTask;
+
     public Func<Guid, CancellationToken, Task<SeriesStartedDto>>? SaveLiveRun { get; set; }
 
     public Func<long, int, int, CancellationToken, Task<RecordingListDto>>? Recordings { get; set; }
@@ -107,6 +110,9 @@ internal sealed class FakeApi : IApiClient
 
     public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
         Record("stop live run", StopLiveRun)(cancellationToken);
+
+    public Task CancelLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
+        Record("cancel live run", CancelLiveRun)(cancellationToken);
 
     public Task<SeriesStartedDto> SaveLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
         Record("save live run", SaveLiveRun)(id, cancellationToken);

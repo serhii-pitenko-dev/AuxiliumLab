@@ -41,6 +41,9 @@ internal interface IApiClient
 
     Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>Ends it when it is running, and Host forgets it.</summary>
+    Task CancelLiveRunAsync(Guid id, CancellationToken cancellationToken);
+
     /// <summary>The series of this live run, a new one or that of an earlier save.</summary>
     Task<SeriesStartedDto> SaveLiveRunAsync(Guid id, CancellationToken cancellationToken);
 

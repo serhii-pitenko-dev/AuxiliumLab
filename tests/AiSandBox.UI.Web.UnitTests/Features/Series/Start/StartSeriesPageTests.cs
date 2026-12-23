@@ -131,6 +131,22 @@ public sealed class StartSeriesPageTests
         Assert.HasCount(1, page.FindComponents<BatchRowCard>());
     }
 
+    /// <summary>Requirement 6. The common seed is drawn by the page, that of a row by Host.</summary>
+    [TestMethod]
+    public async Task SeedFieldsSayWhatIsPossible()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartSeriesPage>();
+
+        Assert.AreEqual("e.g. 12345", GetInput(page, "Seed of all series").GetAttribute("placeholder"));
+        Assert.Contains("Any whole number, up to 19 digits; empty: drawn at the first Run", page.Markup);
+
+        await SwitchAsync(page, "Same seed for all", isOn: false);
+
+        Assert.AreEqual("e.g. 12345", GetInput(GetRow(page, 0), "Seed").GetAttribute("placeholder"));
+        Assert.Contains("Any whole number, up to 19 digits; empty: drawn by Host", GetRow(page, 0).Markup);
+    }
+
     [TestMethod]
     public async Task DuplicateIsANewRowWithTheSameValues()
     {

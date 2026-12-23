@@ -30,6 +30,14 @@ public sealed class ShownLiveRun : IDisposable
 
     internal bool IsSaving { get; set; }
 
+    /// <summary>The cancel waits for its answer.</summary>
+    internal bool IsCancelling { get; set; }
+
+    /// <summary>
+    /// The user has cancelled it, but Host has not confirmed it. When it is gone later, that is what the user wanted.
+    /// </summary>
+    internal bool IsGivenUp { get; set; }
+
     internal bool IsRunning => !IsGone && State.State == LiveRunStates.Running;
 
     internal bool CanSave => !IsGone && State.State == LiveRunStates.Completed;

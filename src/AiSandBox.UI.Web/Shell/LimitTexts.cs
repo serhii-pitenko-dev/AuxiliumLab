@@ -15,4 +15,10 @@ internal static class LimitTexts
     /// <summary>Null when the value is within the limits. An empty one is an error.</summary>
     public static string? GetErrorOfRequired(LimitsDto limits, decimal? value) =>
         value is null ? $"Must be {GetHint(limits)}." : GetError(limits, value);
+
+    /// <summary>Null when the value has no more decimals than this, or is empty.</summary>
+    public static string? GetErrorOfDecimals(int decimals, decimal? value) =>
+        value is { } number && decimal.Round(number, decimals) != number
+            ? $"Must have at most {decimals} {(decimals == 1 ? "decimal" : "decimals")}."
+            : null;
 }

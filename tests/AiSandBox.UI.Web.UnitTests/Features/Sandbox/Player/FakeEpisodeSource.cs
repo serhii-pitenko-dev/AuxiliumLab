@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.Sandbox.Player;
 
 namespace AiSandBox.UI.Web.UnitTests.Features.Sandbox.Player;
@@ -22,8 +23,11 @@ internal sealed class FakeEpisodeSource(TestEpisode episode) : IEpisodeSource
 
     public bool HoldsBack { get; set; }
 
+    /// <summary>Why no more steps are given.</summary>
+    public ApiException? StepsRefusal { get; set; }
+
     public Task<PagedListDto<ViewedStepDto>> ReadStepsAsync(int from, int take, CancellationToken cancellationToken) =>
-        AnswerAsync($"steps {from} {take}", () => episode.GetSteps(from, take, Played));
+        AnswerAsync($"steps {from} {take}", () => StepsRefusal is null ? episode.GetSteps(from, take, Played) : throw StepsRefusal);
 
     public Task<MapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
         AnswerAsync($"map {step}", () => Map is null ? episode.GetMap(step) : Map(step));

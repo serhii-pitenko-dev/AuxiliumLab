@@ -1,3 +1,5 @@
+using AiSandBox.SharedKernel;
+using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.Sandbox.Player;
 using Microsoft.Extensions.Time.Testing;
 
@@ -143,6 +145,29 @@ public sealed class JournalTests : IDisposable
         AssertLines(await lines, 4710, 4691);
         AssertLines(await others, 40, 21);
         Assert.IsLessThanOrEqualTo(StepPieces.PieceSize * StepPieces.MaxPieces, player.Journal.KeptSteps);
+    }
+
+    /// <summary>The episode is gone. The user has just read a part of these lines.</summary>
+    [TestMethod]
+    public async Task LinesThatTheBrowserHasKeepTheirTextAfterARefusedRead()
+    {
+        await player.OpenAsync();
+        await player.GoToAsync(5000);
+        AssertLines(await GetAsync(5000 - 4850, 20), 4850, 4831);
+        source.StepsRefusal = new ApiException(ErrorCodes.RecordingNotFound, 404);
+
+        var lines = await GetAsync(5000 - 4810, 20);
+
+        AssertLines([.. lines.Take(10)], 4810, 4801);
+        Assert.AreSequenceEqual(
+            Enumerable.Range(4791, 10).Reverse().Select(number => new JournalLine(number, $"Step {number}: not available")),
+            lines.Skip(10));
+        Assert.AreEqual(ErrorCodes.RecordingNotFound, player.Failure?.Code);
+
+        // The player has the first steps, the journal nothing of the others.
+        lines = await GetAsync(20, 20);
+        AssertLines([.. lines.Take(11)], 4980, 4970);
+        Assert.EndsWith("not available", lines[11].Text);
     }
 
     /// <summary>A read that is already running can be too old for the steps that Host has played meanwhile.</summary>

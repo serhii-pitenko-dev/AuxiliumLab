@@ -40,7 +40,7 @@ public sealed class RunPageTests
         }, starts.Single());
         page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
         Assert.IsTrue(IsDisabled(page, "Run"));
-        Assert.IsFalse(IsDisabled(page, "Stop"));
+        Assert.IsFalse(IsDisabled(page, "Stop simulation"));
         Assert.IsTrue(IsDisabled(page, "Save"));
         await AdvanceAsync(context, page, 1);
         page.WaitForAssertion(() => Assert.StartsWith("Step 5 of 40", GetPosition(page)));
@@ -48,9 +48,9 @@ public sealed class RunPageTests
         // Host is ready long before the UI has shown it: the next one can start.
         kept = kept! with { State = LiveRunStates.Completed, Turns = 20, Outcome = "ExitReached" };
         await AdvanceAsync(context, page, 5);
-        page.WaitForAssertion(() => Assert.Contains("40 steps played, exit reached", page.Markup));
+        page.WaitForAssertion(() => Assert.Contains("Host has played 40 steps, exit reached", page.Markup));
         Assert.IsFalse(IsDisabled(page, "Run"));
-        Assert.IsTrue(IsDisabled(page, "Stop"));
+        Assert.IsFalse(HasButton(page, "Stop simulation"));
         Assert.IsFalse(IsDisabled(page, "Save"));
         await AdvanceAsync(context, page, 5);
         page.WaitForAssertion(() => Assert.Contains("Exit reached in 20 turns, 40 steps", page.Markup));
@@ -64,10 +64,10 @@ public sealed class RunPageTests
 
         var page = context.RenderPage<RunPage>();
 
-        page.WaitForAssertion(() => Assert.Contains("40 steps played, stopped", page.Markup));
+        page.WaitForAssertion(() => Assert.Contains("Host has played 40 steps, stopped", page.Markup));
         Assert.StartsWith("Step 0 of 40", GetPosition(page));
         Assert.IsFalse(IsDisabled(page, "Run"));
-        Assert.IsTrue(IsDisabled(page, "Stop"));
+        Assert.IsFalse(HasButton(page, "Stop simulation"));
         Assert.IsTrue(IsDisabled(page, "Save"));
         Assert.IsFalse(page.FindComponent<EpisodePlayerView>().Instance.Player.IsPlaying);
     }
@@ -123,7 +123,7 @@ public sealed class RunPageTests
 
         page.WaitForAssertion(() => Assert.Contains("seed 99", page.Markup));
         Assert.IsTrue(IsDisabled(page, "Run"));
-        Assert.IsFalse(IsDisabled(page, "Stop"));
+        Assert.IsFalse(IsDisabled(page, "Stop simulation"));
     }
 
     [TestMethod]
@@ -139,7 +139,7 @@ public sealed class RunPageTests
 
         page.WaitForAssertion(() => Assert.Contains("The live run is gone", page.Markup));
         Assert.IsFalse(IsDisabled(page, "Run"));
-        Assert.IsTrue(IsDisabled(page, "Stop"));
+        Assert.IsFalse(HasButton(page, "Stop simulation"));
         Assert.IsTrue(IsDisabled(page, "Save"));
         Assert.IsEmpty(context.History.Entries);
         var calls = context.Api.Calls.Count;
@@ -158,7 +158,7 @@ public sealed class RunPageTests
         const string TraceId = "0123456789abcdef0123456789abcdef";
         kept = Create(FirstId, LiveRunStates.Failed) with { Failure = new LiveRunFailureDto("InvalidDecision", 41, TraceId) };
         var page = context.RenderPage<RunPage>();
-        page.WaitForAssertion(() => Assert.Contains("40 steps played, failed at step 41", page.Markup));
+        page.WaitForAssertion(() => Assert.Contains("Host has played 40 steps, failed at step 41", page.Markup));
         Assert.DoesNotContain(TraceId, page.Markup);
 
         await page.InvokeAsync(() => page.FindComponent<EpisodePlayerView>().Instance.Player.GoToAsync(40));
@@ -175,17 +175,211 @@ public sealed class RunPageTests
         await using var context = CreateContext();
         kept = Create(FirstId, LiveRunStates.Running);
         var page = context.RenderPage<RunPage>();
-        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Stop")));
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Stop simulation")));
         context.Api.StopLiveRun = _ =>
         {
             kept = Create(FirstId, LiveRunStates.Stopped);
             return Task.CompletedTask;
         };
 
-        Click(page, "Stop");
+        Click(page, "Stop simulation");
 
-        page.WaitForAssertion(() => Assert.Contains("40 steps played, stopped", page.Markup));
+        page.WaitForAssertion(() => Assert.Contains("Host has played 40 steps, stopped", page.Markup));
         Assert.AreEqual(1, CountCalls(context, "stop live run"));
+    }
+
+    [TestMethod]
+    [DataRow(LiveRunStates.Running, true)]
+    [DataRow(LiveRunStates.Running, false)]
+    [DataRow(LiveRunStates.Completed, true)]
+    [DataRow(LiveRunStates.Stopped, true)]
+    [DataRow(LiveRunStates.Failed, false)]
+    public async Task CancelLeavesThePageAsWithoutALiveRun(string liveRunState, bool isKept)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        await GetInput(page, "Width").ChangeAsync("12");
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        kept = kept! with { State = liveRunState };
+        await AdvanceAsync(context, page, 6);
+        Assert.IsFalse(AreSettingsOpen(page));
+        var player = page.FindComponent<EpisodePlayerView>().Instance.Player;
+        context.Api.CancelLiveRun = _ =>
+        {
+            kept = null;
+            return isKept ? Task.CompletedTask : throw Gone();
+        };
+
+        Click(page, "Cancel");
+
+        page.WaitForAssertion(() => AssertHasNoLiveRun(page));
+        Assert.AreEqual("12", GetInput(page, "Width").GetAttribute("value"));
+        Assert.IsFalse(player.IsPlaying);
+        Assert.IsFalse(context.History.Entries.Any(entry => entry.Text.Contains("gone", StringComparison.Ordinal)));
+        await AdvanceAsync(context, page, 20);
+        AssertHasNoLiveRun(page);
+        Assert.AreEqual(1, CountCalls(context, "cancel live run"));
+
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        Assert.AreEqual(12, starts[^1].Width);
+        Assert.IsFalse(AreSettingsOpen(page));
+    }
+
+    [TestMethod]
+    public async Task CancelOfOneThatIsGoneSendsNothing()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Completed);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Cancel")));
+        kept = null;
+        await AdvanceAsync(context, page, 5);
+        page.WaitForAssertion(() => Assert.Contains("The live run is gone", page.Markup));
+        var calls = context.Api.Calls.Count;
+
+        Click(page, "Cancel");
+
+        page.WaitForAssertion(() => AssertHasNoLiveRun(page));
+        Assert.HasCount(calls, context.Api.Calls);
+    }
+
+    /// <summary>The state is being read when the cancel is sent, and its answer comes last.</summary>
+    [TestMethod]
+    public async Task AnswerOfAnOlderReadDoesNotBringACancelledLiveRunBack()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Running);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Cancel")));
+        var read = new TaskCompletionSource<LiveRunDto>();
+        var cancel = new TaskCompletionSource();
+        context.Api.LiveRun = (_, _) => read.Task;
+        context.Api.CancelLiveRun = _ => cancel.Task;
+        await AdvanceAsync(context, page, 5);
+        Assert.AreEqual(1, CountCalls(context, "live run"));
+
+        Click(page, "Cancel");
+        page.WaitForAssertion(() => Assert.IsTrue(IsDisabled(page, "Stop simulation")));
+        Assert.IsTrue(IsDisabled(page, "Cancel"));
+        Assert.IsTrue(IsDisabled(page, "Save"));
+        Assert.IsTrue(IsDisabled(page, "Run"));
+
+        var old = kept;
+        kept = null;
+        await page.InvokeAsync(cancel.SetResult);
+        page.WaitForAssertion(() => AssertHasNoLiveRun(page));
+        await page.InvokeAsync(() => read.SetResult(old));
+        await AdvanceAsync(context, page, 10);
+
+        AssertHasNoLiveRun(page);
+        Assert.AreEqual(1, CountCalls(context, "cancel live run"));
+    }
+
+    [TestMethod]
+    public async Task SaveAndRunWaitForTheAnswerOfACancel()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Completed);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Run")));
+        Assert.IsFalse(IsDisabled(page, "Save"));
+        context.Api.CancelLiveRun = _ => new TaskCompletionSource().Task;
+
+        Click(page, "Cancel");
+
+        page.WaitForAssertion(() => Assert.IsTrue(IsDisabled(page, "Run")));
+        Assert.IsTrue(IsDisabled(page, "Save"));
+        Assert.IsTrue(IsDisabled(page, "Cancel"));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task CancelWithoutAnAnswerAsksHostWhatItKeeps(bool isKept)
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Completed);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Cancel")));
+        context.Api.CancelLiveRun = _ =>
+        {
+            kept = isKept ? kept : null;
+            throw new ApiException(ApiException.NoAnswer);
+        };
+
+        Click(page, "Cancel");
+
+        page.WaitForAssertion(() => Assert.AreEqual(2, CountCalls(context, "current live run")));
+        Assert.StartsWith("Cancel: Could not confirm", context.History.Entries.First().Text);
+        if (isKept)
+        {
+            page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Run")));
+            Assert.IsFalse(IsDisabled(page, "Cancel"));
+            Assert.Contains("seed 77", page.Markup);
+
+            // Host was still busy with it.
+            kept = null;
+            await AdvanceAsync(context, page, 5);
+        }
+
+        page.WaitForAssertion(() => AssertHasNoLiveRun(page));
+        await AdvanceAsync(context, page, 30);
+        Assert.AreEqual(1, CountCalls(context, "cancel live run"));
+    }
+
+    [TestMethod]
+    public async Task RefusedCancelLeavesTheLiveRun()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Completed);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Cancel")));
+        context.Api.CancelLiveRun = _ => throw new ApiException(ErrorCodes.Unexpected, 500);
+
+        Click(page, "Cancel");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, context.History.Entries));
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Cancel")));
+        Assert.Contains("seed 77", page.Markup);
+
+        // It is gone later for another reason: it can still be looked at.
+        kept = null;
+        await AdvanceAsync(context, page, 5);
+        page.WaitForAssertion(() => Assert.Contains("The live run is gone", page.Markup));
+        Assert.HasCount(1, page.FindComponents<EpisodePlayerView>());
+    }
+
+    [TestMethod]
+    public async Task CancelGoesOnWhenThePageIsLeft()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Running);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Cancel")));
+        var cancel = new TaskCompletionSource();
+        context.Api.CancelLiveRun = _ => cancel.Task;
+        Click(page, "Cancel");
+
+        page.Render(parameters => parameters.Add(layout => layout.Body, _ => { }));
+        var calls = context.Api.Calls.Count;
+        await page.InvokeAsync(cancel.SetResult);
+
+        page.WaitForAssertion(() => Assert.Contains("The live run is cancelled.", page.Markup));
+        await AdvanceAsync(context, page, 10);
+        Assert.HasCount(calls, context.Api.Calls);
+    }
+
+    [TestMethod]
+    public async Task SeedFieldSaysWhatIsPossible()
+    {
+        await using var context = CreateContext();
+
+        var page = context.RenderPage<RunPage>();
+
+        Assert.AreEqual("e.g. 12345", GetInput(page, "Seed").GetAttribute("placeholder"));
+        Assert.Contains("Any whole number, up to 19 digits; empty: drawn by Host", page.Markup);
     }
 
     [TestMethod]
@@ -370,7 +564,7 @@ public sealed class RunPageTests
         Assert.IsEmpty(page.FindComponents<MapView>());
         Assert.StartsWith("There is no map", GetPosition(page));
         Assert.IsTrue(IsDisabled(page, "Save"));
-        Assert.IsTrue(IsDisabled(page, "Stop"));
+        Assert.IsFalse(HasButton(page, "Stop simulation"));
         Assert.IsFalse(IsDisabled(page, "Run"));
         await AdvanceAsync(context, page, 10);
         Assert.IsEmpty(context.History.Entries);
@@ -454,7 +648,7 @@ public sealed class RunPageTests
         var page = context.RenderPage<RunPage>();
 
         page.WaitForAssertion(() => Assert.StartsWith("Step 0 of 40", GetPosition(page)));
-        page.WaitForAssertion(() => Assert.Contains("40 steps played, still running", page.Markup));
+        page.WaitForAssertion(() => Assert.Contains("Host has played 40 steps, still running", page.Markup));
         Assert.IsFalse(page.Find("button[aria-label='One step forward']").IsDisabled());
         Assert.AreEqual(0, CountCalls(context, "live run"));
     }
@@ -509,6 +703,20 @@ public sealed class RunPageTests
     private static string GetPosition(IRenderedComponent<MainLayout> page) =>
         page.Find(".player-position").TextContent.Trim();
 
+    /// <summary>As when the page is opened and Host keeps none.</summary>
+    private static void AssertHasNoLiveRun(IRenderedComponent<MainLayout> page)
+    {
+        Assert.IsEmpty(page.FindComponents<EpisodePlayerView>());
+        Assert.IsEmpty(page.FindComponents<MapView>());
+        Assert.IsEmpty(page.FindComponents<JournalList>());
+        Assert.Contains("Host keeps no live run now.", page.Markup);
+        Assert.IsTrue(AreSettingsOpen(page));
+        Assert.IsFalse(IsDisabled(page, "Run"));
+        Assert.IsFalse(HasButton(page, "Cancel"));
+        Assert.IsFalse(HasButton(page, "Save"));
+        Assert.IsFalse(HasButton(page, "Stop simulation"));
+    }
+
     /// <summary>What the button says and what the block does have to be the same.</summary>
     private static bool AreSettingsOpen(IRenderedComponent<MainLayout> page)
     {
@@ -525,6 +733,9 @@ public sealed class RunPageTests
 
     private static IElement GetButton(IRenderedComponent<MainLayout> page, string text) =>
         page.FindAll("button").Single(button => button.TextContent.Trim() == text);
+
+    private static bool HasButton(IRenderedComponent<MainLayout> page, string text) =>
+        page.FindAll("button").Any(button => button.TextContent.Trim() == text);
 
     private static bool IsDisabled(IRenderedComponent<MainLayout> page, string text) => GetButton(page, text).IsDisabled();
 

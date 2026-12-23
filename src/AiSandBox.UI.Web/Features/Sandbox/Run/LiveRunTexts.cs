@@ -8,10 +8,10 @@ namespace AiSandBox.UI.Web.Features.Sandbox.Run;
 /// <summary>A live run in words.</summary>
 internal static class LiveRunTexts
 {
-    /// <summary>How far Host is: <c>534 steps played, exit reached</c></summary>
+    /// <summary>How far Host is: <c>Host has played 534 steps, exit reached</c></summary>
     public static string GetProgress(EpisodeProgress progress)
     {
-        var steps = $"{JournalTexts.GetCount(progress.Steps, "step")} played";
+        var steps = $"Host has played {JournalTexts.GetCount(progress.Steps, "step")}";
         return progress.End switch
         {
             null => $"{steps}, still running",

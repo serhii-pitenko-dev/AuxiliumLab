@@ -62,8 +62,7 @@
             @if (!HasSameSeed)
             {
                 <MudItem xs="12" sm="4" md="4">
-                    <MudNumericField T="long?" Label="Seed" @bind-Value="Row.Seed" Clearable="true" HideSpinButtons="true"
-                                     HelperText="Empty: drawn by Host" />
+                    <SeedField Label="Seed" @bind-Value="Row.Seed" />
                 </MudItem>
             }
         </MudGrid>

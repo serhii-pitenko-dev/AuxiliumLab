@@ -110,7 +110,7 @@ public sealed class EpisodePlayerRandomTests
 
         public void DoSomething()
         {
-            switch (random.Next(8))
+            switch (random.Next(9))
             {
                 case 0:
                     // Near what is shown, near the borders of what is kept, or anywhere.
@@ -145,6 +145,15 @@ public sealed class EpisodePlayerRandomTests
                     break;
                 case 6:
                     player.Pause();
+                    break;
+                case 7:
+                    player.PauseBetweenTurns = TimeSpan.FromSeconds(random.Next(3) switch
+                    {
+                        0 => 0,
+                        1 => random.Next(1, 10) / 10.0,
+                        _ => random.Next(1, 101) / 10.0,
+                    });
+                    Advance(random.Next(300));
                     break;
                 default:
                     running.Add(CheckJournalAsync(random.Next(player.Shown + 1), random.Next(1, 60)));

@@ -47,6 +47,9 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Post, $"api/live-runs/{id}/stop", body: null, cancellationToken);
 
+    public Task CancelLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Delete, $"api/live-runs/{id}", body: null, cancellationToken);
+
     public Task<SeriesStartedDto> SaveLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
         PostAsync<SeriesStartedDto>($"api/live-runs/{id}/save", body: null, cancellationToken);
 

@@ -121,6 +121,166 @@ public sealed class EpisodePlayerTests
         Assert.AreEqual(10, player.Shown);
     }
 
+    /// <summary>AC-38: a speed of 10, a pause of 2 seconds and turns of at most 3 steps.</summary>
+    [TestMethod]
+    [DataRow(2000, 2000, false)]
+    [DataRow(2000, 2000, true)]
+    [DataRow(500, 500, false)]
+    [DataRow(0, 100, false)]
+    [DataRow(0, 100, true)]
+    public void TurnsBeginAfterThePause(int pause, int betweenTurns, bool isLive)
+    {
+        var episode = new TestEpisode(60);
+        var source = new FakeEpisodeSource(episode);
+        if (isLive)
+        {
+            source.End = null;
+        }
+
+        using var player = Create(source, new EpisodeProgress(isLive ? 0 : 60, source.End));
+        player.StepsPerSecond = 10;
+        player.PauseBetweenTurns = TimeSpan.FromMilliseconds(pause);
+        var shown = Record(player);
+        _ = player.OpenAsync();
+        player.Play();
+        Advance(60);
+
+        var expected = new List<(int, int)>();
+        var time = 0;
+        foreach (var step in episode.Steps)
+        {
+            var isNewTurn = step.Number > 1 && step.Turn != episode.Steps[step.Number - 2].Turn;
+            time += isNewTurn ? betweenTurns : 100;
+            expected.Add((step.Number, time));
+        }
+
+        Assert.IsGreaterThan(15, episode.Steps[^1].Turn);
+        Assert.AreSequenceEqual(expected, shown);
+    }
+
+    [TestMethod]
+    public async Task ChangeOfThePauseCountsForTheWaitThatIsRunning()
+    {
+        var episode = new TestEpisode(60);
+        using var player = Create(new FakeEpisodeSource(episode));
+        await PlayToTheEndOfATurnAsync(player, episode);
+        var last = player.Shown;
+
+        // Longer: from the begin of the wait, not from the change.
+        Advance(1);
+        player.PauseBetweenTurns = TimeSpan.FromSeconds(5);
+        Advance(3.99);
+        Assert.AreEqual(last, player.Shown);
+        Advance(0.01);
+        Assert.AreEqual(last + 1, player.Shown);
+
+        // Shorter than the time that has already passed: at once, and the next step is not hurried.
+        await PlayToTheEndOfATurnAsync(player, episode);
+        last = player.Shown;
+        Advance(1.2);
+        player.PauseBetweenTurns = TimeSpan.FromSeconds(1);
+        Advance(0.002);
+        Assert.AreEqual(last + 1, player.Shown);
+        Advance(0.09);
+        Assert.AreEqual(last + 1, player.Shown);
+    }
+
+    [TestMethod]
+    public async Task ChangeOfTheSpeedCountsForTheWaitThatIsRunning()
+    {
+        var episode = new TestEpisode(60);
+        using var player = Create(new FakeEpisodeSource(episode));
+        await player.OpenAsync();
+        player.StepsPerSecond = 1;
+        player.Play();
+        Advance(0.3);
+        player.StepsPerSecond = 2;
+        Advance(0.199);
+        Assert.AreEqual(0, player.Shown);
+        Advance(0.001);
+        Assert.AreEqual(1, player.Shown);
+
+        // The speed changes nothing about a pause, except that there is none with as fast as possible.
+        await PlayToTheEndOfATurnAsync(player, episode);
+        var last = player.Shown;
+        player.StepsPerSecond = 50;
+        Advance(1);
+        Assert.AreEqual(last, player.Shown);
+        player.StepsPerSecond = null;
+        Advance(0.002);
+        Assert.IsGreaterThan(last, player.Shown);
+        Advance(0.1);
+        Assert.IsTrue(player.IsAtEnd);
+    }
+
+    /// <summary>The step of the next turn comes from Host during the pause, or after it.</summary>
+    [TestMethod]
+    [DataRow(1000, 2000, 2000)]
+    [DataRow(5000, 5001, 5510)]
+    public async Task WaitingForHostAddsNothingToThePause(int played, int earliest, int latest)
+    {
+        var episode = new TestEpisode(60);
+        var last = GetEndOfATurn(episode, after: 5);
+        var source = new FakeEpisodeSource(episode) { Played = last, End = null };
+        using var player = Create(source, new EpisodeProgress(0, End: null));
+        player.StepsPerSecond = 10;
+        _ = player.OpenAsync();
+        player.Play();
+        while (player.Shown < last)
+        {
+            Advance(0.001);
+        }
+
+        player.PauseBetweenTurns = TimeSpan.FromSeconds(2);
+        var shown = Record(player);
+        Advance(played / 1000.0);
+        source.Played = 60;
+        await Task.Yield();
+        Advance(5);
+
+        Assert.AreEqual(last + 1, shown[0].Step);
+        Assert.IsInRange(earliest, latest, shown[0].Time);
+        // A late step is not caught up with. The millisecond is what the browser gets for drawing.
+        Assert.IsInRange(99, 100, shown[1].Time - shown[0].Time);
+    }
+
+    /// <summary>The browser gives a hidden tab the time only now and then.</summary>
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(0.5)]
+    public async Task LongDelayIsNotCaughtUpWith(double pause)
+    {
+        using var player = Create(new FakeEpisodeSource(new TestEpisode(500)));
+        await player.OpenAsync();
+        player.StepsPerSecond = 50;
+        player.PauseBetweenTurns = TimeSpan.FromSeconds(pause);
+        player.Play();
+        Advance(0.02);
+        Assert.AreEqual(1, player.Shown);
+
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.AreEqual(2, player.Shown);
+        Advance(0.1);
+        Assert.IsLessThanOrEqualTo(8, player.Shown);
+    }
+
+    [TestMethod]
+    public async Task JumpDuringAPauseBeginsAnotherWait()
+    {
+        var episode = new TestEpisode(60);
+        using var player = Create(new FakeEpisodeSource(episode));
+        await PlayToTheEndOfATurnAsync(player, episode);
+        Advance(1);
+
+        // The initial state belongs to no turn, so there is no pause after it.
+        await player.GoToAsync(0);
+        Advance(0.099);
+        Assert.AreEqual(0, player.Shown);
+        Advance(0.001);
+        Assert.AreEqual(1, player.Shown);
+        Assert.IsTrue(player.IsPlaying);
+    }
+
     [TestMethod]
     public async Task PlayingAsksForTheNextStepsWhenFewAreLeftAndOnlyOnce()
     {
@@ -374,6 +534,49 @@ public sealed class EpisodePlayerTests
         Assert.AreEqual(0, player.Shown);
         Assert.AreEqual(0, changes);
         Assert.HasCount(4, source.Calls);
+    }
+
+    /// <summary>The steps that are shown from now on, with the milliseconds until each of them.</summary>
+    private List<(int Step, int Time)> Record(EpisodePlayer player)
+    {
+        var begin = clock.GetUtcNow();
+        var last = player.Shown;
+        var shown = new List<(int Step, int Time)>();
+        player.Changed += () =>
+        {
+            if (player.Shown != last)
+            {
+                last = player.Shown;
+                shown.Add((last, (int)(clock.GetUtcNow() - begin).TotalMilliseconds));
+            }
+        };
+        return shown;
+    }
+
+    /// <summary>Then the player has just begun to wait for the next turn, for 2 seconds.</summary>
+    private async Task PlayToTheEndOfATurnAsync(EpisodePlayer player, TestEpisode episode)
+    {
+        await player.OpenAsync();
+        player.StepsPerSecond = 10;
+        player.PauseBetweenTurns = TimeSpan.Zero;
+        player.Play();
+        var last = GetEndOfATurn(episode, after: 5);
+        while (player.Shown < last)
+        {
+            Advance(0.001);
+        }
+
+        player.PauseBetweenTurns = TimeSpan.FromSeconds(2);
+    }
+
+    /// <summary>The last step of a turn of more than one step, before another such turn.</summary>
+    private static int GetEndOfATurn(TestEpisode episode, int after)
+    {
+        var steps = episode.Steps;
+        return Enumerable.Range(after, steps.Count - after - 2).First(number =>
+            steps[number - 2].Turn == steps[number - 1].Turn
+            && steps[number].Turn != steps[number - 1].Turn
+            && steps[number].Turn == steps[number + 1].Turn);
     }
 
     /// <summary>In parts of a millisecond, like real time: one large part would be one tick of the player.</summary>

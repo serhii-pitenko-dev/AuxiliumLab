@@ -63,6 +63,12 @@ internal sealed class Journal : IDisposable
             }
             catch (ApiException exception)
             {
+                // Only what was refused has no text: a line of the same request can still have its step.
+                for (var line = 0; line < steps.Length; line++)
+                {
+                    steps[line] ??= pieces.Find(numbers[line]) ?? player.Find(numbers[line]);
+                }
+
                 player.Fail(exception);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

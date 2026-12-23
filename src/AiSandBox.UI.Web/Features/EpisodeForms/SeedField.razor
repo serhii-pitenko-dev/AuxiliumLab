@@ -1,0 +1,19 @@
+@* A seed, with all its 64 bits. It needs a MudForm around it: only there a text that is no number is an error. *@
+<MudNumericField T="long?" Label="@Label" Value="Value" ValueChanged="ValueChanged" Clearable="true"
+                 HideSpinButtons="true" Placeholder="e.g. 12345"
+                 HelperText="@($"Any whole number, up to 19 digits; empty: {WhenEmpty}")" />
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public long? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<long?> ValueChanged { get; set; }
+
+    /// <summary>What becomes of an empty field.</summary>
+    [Parameter]
+    public string WhenEmpty { get; set; } = "drawn by Host";
+}

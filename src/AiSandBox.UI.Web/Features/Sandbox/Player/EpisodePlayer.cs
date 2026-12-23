@@ -36,6 +36,9 @@ public sealed class EpisodePlayer : IDisposable
     private readonly Action<Exception> reportFault;
     private readonly StepWindow window = new();
 
+    /// <summary>The zero of <see cref="Now"/>.</summary>
+    private readonly long created;
+
     /// <summary>For all reads of the current place. A jump to another one cancels it.</summary>
     private CancellationTokenSource place = new();
 
@@ -46,6 +49,10 @@ public sealed class EpisodePlayer : IDisposable
     private bool isReadingNext;
     private bool isReadingPrevious;
     private int? stepsPerSecond = 5;
+    private TimeSpan pauseBetweenTurns;
+
+    /// <summary>When the wait for the next step began: when the shown one was due.</summary>
+    private TimeSpan waitBegin;
 
     /// <param name="source">The episode.</param>
     /// <param name="progress">What is known about it now.</param>
@@ -57,6 +64,7 @@ public sealed class EpisodePlayer : IDisposable
         this.source = source;
         this.time = time;
         this.reportFault = reportFault;
+        created = time.GetTimestamp();
         Progress = progress;
         Journal = new Journal(this, source);
     }
@@ -109,15 +117,32 @@ public sealed class EpisodePlayer : IDisposable
         get => stepsPerSecond;
         set
         {
-            stepsPerSecond = value;
-            if (IsPlaying)
+            if (stepsPerSecond != value)
             {
-                // Not after the rest of a wait at the old speed, which can be long.
-                Pause();
-                Play();
+                stepsPerSecond = value;
+                WaitAgain();
             }
         }
     }
+
+    /// <summary>
+    /// The wait after the last step of a turn, instead of the time of a step. Zero: turns follow each other like steps. It has
+    /// no effect with <em>as fast as possible</em>.
+    /// </summary>
+    internal TimeSpan PauseBetweenTurns
+    {
+        get => pauseBetweenTurns;
+        set
+        {
+            if (pauseBetweenTurns != value)
+            {
+                pauseBetweenTurns = value;
+                WaitAgain();
+            }
+        }
+    }
+
+    private TimeSpan Now => time.GetElapsedTime(created);
 
     public void Dispose()
     {
@@ -163,9 +188,9 @@ public sealed class EpisodePlayer : IDisposable
         }
 
         playing = new CancellationTokenSource();
+        BeginWait();
         ReadNext();
         Changed?.Invoke();
-        _ = RunAsync(PlayAsync, playing.Token);
     }
 
     internal void Pause()
@@ -192,6 +217,12 @@ public sealed class EpisodePlayer : IDisposable
         }
 
         Progress = progress;
+        if (Target is null && IsAtEnd)
+        {
+            // Host has ended without a step after the shown one.
+            Pause();
+        }
+
         Changed?.Invoke();
     }
 
@@ -224,6 +255,7 @@ public sealed class EpisodePlayer : IDisposable
 
             var isBack = step < Shown;
             MoveTo(step);
+            BeginWait();
             if (isBack)
             {
                 ReadPrevious();
@@ -236,6 +268,7 @@ public sealed class EpisodePlayer : IDisposable
         Leave();
         Target = step;
         Failure = null;
+        WaitAgain();
         Changed?.Invoke();
         return RunAsync(token => JumpAsync(step, token), place.Token);
     }
@@ -277,6 +310,7 @@ public sealed class EpisodePlayer : IDisposable
             Pause();
         }
 
+        BeginWait();
         ReadNext();
         Changed?.Invoke();
     }
@@ -332,30 +366,76 @@ public sealed class EpisodePlayer : IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>Another step is shown, or playing begins: the wait for the next step begins now.</summary>
+    private void BeginWait()
+    {
+        waitBegin = Now;
+        WaitAgain();
+    }
+
+    /// <summary>
+    /// What the player waits for has changed: the next step, or the time until it. The wait still counts from its begin.
+    /// </summary>
+    private void WaitAgain()
+    {
+        if (playing is null)
+        {
+            return;
+        }
+
+        playing.Cancel();
+        playing.Dispose();
+        playing = new CancellationTokenSource();
+        _ = RunAsync(PlayAsync, playing.Token);
+    }
+
+    /// <summary>
+    /// Makes the steps, each when it is due. Whatever changes the next step or its time has to call <see cref="WaitAgain"/>.
+    /// </summary>
     private async Task PlayAsync(CancellationToken token)
     {
-        var begin = time.GetTimestamp();
-        var due = TimeSpan.Zero;
+        // The first step can be late only because it was not there or had another wait: that is nothing to catch up with.
+        var longestDelay = TimeSpan.Zero;
         while (true)
         {
-            due += stepsPerSecond is { } speed ? TimeSpan.FromSeconds(1.0 / speed) : TimeSpan.Zero;
-            var now = time.GetElapsedTime(begin);
-            if (now - due > LongestDelay)
+            if (GetWait() is not { } wait)
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, time, token);
+                continue;
+            }
+
+            var due = waitBegin + wait;
+            var now = Now;
+            if (now - due > longestDelay)
             {
                 due = now;
             }
 
             await Task.Delay(due - now > ShortestWait ? due - now : ShortestWait, time, token);
-            if (Target is null && Shown < window.Last)
-            {
-                MoveTo(Shown + 1);
-                ReadNext();
-            }
-            else if (IsAtEnd)
-            {
-                Pause();
-            }
+            // The end of the delay can come just before the cancellation.
+            token.ThrowIfCancellationRequested();
+            waitBegin = due;
+            longestDelay = LongestDelay;
+            MoveTo(Shown + 1);
+            ReadNext();
         }
+    }
+
+    /// <summary>The time between the shown step and the next one. Null while the next one is not there.</summary>
+    private TimeSpan? GetWait()
+    {
+        if (Target is not null || window.Find(Shown + 1) is not { } next)
+        {
+            return null;
+        }
+
+        if (stepsPerSecond is not { } speed)
+        {
+            return TimeSpan.Zero;
+        }
+
+        var isNewTurn = ShownStep is { } shown && shown.Turn != next.Turn;
+        return isNewTurn && pauseBetweenTurns > TimeSpan.Zero ? pauseBetweenTurns : TimeSpan.FromSeconds(1.0 / speed);
     }
 
     private bool NeedsNext() =>
@@ -385,7 +465,13 @@ public sealed class EpisodePlayer : IDisposable
                 continue;
             }
 
+            var isWaitedFor = Shown == window.Last && steps.Items.Count > 0;
             window.Append(steps.Items, Shown);
+            if (isWaitedFor)
+            {
+                WaitAgain();
+            }
+
             Report(new EpisodeProgress(steps.Total, End: null));
             if (steps.Items.Count < PieceSize && NeedsNext())
             {

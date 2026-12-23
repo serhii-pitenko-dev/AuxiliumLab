@@ -1,4 +1,4 @@
-@* The buttons of the player, its speed and Go to step. *@
+@* The buttons of the player, its speed, the pause between turns and Go to step. *@
 @inherits PlayerPart
 
 <div class="d-flex flex-wrap align-center gap-2 mb-2">
@@ -22,6 +22,11 @@
                          Disabled="isFastest" Margin="Margin.Dense"
                          Validation="@(new Func<int?, string?>(value => LimitTexts.GetErrorOfRequired(SpeedLimits, value)))" />
     </div>
+    <div style="width: 10rem">
+        <MudNumericField T="decimal?" Label="Pause between turns, s" Value="pause" ValueChanged="SetPause" Step="0.5m"
+                         Immediate="true" Disabled="isFastest" Margin="Margin.Dense" Culture="Format.PointOnly"
+                         Validation="@(new Func<decimal?, string?>(GetPauseError))" />
+    </div>
     <MudSwitch T="bool" Label="As fast as possible" Color="Color.Primary" Size="Size.Small" Value="isFastest"
                ValueChanged="SetFastest" />
 
@@ -39,9 +44,13 @@
 
 @code {
     private static readonly LimitsDto SpeedLimits = new(1, 50, 5);
+    private static readonly LimitsDto PauseLimits = new(0, 10, 0);
 
     /// <summary>What the field has; the player gets it only when it is right.</summary>
     private int? speed;
+
+    /// <summary>In seconds. As with <see cref="speed"/>, the player gets it only when it is right.</summary>
+    private decimal? pause = 0.0m;
 
     private bool isFastest;
     private int? step;
@@ -51,12 +60,13 @@
     protected override object GetShown() =>
         (Player.IsPlaying, CanPlay, Player.CanStepBack, Player.CanStepForward, Player.Progress.Steps);
 
-    /// <summary>Another episode is shown with the same speed.</summary>
+    /// <summary>Another episode is shown with the same speed and pause.</summary>
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
         speed ??= Player.StepsPerSecond;
         ApplySpeed();
+        ApplyPause();
     }
 
     private void SetSpeed(int? value)
@@ -71,23 +81,32 @@
         ApplySpeed();
     }
 
+    private void SetPause(decimal? value)
+    {
+        pause = value;
+        ApplyPause();
+    }
+
+    private void ApplyPause()
+    {
+        if (pause is { } seconds && GetPauseError(seconds) is null)
+        {
+            Player.PauseBetweenTurns = TimeSpan.FromSeconds((double)seconds);
+        }
+    }
+
+    private static string? GetPauseError(decimal? value) =>
+        LimitTexts.GetErrorOfRequired(PauseLimits, value) ?? LimitTexts.GetErrorOfDecimals(1, value);
+
     private void ApplySpeed()
     {
         if (isFastest)
         {
-            SetSpeedOfPlayer(null);
+            Player.StepsPerSecond = null;
         }
         else if (speed is not null && LimitTexts.GetError(SpeedLimits, speed) is null)
         {
-            SetSpeedOfPlayer(speed);
-        }
-    }
-
-    private void SetSpeedOfPlayer(int? value)
-    {
-        if (Player.StepsPerSecond != value)
-        {
-            Player.StepsPerSecond = value;
+            Player.StepsPerSecond = speed;
         }
     }
 

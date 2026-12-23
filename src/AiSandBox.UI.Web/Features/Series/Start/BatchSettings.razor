@@ -5,9 +5,9 @@
                    Color="Color.Primary" Label="Same seed for all" />
         @if (Batch.HasSameSeed)
         {
-            <MudNumericField T="long?" Class="flex-grow-0" Style="width: 20rem" Label="Seed of all series"
-                             @bind-Value="Batch.Seed" Clearable="true" HideSpinButtons="true"
-                             HelperText="Empty: drawn at the first Run" />
+            <div style="width: 24rem">
+                <SeedField Label="Seed of all series" @bind-Value="Batch.Seed" WhenEmpty="drawn at the first Run" />
+            </div>
         }
     </div>
     <MudSwitch T="bool" @bind-Value="Recording.IsOn" Color="Color.Primary" Label="Record episodes" />
