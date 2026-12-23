@@ -1,7 +1,7 @@
 # State: 0009-actor-vision
 
-stage: spec-review          # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: preflight       # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/0009-actor-vision
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-23
 
 ## Next step
-- The user approves the spec (all 9 findings are decided in `reports/spec-review.md`), after 0011. Then step 7 of `stages/spec-review.md`; the glossary changes in the same commit.
+- Preflight in a new session: `/architect 0009`. First 0011 has to be done (`specs/queue.md`).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -32,3 +32,4 @@ updated: 2026-12-23
 - 2026-12-23: the user decided: -1 is the whole map, 0 is the own cell only; the Architect prepared the external review
 - 2026-12-23: external review round 1: 9 findings, 7 accepted, 2 partly
 - 2026-12-23: wish of the user: the corner cases calculated before and tested, because they cannot be checked by eye; `vision-cases.md` with 58 cases, tests in the engine, the API and the UI
+- 2026-12-23: approved by the user

@@ -13,7 +13,9 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | State | The grid size and all grid objects at one moment. No counters, seed, speed or brain. | The state of a series |
 | Actor | A body in the world (hero, enemy). Only executes actions; does not decide. | "Agent" is not used for in-world entities. |
 | DecisionMaker ("brain") | Chooses the next action for an actor: Random, A*, Scripted, AI. | "Policy" is not used for this in .NET code. |
-| Observation | What an actor sees at a step; input to a DecisionMaker. | |
+| Observation | What an actor knows before a step: its position, the steps left, its previous result, the grid size and the visible cells; input to a DecisionMaker. | |
+| Vision radius | How far an actor sees, in cells; a setting of the episode. -1: the whole map, also behind blocks; 0: only its own cell. | |
+| Visible cell | A cell that an actor sees: within its vision radius and not hidden behind an object that is not transparent. | Explored cell (seen earlier; the world does not remember it) |
 | Action | What an actor does at a step: one of eight moves (up, down, left, right and the four diagonals up-left, up-right, down-left, down-right) or stay; output of a DecisionMaker. In code `ActorAction`, because `System.Action` is imported everywhere. | |
 | Episode | One run of the world from start to an end condition. | |
 | Series | N episodes run with the same settings, for statistics; each episode has its own seed, and its own generated map unless the series has a ready map. Waits in a queue, one runs at a time. After a restart it is `Interrupted` until the user resumes it; then only the unfinished episodes are run. | Training run |
@@ -26,7 +28,7 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Failed episode | An episode ended by an exception; it has no result. | A lost episode (turn limit reached), which is a valid result |
 | Shortest path | The smallest number of steps from the actor to the exit on the initial map of an episode; turns do not matter. | The best result of a series |
 | Figures | What Statistics calculates from the saved results of a series: success rate, losses by reason, steps, turns, share of blocked steps, path compared with the shortest. | Progress of a series |
-| Same conditions | Series that differ at most in the brain: equal episode settings, number of episodes and maps. | |
+| Same conditions | Series that differ at most in the brain: equal episode settings (also the vision radius), number of episodes and maps. | |
 | Recording | The initial state and all steps of one episode, saved to be viewed step by step without a brain. | The result of an episode, which is always saved |
 | Recording filter | The conditions, given at the start of a series, under which its episodes are recorded. | |
 | Ready map | A state given at the start of a series, from a step of a recording or as JSON; all its episodes start from it. | A generated map |
