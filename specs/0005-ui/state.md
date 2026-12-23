@@ -1,13 +1,13 @@
 # State: 0005-ui
 
-stage: implement     # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test          # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0005-ui #  feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:         # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 2a55843 #  HEAD after the dependency merges; the reviewer diffs against it
-test round: 2          # max 6
+test round: 3          # max 6
 review round: 2        # max 6
 baseline: 676 passed in 4 projects, all green #  unit tests before the feature, e.g. "128 passed, all green"
 updated: 2026-12-23
