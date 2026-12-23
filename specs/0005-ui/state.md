@@ -1,7 +1,7 @@
 # State: 0005-ui
 
-stage: review        # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: implement     # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0005-ui #  feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline: 676 passed in 4 projects, all green #  unit tests before the feature, 
 updated: 2026-12-23
 
 ## Next step
-- Implement, part A (T-1 to T-4) done, endpoints and DTOs in `reports/implement-2.md`. Part B: T-5 and T-6 done, shared UI classes in `reports/implement-3.md`; T-7 and T-8 done, form of the episode settings in `reports/implement-4.md`; pages looked at. Part C: T-9 and T-10 done, pages looked at. Test round 1 passed with 3 minor defects (`reports/test-1.md`). Review round 1: approved, 2 minor findings (`reports/review-1.md`). Waiting for the user: AC-23, and whether the 5 minor findings are fixed before the merge. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md`, the rules and `overview.md` are done.
+- Implement, part A (T-1 to T-4) done, endpoints and DTOs in `reports/implement-2.md`. Part B: T-5 and T-6 done, shared UI classes in `reports/implement-3.md`; T-7 and T-8 done, form of the episode settings in `reports/implement-4.md`; pages looked at. Part C: T-9 and T-10 done, pages looked at. Test round 1 passed with 3 minor defects (`reports/test-1.md`). Review round 1: approved, 2 minor findings (`reports/review-1.md`). The 5 minor findings are being fixed (TD-1 to TD-3 and RV-1 implementer, RV-2 Architect), then test round 2 (with OC-5 again, because the player changes; tell the user before and after) and review round 2. AC-23 waits for the user; the look Host on port 5091 stays usable for it. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md`, the rules and `overview.md` are done.
 - Decisions behind the spec (user, 2026-12-22 and 2026-12-23):
   1. One spec for the whole UI (not split into series and results).
   2. MudBlazor; as much of its built-in functionality as possible; own components only for the map and the player.
@@ -43,11 +43,11 @@ updated: 2026-12-23
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
-| TD-1 | 1 | minor | Run keeps showing a live run that Host no longer has after a lost answer to a start, for up to 5 seconds (`ShowCurrent(null)`) | minor-left |
-| TD-2 | 1 | minor | Journal lines can stay *not available* until the next scroll or step, after two answers at an unlucky moment (`Journal.GetLinesAsync`) | minor-left |
-| TD-3 | 1 | minor | After a jump in a running live run the shown step can be greater than the number of steps (`EpisodePlayer.JumpAsync`) | minor-left |
-| RV-1 | 1 | minor | The *Resume* dialog reads the options without `needsDatabase: false`, so it removes the bar while the database is away | minor-left |
-| RV-2 | 1 | minor | ADR 0004 does not mention two exceptions decided in the plan: queries on what is kept in memory, a start that returns also seed and created | minor-left |
+| TD-1 | 1 | minor | Run keeps showing a live run that Host no longer has after a lost answer to a start, for up to 5 seconds (`ShowCurrent(null)`) | open |
+| TD-2 | 1 | minor | Journal lines can stay *not available* until the next scroll or step, after two answers at an unlucky moment (`Journal.GetLinesAsync`) | open |
+| TD-3 | 1 | minor | After a jump in a running live run the shown step can be greater than the number of steps (`EpisodePlayer.JumpAsync`) | open |
+| RV-1 | 1 | minor | The *Resume* dialog reads the options without `needsDatabase: false`, so it removes the bar while the database is away | open |
+| RV-2 | 1 | minor | ADR 0004 does not mention two exceptions decided in the plan: queries on what is kept in memory, a start that returns also seed and created | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -76,3 +76,4 @@ updated: 2026-12-23
 - 2026-12-23: looked at Run and Recordings; one fix: the settings of Run collapse, the whole map is visible without scrolling (1,037 unit tests green). Test round 1 started
 - 2026-12-23: test round 1 passed: 1,203 tests green, OC-1 to OC-5 passed, measurement in `reports/test-1.md`; review round 1 started
 - 2026-12-23: review round 1: approved, no blocker or major finding
+- 2026-12-23: the Architect decided to fix the 5 minor findings now, while the user is away (small, on the feature branch, can be reverted); the user was asked and has not answered yet

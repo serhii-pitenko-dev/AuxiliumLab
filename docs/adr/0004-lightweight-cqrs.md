@@ -1,20 +1,20 @@
 # ADR 0004: Lightweight CQRS for application use cases
 
 Status: accepted
-Date: 2026-12-20
+Date: 2026-12-20, amended 2026-12-23 (feature 0005)
 
 ## Context
 ADR 0003 made use cases plain handler classes but did not say how reads differ from writes. In a growing onion application, reads and writes drift into each other: a statistics screen loads aggregates it does not need, a "query" saves something on the way. Agents write most of the code here; without a visible rule they mix both styles, and reviewers have nothing concrete to check.
 
 ## Decision
 - **Every use case in `Application/` is either a command or a query.** No handler does both.
-- **Command:** changes state. Usual flow: handler -> load the aggregate through its repository -> call domain behavior -> save (`SaveChanges`). A command that creates an aggregate builds it through the domain (constructor or factory) and adds it. A command handler returns nothing or the id of what it created; never a read model.
-- **Query:** reads state, changes nothing. Flow: handler -> read port -> DTO. It never goes through `Domain/`: no aggregates, no aggregate repositories. The read port is an interface in `Application/Queries/<Name>/`, implemented in `Infrastructure/` with `AsNoTracking` projections or read-only views of the context's own schema (ADR 0003).
+- **Command:** changes state. Usual flow: handler -> load the aggregate through its repository -> call domain behavior -> save (`SaveChanges`). A command that creates an aggregate builds it through the domain (constructor or factory) and adds it. A command handler returns nothing or the id of what it created; never a read model. When the server chose a value of the new object (its seed) or the command can be repeated, the result also has that value and whether something was created.
+- **Query:** reads state, changes nothing. Flow: handler -> read port -> DTO. It never goes through `Domain/`: no aggregates, no aggregate repositories. The read port is an interface in `Application/Queries/<Name>/`, implemented in `Infrastructure/` with `AsNoTracking` projections or read-only views of the context's own schema (ADR 0003). Exception: what a context keeps only in memory (a live run, the recording that is being viewed) has no store to read from. Such a query asks the keeper in `Application/` and may use the domain type it holds, only to read.
 - **Folders:** `Application/Commands/<Name>/` and `Application/Queries/<Name>/`, one folder per use case with its handler, its internal-only types and, for a query, its read port.
 - **Boundary with Host:** Host reaches a context only through `Contracts/` (ADR 0002, 0003). Use cases that Host calls are exposed as public interfaces in `Contracts/`, with their input and result types declared there once; the internal handlers in `Application/` implement them.
 - **Same store:** one PostgreSQL database, one `DbContext` per context for both sides. No separate read store, no event sourcing, no mediator (plain handlers, ADR 0003).
 - **Scope:** CQRS applies to application use cases only (start or cancel a series, query statistics, and the like). The simulation loop (world step, decisions, events between contexts) is not split into commands and queries; event handlers (`IEventHandler<TEvent>`) are not use cases either.
-- **Checked by the reviewer** (`.claude/agents/reviewer.md`): query handlers and read ports do not reference `Domain/` or aggregate repositories; command handlers return nothing, a `Task`, or an id. No architecture test library (decided with feature 0001: boundaries are kept by the compiler, a project reference checker and the reviewer).
+- **Checked by the reviewer** (`.claude/agents/reviewer.md`): query handlers and read ports do not reference `Domain/` or aggregate repositories, except for state kept only in memory; command handlers return nothing, a `Task`, or an id with the additions above. No architecture test library (decided with feature 0001: boundaries are kept by the compiler, a project reference checker and the reviewer).
 
 ## Rejected alternatives
 - **No split (handlers as they come):** the problem this ADR solves.
