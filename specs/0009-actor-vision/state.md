@@ -1,7 +1,7 @@
 # State: 0009-actor-vision
 
-stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: spec-review          # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for external review  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/0009-actor-vision
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-23
 
 ## Next step
-- The user answers the open question of `spec.md` and agrees with the draft. Then: in `specs/queue.md` 0009 depends on 0005 and 0011, stage spec-review. The glossary changes at approval.
+- ChatGPT reviews `.review/0009-request.md` and answers in `.review/0009-response.md`; then decide every finding (`stages/spec-review.md`). The glossary changes at approval.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -29,3 +29,4 @@ updated: 2026-12-23
 ## Log
 - 2026-12-23: created; draft from the decisions of the user (circle, own radius per actor, default 5, explored cells later) and a prototype of the algorithm
 - 2026-12-23: wish of the user: the visible area in a light tint of the colour of the actor (blue, later red for enemies), instead of darkening the rest
+- 2026-12-23: the user decided: -1 is the whole map, 0 is the own cell only; the Architect prepared the external review
