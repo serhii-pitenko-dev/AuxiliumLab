@@ -1,7 +1,7 @@
 # State: 0012-go-right-brain
 
-stage: spec-review        # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: preflight       # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/0012-go-right-brain
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-23
 
 ## Next step
-- The user approves the spec or asks for changes. At approval also the glossary (*open cell*, DecisionMaker).
+- Preflight in a new session, after 0011 and 0009 are done: `/architect 0012`.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -31,3 +31,4 @@ updated: 2026-12-23
 - 2026-12-23: the user chose the name `GoRight`; no open questions
 - 2026-12-23: the user agreed with the draft; external review requested
 - 2026-12-23: external review round 1: 9 findings, 7 accepted, 2 partly; the behavior of the brain did not change
+- 2026-12-23: approved by the user
