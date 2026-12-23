@@ -1,7 +1,7 @@
 # State: 0005-ui
 
-stage: review        # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: done          # spec | spec-review | preflight | plan | implement | test | review | done
+status: complete # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0005-ui #  feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline: 676 passed in 4 projects, all green #  unit tests before the feature, 
 updated: 2026-12-23
 
 ## Next step
-- Implement, part A (T-1 to T-4) done, endpoints and DTOs in `reports/implement-2.md`. Part B: T-5 and T-6 done, shared UI classes in `reports/implement-3.md`; T-7 and T-8 done, form of the episode settings in `reports/implement-4.md`; pages looked at. Part C: T-9 and T-10 done, pages looked at. Test round 1 passed with 3 minor defects (`reports/test-1.md`). Review round 1: approved, 2 minor findings (`reports/review-1.md`). The 5 minor findings are fixed (`reports/implement-6.md`; RV-2 in ADR 0004). Test round 2 passed, OC-5 repeated (`reports/test-2.md`). Review round 2: approved (`reports/review-2.md`); RV-4 (text) fixed, RV-3 (rare, minor) left: it goes into the next fix round if the user has remarks on the player, otherwise the user decides. **Part D** (spec reopened and approved again, `708e735`): plan part D is written; T-12 to T-16 are done (`reports/implement-7.md` to `implement-9.md`); test round 3 passed (`reports/test-3.md`), pages looked at, OC-5 repeated; review round 3 of the whole feature approved (`reports/review-3.md`), its minor findings fixed (`reports/implement-10.md`); test round 4 passed (`reports/test-4.md`); review round 4 approved without findings (`reports/review-4.md`). **Waiting for AC-23**, then done. AC-23 again on the new build. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md`, the rules and `overview.md` are done.
+- Implement, part A (T-1 to T-4) done, endpoints and DTOs in `reports/implement-2.md`. Part B: T-5 and T-6 done, shared UI classes in `reports/implement-3.md`; T-7 and T-8 done, form of the episode settings in `reports/implement-4.md`; pages looked at. Part C: T-9 and T-10 done, pages looked at. Test round 1 passed with 3 minor defects (`reports/test-1.md`). Review round 1: approved, 2 minor findings (`reports/review-1.md`). The 5 minor findings are fixed (`reports/implement-6.md`; RV-2 in ADR 0004). Test round 2 passed, OC-5 repeated (`reports/test-2.md`). Review round 2: approved (`reports/review-2.md`); RV-4 (text) fixed, RV-3 (rare, minor) left: it goes into the next fix round if the user has remarks on the player, otherwise the user decides. **Part D** (spec reopened and approved again, `708e735`): plan part D is written; T-12 to T-16 are done (`reports/implement-7.md` to `implement-9.md`); test round 3 passed (`reports/test-3.md`), pages looked at, OC-5 repeated; review round 3 of the whole feature approved (`reports/review-3.md`), its minor findings fixed (`reports/implement-10.md`); test round 4 passed (`reports/test-4.md`); review round 4 approved without findings (`reports/review-4.md`). AC-23 confirmed by the user. **Done**; left: the merge into `main`, only with the go-ahead of the user. AC-23 again on the new build. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md`, the rules and `overview.md` are done.
 - Decisions behind the spec (user, 2026-12-22 and 2026-12-23):
   1. One spec for the whole UI (not split into series and results).
   2. MudBlazor; as much of its built-in functionality as possible; own components only for the map and the player.
@@ -59,7 +59,7 @@ updated: 2026-12-23
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
-| AC-23 | Start a live run (for example 30x30, 5 steps per second), watch it, step back, click in the journal. Then open a recording and do the same. Expected: map, trail and journal are easy to follow | pending |
+| AC-23 | Start a live run (for example 30x30, 5 steps per second), watch it, step back, click in the journal. Then open a recording and do the same. Expected: map, trail and journal are easy to follow | confirmed 2026-12-23 |
 
 ## Blocker
 - None.
@@ -118,3 +118,4 @@ updated: 2026-12-23
 - 2026-12-23: RV-5 to RV-7 fixed, 1,223 unit tests green; the user was asked for AC-23 on the build `616f2fc`; test round 4 started. Decided by the Architect: *Previous* and *Next* inside a shown page open the neighbour that the page shows, without a read; a recording saved in the last 5 seconds can be skipped so while the series runs
 - 2026-12-23: test round 4 passed: 1,340 tests; TD-4 left (cannot happen with fewer than 42 threads); review round 4 of the changes since `b1ddd84` started
 - 2026-12-23: review round 4: approved, no new finding. TD-4 also depends on `Series:FailedEpisodesLimit` (default 10): it needs *threads - 1 + limit* of at least 41. Everything but AC-23 is finished; waiting for the user
+- 2026-12-23: the user has tried the new build and likes it: AC-23 confirmed. Three wishes go into a later spec, not into this feature (user): speed and pause before the start of a live run; the series of a comparison from the lowest id to the highest; more compact rows on Start series. They are collected in spec 0010 (`0010-ui-improvements`, on `main`)
