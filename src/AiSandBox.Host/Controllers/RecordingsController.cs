@@ -32,6 +32,36 @@ public sealed class RecordingsController : ControllerBase
         CancellationToken cancellationToken) =>
         (await getRecording.ExecuteAsync(id, number, cancellationToken)).ToDto();
 
+    [HttpGet("{number}/steps")]
+    public async Task<ActionResult<PagedListDto<ViewedStepDto>>> GetSteps(
+        long id,
+        int number,
+        [FromQuery] StepRangeDto query,
+        [FromServices] IValidator<StepRangeDto> validator,
+        [FromServices] IGetRecordingSteps getSteps,
+        CancellationToken cancellationToken)
+    {
+        validator.ValidateAndThrow(query);
+
+        var (from, take) = query.ToRange();
+        return (await getSteps.ExecuteAsync(id, number, from, take, cancellationToken)).ToDto();
+    }
+
+    [HttpGet("{number}/state")]
+    public async Task<ActionResult<MapDto>> GetState(
+        long id,
+        int number,
+        [FromQuery] MapAfterStepDto query,
+        [FromServices] IValidator<MapAfterStepDto> validator,
+        [FromServices] IGetRecordingState getState,
+        CancellationToken cancellationToken)
+    {
+        validator.ValidateAndThrow(query);
+
+        var step = new RecordingStep(id, number, query.Step!.Value);
+        return (await getState.ExecuteAsync(step, cancellationToken)).ToDto();
+    }
+
     [HttpDelete]
     public async Task<IActionResult> Delete(
         long id,

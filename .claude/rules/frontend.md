@@ -1,14 +1,19 @@
 ---
 paths:
   - "src/AiSandBox.UI.Web/**"
+  - "tests/AiSandBox.UI.Web.UnitTests/**"
 ---
-# Frontend
+# Frontend (ADR 0005)
 
-- References only `AiSandBox.Api.Dtos`. Talks only to Host over HTTP and SignalR.
-- Simplified structure, no onion layers.
+- References only `AiSandBox.Api.Dtos`. Talks only to Host over HTTP.
+- Simplified structure, no onion layers. Folders by feature: `Features/<Area>/` has the page, its components and its logic; shared code is in `Api/` (client, retries, `ApiException`) and `Shell/` (layout, menu, notifications, polling, error texts).
+- MudBlazor first: an own component only when MudBlazor has none (the map, the player). Follow its official example for the scenario.
+- Logic that is not drawing (texts, rounding, stepping, retries, paging) is in plain C# classes, not in `.razor` files. State lives in the page or in a small scoped service; no Fluxor, no MVVM.
 - Y grows from bottom to top everywhere (glossary, Coordinates). Only the code that draws the grid flips Y.
 - Prefer native Blazor/C#; JavaScript interop only with a clear reason.
-- Blazor WebAssembly. Series system errors are shown on their own tab.
+- Pages never use `HttpClient`, only the one typed client. Progress is polled: read again 5 seconds after the last read has ended, while the page is open; what cannot change any more is read once. No SignalR.
+- Reads are retried (1, 2, 4 seconds), then the bar *unavailable* stays until a read succeeds. Commands are never sent twice; the only exception is the start of a series, which has a request key.
+- Never show the text of an exception or a stack trace: the error code in words, from the one table of codes, and a step and a TraceId where there is one. Errors of the program are only in the log of Host.
+- All texts of the UI are in English, with the terms of the glossary; numbers in the English format, times local. Time comes from `TimeProvider`.
 - Uses `ErrorCodes` from `AiSandBox.SharedKernel` (reached through Api.Dtos) and no other SharedKernel type.
 - The API client turns an error `ProblemDetails` into one `ApiException(code)`; the UI switches on the code. No exception type per error.
-- UI internal architecture and component library (MudBlazor proposed): TBD (ADR, before feature 0005, UI).

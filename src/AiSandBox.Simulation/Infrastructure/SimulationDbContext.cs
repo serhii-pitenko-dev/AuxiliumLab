@@ -16,6 +16,8 @@ internal sealed class SimulationDbContext(DbContextOptions<SimulationDbContext> 
 
     public DbSet<SavedRecording> Recordings => Set<SavedRecording>();
 
+    public DbSet<SavedPreset> Presets => Set<SavedPreset>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -23,5 +25,6 @@ internal sealed class SimulationDbContext(DbContextOptions<SimulationDbContext> 
         modelBuilder.ApplyConfiguration(new SeriesEpisodeResultMapping());
         modelBuilder.ApplyConfiguration(new SavedReadyMapMapping());
         modelBuilder.ApplyConfiguration(new SavedRecordingMapping());
+        modelBuilder.ApplyConfiguration(new SavedPresetMapping());
     }
 }

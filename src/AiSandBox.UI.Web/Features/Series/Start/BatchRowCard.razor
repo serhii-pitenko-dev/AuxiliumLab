@@ -1,0 +1,135 @@
+@* A row of the batch with its fields, what became of it, and its buttons. *@
+<MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
+    <div class="d-flex align-center gap-2">
+        <MudText Typo="Typo.h6" HtmlTag="h2">Row @Number</MudText>
+        <MudSpacer />
+        @if (Row.State == BatchRowState.NotConfirmed)
+        {
+            <BusyButton Text="Try again" Disabled="Disabled" OnClick="TryAgain" />
+        }
+        <BusyButton Text="Duplicate" Variant="Variant.Text" Disabled="Disabled" OnClick="Duplicate" />
+        <BusyButton Text="Remove" Variant="Variant.Text" Color="Color.Error" Disabled="Disabled" OnClick="Remove" />
+    </div>
+
+    @switch (Row.State)
+    {
+        case BatchRowState.Sending:
+            <MudProgressLinear Class="my-2" Indeterminate="true" aria-label="The row is being sent" />
+            break;
+        case BatchRowState.Started:
+            <MudAlert Class="my-2" Dense="true" Severity="Severity.Success">
+                Started as series @Row.Started!.Id with the seed @Row.Started.Seed. The row is locked.
+            </MudAlert>
+            break;
+        case BatchRowState.Refused:
+            <MudAlert Class="my-2" Dense="true" Severity="Severity.Error">
+                Refused: @ErrorTexts.Get(Row.Failure!.Code)
+                @if (Row.Failure.TraceId is { } traceId)
+                {
+                    <div><TraceIdText TraceId="@traceId" /></div>
+                }
+            </MudAlert>
+            break;
+        case BatchRowState.NotConfirmed:
+            <MudAlert Class="my-2" Dense="true" Severity="Severity.Warning">
+                <div>Could not confirm whether the series was created. The row is locked with everything it sent.</div>
+                <div>
+                    Sent: seed @(Row.Start!.Series.Seed?.ToString(Format.Culture) ?? "drawn by Host").
+                    Recording: @SeriesTexts.GetRecording(Row.Start.Series.Recording).
+                </div>
+                <div>
+                    <b>Try again</b> sends exactly this again and never makes a second series. <b>Remove</b> gives it up:
+                    the series can be in <MudLink Href="@Routes.Executions" Target="_blank">Executions</MudLink>.
+                </div>
+            </MudAlert>
+            break;
+    }
+
+    <EpisodeSettingsFields @ref="settings" Form="Row.Form" Presets="Presets" PresetsChanged="PresetsChanged"
+                           Disabled="IsLocked" />
+    <MudForm @ref="form" Class="mt-4" Disabled="IsLocked">
+        <MudGrid Spacing="4">
+            <MudItem xs="6" sm="4" md="2">
+                <LimitedNumberField Label="Episodes" Limits="Row.Form.Options.Episodes" Required="true"
+                                    @bind-Value="Row.Episodes"
+                                    Check="@(value => Row.GetRefusal("episodes", sent => sent.Episodes, value))" />
+            </MudItem>
+            <MudItem xs="6" sm="4" md="4">
+                <LimitedNumberField Label="Threads" Limits="Row.Form.Options.Threads" @bind-Value="Row.Threads"
+                                    Hint="@ThreadsHint"
+                                    Check="@(value => Row.GetRefusal("threads", sent => sent.Threads, value))" />
+            </MudItem>
+            @if (!HasSameSeed)
+            {
+                <MudItem xs="12" sm="4" md="4">
+                    <SeedField Label="Seed" @bind-Value="Row.Seed" />
+                </MudItem>
+            }
+        </MudGrid>
+    </MudForm>
+</MudPaper>
+
+@code {
+    private EpisodeSettingsFields settings = null!;
+    private MudForm form = null!;
+    private Refusal? shown;
+
+    [Parameter, EditorRequired]
+    public BatchRow Row { get; set; } = null!;
+
+    /// <summary>The place in the batch, from 1.</summary>
+    [Parameter, EditorRequired]
+    public int Number { get; set; }
+
+    [Parameter, EditorRequired]
+    public PresetList Presets { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public EventCallback PresetsChanged { get; set; }
+
+    /// <summary>The seed is a field of the batch.</summary>
+    [Parameter]
+    public bool HasSameSeed { get; set; }
+
+    /// <summary>The batch is being sent.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public EventCallback TryAgain { get; set; }
+
+    [Parameter]
+    public EventCallback Duplicate { get; set; }
+
+    [Parameter]
+    public EventCallback Remove { get; set; }
+
+    private bool IsLocked => Disabled || !Row.IsOpen;
+
+    private string ThreadsHint
+    {
+        get
+        {
+            var threads = Row.Form.Options.Threads;
+            return $"{LimitTexts.GetHint(threads)}, empty: as in appsettings.json, now {threads.Default}";
+        }
+    }
+
+    /// <summary>Shows the errors of all fields. False when there is one: then nothing may be sent.</summary>
+    public async Task<bool> ValidateAsync()
+    {
+        var areSettingsValid = await settings.ValidateAsync();
+        await form.ValidateAsync();
+        return areSettingsValid && form.IsValid;
+    }
+
+    /// <summary>The errors of a refusal appear under their fields, and go with it.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!ReferenceEquals(shown, Row.Form.Refusal))
+        {
+            shown = Row.Form.Refusal;
+            await form.ValidateAsync();
+        }
+    }
+}

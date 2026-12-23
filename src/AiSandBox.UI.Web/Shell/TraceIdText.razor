@@ -1,0 +1,28 @@
+@* A TraceId with a button that copies it, to find the details in the log of Host. *@
+@inject IJsApiService Browser
+@using Microsoft.JSInterop
+@inject Notifications Notifications
+
+<span class="d-inline-flex align-center">
+    <span>TraceId <code>@TraceId</code></span>
+    <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" Color="Color.Inherit"
+                   OnClick="CopyAsync" aria-label="Copy the TraceId" />
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string TraceId { get; set; } = "";
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            await Browser.CopyToClipboardAsync(TraceId);
+        }
+        catch (JSException)
+        {
+            // The browser refuses it, for example without a permission.
+            Notifications.Warning("The browser did not allow to copy the TraceId.");
+        }
+    }
+}

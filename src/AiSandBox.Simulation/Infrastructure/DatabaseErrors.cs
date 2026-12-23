@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Net.Sockets;
+using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -27,6 +28,26 @@ internal static class DatabaseErrors
         }
     }
 
+    /// <summary>
+    /// <see cref="GuardAsync"/> for a save. The database refuses it also when a unique value was taken by somebody else in
+    /// the meantime. For the values that a user can repeat this is an answer and not a loss.
+    /// </summary>
+    /// <exception cref="RequestKeyTakenException">Nothing was saved.</exception>
+    /// <exception cref="PresetNameTakenException">Nothing was saved.</exception>
+    /// <exception cref="DatabaseLostException">The database failed.</exception>
+    public static Task<T> GuardSaveAsync<T>(Func<Task<T>> save) => GuardAsync(async () =>
+    {
+        try
+        {
+            return await save();
+        }
+        catch (DbUpdateException refused) when (FindTakenValue(refused) is not null)
+        {
+            // Without the inner exception, which would make it a loss again.
+            throw FindTakenValue(refused)!;
+        }
+    });
+
     /// <summary>Checks the text only; does not connect.</summary>
     /// <exception cref="DatabaseLostException">The connection string is missing or malformed.</exception>
     public static void CheckConnectionString(string? connectionString)
@@ -51,6 +72,17 @@ internal static class DatabaseErrors
             throw new DatabaseLostException($"ConnectionStrings:{SimulationDbContext.ConnectionStringName} is missing or malformed.");
         }
     }
+
+    /// <summary>Null for every other error, also for a repeated key of any other table.</summary>
+    private static Exception? FindTakenValue(DbUpdateException refused) =>
+        refused.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } violation
+            ? violation.ConstraintName switch
+            {
+                SeriesMapping.RequestKeyIndex => new RequestKeyTakenException(),
+                SavedPresetMapping.NameIndex => new PresetNameTakenException(),
+                _ => null,
+            }
+            : null;
 
     /// <summary>
     /// Returns null when it is not an error of the database. EF Core wraps connection errors in an

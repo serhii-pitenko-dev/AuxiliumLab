@@ -1,0 +1,112 @@
+@* The buttons of the player, its speed, the pause between turns and Go to step. *@
+@inherits PlayerPart
+
+<div class="d-flex flex-wrap align-center gap-2 mb-2">
+    <MudIconButton Icon="@Icons.Material.Filled.SkipPrevious" Disabled="@(!Player.CanStepBack)"
+                   OnClick="Player.StepBackAsync" aria-label="One step back" title="One step back" />
+    @if (Player.IsPlaying)
+    {
+        <MudIconButton Icon="@Icons.Material.Filled.Pause" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="Player.Pause" aria-label="Pause" title="Pause" />
+    }
+    else
+    {
+        <MudIconButton Icon="@Icons.Material.Filled.PlayArrow" Variant="Variant.Filled" Color="Color.Primary"
+                       Disabled="@(!CanPlay)" OnClick="Player.Play" aria-label="Play" title="Play" />
+    }
+    <MudIconButton Icon="@Icons.Material.Filled.SkipNext" Disabled="@(!Player.CanStepForward)"
+                   OnClick="Player.StepForwardAsync" aria-label="One step forward" title="One step forward" />
+
+    <div class="ms-4" style="width: 7rem">
+        <MudNumericField T="int?" Label="Steps per second" Value="speed" ValueChanged="SetSpeed" Immediate="true"
+                         Disabled="Pace.IsFastest" Margin="Margin.Dense"
+                         Validation="@(new Func<int?, string?>(value => LimitTexts.GetErrorOfRequired(SpeedLimits, value)))" />
+    </div>
+    <div style="width: 10rem">
+        <MudNumericField T="decimal?" Label="Pause between turns, s" Value="pause" ValueChanged="SetPause" Step="0.5m"
+                         Immediate="true" Disabled="Pace.IsFastest" Margin="Margin.Dense" Culture="Format.PointOnly"
+                         Validation="@(new Func<decimal?, string?>(GetPauseError))" />
+    </div>
+    <MudSwitch T="bool" Label="As fast as possible" Color="Color.Primary" Size="Size.Small" Value="Pace.IsFastest"
+               ValueChanged="SetFastest" />
+
+    <form class="d-flex align-center gap-2 ms-4" @onsubmit="GoToAsync">
+        <div style="width: 7rem">
+            <MudNumericField T="int?" Label="Go to step" @bind-Value="step" Immediate="true" HideSpinButtons="true"
+                             Margin="Margin.Dense" Validation="@(new Func<int?, string?>(GetStepError))" />
+        </div>
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Size="Size.Small"
+                   Disabled="@(step is null || GetStepError(step) is not null)">
+            Go
+        </MudButton>
+    </form>
+</div>
+
+@code {
+    private static readonly LimitsDto SpeedLimits = new(1, 50, null);
+    private static readonly LimitsDto PauseLimits = new(0, 10, null);
+
+    /// <summary>What the field has; <see cref="Pace"/> gets it only when it is right.</summary>
+    private int? speed;
+
+    /// <summary>In seconds. As with <see cref="speed"/>, <see cref="Pace"/> gets it only when it is right.</summary>
+    private decimal? pause;
+
+    private int? step;
+
+    /// <summary>Of the page, so it outlives this component.</summary>
+    [Parameter, EditorRequired]
+    public PlayerPace Pace { get; set; } = null!;
+
+    private bool CanPlay => !Player.IsAtEnd && !Player.HasNoMap;
+
+    protected override object GetShown() =>
+        (Player.IsPlaying, CanPlay, Player.CanStepBack, Player.CanStepForward, Player.Progress.Steps);
+
+    protected override void OnInitialized()
+    {
+        speed = Pace.StepsPerSecond;
+        pause = Pace.PauseBetweenTurns;
+    }
+
+    /// <summary>Another episode is shown with the same speed and pause.</summary>
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+        Pace.ApplyTo(Player);
+    }
+
+    private void SetSpeed(int? value)
+    {
+        speed = value;
+        if (value is { } steps && LimitTexts.GetError(SpeedLimits, steps) is null)
+        {
+            Pace.StepsPerSecond = steps;
+            Pace.ApplyTo(Player);
+        }
+    }
+
+    private void SetFastest(bool value)
+    {
+        Pace.IsFastest = value;
+        Pace.ApplyTo(Player);
+    }
+
+    private void SetPause(decimal? value)
+    {
+        pause = value;
+        if (value is { } seconds && GetPauseError(seconds) is null)
+        {
+            Pace.PauseBetweenTurns = seconds;
+            Pace.ApplyTo(Player);
+        }
+    }
+
+    private static string? GetPauseError(decimal? value) =>
+        LimitTexts.GetErrorOfRequired(PauseLimits, value) ?? LimitTexts.GetErrorOfDecimals(1, value);
+
+    private string? GetStepError(int? value) => LimitTexts.GetError(new LimitsDto(0, Player.Progress.Steps, null), value);
+
+    private Task GoToAsync() =>
+        step is { } number && GetStepError(number) is null ? Player.GoToAsync(number) : Task.CompletedTask;
+}

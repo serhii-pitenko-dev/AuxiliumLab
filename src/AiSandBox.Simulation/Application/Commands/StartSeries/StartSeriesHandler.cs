@@ -12,38 +12,63 @@ internal sealed class StartSeriesHandler(
     TimeProvider timeProvider,
     ILogger<StartSeriesHandler> logger) : IStartSeries
 {
-    public Task<long> ExecuteAsync(StartSeriesCommand command, CancellationToken cancellationToken)
+    public Task<StartedSeries> ExecuteAsync(StartSeriesCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         CheckSource(command);
         return coordinator.ExecuteAsync(
             async () =>
             {
-                var series = await database.ChangeAsync(async (unitOfWork, token) =>
+                try
                 {
-                    var readyMap = await GetReadyMapAsync(command, unitOfWork, token);
-                    var created = Series.Create(
-                        command.Settings,
-                        readyMap,
-                        command.Recording,
-                        command.Seed,
-                        command.Threads,
-                        processors,
-                        await unitOfWork.GetEndOfQueueAsync(token),
-                        timeProvider.GetUtcNow());
-                    unitOfWork.Add(created);
-                    if (readyMap is not null)
-                    {
-                        unitOfWork.AddReadyMap(new SavedReadyMap(
-                            created, RecordingFormat.ReadyMapVersion, RecordingFormat.WriteReadyMap(readyMap.State)));
-                    }
-
-                    return created;
-                });
-                logger.Accepted(series);
-                return series.Id;
+                    return await FindOrCreateAsync(command);
+                }
+                catch (RequestKeyTakenException)
+                {
+                    // The commands come one after another, but the save of an earlier start that was given up can be
+                    // committed after this one has looked. Now it is there.
+                    return await FindOrCreateAsync(command);
+                }
             },
             cancellationToken);
+    }
+
+    private async Task<StartedSeries> FindOrCreateAsync(StartSeriesCommand command)
+    {
+        var (series, isNew) = await database.ChangeAsync(async (unitOfWork, token) =>
+        {
+            // First of all: the source of the maps can be gone when the start is repeated.
+            if (command.RequestKey is { } key && await unitOfWork.FindByRequestKeyAsync(key, token) is { } earlier)
+            {
+                return (earlier, false);
+            }
+
+            var readyMap = await GetReadyMapAsync(command, unitOfWork, token);
+            var created = Series.Create(
+                command.Settings,
+                readyMap,
+                command.Recording,
+                command.Seed,
+                command.Threads,
+                processors,
+                await unitOfWork.GetEndOfQueueAsync(token),
+                timeProvider.GetUtcNow(),
+                command.RequestKey);
+            unitOfWork.Add(created);
+            if (readyMap is not null)
+            {
+                unitOfWork.AddReadyMap(new SavedReadyMap(
+                    created, RecordingFormat.ReadyMapVersion, RecordingFormat.WriteReadyMap(readyMap.State)));
+            }
+
+            return (created, true);
+        });
+        if (isNew)
+        {
+            logger.Accepted(series);
+        }
+
+        return new StartedSeries(series.Id, series.Seed, isNew);
     }
 
     private static void CheckSource(StartSeriesCommand command)

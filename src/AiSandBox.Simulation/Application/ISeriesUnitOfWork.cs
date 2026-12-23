@@ -4,13 +4,16 @@ using AiSandBox.Simulation.Domain;
 namespace AiSandBox.Simulation.Application;
 
 /// <summary>
-/// One transaction on the series: load, change through the domain, save once. Every method throws
+/// One transaction on the series or the presets: load, change through the domain, save once. Every method throws
 /// <see cref="DatabaseLostException"/> when the database fails, also when a loaded series was changed by somebody else
 /// before <see cref="SaveAsync"/>. After an exception the unit is only disposed. Not for several threads.
 /// </summary>
 internal interface ISeriesUnitOfWork : IAsyncDisposable
 {
     Task<Series?> FindAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>The series that was started with this key, null when there is none.</summary>
+    Task<Series?> FindByRequestKeyAsync(string requestKey, CancellationToken cancellationToken);
 
     /// <summary>
     /// All series in one of the states, in the order of the queue: by position, then by id. One statement, so all of them
@@ -55,6 +58,21 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
     /// </summary>
     Task<int> RemoveRecordingsAsync(long seriesId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// All presets. Until this unit is disposed nobody else can change them: the next unit that asks waits, a query does
+    /// not. Called before anything else.
+    /// </summary>
+    Task<PresetList> LockPresetsAsync(CancellationToken cancellationToken);
+
+    /// <summary>The preset has its id after <see cref="SaveAsync"/>.</summary>
+    void Add(SavedPreset preset);
+
+    void Remove(SavedPreset preset);
+
     /// <summary>Saves all changes of this unit in one transaction. Called at most once.</summary>
+    /// <exception cref="RequestKeyTakenException">
+    /// Another series was saved with the key of the added one. Nothing was saved.
+    /// </exception>
+    /// <exception cref="PresetNameTakenException">Another preset was saved with the name. Nothing was saved.</exception>
     Task SaveAsync(CancellationToken cancellationToken);
 }

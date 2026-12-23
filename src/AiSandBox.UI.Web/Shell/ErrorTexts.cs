@@ -1,0 +1,46 @@
+using AiSandBox.SharedKernel;
+using AiSandBox.UI.Web.Api;
+
+namespace AiSandBox.UI.Web.Shell;
+
+/// <summary>The one table of error codes in words, for the whole UI.</summary>
+internal static class ErrorTexts
+{
+    /// <summary>For a code that this UI does not know.</summary>
+    public const string Unknown = "The request failed. The details are in the log of Host.";
+
+    /// <summary>
+    /// For the start of a series whose outcome is not known. Other than after the other commands, trying again is safe: the
+    /// start has a key.
+    /// </summary>
+    public const string UnconfirmedStart =
+        "Could not confirm whether the series was created. "
+        + "It is safe to press Try again in its row: that never makes a second series.";
+
+    public static string Get(string code) => code switch
+    {
+        ErrorCodes.Unexpected => "Something unexpected went wrong. The details are in the log of Host.",
+        ErrorCodes.InvalidEpisodeSetup => "An episode cannot be set up with these settings or this map.",
+        ErrorCodes.InvalidDecision => "The brain gave a decision that is not valid.",
+        ErrorCodes.ValidationFailed => "A value is missing, cannot be read or is outside its limits.",
+        ErrorCodes.SeriesNotFound => "The series does not exist, or no longer.",
+        ErrorCodes.SeriesStateConflict => "The state of the series does not allow this.",
+        ErrorCodes.RecordingNotFound => "The recording does not exist, or no longer.",
+        ErrorCodes.RecordingStepNotFound => "The recording does not have this step.",
+        ErrorCodes.RecordingUnreadable => "The saved recording or map cannot be read. The details are in the log of Host.",
+        ErrorCodes.PresetNotFound => "The preset does not exist, or no longer.",
+        ErrorCodes.PresetNameTaken => "Another preset has this name already.",
+        ErrorCodes.PresetLimitReached => "There are already as many presets as there can be. Delete one first.",
+        ErrorCodes.LastPreset => "The last preset cannot be deleted.",
+        ErrorCodes.LiveRunNotFound =>
+            "The live run is gone: it was cancelled, replaced, not read for a while, or Host was restarted.",
+        ErrorCodes.LiveRunStateConflict => "The state of the live run does not allow this, or another one is running.",
+        ErrorCodes.StepNotPlayed => "The live run has not played this step.",
+        ErrorCodes.DatabaseNotReady => "The database cannot be used now. Nothing changed.",
+        ErrorCodes.DatabaseLost =>
+            "Could not confirm whether it was done: the database was lost meanwhile. Check before you try again.",
+        ApiException.NoAnswer =>
+            "Could not confirm whether it was done: the server did not answer. Check before you try again.",
+        _ => Unknown,
+    };
+}

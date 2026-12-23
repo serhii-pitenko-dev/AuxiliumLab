@@ -1,0 +1,18 @@
+@* All of a series except its figures. *@
+@inject TimeProvider Time
+
+<div class="pa-4">
+    <LabeledValues Lines="SeriesCardLines.Get(Series, Time.LocalTimeZone)" />
+    <div class="d-flex gap-6 mt-4">
+        <MudLink Href="@Routes.GetRecordings(Series.Id)">Recordings (@Format.Count(Series.Recordings))</MudLink>
+        @if (Series.State == SeriesStates.Completed)
+        {
+            <MudLink Href="@Routes.GetComparison(Series.Id)">Compare with...</MudLink>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public SeriesDto Series { get; set; } = null!;
+}

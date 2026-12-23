@@ -2,6 +2,7 @@ using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Statistics.Application.Queries.CompareSeries;
 using AiSandBox.Statistics.Contracts;
+using static AiSandBox.Statistics.UnitTests.TestResults;
 
 namespace AiSandBox.Statistics.UnitTests;
 
@@ -186,51 +187,6 @@ public sealed class CompareSeriesTests
         other = other with { Progress = other.Progress with { Seed = 6 } };
         Assert.IsFalse((await CompareAsync(Generated(id: 1), Generated(id: 2), other)).SameConditions);
     }
-
-    private static OutcomeTotals Totals(EpisodeOutcome outcome, int episodes, long steps, long blocked) => new()
-    {
-        Outcome = outcome,
-        Episodes = episodes,
-        Steps = steps,
-        MedianSteps = 1,
-        MinSteps = 1,
-        MaxSteps = 1,
-        Turns = episodes,
-        MedianTurns = 1,
-        MinTurns = 1,
-        MaxTurns = 1,
-        BlockedSteps = blocked,
-        EpisodesWithShortestPath = episodes,
-        PathRatios = episodes,
-    };
-
-    private static SeriesResults Generated(long id = 1) => new(
-        new SeriesProgress
-        {
-            Id = id,
-            State = SeriesState.Completed,
-            Settings = new SeriesSettings { Episodes = 10 },
-            ReadyMap = null,
-            Recording = null,
-            Recordings = 0,
-            Seed = 5,
-            Threads = 1,
-            Won = 0,
-            Lost = 0,
-            Failed = 0,
-            Done = 0,
-            Left = 10,
-            RunningSeconds = 0,
-            EpisodesPerSecond = null,
-            SecondsLeft = null,
-            Created = DateTimeOffset.UnixEpoch,
-            FirstStarted = null,
-            Ended = null,
-            FailureReason = null,
-            LastErrorCode = null,
-        },
-        ReadyMap: null,
-        Outcomes: []);
 
     private static SeriesResults Ready(WorldState map)
     {

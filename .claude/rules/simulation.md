@@ -13,6 +13,8 @@ paths:
 - Actors only execute actions. Decisions come only from `IDecisionService`: `StartEpisode(setup)` returns an `IEpisodeDecisions` session; per step call `DecideAsync(observations)` on that session for all actors at once.
 - A series runs its episodes in parallel with a configurable degree of parallelism; each episode owns its world, seeded RNG and decision session.
 - `Application/` orchestrates a series (worker, commands, parallel episodes, saving) and honors the `CancellationToken`; `Domain/` holds the rules (world building, step, end conditions, every state transition and the final state of a series).
+- A live run is one episode in memory, at most one at a time, outside the queue and the lock of the series; it needs no database. Saving it starts a series of one episode with the same seed. Its steps and those of a recording are viewed through the same class, in pieces.
+- Presets (episode settings of a generated map) are data and stored in this context. Limits and defaults are rules and stay in code.
 - Commands and the worker's choice of the next series take effect one after another under one lock. A run never takes that lock, because a command holds it while it waits for the run to end.
 - A series is resumed only by the user, never by the worker. No `Cancelled` state: cancel deletes the series.
 - The caller of an episode gets the initial state, every step and the result directly (`IEpisodeListener`). There are no events: the event bus comes with the first feature that needs it (ADR 0003).

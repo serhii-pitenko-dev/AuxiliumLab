@@ -26,7 +26,7 @@ public sealed class SeriesRecordingTests
         host.AssertResults(with, Enumerable.Range(1, 150));
         Assert.AreEqual((0, 100), ((await host.GetAsync(without)).Recordings, (await host.GetAsync(with)).Recordings));
         var none = await host.ListRecordingsAsync(without, 0, 10);
-        Assert.AreEqual((0, null, null, 0), (none.Recordings, none.Maximum, none.Matching, none.Page.Count));
+        Assert.AreEqual((0, null, null, 0), (none.Total, none.Maximum, none.Matching, none.Items.Count));
         Assert.IsFalse(
             host.Log.Entries.Any(entry => entry.Level > LogLevel.Debug && entry.Scope.ContainsKey("EpisodeNumber")));
     }
@@ -43,8 +43,8 @@ public sealed class SeriesRecordingTests
 
         // Lost are 3, 6 and 9.
         var list = await host.ListRecordingsAsync(id, 1, 10);
-        Assert.AreEqual((2, 2, 3), (list.Recordings, list.Maximum, list.Matching));
-        var summary = Assert.ContainsSingle(list.Page);
+        Assert.AreEqual((2, 2, 3), (list.Total, list.Maximum, list.Matching));
+        var summary = Assert.ContainsSingle(list.Items);
         var recording = await host.GetRecordingAsync(id, summary.Episode);
         Assert.AreEqual(summary, recording.Summary);
         Assert.AreEqual(

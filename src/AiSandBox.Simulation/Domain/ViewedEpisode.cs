@@ -1,0 +1,119 @@
+using AiSandBox.SharedKernel;
+using AiSandBox.Simulation.Contracts;
+
+namespace AiSandBox.Simulation.Domain;
+
+/// <summary>
+/// The initial state and the steps of an episode, for viewing. One thread at a time adds steps, while any number of others
+/// read: a reader sees the steps that were there when it asked.
+/// </summary>
+/// <param name="initialState">A valid one.</param>
+internal sealed class ViewedEpisode(WorldState initialState)
+{
+    private const int FirstCapacity = 64;
+
+    /// <summary>By object id: the index in the list of objects. Never changes.</summary>
+    private readonly Dictionary<int, int> objectIndexes = initialState.Objects
+        .Select((item, index) => (item.Id, index))
+        .ToDictionary(item => item.Id, item => item.index);
+
+    /// <summary>By object id: where it is after the last step. Only for the writer.</summary>
+    private readonly Dictionary<int, Position> positions =
+        initialState.Objects.ToDictionary(item => item.Id, item => item.Position);
+
+    /// <summary>Protects the two fields below. Held only for a moment.</summary>
+    private readonly Lock gate = new();
+
+    /// <summary>What is before <see cref="count"/> never changes, also when a longer array takes the place of this one.</summary>
+    private ViewedStep[] steps = new ViewedStep[FirstCapacity];
+
+    private int count;
+
+    public WorldState InitialState { get; } = initialState;
+
+    /// <summary>The number of steps that exist now.</summary>
+    public int Total => GetExisting().Length;
+
+    /// <summary>Adds the next step of the episode.</summary>
+    /// <exception cref="InvalidOperationException">The step does not follow the last one.</exception>
+    public void Append(EpisodeStep step)
+    {
+        // Only this thread changes the fields, so it can read them without the lock.
+        if (step.Number != count + 1)
+        {
+            throw new InvalidOperationException($"Step {step.Number} was added after step {count}.");
+        }
+
+        var viewed = new ViewedStep(
+            step.Number,
+            step.Turn,
+            step.ActorId,
+            positions[step.ActorId.Value],
+            step.Action,
+            step.Result,
+            [.. step.Changes.Select(change => new ObjectShift(change.ObjectId, positions[change.ObjectId], change.Position))]);
+        foreach (var change in step.Changes)
+        {
+            positions[change.ObjectId] = change.Position;
+        }
+
+        var target = steps;
+        if (count == target.Length)
+        {
+            target = new ViewedStep[count * 2];
+            steps.CopyTo(target, 0);
+        }
+
+        target[count] = viewed;
+        lock (gate)
+        {
+            steps = target;
+            count++;
+        }
+    }
+
+    /// <summary>Those of the steps <paramref name="from"/> to <paramref name="from"/> + <paramref name="take"/> - 1 that exist.</summary>
+    /// <param name="from">At least 1.</param>
+    /// <param name="take">At least 1.</param>
+    public StepPage GetSteps(int from, int take)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(from, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
+        var existing = GetExisting();
+        var skipped = Math.Min(from - 1, existing.Length);
+        return new StepPage(
+            existing.Slice(skipped, Math.Min(take, existing.Length - skipped)).ToArray(), existing.Length);
+    }
+
+    /// <summary>The state after a step, null when this step does not exist (yet).</summary>
+    /// <param name="step">0 for the initial state.</param>
+    public WorldState? FindStateAfter(int step)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(step);
+        var existing = GetExisting();
+        if (step > existing.Length)
+        {
+            return null;
+        }
+
+        GridObjectState[] objects = [.. InitialState.Objects];
+        foreach (var viewed in existing.Span[..step])
+        {
+            foreach (var change in viewed.Changes)
+            {
+                var index = objectIndexes[change.ObjectId];
+                objects[index] = objects[index] with { Position = change.To };
+            }
+        }
+
+        return InitialState with { Objects = Array.AsReadOnly(objects) };
+    }
+
+    private ReadOnlyMemory<ViewedStep> GetExisting()
+    {
+        lock (gate)
+        {
+            return steps.AsMemory(0, count);
+        }
+    }
+}

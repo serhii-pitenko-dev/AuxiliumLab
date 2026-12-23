@@ -5,7 +5,7 @@ namespace AiSandBox.Api.Dtos;
 /// source: generated (the default), <see cref="StartFrom"/> or <see cref="Map"/>. With one of the last two, width, height and
 /// block share must be omitted.
 /// </summary>
-public sealed record StartSeriesDto
+public sealed record StartSeriesDto : IEpisodeSettingsDto
 {
     public int? Episodes { get; init; }
 

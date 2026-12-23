@@ -1,0 +1,120 @@
+@* The figures of the ticked series side by side. They are read when the dialog opens and with Refresh. *@
+@inherits PollingComponent
+
+<MudDialog>
+    <DialogContent>
+        @foreach (var id in gone)
+        {
+            <MudAlert @key="id" Class="mb-2" Dense="true" Severity="Severity.Warning">@GetGoneText(id)</MudAlert>
+        }
+        @if (comparison.HasTooFewSeries)
+        {
+            <MudText>Fewer than two of the selected series are left, so there is nothing to compare.</MudText>
+        }
+        else if (comparison.Answer is { } answer)
+        {
+            <MudAlert Class="mb-2" Dense="true" Severity="@(answer.SameConditions ? Severity.Success : Severity.Warning)">
+                @(answer.SameConditions ? "Same conditions" : "Conditions differ")
+            </MudAlert>
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                <thead>
+                    <tr>
+                        <th></th>
+                        @foreach (var figures in answer.Series)
+                        {
+                            <th @key="figures.Series.Id" scope="col" style="text-align: right">
+                                <div>Series @figures.Series.Id</div>
+                                <div>@figures.Series.Brain</div>
+                                <div>@figures.Series.State</div>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var (label, get) in FigureTexts.Comparison)
+                    {
+                        <tr @key="label">
+                            <th scope="row">@label</th>
+                            @foreach (var figures in answer.Series)
+                            {
+                                <td @key="figures.Series.Id" style="text-align: right">
+                                    <FigureValue Figure="get(figures)" />
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+        else
+        {
+            <MudText>@(isReading ? "Reading the figures..." : "The figures could not be read.")</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <BusyButton Text="Refresh" Size="Size.Medium" Busy="isReading" Disabled="comparison.HasTooFewSeries"
+                    OnClick="ReadAsync" />
+        <MudButton OnClick="@(() => Dialog.Close())">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private readonly List<long> gone = [];
+    private Comparison comparison = null!;
+    private bool isReading;
+
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = null!;
+
+    /// <summary>2 to 10 series.</summary>
+    [Parameter]
+    public IReadOnlyList<long> SeriesIds { get; set; } = [];
+
+    /// <summary>Gets the series that no longer exist.</summary>
+    [Parameter]
+    public Action<IReadOnlyList<long>> Gone { get; set; } = null!;
+
+    protected override Task OnInitializedAsync()
+    {
+        comparison = new Comparison(SeriesIds, Api, Reader);
+        return ReadAsync();
+    }
+
+    private static string GetGoneText(long id) => $"Series {id} no longer exists. It is taken out of the comparison.";
+
+    private async Task ReadAsync()
+    {
+        var closing = Closing;
+        isReading = true;
+        try
+        {
+            await comparison.ReadAsync(TakeOut, closing);
+        }
+        catch (OperationCanceledException) when (closing.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (ApiException exception)
+        {
+            // The bar says that the server is unavailable.
+            if (!exception.IsUnavailable)
+            {
+                Notifications.Error(exception, "Comparison");
+            }
+        }
+
+        isReading = false;
+    }
+
+    private void TakeOut(IReadOnlyList<long> ids)
+    {
+        gone.AddRange(ids);
+        foreach (var id in ids)
+        {
+            Notifications.Warning(GetGoneText(id));
+        }
+
+        Gone(ids);
+        StateHasChanged();
+    }
+}

@@ -1,0 +1,15 @@
+@* The content of a message at the bottom right. Notifications shows it. *@
+<div>@Text</div>
+@if (TraceId is not "")
+{
+    <TraceIdText TraceId="@TraceId" />
+}
+
+@code {
+    [Parameter]
+    public string Text { get; set; } = "";
+
+    /// <summary>Empty when there is none.</summary>
+    [Parameter]
+    public string TraceId { get; set; } = "";
+}

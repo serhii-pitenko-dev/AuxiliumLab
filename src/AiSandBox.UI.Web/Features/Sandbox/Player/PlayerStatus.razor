@@ -1,0 +1,18 @@
+@* Which step is shown, and why no other can be. *@
+@inherits PlayerPart
+
+@if (Player.Failure is { } failure)
+{
+    <MudAlert Class="mb-2" Severity="Severity.Warning" Dense="true">
+        <div>@ErrorTexts.Get(failure.Code)</div>
+        @if (failure.TraceId is { } traceId)
+        {
+            <TraceIdText TraceId="@traceId" />
+        }
+    </MudAlert>
+}
+<MudText Class="player-position mb-2" role="status">@PlayerTexts.GetPosition(Player)</MudText>
+
+@code {
+    protected override object GetShown() => (Player.Failure, PlayerTexts.GetPosition(Player));
+}

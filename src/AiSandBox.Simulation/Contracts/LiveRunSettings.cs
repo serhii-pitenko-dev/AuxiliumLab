@@ -1,0 +1,17 @@
+namespace AiSandBox.Simulation.Contracts;
+
+/// <summary>
+/// The episode settings of a live run, always with a generated map. The limits are <see cref="EpisodeLimits"/>.
+/// </summary>
+public sealed record LiveRunSettings
+{
+    public MapSettings Map { get; init; } = new();
+
+    /// <summary>1 to 10,000.</summary>
+    public int MaxTurns { get; init; } = EpisodeSetup.DefaultMaxTurns;
+
+    /// <summary>The number of steps in a turn, 1 to 10.</summary>
+    public int ActorSpeed { get; init; } = EpisodeSetup.DefaultActorSpeed;
+
+    public BrainKind ActorBrain { get; init; } = EpisodeSetup.DefaultActorBrain;
+}

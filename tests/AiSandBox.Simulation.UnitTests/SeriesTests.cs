@@ -88,6 +88,28 @@ public sealed class SeriesTests
         Assert.AreEqual(setting, exception.Setting);
     }
 
+    /// <summary>The database would refuse a longer one, which would look like a loss.</summary>
+    [TestMethod]
+    [DataRow(1, true)]
+    [DataRow(100, true)]
+    [DataRow(0, false)]
+    [DataRow(101, false)]
+    public void RequestKeyHasALimitedLength(int length, bool allowed)
+    {
+        var key = new string('k', length);
+        if (allowed)
+        {
+            Assert.AreEqual(key, Create().RequestKey);
+        }
+        else
+        {
+            Assert.AreEqual("RequestKey", Assert.ThrowsExactly<InvalidEpisodeSetupException>(Create).Setting);
+        }
+
+        Series Create() => Series.Create(
+            new SeriesSettings { Episodes = 1 }, null, null, 1, null, Processors, FirstPosition, Created, key);
+    }
+
     [TestMethod]
     [DataRow(1)]
     [DataRow(1_000_000)]

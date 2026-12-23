@@ -1,0 +1,35 @@
+@inherits LayoutComponentBase
+@inject NotificationHistory History
+
+<MudThemeProvider Theme="UiTheme.Value" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Dense="true" Elevation="1">
+        <MudLink Href="@Routes.Root" Color="Color.Inherit" Underline="Underline.None" Typo="Typo.h6" Class="me-6">
+            AiSandBox
+        </MudLink>
+        <TopMenu />
+        <MudSpacer />
+        <NotificationBell OnClick="OpenHistory" />
+    </MudAppBar>
+    <NotificationDrawer Open="isHistoryOpen" OpenChanged="@(isOpen => isHistoryOpen = isOpen)" />
+    <MudMainContent>
+        <UnavailableBar />
+        <MudContainer MaxWidth="MaxWidth.False" Class="py-4">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool isHistoryOpen;
+
+    private void OpenHistory()
+    {
+        isHistoryOpen = true;
+        History.MarkRead();
+    }
+}

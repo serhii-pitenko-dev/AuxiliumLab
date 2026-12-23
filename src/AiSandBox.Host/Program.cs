@@ -2,6 +2,7 @@ using AiSandBox.Api.Dtos;
 using AiSandBox.Decision;
 using AiSandBox.Host.ErrorHandling;
 using AiSandBox.Host.Health;
+using AiSandBox.Host.LiveRuns;
 using AiSandBox.Host.Series;
 using AiSandBox.Host.Validation;
 using AiSandBox.Simulation;
@@ -50,7 +51,12 @@ ValidatorOptions.Global.LanguageManager.Enabled = false;
 builder.Services.AddSingleton<IValidator<StartSeriesDto>, StartSeriesDtoValidator>();
 builder.Services.AddSingleton<IValidator<ResumeSeriesDto>, ResumeSeriesDtoValidator>();
 builder.Services.AddSingleton<IValidator<PageDto>, PageDtoValidator>();
+builder.Services.AddSingleton<IValidator<SeriesFilterDto>, SeriesFilterDtoValidator>();
 builder.Services.AddSingleton<IValidator<CompareSeriesDto>, CompareSeriesDtoValidator>();
+builder.Services.AddSingleton<IValidator<StartLiveRunDto>, StartLiveRunDtoValidator>();
+builder.Services.AddSingleton<IValidator<StepRangeDto>, StepRangeDtoValidator>();
+builder.Services.AddSingleton<IValidator<MapAfterStepDto>, MapAfterStepDtoValidator>();
+builder.Services.AddSingleton<IValidator<SavePresetDto>, SavePresetDtoValidator>();
 
 builder.Services
     .AddSimulation(builder.Configuration)
@@ -61,6 +67,7 @@ builder.Services
 builder.Services.Configure<HostOptions>(options =>
     options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 builder.Services.AddHostedService<SeriesWorkerService>();
+builder.Services.AddHostedService<LiveRunShutdownService>();
 
 var app = builder.Build();
 

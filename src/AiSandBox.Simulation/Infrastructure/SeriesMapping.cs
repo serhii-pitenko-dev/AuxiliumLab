@@ -1,3 +1,4 @@
+using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -6,14 +7,22 @@ namespace AiSandBox.Simulation.Infrastructure;
 
 internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
 {
+    /// <summary>Its violation is a repeated start, see <see cref="DatabaseErrors"/>.</summary>
+    internal const string RequestKeyIndex = "IX_series_request_key";
+
     public void Configure(EntityTypeBuilder<Series> builder)
     {
         builder.ToTable("series");
         builder.HasKey(series => series.Id);
         builder.HasIndex(series => new { series.State, series.QueuePosition });
+
+        // Many series can have none: nulls are not equal for a unique index.
+        builder.HasIndex(series => series.RequestKey).IsUnique().HasDatabaseName(RequestKeyIndex);
         builder.Ignore(series => series.Left);
 
         builder.Property(series => series.Id).HasColumnName("id");
+        builder.Property(series => series.RequestKey)
+            .HasColumnName("request_key").HasMaxLength(SeriesLimits.MaxRequestKeyLength);
         builder.ComplexProperty(series => series.Settings, settings =>
         {
             settings.Property(item => item.Episodes).HasColumnName("episodes");

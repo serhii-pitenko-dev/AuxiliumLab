@@ -1,6 +1,6 @@
-using System.Security.Cryptography;
 using AiSandBox.Api.Dtos;
 using AiSandBox.Host.Series;
+using AiSandBox.Host.Validation;
 using AiSandBox.Simulation.Contracts;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +13,7 @@ namespace AiSandBox.Host.Controllers;
 [Route("api/series")]
 public sealed class SeriesController : ControllerBase
 {
+    /// <summary>A repeated request with the same header <c>Idempotency-Key</c> answers with the series of the first one.</summary>
     [HttpPost]
     public async Task<ActionResult<SeriesStartedDto>> Start(
         // Without a body the answer names the missing field, like for an empty object.
@@ -24,22 +25,25 @@ public sealed class SeriesController : ControllerBase
         var dto = body ?? new StartSeriesDto();
         validator.ValidateAndThrow(dto);
 
-        var seed = dto.Seed ?? BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long)));
-        var id = await startSeries.ExecuteAsync(dto.ToCommand(seed), cancellationToken);
-        return CreatedAtAction(nameof(Get), new { id }, new SeriesStartedDto(id, seed));
+        var requestKey = RequestKeyHeader.Read(Request.Headers);
+        var command = dto.ToCommand(dto.Seed ?? RandomSeed.Create(), requestKey);
+        return this.SeriesStarted(await startSeries.ExecuteAsync(command, cancellationToken));
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<SeriesDto>>> List(
+    public async Task<ActionResult<PagedListDto<SeriesDto>>> List(
         [FromQuery] PageDto page,
-        [FromServices] IValidator<PageDto> validator,
+        [FromQuery] SeriesFilterDto filter,
+        [FromServices] IValidator<PageDto> pageValidator,
+        [FromServices] IValidator<SeriesFilterDto> filterValidator,
         [FromServices] IListSeries listSeries,
         CancellationToken cancellationToken)
     {
-        validator.ValidateAndThrow(page);
+        pageValidator.ValidateAndThrow(page);
+        filterValidator.ValidateAndThrow(filter);
 
-        var series = await listSeries.ExecuteAsync(page.Skip, page.Take, cancellationToken);
-        return series.Select(progress => progress.ToDto()).ToArray();
+        var series = await listSeries.ExecuteAsync(filter.ToFilter(), page.Skip, page.Take, cancellationToken);
+        return new PagedListDto<SeriesDto>([.. series.Items.Select(progress => progress.ToDto())], series.Total);
     }
 
     [HttpGet("{id}")]

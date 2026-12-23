@@ -1,0 +1,336 @@
+@attribute [Route(Routes.Run)]
+@using AiSandBox.SharedKernel
+@using AiSandBox.UI.Web.Features.Sandbox.Player
+@inherits EpisodeFormPage
+
+<PageHeader Title="Run">
+    <BusyButton Text="Run" Variant="Variant.Filled" Size="Size.Medium" Busy="isStarting" Disabled="@(!CanRun)"
+                OnClick="RunAsync" />
+    <MudButton Variant="Variant.Text" OnClick="ToggleSettings" aria-expanded="@(areSettingsOpen ? "true" : "false")"
+               aria-controls="@SettingsId"
+               EndIcon="@(areSettingsOpen ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)">
+        Settings
+    </MudButton>
+</PageHeader>
+
+@* It keeps its content when it is collapsed, so the fields can still be validated. *@
+<MudCollapse id="@SettingsId" Expanded="areSettingsOpen">
+    @if (form is null)
+    {
+        <MudText Class="mb-4">Reading the limits and defaults...</MudText>
+    }
+    else
+    {
+        <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
+            <EpisodeSettingsFields @ref="fields" Form="form" Presets="Presets" PresetsChanged="ReadPresetsAgain"
+                                   Disabled="isStarting" />
+            <MudForm @ref="seedForm" Class="mt-2" Disabled="isStarting">
+                <div style="max-width: 24rem">
+                    <SeedField Label="Seed" @bind-Value="seed" />
+                </div>
+            </MudForm>
+        </MudPaper>
+    }
+</MudCollapse>
+
+@if (live is not null)
+{
+    <EpisodePlayerView Player="live.Player" Pace="pace">
+        <div class="d-flex flex-wrap align-center gap-4 mb-2">
+            <LiveRunProgress Player="live.Player" />
+            @if (live.IsRunning)
+            {
+                <BusyButton Text="Stop simulation" Busy="live.IsStopping" Disabled="live.IsCancelling"
+                            OnClick="@(() => StopAsync(live))" />
+            }
+            <BusyButton Text="Save" Busy="live.IsSaving" Disabled="@(!live.CanSave || live.IsCancelling)"
+                        OnClick="@(() => SaveAsync(live))" />
+            <BusyButton Text="Cancel" Color="Color.Error" Busy="live.IsCancelling" Disabled="isStarting"
+                        OnClick="@(() => CancelAsync(live))" />
+            @if (live.SavedAs is { } seriesId)
+            {
+                <MudLink Href="@Routes.GetRecordings(seriesId)">Saved as series @seriesId</MudLink>
+            }
+            <MudText Typo="Typo.body2">@LiveRunTexts.GetSettings(live.State)</MudText>
+        </div>
+    </EpisodePlayerView>
+}
+else if (!isLooking)
+{
+    <MudText>Host keeps no live run now. <b>Run</b> starts one.</MudText>
+}
+
+@code {
+    private const string SettingsId = "run-settings";
+
+    private readonly PlayerPace pace = new();
+    private EpisodeForm? form;
+    private EpisodeSettingsFields fields = null!;
+    private MudForm seedForm = null!;
+    private long? seed;
+    private ShownLiveRun? live;
+    private Poller state = null!;
+    private bool isStarting;
+    private bool areSettingsOpen = true;
+
+    /// <summary>The user has opened or closed the settings since the last start: they stay so until the next one.</summary>
+    private bool areSettingsChosen;
+
+    /// <summary>
+    /// Which live run Host keeps has to be asked: when the page opens, and when a start or a cancel did not say it.
+    /// </summary>
+    private bool isLooking = true;
+
+    /// <summary>Not while Host is known to play one, or while it is not known whether it does.</summary>
+    private bool CanRun =>
+        form is not null && !isStarting && !isLooking && live is not ({ IsRunning: true } or { IsCancelling: true });
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        state = Poll(ReadStateAsync);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            live?.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private protected override void StartForms(OptionsDto options)
+    {
+        form ??= new EpisodeForm(options);
+        if (Presets.Default is { } preset && !isStarting)
+        {
+            form.StartWith(preset);
+        }
+    }
+
+    /// <summary>Also keeps the live run in the memory of Host for as long as the page is open.</summary>
+    private async Task<Action> ReadStateAsync(CancellationToken cancellationToken)
+    {
+        if (isLooking || live is null)
+        {
+            var current = await Reader.ReadAsync(
+                Api.GetCurrentLiveRunAsync, ApiReader.DefaultLimit, cancellationToken, needsDatabase: false);
+            return () => ShowCurrent(current);
+        }
+
+        if (live.IsGone)
+        {
+            return () => { };
+        }
+
+        var shown = live;
+        try
+        {
+            var answer = await Reader.ReadAsync(
+                token => Api.GetLiveRunAsync(shown.State.Id, token),
+                ApiReader.DefaultLimit,
+                cancellationToken,
+                needsDatabase: false);
+            return () => shown.Accept(answer);
+        }
+        catch (ApiException exception) when (exception.Code == ErrorCodes.LiveRunNotFound)
+        {
+            return () => Lose(shown, exception);
+        }
+    }
+
+    private void ShowCurrent(LiveRunDto? current)
+    {
+        // Not for a live run of another tab that comes later: the user can be in the middle of the fields.
+        if (current is not null && isLooking && !areSettingsChosen)
+        {
+            areSettingsOpen = false;
+        }
+
+        isLooking = false;
+        if (current is not null && current.Id == live?.State.Id)
+        {
+            live.Accept(current);
+        }
+        else if (current is not null)
+        {
+            Show(current);
+        }
+        else if (live is not null)
+        {
+            // Also not the one that is still shown: Host was restarted, or has dropped it.
+            Lose(live, new ApiException(ErrorCodes.LiveRunNotFound));
+        }
+    }
+
+    /// <summary>Host does not keep it any more. It can still be looked at, unless the user has cancelled it.</summary>
+    private void Lose(ShownLiveRun shown, ApiException exception)
+    {
+        if (shown.IsGivenUp)
+        {
+            Clear(shown);
+        }
+        else
+        {
+            shown.MarkGone(exception);
+        }
+    }
+
+    /// <summary>The page is as without a live run, with the settings that the fields have.</summary>
+    private void Clear(ShownLiveRun shown)
+    {
+        if (live == shown)
+        {
+            live.Dispose();
+            live = null;
+            areSettingsOpen = true;
+        }
+    }
+
+    private void Show(LiveRunDto liveRun)
+    {
+        live?.Dispose();
+        live = new ShownLiveRun(
+            liveRun,
+            (accept, progress) => new EpisodePlayer(
+                new LiveRunSource(Api, Reader, liveRun.Id, state => { accept(state); StateHasChanged(); }),
+                progress,
+                Time,
+                exception => _ = DispatchExceptionAsync(exception)));
+        _ = live.Player.OpenAsync();
+    }
+
+    private void ToggleSettings()
+    {
+        areSettingsOpen = !areSettingsOpen;
+        areSettingsChosen = true;
+    }
+
+    private async Task RunAsync()
+    {
+        form!.Refusal = null;
+        await seedForm.ValidateAsync();
+        if (!await fields.ValidateAsync() || !seedForm.IsValid)
+        {
+            areSettingsOpen = true;
+            return;
+        }
+
+        var closing = Closing;
+        var start = new StartLiveRunDto
+        {
+            Width = form.Settings.Width,
+            Height = form.Settings.Height,
+            BlockSharePercent = form.Settings.BlockSharePercent,
+            MaxTurns = form.Settings.MaxTurns,
+            ActorSpeed = form.Settings.ActorSpeed,
+            Brain = form.Settings.Brain,
+            Seed = seed,
+        };
+        isStarting = true;
+        areSettingsChosen = false;
+        try
+        {
+            var started = await Commands.SendAsync(token => Api.StartLiveRunAsync(start, token));
+            if (!closing.IsCancellationRequested)
+            {
+                Show(ShownLiveRun.CreateState(start, started));
+                live!.Player.Play();
+                areSettingsOpen = areSettingsChosen && areSettingsOpen;
+            }
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, "Live run");
+            if (exception.IsUnconfirmed || exception.Code == ErrorCodes.LiveRunStateConflict)
+            {
+                // Never sent again: that could replace an episode. Host says which one it keeps.
+                isLooking = true;
+            }
+            else
+            {
+                form.Refusal = new Refusal(start, exception);
+                areSettingsOpen |= exception.FieldErrors.Count > 0;
+            }
+        }
+
+        isStarting = false;
+        state.ReadNow();
+    }
+
+    private async Task StopAsync(ShownLiveRun shown)
+    {
+        shown.IsStopping = true;
+        try
+        {
+            await Commands.SendAsync(token => Api.StopLiveRunAsync(shown.State.Id, token));
+            Notifications.Success("The live run is stopped.");
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, "Stop simulation");
+        }
+
+        shown.IsStopping = false;
+        state.ReadNow();
+    }
+
+    private async Task CancelAsync(ShownLiveRun shown)
+    {
+        if (shown.IsGone)
+        {
+            Clear(shown);
+            return;
+        }
+
+        var closing = Closing;
+        shown.IsCancelling = true;
+        shown.IsGivenUp = true;
+        var isForgotten = true;
+        try
+        {
+            await Commands.SendAsync(token => Api.CancelLiveRunAsync(shown.State.Id, token));
+            Notifications.Success("The live run is cancelled.");
+        }
+        catch (ApiException exception) when (exception.Code == ErrorCodes.LiveRunNotFound)
+        {
+            // Host has dropped it before: the same for the user.
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, "Cancel");
+            isForgotten = false;
+            // Never sent again. When it is not known what became of it, Host says which one it keeps.
+            shown.IsGivenUp = exception.IsUnconfirmed;
+            isLooking |= exception.IsUnconfirmed;
+        }
+
+        shown.IsCancelling = false;
+        if (isForgotten && !closing.IsCancellationRequested)
+        {
+            Clear(shown);
+        }
+
+        state.ReadNow();
+    }
+
+    private async Task SaveAsync(ShownLiveRun shown)
+    {
+        shown.IsSaving = true;
+        try
+        {
+            var series = await Commands.SendAsync(token => Api.SaveLiveRunAsync(shown.State.Id, token));
+            shown.SavedAs = series.Id;
+            Notifications.Success($"The live run is saved as series {series.Id}.");
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, "Save");
+        }
+
+        shown.IsSaving = false;
+        state.ReadNow();
+    }
+}

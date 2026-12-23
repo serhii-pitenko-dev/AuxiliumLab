@@ -437,6 +437,6 @@ public sealed class SeriesReadyMapsTests
         var series = await scenario.RunSeriesAsync(
             new StartSeriesDto { Episodes = 20, Seed = 42, MaxTurns = maxTurns, Recording = Everything });
         var list = await scenario.ReadAsync<RecordingListDto>($"/series/{series.Id}/recordings");
-        return (series.Id, list.Page.First(item => item.Outcome == outcome && item.Steps > 3));
+        return (series.Id, list.Items.First(item => item.Outcome == outcome && item.Steps > 3));
     }
 }

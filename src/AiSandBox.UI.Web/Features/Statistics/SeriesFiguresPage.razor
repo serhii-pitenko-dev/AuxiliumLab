@@ -1,0 +1,184 @@
+@attribute [Route(Routes.SeriesFigures)]
+@using AiSandBox.SharedKernel
+@inherits PollingComponent
+@inject IDialogService Dialogs
+
+<PageHeader Title="Series figures">
+    <BusyButton Text="Refresh" Busy="isReading" OnClick="Read" />
+    <BusyButton Text="Compare selected" Disabled="@(!table.CanCompare)" OnClick="CompareAsync" />
+    @if (table.Selection is { } selection)
+    {
+        <MudText Typo="Typo.body2">@selection</MudText>
+        <BusyButton Text="Clear selection" Variant="Variant.Text" OnClick="@(() => table.Untick(table.Ticked))" />
+    }
+</PageHeader>
+
+@if (notTicked is not null)
+{
+    <MudAlert Class="mb-4" Severity="Severity.Warning" Dense="true">@notTicked</MudAlert>
+}
+
+@* The ticks are not the selection of MudTable: with Items it forgets the rows that are not on the shown page. *@
+<MudTable Items="@(table.Rows ?? [])" Loading="isReading" Hover="true" Dense="true"
+          Breakpoint="Breakpoint.None" T="FiguresRow" OnRowClick="@(click => Toggle(click.Item))">
+    <HeaderContent>
+        <MudTh></MudTh>
+        <MudTh>Id</MudTh>
+        <MudTh>Brain</MudTh>
+        <MudTh Style="text-align: right">Episodes</MudTh>
+        <MudTh Style="text-align: right">Success rate</MudTh>
+        <MudTh Style="text-align: right">Average steps of won episodes</MudTh>
+        <MudTh Style="text-align: right">Path compared with the shortest</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd>
+            @* A click on the box does not open the panel. *@
+            <div class="d-inline-flex" @onclick:stopPropagation="true">
+                <MudCheckBox T="bool" Value="@(table.IsTicked(context.Series.Id))" Dense="true"
+                             ValueChanged="@(isTicked => table.Tick(context.Series.Id, isTicked))"
+                             aria-label="@($"Select series {context.Series.Id}")" />
+            </div>
+        </MudTd>
+        <MudTd>@context.Series.Id</MudTd>
+        <MudTd>@context.Series.Brain</MudTd>
+        <MudTd Style="text-align: right">@Format.Count(context.Series.Episodes)</MudTd>
+        <MudTd Style="text-align: right"><FigureValue Figure="FigureTexts.GetSuccessRate(context.Figures)" /></MudTd>
+        <MudTd Style="text-align: right">
+            <FigureValue Figure="FigureTexts.GetAverage(context.Figures.WonSteps)" />
+        </MudTd>
+        <MudTd Style="text-align: right"><FigureValue Figure="FigureTexts.GetPath(context.Figures)" /></MudTd>
+    </RowTemplate>
+    <ChildRowContent>
+        @if (context.IsOpen)
+        {
+            <MudTr>
+                <td colspan="7">
+                    <FiguresPanel Figures="context.Figures" />
+                </td>
+            </MudTr>
+        }
+    </ChildRowContent>
+    <NoRecordsContent>
+        <MudText>There are no completed series yet. <MudLink Href="@Routes.StartSeries">Start one</MudLink></MudText>
+    </NoRecordsContent>
+    <LoadingContent>
+        <MudText>Loading...</MudText>
+    </LoadingContent>
+</MudTable>
+
+@if (table.Paging.PageCount > 1)
+{
+    <MudPagination Class="mt-4" Count="table.Paging.PageCount" Selected="table.Paging.Page" SelectedChanged="GoTo" />
+}
+
+@code {
+    private readonly FiguresTable table = new();
+    private Poller figures = null!;
+    private Poller compared = null!;
+
+    /// <summary>A page of the table was asked for and is not there yet, also while its read is repeated.</summary>
+    private bool isReading = true;
+
+    /// <summary>The series of the address that <see cref="notTicked"/> belongs to.</summary>
+    private long? shownCompare;
+
+    /// <summary>Why the series of the address is not ticked.</summary>
+    private string? notTicked;
+
+    /// <summary>The series that Compare with... was pressed for.</summary>
+    [SupplyParameterFromQuery(Name = Routes.CompareParameter)]
+    public long? Compare { get; set; }
+
+    protected override void OnInitialized()
+    {
+        shownCompare = Compare;
+        // The figures of a completed series do not change, so nothing is polled.
+        figures = Poll(
+            token => Api.GetFiguresListAsync(table.Paging.Skip, table.Paging.Size, token),
+            Show,
+            limit: ApiReader.FiguresLimit,
+            untilSuccess: true);
+        compared = Poll(ReadComparedAsync, untilSuccess: true);
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (shownCompare != Compare)
+        {
+            shownCompare = Compare;
+            notTicked = null;
+            compared.ReadNow();
+        }
+    }
+
+    /// <summary>Its row does not say enough: it can be on any page of the table, or on none.</summary>
+    private async Task<Action> ReadComparedAsync(CancellationToken cancellationToken)
+    {
+        if (Compare is not { } id)
+        {
+            return () => { };
+        }
+
+        try
+        {
+            var series = await Reader.ReadAsync(token => Api.GetSeriesAsync(id, token), cancellationToken);
+            return series.State == SeriesStates.Completed
+                ? () => table.Tick(id, isTicked: true)
+                : () => notTicked = $"Series {id} is not completed, so it cannot be selected here.";
+        }
+        catch (ApiException exception) when (exception.Code == ErrorCodes.SeriesNotFound)
+        {
+            return () => notTicked = $"Series {id} does not exist, or no longer, so it is not selected.";
+        }
+    }
+
+    private void Show(PagedListDto<SeriesFiguresDto> answer)
+    {
+        if (table.Show(answer))
+        {
+            isReading = false;
+        }
+        else
+        {
+            figures.ReadNow();
+        }
+    }
+
+    private void Read()
+    {
+        isReading = true;
+        figures.ReadNow();
+    }
+
+    private void GoTo(int page)
+    {
+        table.Paging.GoTo(page);
+        Read();
+    }
+
+    private static void Toggle(FiguresRow? row)
+    {
+        if (row is not null)
+        {
+            row.IsOpen = !row.IsOpen;
+        }
+    }
+
+    private Task CompareAsync()
+    {
+        var parameters = new DialogParameters<ComparisonDialog>
+        {
+            { dialog => dialog.SeriesIds, table.Ticked },
+            {
+                dialog => dialog.Gone,
+                ids =>
+                {
+                    table.Untick(ids);
+                    StateHasChanged();
+                }
+            },
+        };
+        return Dialogs.ShowAsync<ComparisonDialog>(
+            "Compare series", parameters, new DialogOptions { MaxWidth = MaxWidth.ExtraLarge });
+    }
+}

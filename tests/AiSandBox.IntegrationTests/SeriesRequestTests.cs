@@ -124,9 +124,76 @@ public sealed class SeriesRequestTests
 
         async Task AssertPageAsync(string query, IEnumerable<long> expected)
         {
-            var page = await scenario.Host.Client.GetFromJsonAsync<SeriesDto[]>(
+            var page = await scenario.Host.Client.GetFromJsonAsync<PagedListDto<SeriesDto>>(
                 $"/api/series{query}", TestContext.CancellationToken);
-            Assert.AreSequenceEqual(expected, page!.Select(series => series.Id), query);
+            Assert.AreSequenceEqual(expected, page!.Items.Select(series => series.Id), query);
+            Assert.AreEqual(ids.Count, page.Total, query);
+        }
+    }
+
+    /// <summary>
+    /// A series in every state without a key, with one of a live run, and with keys that only look like one. The interrupted
+    /// ones hold the queue, so Host changes nothing.
+    /// </summary>
+    [TestMethod]
+    public async Task FiltersOfTheListHaveTheirItemsAndTotalOnEveryPage()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        string[] states = ["Interrupted", "Queued", "Completed", "Running", "Stopped", "Failed"];
+        int[] numbers = [4, 1, 5, 2, 3, 6];
+        Func<int, string?>[] keys =
+        [
+            _ => null, _ => $"live:{Guid.NewGuid()}", number => $"live-{number}", number => $"LIVE:{number}",
+            number => $"{number}live:", number => $"live{number}",
+        ];
+        var saved = new List<(long Id, string State, bool IsLiveRun)>();
+        for (var number = 0; number < states.Length * keys.Length; number++)
+        {
+            var (state, key) = (number % states.Length, number / states.Length);
+            var id = await SavedRows.InsertSeriesAsync(scenario, [], state: numbers[state], left: 1);
+            if (keys[key](number) is { } text)
+            {
+                await scenario.ExecuteAsync($"UPDATE simulation.series SET request_key = '{text}' WHERE id = {id}");
+            }
+
+            saved.Insert(0, (id, states[state], key == 1));
+        }
+
+        string[] unfinished = ["Running", "Queued", "Interrupted"];
+        await AssertListAsync("", _ => true, 36);
+        await AssertListAsync("origin=LiveRun", series => series.IsLiveRun, 6);
+        await AssertListAsync("origin=Series", series => !series.IsLiveRun, 30);
+        await AssertListAsync("unfinished=true", series => unfinished.Contains(series.State), 18);
+        await AssertListAsync("unfinished=false", _ => true, 36);
+        await AssertListAsync(
+            "origin=LiveRun&unfinished=true", series => series.IsLiveRun && unfinished.Contains(series.State), 3);
+        await AssertListAsync(
+            "origin=Series&unfinished=true", series => !series.IsLiveRun && unfinished.Contains(series.State), 15);
+
+        foreach (var query in new[] { "?origin=Other", "?origin=live:", "?unfinished=maybe", "?origin=LiveRun&take=101" })
+        {
+            Assert.AreEqual(
+                (HttpStatusCode.BadRequest, "ValidationFailed"),
+                await scenario.SendForCodeAsync(HttpMethod.Get, query),
+                query);
+        }
+
+        async Task AssertListAsync(
+            string filter, Func<(long Id, string State, bool IsLiveRun), bool> matches, int total)
+        {
+            var expected = saved.Where(matches).Select(series => (series.Id, series.State)).ToArray();
+            Assert.HasCount(total, expected);
+            foreach (var (skip, take) in new[] { (0, 1), (0, 100), (0, 4), (4, 4), (total - 1, 20), (total, 20) })
+            {
+                var query = $"/series?skip={skip}&take={take}&{filter}";
+                var page = await scenario.ReadAsync<PagedListDto<SeriesDto>>(query);
+                Assert.AreSequenceEqual(
+                    expected.Skip(skip).Take(take), page.Items.Select(series => (series.Id, series.State)), query);
+                Assert.AreEqual(total, page.Total, query);
+            }
+
+            var first = await scenario.ReadAsync<PagedListDto<SeriesDto>>($"/series?{filter}");
+            Assert.AreSequenceEqual(expected.Take(20), first.Items.Select(series => (series.Id, series.State)), filter);
         }
     }
 

@@ -1,0 +1,19 @@
+@implements IDisposable
+@inject NotificationHistory History
+
+<MudIconButton Color="Color.Inherit" OnClick="OnClick" aria-label="Errors and warnings">
+    <MudBadge Content="History.Unread" Visible="@(History.Unread > 0)" Max="999" Color="Color.Error" Overlap="true">
+        <MudIcon Icon="@Icons.Material.Filled.Notifications" />
+    </MudBadge>
+</MudIconButton>
+
+@code {
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+
+    public void Dispose() => History.Changed -= OnChanged;
+
+    protected override void OnInitialized() => History.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+}

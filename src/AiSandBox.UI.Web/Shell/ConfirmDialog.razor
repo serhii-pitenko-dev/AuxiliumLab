@@ -1,0 +1,40 @@
+@* A question before a command that cannot be undone or that changes much. Open it with AskAsync. *@
+<MudDialog>
+    <DialogContent>
+        <MudText>@Question</MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog.Cancel())">Back</MudButton>
+        <MudButton Variant="Variant.Filled" Color="ConfirmColor" OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">
+            @ConfirmText
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter]
+    public string Question { get; set; } = "";
+
+    [Parameter]
+    public string ConfirmText { get; set; } = "";
+
+    [Parameter]
+    public Color ConfirmColor { get; set; }
+
+    /// <summary>True only when the user pressed the button that confirms.</summary>
+    public static async Task<bool> AskAsync(
+        IDialogService dialogs, string title, string question, string confirmText, Color confirmColor = Color.Error)
+    {
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { dialog => dialog.Question, question },
+            { dialog => dialog.ConfirmText, confirmText },
+            { dialog => dialog.ConfirmColor, confirmColor },
+        };
+        var dialog = await dialogs.ShowAsync<ConfirmDialog>(title, parameters);
+        return await dialog.Result is { Canceled: false };
+    }
+}

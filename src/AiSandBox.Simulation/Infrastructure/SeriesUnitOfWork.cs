@@ -2,15 +2,33 @@ using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace AiSandBox.Simulation.Infrastructure;
 
-/// <summary>Owns its context: one context is one unit of work, one <c>SaveChanges</c> is one transaction.</summary>
+/// <summary>
+/// Owns its context: one context is one unit of work, one <c>SaveChanges</c> is one transaction. A lock needs a transaction
+/// that begins earlier.
+/// </summary>
 internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUnitOfWork
 {
+    /// <summary>
+    /// Conflicts with itself and with every change of a row, not with reading. Not SHARE: two transactions could both have
+    /// it and then wait for each other.
+    /// </summary>
+    private const string LockPresets =
+        $"LOCK TABLE {SimulationDbContext.Schema}.{SavedPresetMapping.Table} IN SHARE ROW EXCLUSIVE MODE";
+
+    /// <summary>Null when <c>SaveChanges</c> makes its own.</summary>
+    private IDbContextTransaction? transaction;
+
     public Task<Series?> FindAsync(long id, CancellationToken cancellationToken) =>
         DatabaseErrors.GuardAsync(
             () => context.Series.SingleOrDefaultAsync(series => series.Id == id, cancellationToken));
+
+    public Task<Series?> FindByRequestKeyAsync(string requestKey, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(
+            () => context.Series.SingleOrDefaultAsync(series => series.RequestKey == requestKey, cancellationToken));
 
     public Task<IReadOnlyList<Series>> GetByStatesAsync(
         IReadOnlyCollection<SeriesState> states,
@@ -69,8 +87,38 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
             return numbers.Count;
         });
 
-    public Task SaveAsync(CancellationToken cancellationToken) =>
-        DatabaseErrors.GuardAsync(() => context.SaveChangesAsync(cancellationToken));
+    public Task<PresetList> LockPresetsAsync(CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(async () =>
+        {
+            transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(LockPresets, cancellationToken);
+            return new PresetList(await context.Presets.ToListAsync(cancellationToken));
+        });
 
-    public ValueTask DisposeAsync() => context.DisposeAsync();
+    public void Add(SavedPreset preset) => context.Presets.Add(preset);
+
+    public void Remove(SavedPreset preset) => context.Presets.Remove(preset);
+
+    public Task SaveAsync(CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardSaveAsync(async () =>
+        {
+            var saved = await context.SaveChangesAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return saved;
+        });
+
+    /// <summary>A transaction that was not committed is rolled back.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (transaction is not null)
+        {
+            await transaction.DisposeAsync();
+        }
+
+        await context.DisposeAsync();
+    }
 }

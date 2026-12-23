@@ -6,16 +6,27 @@ namespace AiSandBox.Host.Series;
 /// <summary>Between the DTOs of the API and the contracts of Simulation.</summary>
 internal static class SeriesMapping
 {
+    private static readonly SeriesState[] Unfinished = [SeriesState.Running, SeriesState.Queued, SeriesState.Interrupted];
+
     /// <summary>The DTO must be valid. What it omits keeps the default of the contracts.</summary>
     /// <param name="dto">The request.</param>
     /// <param name="seed">The given or the random one.</param>
-    public static StartSeriesCommand ToCommand(this StartSeriesDto dto, long seed) => new(
+    /// <param name="requestKey">Null: always a new series.</param>
+    public static StartSeriesCommand ToCommand(this StartSeriesDto dto, long seed, string? requestKey) => new(
         dto.ToSettings(),
         seed,
         dto.Threads,
         dto.Recording?.ToSettings(),
         dto.StartFrom is { } from ? new RecordingStep(from.SeriesId!.Value, from.Episode!.Value, from.Step!.Value) : null,
-        dto.Map?.ToState());
+        dto.Map?.ToState(),
+        requestKey);
+
+    /// <summary>The DTO must be valid.</summary>
+    public static SeriesFilter ToFilter(this SeriesFilterDto dto) => new()
+    {
+        Origin = dto.Origin is null ? null : Enum.Parse<SeriesOrigin>(dto.Origin, ignoreCase: true),
+        States = dto.Unfinished is true ? Unfinished : null,
+    };
 
     public static SeriesDto ToDto(this SeriesProgress progress) => new()
     {
@@ -52,20 +63,12 @@ internal static class SeriesMapping
     private static SeriesSettings ToSettings(this StartSeriesDto dto)
     {
         var defaults = new SeriesSettings { Episodes = dto.Episodes!.Value };
-        var defaultMap = new MapSettings();
         return defaults with
         {
-            Map = dto.StartFrom is not null || dto.Map is not null
-                ? null
-                : new MapSettings
-                {
-                    Width = dto.Width ?? defaultMap.Width,
-                    Height = dto.Height ?? defaultMap.Height,
-                    BlockSharePercent = dto.BlockSharePercent ?? defaultMap.BlockSharePercent,
-                },
+            Map = dto.StartFrom is not null || dto.Map is not null ? null : dto.ToMap(),
             MaxTurns = dto.MaxTurns ?? defaults.MaxTurns,
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
-            ActorBrain = dto.Brain is null ? defaults.ActorBrain : Enum.Parse<BrainKind>(dto.Brain, ignoreCase: true),
+            ActorBrain = dto.ToBrain() ?? defaults.ActorBrain,
         };
     }
 

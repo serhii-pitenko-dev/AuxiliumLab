@@ -1,0 +1,412 @@
+@attribute [Route(Routes.Recordings)]
+@using AiSandBox.SharedKernel
+@using AiSandBox.UI.Web.Features.Sandbox.Player
+@inherits PollingComponent
+@inject NavigationManager Navigation
+@inject IDialogService Dialogs
+
+<PageHeader Title="Recordings">
+    @if (IsPlayerShown)
+    {
+        <MudText>
+            @(opened is null ? $"Series {SeriesId}" : RecordingTexts.GetLine(opened.SeriesId, opened.Summary))
+        </MudText>
+        @if (opened is not null)
+        {
+            <BusyButton Text="Previous" Busy="@(move < 0)" Disabled="@(!CanMove(-1))" OnClick="@(() => Move(-1))" />
+            <BusyButton Text="Next" Busy="@(move > 0)" Disabled="@(!CanMove(1))" OnClick="@(() => Move(1))" />
+        }
+        <MudButton Variant="Variant.Text" Size="Size.Small" Href="@Routes.GetRecordings(SeriesId!.Value)">
+            Back to recordings
+        </MudButton>
+    }
+</PageHeader>
+
+@if (opened is not null)
+{
+    @* It stays when its recording or series is gone, and says so. *@
+    <EpisodePlayerView Player="opened.Player" Pace="pace" />
+}
+else if (IsPlayerShown)
+{
+    @if (isMissing)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true">
+            Episode @Episode of series @SeriesId has no recording, or no longer.
+        </MudAlert>
+    }
+    else
+    {
+        <MudText>Reading the recording...</MudText>
+    }
+}
+else
+{
+    <div class="d-flex flex-wrap align-center gap-4 mb-4">
+        <div style="width: 22rem">
+            <MudSelect T="long?" Label="Series" Placeholder="@(newest is null ? "Reading the series..." : "Choose a series")"
+                       HelperText="The newest 20" Value="@(IsAmongNewest ? SeriesId : null)" ValueChanged="Choose"
+                       ToStringFunc="GetChoice">
+                @foreach (var item in newest ?? [])
+                {
+                    <MudSelectItem @key="item.Id" T="long?" Value="item.Id">@RecordingTexts.GetChoice(item)</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+        <form class="d-flex align-center gap-2" @onsubmit="@(() => Choose(typedId))">
+            <div style="width: 10rem">
+                <MudNumericField T="long?" Label="Or its id" @bind-Value="typedId" Immediate="true" HideSpinButtons="true"
+                                 HelperText="Any series" />
+            </div>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Size="Size.Small" Disabled="@(typedId is null)">
+                Show
+            </MudButton>
+        </form>
+    </div>
+
+    @if (SeriesId is not { } id)
+    {
+        @if (newest is { Count: 0 })
+        {
+            <MudText>There are no series yet. <MudLink Href="@Routes.StartSeries">Start one</MudLink></MudText>
+        }
+        else
+        {
+            <MudText>Choose a series to see its recordings.</MudText>
+        }
+    }
+    else if (isGone)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true">Series @id does not exist, or no longer.</MudAlert>
+    }
+    else if (series is null)
+    {
+        <MudText>Reading series @id...</MudText>
+    }
+    else
+    {
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Series @RecordingTexts.GetChoice(series)</MudText>
+        @if (series.Recording is null)
+        {
+            <MudText>This series does not record.</MudText>
+        }
+        else if (pages?.List is { } list)
+        {
+            <div class="d-flex flex-wrap align-center gap-4 mb-2">
+                <MudText>@RecordingTexts.GetTotals(list)</MudText>
+                <BusyButton Text="Delete all recordings" Color="Color.Error" Busy="isDeleting"
+                            Disabled="@(series.State == SeriesStates.Running || list.Total == 0)"
+                            OnClick="@(() => DeleteAsync(series.Id, list.Total))" />
+            </div>
+            @if (list.Total == 0)
+            {
+                <MudText>There are no recordings@(series.State is SeriesStates.Queued or SeriesStates.Running ? " yet" : "").</MudText>
+            }
+            else
+            {
+                <MudTable T="RecordingSummaryDto" Items="list.Items" Hover="true" Dense="true"
+                          Breakpoint="Breakpoint.None" RowClass="cursor-pointer"
+                          OnRowClick="@(click => GoTo(click.Item))">
+                    <HeaderContent>
+                        <MudTh>Episode</MudTh>
+                        <MudTh>Outcome</MudTh>
+                        <MudTh Style="text-align: right">Turns</MudTh>
+                        <MudTh Style="text-align: right">Steps</MudTh>
+                        <MudTh Style="text-align: right">Shortest path</MudTh>
+                        <MudTh>Saved</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.Episode</MudTd>
+                        <MudTd>@SeriesTexts.GetOutcome(context.Outcome)</MudTd>
+                        <MudTd Style="text-align: right">@Format.Count(context.Turns)</MudTd>
+                        <MudTd Style="text-align: right">@Format.Count(context.Steps)</MudTd>
+                        <MudTd Style="text-align: right">
+                            @(context.ShortestPath is { } path ? Format.Count(path) : Format.None)
+                        </MudTd>
+                        <MudTd>@Format.LocalTime(context.Saved, Time.LocalTimeZone)</MudTd>
+                    </RowTemplate>
+                </MudTable>
+                @if (pages.Paging.PageCount > 1)
+                {
+                    <MudPagination Class="mt-4" Count="pages.Paging.PageCount" Selected="pages.Paging.Page"
+                                   SelectedChanged="GoToPage" />
+                }
+            }
+        }
+    }
+}
+
+@code {
+    private const int NewestSeries = 20;
+
+    private readonly PlayerPace pace = new();
+    private IReadOnlyList<SeriesDto>? newest;
+    private Poller newestSeries = null!;
+    private long? typedId;
+    private Poller chosen = null!;
+
+    /// <summary>What the fields below belong to.</summary>
+    private (long? SeriesId, int? Episode) shown;
+
+    private SeriesDto? series;
+
+    /// <summary>Of the chosen series, null without one.</summary>
+    private RecordingPages? pages;
+
+    /// <summary>The chosen series does not exist.</summary>
+    private bool isGone;
+
+    /// <summary>The episode of the address has no recording.</summary>
+    private bool isMissing;
+
+    private bool isDeleting;
+    private OpenedRecording? opened;
+
+    /// <summary>1 or -1 while the page of the list with the next or the previous recording is being read.</summary>
+    private int move;
+
+    /// <summary>The chosen series. It is only in the address, so a reload and a link show the same.</summary>
+    [SupplyParameterFromQuery(Name = Routes.SeriesParameter)]
+    public long? SeriesId { get; set; }
+
+    /// <summary>The episode in the player, null for the list. Also only in the address.</summary>
+    [SupplyParameterFromQuery(Name = Routes.EpisodeParameter)]
+    public int? Episode { get; set; }
+
+    private bool IsAmongNewest => newest?.Any(item => item.Id == SeriesId) == true;
+
+    /// <summary>The player, or what is said in its place. The choice of the series and the list are not shown then.</summary>
+    private bool IsPlayerShown => SeriesId is not null && Episode is not null && (opened is not null || !isGone);
+
+    protected override void OnInitialized()
+    {
+        shown = (SeriesId, Episode);
+        pages = CreatePages();
+        newestSeries = Poll(ReadNewestAsync);
+        chosen = Poll(ReadChosenAsync);
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (shown == (SeriesId, Episode))
+        {
+            return;
+        }
+
+        var isOtherSeries = shown.SeriesId != SeriesId;
+        shown = (SeriesId, Episode);
+        Close();
+        isMissing = false;
+        move = 0;
+        if (isOtherSeries)
+        {
+            series = null;
+            pages = CreatePages();
+            isGone = false;
+        }
+        else if (Episode is { } episode && pages?.Find(episode) is { } recording)
+        {
+            Open(recording);
+        }
+
+        // An answer for what was shown before would be wrong now.
+        chosen.ReadNow();
+        newestSeries.ReadNow();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Close();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private RecordingPages? CreatePages() => SeriesId is not { } id
+        ? null
+        : new RecordingPages((skip, take, cancellationToken) =>
+            Reader.ReadAsync(token => Api.GetRecordingsAsync(id, skip, take, token), cancellationToken));
+
+    private string? GetChoice(long? id) =>
+        newest?.FirstOrDefault(item => item.Id == id) is { } item ? RecordingTexts.GetChoice(item) : null;
+
+    private void Choose(long? id)
+    {
+        if (id is { } seriesId)
+        {
+            Navigation.NavigateTo(Routes.GetRecordings(seriesId));
+        }
+    }
+
+    private async Task<Action> ReadNewestAsync(CancellationToken cancellationToken)
+    {
+        if (IsPlayerShown)
+        {
+            return () => { };
+        }
+
+        var answer = await Reader.ReadAsync(
+            token => Api.GetSeriesListAsync(new SeriesFilterDto(), 0, NewestSeries, token), cancellationToken);
+        return () => newest = answer.Items;
+    }
+
+    /// <summary>The series and a page of its recordings, with the player the one that the recording is on.</summary>
+    private async Task<Action> ReadChosenAsync(CancellationToken cancellationToken)
+    {
+        if (SeriesId is not { } id || pages is not { } list || isGone)
+        {
+            return () => { };
+        }
+
+        // Navigation can change the fields while an answer is on its way.
+        var (episode, direction) = (Episode, move);
+
+        try
+        {
+            var answer = await Reader.ReadAsync(token => Api.GetSeriesAsync(id, token), cancellationToken);
+            var page = (answer.Recording, episode) switch
+            {
+                (null, _) => null,
+                (_, null) => await list.ReadShownAsync(cancellationToken),
+                (_, { } number) when direction != 0 => await list.ReadNeighbourAsync(number, direction, cancellationToken),
+                (_, { } number) => await list.ReadPageOfAsync(number, cancellationToken),
+            };
+            return () => Show(answer, page);
+        }
+        catch (ApiException exception) when (exception.Code == ErrorCodes.SeriesNotFound)
+        {
+            return () =>
+            {
+                isGone = true;
+                move = 0;
+                opened?.Player.Fail(exception);
+            };
+        }
+    }
+
+    private void Show(SeriesDto answer, RecordingPage? page)
+    {
+        series = answer;
+        if (page is not null)
+        {
+            pages!.Show(page);
+        }
+
+        if (Episode is not { } episode)
+        {
+            return;
+        }
+
+        if (move != 0)
+        {
+            var neighbour = pages!.FindNeighbour(episode, move);
+            move = 0;
+            if (neighbour is not null)
+            {
+                Replace(neighbour);
+            }
+            else
+            {
+                // The list has changed: back to the page of the opened one.
+                chosen.ReadNow();
+            }
+
+            return;
+        }
+
+        var recording = page is null ? null : pages!.Find(episode);
+        isMissing = recording is null && opened is null;
+        if (recording is not null && opened is null)
+        {
+            Open(recording);
+        }
+        else if (recording is null
+            && opened is { Player: { Failure: not { Code: ErrorCodes.RecordingNotFound } } player }
+            && answer.State != SeriesStates.Running)
+        {
+            // It has perhaps all steps that it needs, and would not notice. While a series runs, its recordings cannot be
+            // deleted, but new ones can move this one to another page during the search.
+            player.Fail(new ApiException(ErrorCodes.RecordingNotFound));
+        }
+    }
+
+    private void GoToPage(int page)
+    {
+        pages!.Paging.GoTo(page);
+        chosen.ReadNow();
+    }
+
+    /// <summary>Back of the browser goes to the list again.</summary>
+    private void GoTo(RecordingSummaryDto? recording)
+    {
+        if (recording is not null)
+        {
+            Navigation.NavigateTo(Routes.GetRecording(SeriesId!.Value, recording.Episode));
+        }
+    }
+
+    /// <summary>Not a new entry in the history of the browser, so that Back still goes to the list.</summary>
+    private void Replace(RecordingSummaryDto recording) =>
+        Navigation.NavigateTo(Routes.GetRecording(SeriesId!.Value, recording.Episode), replace: true);
+
+    private bool CanMove(int direction) =>
+        move == 0 && !isGone && Episode is { } episode && pages?.HasNeighbour(episode, direction) == true;
+
+    /// <param name="direction">1 for the next recording of the list, -1 for the previous one.</param>
+    private void Move(int direction)
+    {
+        if (pages!.FindNeighbour(Episode!.Value, direction) is { } neighbour)
+        {
+            Replace(neighbour);
+            return;
+        }
+
+        move = direction;
+        chosen.ReadNow();
+    }
+
+    private void Open(RecordingSummaryDto recording)
+    {
+        var id = SeriesId!.Value;
+        var player = new EpisodePlayer(
+            new RecordingSource(Api, Reader, id, recording.Episode),
+            new EpisodeProgress(recording.Steps, new EpisodeEnd(recording.Turns, recording.Outcome)),
+            Time,
+            exception => _ = DispatchExceptionAsync(exception));
+        opened = new OpenedRecording(id, recording, player);
+        _ = player.OpenAsync();
+    }
+
+    private void Close()
+    {
+        opened?.Player.Dispose();
+        opened = null;
+    }
+
+    private async Task DeleteAsync(long id, int count)
+    {
+        var question = RecordingTexts.GetDeletionQuestion(id, count);
+        if (!await ConfirmDialog.AskAsync(Dialogs, "Delete all recordings", question, "Delete all recordings"))
+        {
+            return;
+        }
+
+        isDeleting = true;
+        try
+        {
+            await Commands.SendAsync(token => Api.DeleteRecordingsAsync(id, token));
+            Notifications.Success($"The recordings of series {id} are deleted.");
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, $"Series {id}");
+        }
+
+        isDeleting = false;
+        chosen.ReadNow();
+    }
+
+    private sealed record OpenedRecording(long SeriesId, RecordingSummaryDto Summary, EpisodePlayer Player);
+}

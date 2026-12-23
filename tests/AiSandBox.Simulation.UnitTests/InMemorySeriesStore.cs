@@ -5,10 +5,12 @@ using AiSandBox.Simulation.Application.Queries;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
+using AiSandBox.Simulation.Application.Queries.ListPresets;
 using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
+using AiSandBox.Simulation.Infrastructure;
 
 namespace AiSandBox.Simulation.UnitTests;
 
@@ -19,7 +21,7 @@ namespace AiSandBox.Simulation.UnitTests;
 /// </summary>
 internal sealed class InMemorySeriesStore(StateWatch watch)
     : ISeriesUnitOfWorkFactory, IGetSeriesReader, IListSeriesReader, IGetSeriesResultsReader, IListRecordingsReader,
-        IGetRecordingReader
+        IGetRecordingReader, IListPresetsReader
 {
     private static readonly PropertyInfo[] StoredProperties =
         [.. typeof(Series).GetProperties().Where(property => property.CanWrite)];
@@ -29,9 +31,18 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
     private readonly Dictionary<(long SeriesId, int Number), SeriesEpisodeResult> results = [];
     private readonly Dictionary<long, SavedReadyMap> readyMaps = [];
     private readonly Dictionary<(long SeriesId, int Number), SavedRecording> recordings = [];
+
+    /// <summary>With the one of the migration. They never change, so they are not copied.</summary>
+    private readonly List<SavedPreset> presets = [WithId(new SavedPreset("Default", new PresetSettings()), 1)];
+
+    /// <summary>The lock of the table. Held until its unit is disposed.</summary>
+    private bool presetsLocked;
     private readonly List<SeriesSave> saves = [];
     private readonly List<(Func<SeriesSave, bool> Matches, HeldAccess Access)> heldSaves = [];
     private readonly List<(SeriesState State, bool AfterReading, HeldAccess Access)> heldReads = [];
+    private readonly Queue<HeldAccess> heldRecordingReads = [];
+    private int recordingReads;
+    private long lastPresetId = 1;
     private long lastId;
     private long lastVersion;
     private int openUnits;
@@ -51,6 +62,9 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         get => Volatile.Read(ref rejectsSave);
         set => Volatile.Write(ref rejectsSave, value);
     }
+
+    /// <summary>How often a recording was read as a whole by a query.</summary>
+    public int RecordingReads => Volatile.Read(ref recordingReads);
 
     /// <summary>Units of work that are not disposed yet.</summary>
     public int OpenUnits => Volatile.Read(ref openUnits);
@@ -163,6 +177,18 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         return access;
     }
 
+    /// <summary>Holds back the next query for a recording. It has already read, so it returns what was saved before.</summary>
+    public HeldAccess HoldRecordingRead()
+    {
+        var access = new HeldAccess();
+        lock (gate)
+        {
+            heldRecordingReads.Enqueue(access);
+        }
+
+        return access;
+    }
+
     public Task<SavedSeries?> FindAsync(long id, CancellationToken cancellationToken)
     {
         CheckAvailable();
@@ -172,15 +198,28 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         }
     }
 
-    public Task<IReadOnlyList<SavedSeries>> ListAsync(int skip, int take, CancellationToken cancellationToken)
+    public Task<SavedSeriesPage> ListAsync(
+        SeriesFilter filter, int skip, int take, CancellationToken cancellationToken)
     {
         CheckAvailable();
         lock (gate)
         {
-            return Task.FromResult<IReadOnlyList<SavedSeries>>(
+            Series[] matching = [.. SeriesReader.Filter(rows.Values.Select(row => row.Series).AsQueryable(), filter)];
+            return Task.FromResult(new SavedSeriesPage(
+                [.. matching.OrderByDescending(series => series.Id).Skip(skip).Take(take).Select(ToSavedSeries)],
+                matching.Length));
+        }
+    }
+
+    public Task<IReadOnlyList<Preset>> ListPresetsAsync(CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            return Task.FromResult<IReadOnlyList<Preset>>(
             [
-                .. rows.Values.Select(row => row.Series).OrderByDescending(series => series.Id)
-                    .Skip(skip).Take(take).Select(ToSavedSeries),
+                .. presets.OrderBy(preset => preset.NormalizedName, StringComparer.Ordinal)
+                    .Select(preset => new Preset(preset.Id, preset.Name, preset.Settings)),
             ]);
         }
     }
@@ -212,29 +251,46 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
 
             if (row.Series.Recording is not { } settings)
             {
-                return Task.FromResult<RecordingList?>(new RecordingList(0, null, null, []));
+                return Task.FromResult<RecordingList?>(new RecordingList([], 0, null, null));
             }
 
             var recorded = GetRecordings(seriesId);
             return Task.FromResult<RecordingList?>(new RecordingList(
+                [.. recorded.Skip(skip).Take(take).Select(ToSummary)],
                 recorded.Count,
                 settings.Maximum,
-                GetResults(seriesId).Count(RecordingFilter.ToExpression(settings).Compile()),
-                [.. recorded.Skip(skip).Take(take).Select(ToSummary)]));
+                GetResults(seriesId).Count(RecordingFilter.ToExpression(settings).Compile())));
         }
     }
 
-    public Task<RecordingLookup?> FindRecordingAsync(long seriesId, int episode, CancellationToken cancellationToken)
+    public async Task<RecordingLookup?> FindRecordingAsync(long seriesId, int episode, CancellationToken cancellationToken)
     {
         CheckAvailable();
+        Interlocked.Increment(ref recordingReads);
+        RecordingLookup? found;
+        HeldAccess? held;
         lock (gate)
         {
-            return Task.FromResult(!rows.ContainsKey(seriesId)
+            found = !rows.ContainsKey(seriesId)
                 ? null
                 : new RecordingLookup(recordings.TryGetValue((seriesId, episode), out var recording)
                     ? new FoundRecording(ToSummary(recording), new SavedBody(recording.FormatVersion, recording.Body))
-                    : null));
+                    : null);
+            heldRecordingReads.TryDequeue(out held);
         }
+
+        if (held is not null)
+        {
+            await held.WaitAsync();
+        }
+
+        return found;
+    }
+
+    private static SavedPreset WithId(SavedPreset preset, long id)
+    {
+        typeof(SavedPreset).GetProperty(nameof(SavedPreset.Id))!.SetValue(preset, id);
+        return preset;
     }
 
     /// <summary>Called under the lock.</summary>
@@ -294,6 +350,18 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
 
     private void Pulse() => watch.Pulse();
 
+    private Task UntilPresetsLockedAsync() => watch.UntilAsync(
+        () =>
+        {
+            lock (gate)
+            {
+                var free = !presetsLocked;
+                presetsLocked = true;
+                return free;
+            }
+        },
+        "the lock of the presets");
+
     private void CheckAvailable()
     {
         if (!Available)
@@ -346,10 +414,16 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         private readonly List<SavedReadyMap> addedMaps = [];
         private readonly List<SavedRecording> addedRecordings = [];
         private readonly List<(long SeriesId, int Number)> removedRecordings = [];
+        private readonly List<SavedPreset> addedPresets = [];
+        private readonly List<SavedPreset> removedPresets = [];
+        private bool locksPresets;
         private bool saved;
 
         public Task<Series?> FindAsync(long id, CancellationToken cancellationToken) =>
             Task.FromResult(Load(rows => rows.Where(row => row.Series.Id == id)).SingleOrDefault());
+
+        public Task<Series?> FindByRequestKeyAsync(string requestKey, CancellationToken cancellationToken) =>
+            Task.FromResult(Load(rows => rows.Where(row => row.Series.RequestKey == requestKey)).SingleOrDefault());
 
         public async Task<IReadOnlyList<Series>> GetByStatesAsync(
             IReadOnlyCollection<SeriesState> states,
@@ -415,6 +489,21 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
             return Task.FromResult(found.Count);
         }
 
+        public async Task<PresetList> LockPresetsAsync(CancellationToken cancellationToken)
+        {
+            store.CheckAvailable();
+            await store.UntilPresetsLockedAsync();
+            locksPresets = true;
+            lock (store.gate)
+            {
+                return new PresetList(store.presets);
+            }
+        }
+
+        public void Add(SavedPreset preset) => addedPresets.Add(preset);
+
+        public void Remove(SavedPreset preset) => removedPresets.Add(preset);
+
         public void Add(Series series) => added.Add(series);
 
         public void Remove(Series series) => removed.Add(series);
@@ -435,8 +524,10 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
                 [.. removed.Select(series => series.Id)],
                 addedResults.Count,
                 addedRecordings.Count,
-                removedRecordings.Count);
-            if (save.Series.Count + save.Removed.Count + save.Results + save.Recordings + save.RemovedRecordings == 0)
+                removedRecordings.Count,
+                addedPresets.Count + removedPresets.Count);
+            if (save.Series.Count + save.Removed.Count + save.Results + save.Recordings + save.RemovedRecordings
+                + save.Presets == 0)
             {
                 return;
             }
@@ -457,6 +548,14 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
 
         public ValueTask DisposeAsync()
         {
+            if (locksPresets)
+            {
+                lock (store.gate)
+                {
+                    store.presetsLocked = false;
+                }
+            }
+
             Interlocked.Decrement(ref store.openUnits);
             store.Pulse();
             return ValueTask.CompletedTask;
@@ -508,6 +607,18 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
                     throw new DatabaseLostException("saved by somebody else");
                 }
 
+                // The unique indexes.
+                if (added.Any(series => series.RequestKey is { } key
+                    && store.rows.Values.Any(row => row.Series.RequestKey == key)))
+                {
+                    throw new RequestKeyTakenException();
+                }
+
+                if (addedPresets.Any(preset => store.presets.Any(other => other.NormalizedName == preset.NormalizedName)))
+                {
+                    throw new PresetNameTakenException();
+                }
+
                 // The keys of the tables.
                 if (addedMaps.Any(map => !added.Contains(map.Series!))
                     || addedRecordings.Any(recording => store.recordings.ContainsKey((recording.SeriesId, recording.Number))
@@ -537,6 +648,9 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
                 {
                     store.recordings.Add((recording.SeriesId, recording.Number), recording);
                 }
+
+                store.presets.RemoveAll(removedPresets.Contains);
+                store.presets.AddRange(addedPresets.Select(preset => WithId(preset, ++store.lastPresetId)));
 
                 foreach (var key in removedRecordings)
                 {
@@ -571,12 +685,14 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
 /// <param name="Results">The number of new results.</param>
 /// <param name="Recordings">The number of new recordings.</param>
 /// <param name="RemovedRecordings">The number of recordings deleted without their series.</param>
+/// <param name="Presets">The number of new and deleted presets.</param>
 internal sealed record SeriesSave(
     IReadOnlyList<Series> Series,
     IReadOnlyList<long> Removed,
     int Results,
     int Recordings,
-    int RemovedRecordings)
+    int RemovedRecordings,
+    int Presets)
 {
     /// <summary>Saves this state of any series.</summary>
     public bool Has(SeriesState state) => Series.Any(series => series.State == state);

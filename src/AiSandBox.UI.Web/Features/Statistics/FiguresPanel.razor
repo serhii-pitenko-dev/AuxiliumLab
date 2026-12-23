@@ -1,0 +1,48 @@
+@* Everything about the figures of a series that the table has no column for. *@
+<div class="pa-4">
+    <LabeledValues Lines="Lines" />
+    <MudSimpleTable Class="mt-4" Style="max-width: 48rem" Dense="true" Elevation="0" Outlined="true">
+        <thead>
+            <tr>
+                <th>Of won episodes</th>
+                <th style="text-align: right">Average</th>
+                <th style="text-align: right">Median</th>
+                <th style="text-align: right">Minimum</th>
+                <th style="text-align: right">Maximum</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var (label, spread) in Spreads)
+            {
+                <tr @key="label">
+                    <th scope="row">@label</th>
+                    <td style="text-align: right"><FigureValue Figure="FigureTexts.GetAverage(spread)" /></td>
+                    <td style="text-align: right"><FigureValue Figure="FigureTexts.GetMedian(spread)" /></td>
+                    <td style="text-align: right"><FigureValue Figure="FigureTexts.GetMin(spread)" /></td>
+                    <td style="text-align: right"><FigureValue Figure="FigureTexts.GetMax(spread)" /></td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <MudText Class="mt-4" Typo="Typo.body2">
+        Share of blocked steps: <FigureValue Figure="FigureTexts.GetBlockedStepShare(Figures)" />
+    </MudText>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public SeriesFiguresDto Figures { get; set; } = null!;
+
+    private IReadOnlyList<(string Label, string Value)> Lines =>
+    [
+        .. SeriesTexts.GetSettings(Figures.Series),
+        ("Won", Format.Count(Figures.Series.Won)),
+        ("Lost", Format.Count(Figures.Series.Lost)),
+        ("Failed", Format.Count(Figures.Series.Failed)),
+        .. Figures.Losses.Select(loss =>
+            ($"Lost: {SeriesTexts.GetOutcome(loss.Outcome)}", Format.Count(loss.Episodes))),
+    ];
+
+    private IReadOnlyList<(string Label, ValueSpreadDto? Spread)> Spreads =>
+        [("Steps", Figures.WonSteps), ("Turns", Figures.WonTurns)];
+}

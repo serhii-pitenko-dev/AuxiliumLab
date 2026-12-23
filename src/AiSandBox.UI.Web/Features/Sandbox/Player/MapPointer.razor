@@ -1,0 +1,80 @@
+@* Lies over the grid and shows what is in the cell under the mouse. The size of the element comes from the observer of
+   MudBlazor, used as in MudTabs, so the position is right at every scale. Events of the pointer, not of the mouse: those
+   have whole pixels only, and a cell of a large map has few of them. *@
+@using MudBlazor.Services
+@implements IAsyncDisposable
+@inject IResizeObserverFactory Observers
+
+<div @ref="element" class="map-pointer" style="@Geometry.GridStyle" @onpointermove="Move" @onpointerleave="@(() => cell = null)">
+    @if (cell is not null)
+    {
+        <div class="map-pointer-cell" style="@GetCellStyle(cell)"></div>
+        <MudPaper Class="map-tooltip" Style="@GetTooltipStyle(cell)" Elevation="4">@text</MudPaper>
+    }
+</div>
+
+@code {
+    private IResizeObserver? observer;
+    private ElementReference element;
+    private PositionDto? cell;
+    private string text = "";
+    private (PositionDto? Cell, string Text) drawn;
+
+    [Parameter, EditorRequired]
+    public EpisodeMap Map { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public MapGeometry Geometry { get; set; } = null!;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (observer is not null)
+        {
+            await observer.DisposeAsync();
+        }
+    }
+
+    protected override void OnInitialized() => observer = Observers.Create();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await observer!.Observe(element);
+        }
+    }
+
+    /// <summary>The mouse moves often inside of one cell, and the player steps often without it.</summary>
+    protected override bool ShouldRender()
+    {
+        text = cell is null ? "" : MapTexts.GetCell(cell, Map);
+        if (drawn == (cell, text))
+        {
+            return false;
+        }
+
+        drawn = (cell, text);
+        return true;
+    }
+
+    private void Move(PointerEventArgs pointer) =>
+        cell = Geometry.GetCell(
+            pointer.OffsetX, pointer.OffsetY, observer!.GetWidth(element), observer.GetHeight(element));
+
+    private string GetCellStyle(PositionDto position) => MapGeometry.Text(
+        $"left: {100.0 * MapGeometry.GetColumn(position) / Geometry.Width:0.####}%; top: {100.0 * Geometry.GetRow(position) / Geometry.Height:0.####}%; width: {100.0 / Geometry.Width:0.####}%; height: {100.0 / Geometry.Height:0.####}%");
+
+    /// <summary>Beside the cell, on the side where there is more room.</summary>
+    private string GetTooltipStyle(PositionDto position)
+    {
+        var column = MapGeometry.GetColumn(position);
+        var row = Geometry.GetRow(position);
+        var horizontal = column < Geometry.Width / 2.0
+            ? MapGeometry.Text($"left: {100 * (column + 1) / Geometry.Width:0.####}%")
+            : MapGeometry.Text($"right: {100 * (Geometry.Width - column) / Geometry.Width:0.####}%");
+        var vertical = row < Geometry.Height / 2.0
+            ? MapGeometry.Text($"top: {100 * (row + 1) / Geometry.Height:0.####}%")
+            : MapGeometry.Text($"bottom: {100 * (Geometry.Height - row) / Geometry.Height:0.####}%");
+        return $"{horizontal}; {vertical}";
+    }
+}

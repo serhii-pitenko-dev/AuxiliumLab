@@ -1,0 +1,92 @@
+@* What all rows of a batch have in common: the seed and the recording. *@
+<MudForm @ref="form" Disabled="Disabled" FieldChanged="ValidateAsync">
+    <div class="d-flex flex-wrap align-center gap-4">
+        <MudSwitch T="bool" @bind-Value="Batch.HasSameSeed" @bind-Value:after="SameSeedSwitched.InvokeAsync"
+                   Color="Color.Primary" Label="Same seed for all" />
+        @if (Batch.HasSameSeed)
+        {
+            <div style="width: 24rem">
+                <SeedField Label="Seed of all series" @bind-Value="Batch.Seed" WhenEmpty="drawn at the first Run" />
+            </div>
+        }
+    </div>
+    <MudSwitch T="bool" @bind-Value="Recording.IsOn" Color="Color.Primary" Label="Record episodes" />
+    @if (Recording.IsOn)
+    {
+        <MudGrid Spacing="4">
+            <MudItem xs="6" sm="4" md="2">
+                <MudSelect T="string" Label="Outcome" @bind-Value="Recording.Outcome" ToStringFunc="GetOutcome"
+                           Validation="@(new Func<string?, string?>(value =>
+                               Batch.GetRecordingRefusal("outcome", sent => sent.Outcome, value)))">
+                    <MudSelectItem T="string" Value="null" />
+                    @foreach (var outcome in Options.Outcomes)
+                    {
+                        <MudSelectItem @key="outcome" T="string" Value="outcome" />
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6" sm="4" md="2">
+                <LimitedNumberField Label="Steps from" Limits="Options.Steps" @bind-Value="Recording.StepsFrom"
+                                    Check="@(value => Recording.GetStepsFromError(value)
+                                        ?? Batch.GetRecordingRefusal("stepsFrom", sent => sent.StepsFrom, value))" />
+            </MudItem>
+            <MudItem xs="6" sm="4" md="2">
+                <LimitedNumberField Label="Steps to" Limits="Options.Steps" @bind-Value="Recording.StepsTo"
+                                    Check="@(value =>
+                                        Batch.GetRecordingRefusal("stepsTo", sent => sent.StepsTo, value))" />
+            </MudItem>
+            @* A new field when it is switched, so that a text that is no number does not stay in a disabled one. *@
+            <MudItem @key="@($"from {Recording.HasPath}")" xs="6" sm="4" md="2">
+                <MudNumericField T="decimal?" Label="Path / shortest from" @bind-Value="Recording.PathFrom"
+                                 Clearable="true" HideSpinButtons="true" Culture="Format.PointOnly"
+                                 Disabled="@(!Recording.HasPath)" HelperText="@Recording.PathHint"
+                                 Validation="@(new Func<decimal?, string?>(value => Recording.GetPathFromError(value)
+                                     ?? Batch.GetRecordingRefusal("pathFrom", sent => sent.PathFrom, value)))" />
+            </MudItem>
+            <MudItem @key="@($"to {Recording.HasPath}")" xs="6" sm="4" md="2">
+                <MudNumericField T="decimal?" Label="Path / shortest to" @bind-Value="Recording.PathTo"
+                                 Clearable="true" HideSpinButtons="true" Culture="Format.PointOnly"
+                                 Disabled="@(!Recording.HasPath)" HelperText="@Recording.PathHint"
+                                 Validation="@(new Func<decimal?, string?>(value => Recording.GetPathToError(value)
+                                     ?? Batch.GetRecordingRefusal("pathTo", sent => sent.PathTo, value)))" />
+            </MudItem>
+            <MudItem xs="6" sm="4" md="2">
+                <LimitedNumberField Label="Maximum recordings" Limits="Options.Maximum" @bind-Value="Recording.Maximum"
+                                    Hint="@($"{LimitTexts.GetHint(Options.Maximum)}, empty: {Options.Maximum.Default}")"
+                                    Check="@(value =>
+                                        Batch.GetRecordingRefusal("maximum", sent => sent.Maximum, value))" />
+            </MudItem>
+        </MudGrid>
+    }
+</MudForm>
+
+@code {
+    private MudForm form = null!;
+
+    [Parameter, EditorRequired]
+    public SeriesBatch Batch { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public RecordingOptionsDto Options { get; set; } = null!;
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>The rows have a field for the seed only when it is off, so they have to be drawn again.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback SameSeedSwitched { get; set; }
+
+    private RecordingFields Recording => Batch.Recording;
+
+    /// <summary>
+    /// Shows the errors of all fields, also after every change, because two fields can contradict each other. False when
+    /// there is one: then nothing may be sent.
+    /// </summary>
+    public async Task<bool> ValidateAsync()
+    {
+        await form.ValidateAsync();
+        return form.IsValid;
+    }
+
+    private static string GetOutcome(string? outcome) => outcome is null ? "any" : SeriesTexts.GetOutcome(outcome);
+}

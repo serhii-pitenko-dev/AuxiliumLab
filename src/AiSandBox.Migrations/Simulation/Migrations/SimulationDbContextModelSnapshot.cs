@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222154434_Results";
+    public override string LastMigrationId => "20261223112842_Ui";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,6 +28,70 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.SavedPreset", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("name");
+
+                b.Property<string>("NormalizedName")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("normalized_name");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Settings", "AiSandBox.Simulation.Domain.SavedPreset.Settings#PresetSettings", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<int>("ActorBrain")
+                            .HasColumnType("integer")
+                            .HasColumnName("actor_brain");
+
+                        b1.Property<int>("ActorSpeed")
+                            .HasColumnType("integer")
+                            .HasColumnName("actor_speed");
+
+                        b1.Property<int>("MaxTurns")
+                            .HasColumnType("integer")
+                            .HasColumnName("max_turns");
+
+                        b1.ComplexProperty(typeof(Dictionary<string, object>), "Map", "AiSandBox.Simulation.Domain.SavedPreset.Settings#PresetSettings.Map#MapSettings", b2 =>
+                            {
+                                b2.IsRequired();
+
+                                b2.Property<int>("BlockSharePercent")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("map_block_share_percent");
+
+                                b2.Property<int>("Height")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("map_height");
+
+                                b2.Property<int>("Width")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("map_width");
+                            });
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("NormalizedName")
+                    .IsUnique()
+                    .HasDatabaseName("IX_presets_normalized_name");
+
+                b.ToTable("presets", "simulation");
+            });
 
         modelBuilder.Entity("AiSandBox.Simulation.Domain.SavedReadyMap", b =>
             {
@@ -125,6 +189,11 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("QueuePosition")
                     .HasColumnType("bigint")
                     .HasColumnName("queue_position");
+
+                b.Property<string>("RequestKey")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("request_key");
 
                 b.Property<int?>("RequestedThreads")
                     .HasColumnType("integer")
@@ -248,6 +317,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasKey("Id");
+
+                b.HasIndex("RequestKey")
+                    .IsUnique()
+                    .HasDatabaseName("IX_series_request_key");
 
                 b.HasIndex("State", "QueuePosition");
 

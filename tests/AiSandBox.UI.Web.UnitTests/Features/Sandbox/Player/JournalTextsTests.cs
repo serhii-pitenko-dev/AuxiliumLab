@@ -1,0 +1,42 @@
+using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Features.Sandbox.Player;
+
+namespace AiSandBox.UI.Web.UnitTests.Features.Sandbox.Player;
+
+[TestClass]
+public sealed class JournalTextsTests
+{
+    private static readonly PositionDto Exit = new(9, 5);
+
+    [TestMethod]
+    public void LinesAreThoseOfTheSpec()
+    {
+        Assert.AreEqual(
+            "Step 12 · Turn 4 · Actor 1: right (2,3) → (3,3)",
+            GetLine(new ViewedStepDto(12, 4, 1, new(2, 3), "right", "moved", [new(1, new(2, 3), new(3, 3))])));
+        Assert.AreEqual(
+            "Step 13 · Turn 4 · Actor 1: up, blocked at (3,3)",
+            GetLine(new ViewedStepDto(13, 4, 1, new(3, 3), "up", "blocked", [])));
+        Assert.AreEqual(
+            "Step 14 · Turn 4 · Actor 1: stay, turn ended",
+            GetLine(new ViewedStepDto(14, 4, 1, new(3, 3), "stay", "stayed", [])));
+        Assert.AreEqual(
+            "Step 1,234 · Turn 400 · Actor 1: right (8,5) → (9,5), exit reached",
+            GetLine(new ViewedStepDto(1234, 400, 1, new(8, 5), "right", "moved", [new(1, new(8, 5), Exit)])));
+    }
+
+    [TestMethod]
+    public void EndSaysHowItWas()
+    {
+        Assert.AreEqual("Exit reached in 5 turns, 15 steps", JournalTexts.GetEnd(new(5, "ExitReached"), 15));
+        Assert.AreEqual("Exit reached in 1 turn, 1 step", JournalTexts.GetEnd(new(1, "ExitReached"), 1));
+        Assert.AreEqual(
+            "Turn limit reached after 500 turns, 1,500 steps", JournalTexts.GetEnd(new(500, "TurnLimitReached"), 1500));
+        Assert.AreEqual("Stopped after 15 steps", JournalTexts.GetEnd(new(5), 15));
+        Assert.AreEqual(
+            "Failed at step 7: The brain gave a decision that is not valid. (InvalidDecision)",
+            JournalTexts.GetEnd(new(3, Failure: new("InvalidDecision", 7, null)), 6));
+    }
+
+    private static string GetLine(ViewedStepDto step) => JournalTexts.GetLine(step, Exit);
+}

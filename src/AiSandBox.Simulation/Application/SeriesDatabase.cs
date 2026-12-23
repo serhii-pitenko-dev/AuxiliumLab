@@ -3,7 +3,7 @@ using AiSandBox.Simulation.Contracts;
 namespace AiSandBox.Simulation.Application;
 
 /// <summary>
-/// All access to the saved series. Gives up when the database does not answer in time, because the driver itself can
+/// All access to the saved series and presets. Gives up when the database does not answer in time, because the driver itself can
 /// react much later than its own time limit.
 /// </summary>
 internal sealed class SeriesDatabase(ISeriesUnitOfWorkFactory unitsOfWork, TimeProvider timeProvider)
@@ -41,6 +41,26 @@ internal sealed class SeriesDatabase(ISeriesUnitOfWorkFactory unitsOfWork, TimeP
         catch (DatabaseLostException lost) when (Volatile.Read(ref saveStarted) == 0)
         {
             throw new DatabaseLostException(lost.Reason) { NothingSaved = true };
+        }
+    }
+
+    /// <summary>
+    /// <see cref="ChangeAsync"/> for a command that needs the database but not the worker. The coordinator tells the two
+    /// kinds of loss apart for the other commands.
+    /// </summary>
+    /// <exception cref="DatabaseNotReadyException">Lost before the save; nothing was changed.</exception>
+    /// <exception cref="DatabaseLostException">Lost during the save; whether it was done is unknown.</exception>
+    public async Task<T> ChangeWithoutCoordinatorAsync<T>(
+        Func<ISeriesUnitOfWork, CancellationToken, Task<T>> change,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ChangeAsync(change, cancellationToken);
+        }
+        catch (DatabaseLostException lost) when (lost.NothingSaved)
+        {
+            throw new DatabaseNotReadyException();
         }
     }
 

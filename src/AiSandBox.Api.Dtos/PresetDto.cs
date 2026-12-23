@@ -1,0 +1,23 @@
+namespace AiSandBox.Api.Dtos;
+
+/// <summary>
+/// Saved episode settings that fill a form. They were within the limits when they were saved, which can have changed since.
+/// </summary>
+public sealed record PresetDto
+{
+    public required long Id { get; init; }
+
+    public required string Name { get; init; }
+
+    public required int Width { get; init; }
+
+    public required int Height { get; init; }
+
+    public required int BlockSharePercent { get; init; }
+
+    public required int MaxTurns { get; init; }
+
+    public required int ActorSpeed { get; init; }
+
+    public required string Brain { get; init; }
+}

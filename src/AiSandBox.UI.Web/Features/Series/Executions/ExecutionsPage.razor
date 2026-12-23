@@ -1,0 +1,279 @@
+@attribute [Route(Routes.Root)]
+@attribute [Route(Routes.Executions)]
+@inherits PollingComponent
+@inject IDialogService Dialogs
+
+<PageHeader Title="Executions">
+    <BusyButton Text="Stop all" Busy="isStoppingAll" OnClick="StopAllAsync" />
+    <MudToggleGroup T="SeriesTable" Value="table" ValueChanged="Switch" Color="Color.Primary" Size="Size.Small"
+                    aria-label="Shown list">
+        <MudToggleItem Value="seriesRuns" ChildContent="@(GetLabel("Series runs", seriesRuns))" />
+        <MudToggleItem Value="liveRuns" ChildContent="@(GetLabel("Live runs", liveRuns))" />
+    </MudToggleGroup>
+</PageHeader>
+
+<MudTable Items="@(table.Rows ?? [])" Loading="@(table.Rows is null)" Hover="true" Dense="true"
+          Breakpoint="Breakpoint.None" T="SeriesRow" OnRowClick="@(click => Toggle(click.Item))">
+    <HeaderContent>
+        <MudTh>Id</MudTh>
+        <MudTh>State</MudTh>
+        <MudTh>Brain</MudTh>
+        <MudTh>Episodes done</MudTh>
+        <MudTh Style="text-align: right">Won</MudTh>
+        <MudTh Style="text-align: right">Episodes per second</MudTh>
+        <MudTh Style="text-align: right">Time left</MudTh>
+        <MudTh>Created</MudTh>
+        <MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.Series.Id</MudTd>
+        <MudTd>
+            <span class="d-inline-flex align-center gap-1">
+                @context.Series.State
+                @if (GetHint(context.Series) is { } hint)
+                {
+                    <MudTooltip Text="@hint">
+                        <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" Color="Color.Warning"
+                                 aria-label="@hint" />
+                    </MudTooltip>
+                }
+            </span>
+        </MudTd>
+        <MudTd>@context.Series.Brain</MudTd>
+        <MudTd>
+            <div>@Format.Count(context.Series.Done) of @Format.Count(context.Series.Episodes)</div>
+            <MudProgressLinear Value="context.DonePercent" Color="Color.Primary" aria-label="Episodes done" />
+        </MudTd>
+        <MudTd Style="text-align: right">@Format.Count(context.Series.Won)</MudTd>
+        <MudTd Style="text-align: right">
+            @(context.Series.EpisodesPerSecond is { } speed ? Format.OneDecimal(speed) : Format.None)
+        </MudTd>
+        <MudTd Style="text-align: right">
+            @(context.Series.SecondsLeft is { } left ? Format.Duration(left) : Format.None)
+        </MudTd>
+        <MudTd>@Format.LocalTime(context.Series.Created, Time.LocalTimeZone)</MudTd>
+        <MudTd>
+            @* A click on a button, also on a disabled one, does not open the card. *@
+            <div class="d-flex gap-2" @onclick:stopPropagation="true">
+                @foreach (var command in SeriesCommands.GetAllowed(context.Series.State))
+                {
+                    <BusyButton @key="command" Text="@command.ToString()" Busy="@(context.Waiting == command)"
+                                Disabled="@(context.Waiting is not null)"
+                                Color="@(command == SeriesCommand.Cancel ? Color.Error : Color.Primary)"
+                                OnClick="@(() => StartAsync(context, command))" />
+                }
+            </div>
+        </MudTd>
+    </RowTemplate>
+    <ChildRowContent>
+        @if (context.IsOpen)
+        {
+            <MudTr>
+                <td colspan="9">
+                    <SeriesCard Series="context.Series" />
+                </td>
+            </MudTr>
+        }
+    </ChildRowContent>
+    <NoRecordsContent>
+        @if (table == seriesRuns)
+        {
+            <MudText>There are no series runs yet. <MudLink Href="@Routes.StartSeries">Start one</MudLink></MudText>
+        }
+        else
+        {
+            <MudText>There are no saved live runs yet. <MudLink Href="@Routes.Run">Run and save one</MudLink></MudText>
+        }
+    </NoRecordsContent>
+    <LoadingContent>
+        <MudText>Loading...</MudText>
+    </LoadingContent>
+</MudTable>
+
+@if (table.Paging.PageCount > 1)
+{
+    <MudPagination Class="mt-4" Count="table.Paging.PageCount" Selected="table.Paging.Page" SelectedChanged="GoTo" />
+}
+
+@code {
+    private const string UnfinishedText = "A series in this list is running, queued or interrupted.";
+
+    private readonly SeriesTable seriesRuns = new(SeriesOrigins.Series);
+    private readonly SeriesTable liveRuns = new(SeriesOrigins.LiveRun);
+
+    /// <summary>The shown one of the two.</summary>
+    private SeriesTable table = null!;
+
+    private Poller series = null!;
+    private bool isStoppingAll;
+
+    protected override void OnInitialized()
+    {
+        table = seriesRuns;
+        series = Poll(ReadAsync);
+    }
+
+    /// <summary>
+    /// The text of a button of the switch. The list that is not shown has a mark while something in it uses the queue.
+    /// </summary>
+    private RenderFragment<bool> GetLabel(string text, SeriesTable list) => isShown =>
+        @<MudTooltip Text="@(!isShown && list.HasUnfinished ? UnfinishedText : "")">
+            @* Inside the button, because the group cuts off what is over its edges. *@
+            <MudBadge Class="mx-1" Dot="true" Origin="Origin.CenterRight" Color="Color.Warning"
+                      Visible="@(!isShown && list.HasUnfinished)" BadgeAriaLabel="@UnfinishedText">
+                <span class="px-2">@text</span>
+            </MudBadge>
+        </MudTooltip>;
+
+    private static string? GetHint(SeriesDto series) => series.State switch
+    {
+        SeriesStates.Failed when series.FailureReason is { } reason => SeriesTexts.GetFailureReason(reason),
+        SeriesStates.Interrupted => "It holds the queue until it is resumed, stopped or cancelled.",
+        _ => null,
+    };
+
+    /// <summary>The shown list, and whether the other one has a mark.</summary>
+    private async Task<Action> ReadAsync(CancellationToken cancellationToken)
+    {
+        var (shown, other) = table == seriesRuns ? (seriesRuns, liveRuns) : (liveRuns, seriesRuns);
+        var answer = await Reader.ReadAsync(
+            token => Api.GetSeriesListAsync(shown.Filter, shown.Paging.Skip, shown.Paging.Size, token),
+            cancellationToken);
+        var unfinished = await Reader.ReadAsync(
+            token => Api.GetSeriesListAsync(other.UnfinishedFilter, 0, 1, token), cancellationToken);
+        return () =>
+        {
+            other.HasUnfinished = unfinished.Total > 0;
+            if (!shown.Show(answer))
+            {
+                series.ReadNow();
+            }
+        };
+    }
+
+    /// <summary>Each list keeps its page and its rows; what they show can be old, so it is read at once.</summary>
+    private void Switch(SeriesTable? list)
+    {
+        // Not known yet: the last answer is from the time before it was shown.
+        table.HasUnfinished = false;
+        table = list ?? table;
+        series.ReadNow();
+    }
+
+    private void GoTo(int page)
+    {
+        table.Paging.GoTo(page);
+        series.ReadNow();
+    }
+
+    private static void Toggle(SeriesRow? row)
+    {
+        if (row is not null)
+        {
+            row.IsOpen = !row.IsOpen;
+        }
+    }
+
+    private Task StartAsync(SeriesRow row, SeriesCommand command) => command switch
+    {
+        SeriesCommand.Stop => SendAsync(
+            row, command, "stopped", cancellationToken => Api.StopSeriesAsync(row.Series.Id, cancellationToken)),
+        SeriesCommand.Resume => ResumeAsync(row),
+        _ => CancelAsync(row),
+    };
+
+    private async Task CancelAsync(SeriesRow row)
+    {
+        var id = row.Series.Id;
+        var question =
+            $"Cancel series {id}? All its results and recordings will be deleted. This cannot be undone.";
+        if (await ConfirmDialog.AskAsync(Dialogs, "Cancel series", question, "Cancel series"))
+        {
+            await SendAsync(
+                row, SeriesCommand.Cancel, "cancelled", cancellationToken => Api.CancelSeriesAsync(id, cancellationToken));
+        }
+    }
+
+    private Task ResumeAsync(SeriesRow row)
+    {
+        var id = row.Series.Id;
+        var parameters = new DialogParameters<ResumeDialog>
+        {
+            {
+                dialog => dialog.Send,
+                async threads =>
+                {
+                    var failure = await SendAsync(
+                        row,
+                        SeriesCommand.Resume,
+                        "resumed",
+                        cancellationToken => Api.ResumeSeriesAsync(id, threads, cancellationToken),
+                        field: "threads");
+                    return failure?.GetFieldError("threads");
+                }
+            },
+        };
+        // The dialog shows the error of its field, so it stays until the command has been answered.
+        var options = new DialogOptions { BackdropClick = false, CloseOnEscapeKey = false };
+        return Dialogs.ShowAsync<ResumeDialog>($"Resume series {id}", parameters, options);
+    }
+
+    private async Task StopAllAsync()
+    {
+        if (!await ConfirmDialog.AskAsync(
+                Dialogs,
+                "Stop all",
+                "Stop all running, interrupted and queued series? This includes series runs and live runs.",
+                "Stop all",
+                Color.Primary))
+        {
+            return;
+        }
+
+        isStoppingAll = true;
+        try
+        {
+            await Commands.SendAsync(Api.StopAllSeriesAsync);
+            Notifications.Success("All running, interrupted and queued series are stopped.");
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, "Stop all");
+        }
+
+        isStoppingAll = false;
+        series.ReadNow();
+    }
+
+    /// <param name="row">The series.</param>
+    /// <param name="command">Its button is busy until the answer.</param>
+    /// <param name="done">What happened after a success, for example <c>stopped</c>.</param>
+    /// <param name="send">Sends it.</param>
+    /// <param name="field">An error of this field is not a notification: the caller shows it.</param>
+    /// <returns>Null after a success.</returns>
+    private async Task<ApiException?> SendAsync(
+        SeriesRow row, SeriesCommand command, string done, Func<CancellationToken, Task> send, string? field = null)
+    {
+        ApiException? failure = null;
+        row.Waiting = command;
+        StateHasChanged();
+        try
+        {
+            await Commands.SendAsync(send);
+            Notifications.Success($"Series {row.Series.Id} is {done}.");
+        }
+        catch (ApiException exception)
+        {
+            failure = exception;
+            if (field is null || exception.GetFieldError(field) is null)
+            {
+                Notifications.Error(exception, $"Series {row.Series.Id}");
+            }
+        }
+
+        row.Waiting = null;
+        StateHasChanged();
+        series.ReadNow();
+        return failure;
+    }
+}

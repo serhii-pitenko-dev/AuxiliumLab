@@ -1,0 +1,17 @@
+@* The trail of the turn: a line with an arrow at its end, a red mark where the actor was blocked, a dot where it stayed. *@
+@inherits MapLayer<Trail>
+
+@if (TrailDrawing.GetLine(Shown, Geometry) is { } line)
+{
+    <path class="map-trail" d="@line" stroke-width="@MapGeometry.Text(Geometry.TrailWidth)" />
+    <path class="map-trail-end" d="@TrailDrawing.GetArrow(Shown, Geometry)" />
+}
+@foreach (var bump in Shown.Bumps)
+{
+    <path class="map-bump" d="@TrailDrawing.GetMark(bump, Geometry)" stroke-width="@MapGeometry.Text(Geometry.TrailWidth)" />
+}
+@if (Shown.Stay is { } stay)
+{
+    var (x, y) = TrailDrawing.GetDot(stay, Geometry);
+    <circle class="map-stay" cx="@MapGeometry.Text(x)" cy="@MapGeometry.Text(y)" r="@MapGeometry.Text(Geometry.TrailWidth)" />
+}

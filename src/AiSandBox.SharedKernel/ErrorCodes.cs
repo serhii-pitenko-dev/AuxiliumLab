@@ -29,6 +29,27 @@ public static class ErrorCodes
     /// <summary>The saved data of a recording or of a ready map cannot be read.</summary>
     public const string RecordingUnreadable = "RecordingUnreadable";
 
+    /// <summary>There is no preset with the given id.</summary>
+    public const string PresetNotFound = "PresetNotFound";
+
+    /// <summary>Another preset has the name, ignoring case.</summary>
+    public const string PresetNameTaken = "PresetNameTaken";
+
+    /// <summary>There are already as many presets as there can be.</summary>
+    public const string PresetLimitReached = "PresetLimitReached";
+
+    /// <summary>The last preset cannot be deleted.</summary>
+    public const string LastPreset = "LastPreset";
+
+    /// <summary>There is no live run with the given id, or not any more.</summary>
+    public const string LiveRunNotFound = "LiveRunNotFound";
+
+    /// <summary>The state of the live run does not allow the command, or another one is running.</summary>
+    public const string LiveRunStateConflict = "LiveRunStateConflict";
+
+    /// <summary>The live run has not played the given step, or not yet.</summary>
+    public const string StepNotPlayed = "StepNotPlayed";
+
     /// <summary>The database cannot be used now; nothing was changed.</summary>
     public const string DatabaseNotReady = "DatabaseNotReady";
 
