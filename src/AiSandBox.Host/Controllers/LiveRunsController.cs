@@ -71,6 +71,17 @@ public sealed class LiveRunsController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Host forgets the live run; one that is running after its end.</summary>
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Cancel(
+        Guid id,
+        [FromServices] ICancelLiveRun cancelLiveRun,
+        CancellationToken cancellationToken)
+    {
+        await cancelLiveRun.ExecuteAsync(id, cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost("{id}/save")]
     public async Task<ActionResult<SeriesStartedDto>> Save(
         Guid id,

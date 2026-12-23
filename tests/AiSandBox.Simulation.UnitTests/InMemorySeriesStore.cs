@@ -10,6 +10,7 @@ using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
+using AiSandBox.Simulation.Infrastructure;
 
 namespace AiSandBox.Simulation.UnitTests;
 
@@ -197,17 +198,16 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         }
     }
 
-    public Task<SavedSeriesPage> ListAsync(int skip, int take, CancellationToken cancellationToken)
+    public Task<SavedSeriesPage> ListAsync(
+        SeriesFilter filter, int skip, int take, CancellationToken cancellationToken)
     {
         CheckAvailable();
         lock (gate)
         {
+            Series[] matching = [.. SeriesReader.Filter(rows.Values.Select(row => row.Series).AsQueryable(), filter)];
             return Task.FromResult(new SavedSeriesPage(
-            [
-                .. rows.Values.Select(row => row.Series).OrderByDescending(series => series.Id)
-                    .Skip(skip).Take(take).Select(ToSavedSeries),
-            ],
-            rows.Count));
+                [.. matching.OrderByDescending(series => series.Id).Skip(skip).Take(take).Select(ToSavedSeries)],
+                matching.Length));
         }
     }
 

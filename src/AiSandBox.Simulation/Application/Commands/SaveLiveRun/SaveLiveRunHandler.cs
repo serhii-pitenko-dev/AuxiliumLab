@@ -9,9 +9,6 @@ internal sealed class SaveLiveRunHandler(
     IStartSeries startSeries,
     ILogger<SaveLiveRunHandler> logger) : ISaveLiveRun
 {
-    /// <summary>With a colon, which the key of a request to Host cannot have.</summary>
-    private const string RequestKeyPrefix = "live:";
-
     public async Task<StartedSeries> ExecuteAsync(Guid id, CancellationToken cancellationToken)
     {
         // First of all: from now on the live run can be replaced.
@@ -30,7 +27,7 @@ internal sealed class SaveLiveRunHandler(
                 seed,
                 Threads: null,
                 new RecordingSettings { Maximum = 1 },
-                RequestKey: $"{RequestKeyPrefix}{id}"),
+                RequestKey: LiveRunRequestKey.Create(id)),
             cancellationToken);
         if (started.Created)
         {

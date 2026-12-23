@@ -89,6 +89,7 @@ public sealed class LiveRunsApiTests
     [DataRow("GET", "/state?step=0")]
     [DataRow("POST", "/stop")]
     [DataRow("POST", "/save")]
+    [DataRow("DELETE", "")]
     public async Task UnknownLiveRunIsNotFound(string method, string path)
     {
         await using var host = new SeriesApi();
@@ -101,6 +102,8 @@ public sealed class LiveRunsApiTests
     [DataRow("GET", "/api/live-runs/1", null, "id")]
     [DataRow("POST", "/api/live-runs/abc/stop", null, "id")]
     [DataRow("POST", "/api/live-runs/abc/save", null, "id")]
+    [DataRow("DELETE", "/api/live-runs/abc", null, "id")]
+    [DataRow("DELETE", "/api/live-runs/current", null, "id")]
     [DataRow("GET", "/api/live-runs/current/steps", null, "id")]
     [DataRow("GET", Unknown + "/steps?from=0", null, "from")]
     [DataRow("GET", Unknown + "/steps?from=abc", null, "from")]
@@ -142,6 +145,33 @@ public sealed class LiveRunsApiTests
         Assert.AreEqual(HttpStatusCode.NoContent, stop.StatusCode);
         Assert.AreEqual("Stopped", (await GetAsync<LiveRunDto>(host, "/api/live-runs/current")).State);
 
+        using var second = await SendAsync(host, HttpMethod.Post, "/api/live-runs");
+        Assert.AreEqual(HttpStatusCode.Created, second.StatusCode);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task CancelledOneIsGone(bool isRunning)
+    {
+        var brain = new Brain(token => isRunning
+            ? new TaskCompletionSource<ActorAction>().Task.WaitAsync(token)
+            : throw new InvalidOperationException());
+        await using var host = new SeriesApi(brain.Register);
+        using var response = await SendAsync(host, HttpMethod.Post, "/api/live-runs");
+        var path = $"/api/live-runs/{(await ReadAsync<LiveRunStartedDto>(response)).Id}";
+        if (!isRunning)
+        {
+            Assert.AreEqual("Failed", (await WaitForEndAsync(host, (await GetAsync<LiveRunDto>(host, path)).Id)).State);
+        }
+
+        using var cancel = await SendAsync(host, HttpMethod.Delete, path);
+
+        Assert.AreEqual(HttpStatusCode.NoContent, cancel.StatusCode);
+        using var current = await SendAsync(host, HttpMethod.Get, "/api/live-runs/current");
+        Assert.AreEqual(HttpStatusCode.NoContent, current.StatusCode);
+        await AssertFailedAsync(host, HttpMethod.Get, path, HttpStatusCode.NotFound, "LiveRunNotFound");
+        await AssertFailedAsync(host, HttpMethod.Delete, path, HttpStatusCode.NotFound, "LiveRunNotFound");
         using var second = await SendAsync(host, HttpMethod.Post, "/api/live-runs");
         Assert.AreEqual(HttpStatusCode.Created, second.StatusCode);
     }

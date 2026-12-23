@@ -33,13 +33,16 @@ public sealed class SeriesController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<PagedListDto<SeriesDto>>> List(
         [FromQuery] PageDto page,
-        [FromServices] IValidator<PageDto> validator,
+        [FromQuery] SeriesFilterDto filter,
+        [FromServices] IValidator<PageDto> pageValidator,
+        [FromServices] IValidator<SeriesFilterDto> filterValidator,
         [FromServices] IListSeries listSeries,
         CancellationToken cancellationToken)
     {
-        validator.ValidateAndThrow(page);
+        pageValidator.ValidateAndThrow(page);
+        filterValidator.ValidateAndThrow(filter);
 
-        var series = await listSeries.ExecuteAsync(page.Skip, page.Take, cancellationToken);
+        var series = await listSeries.ExecuteAsync(filter.ToFilter(), page.Skip, page.Take, cancellationToken);
         return new PagedListDto<SeriesDto>([.. series.Items.Select(progress => progress.ToDto())], series.Total);
     }
 

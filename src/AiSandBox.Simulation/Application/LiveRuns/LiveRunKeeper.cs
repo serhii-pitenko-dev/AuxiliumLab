@@ -7,8 +7,8 @@ using Microsoft.Extensions.Logging;
 namespace AiSandBox.Simulation.Application.LiveRuns;
 
 /// <summary>
-/// Plays the live run and keeps it in memory, at most one. One that has ended is dropped when another one starts, or when
-/// nobody has read it for <see cref="KeepTime"/>.
+/// Plays the live run and keeps it in memory, at most one. One that has ended is dropped when another one starts, when it is
+/// cancelled, or when nobody has read it for <see cref="KeepTime"/>.
 /// </summary>
 internal sealed class LiveRunKeeper(
     IEpisodeRunner episodeRunner,
@@ -86,6 +86,43 @@ internal sealed class LiveRunKeeper(
         {
             throw new LiveRunStateException(id, entry.State);
         }
+    }
+
+    /// <summary>
+    /// Forgets the live run. A running one is kept until its episode has ended, however it ends, and counts as running until
+    /// then.
+    /// </summary>
+    /// <param name="id">Of the live run.</param>
+    /// <param name="cancellationToken">Ends only the waiting. The live run is forgotten all the same.</param>
+    /// <exception cref="LiveRunNotFoundException">There is no such live run.</exception>
+    public async Task CancelAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Entry entry;
+        bool isRunning;
+        lock (gate)
+        {
+            entry = Find(id);
+            isRunning = entry.State == LiveRunState.Running;
+            if (isRunning)
+            {
+                entry.IsGivenUp = true;
+                entry.Cancel();
+            }
+            else
+            {
+                Forget(entry);
+            }
+        }
+
+        if (isRunning)
+        {
+            // The end of the episode forgets it, see RunAsync.
+            await entry.Completion.WaitAsync(cancellationToken);
+            return;
+        }
+
+        using var scope = logger.BeginLiveRun(id);
+        logger.LiveRunCancelled(id);
     }
 
     /// <summary>Cancels a running episode and waits for its end. Nothing can be started after it.</summary>
@@ -199,14 +236,25 @@ internal sealed class LiveRunKeeper(
             logger.LiveRunFailed(exception, entry.Id, failure.Step, entry.Seed, entry.Settings);
         }
 
+        bool isGivenUp;
         lock (gate)
         {
             entry.End(state, result?.Outcome, failure);
-            if (kept == entry)
+            isGivenUp = entry.IsGivenUp;
+            if (kept == entry && isGivenUp)
+            {
+                Forget(entry);
+            }
+            else if (kept == entry)
             {
                 entry.LastUse = timeProvider.GetTimestamp();
                 entry.Expiry = StartTimer(entry, KeepTime);
             }
+        }
+
+        if (isGivenUp)
+        {
+            logger.LiveRunCancelled(entry.Id);
         }
 
         // Nobody cancels it any more.
@@ -299,6 +347,9 @@ internal sealed class LiveRunKeeper(
 
         /// <summary>Ends after the end of the episode was decided. Never fails.</summary>
         public Task Completion { get; set; } = null!;
+
+        /// <summary>Cancelled while it was running: forgotten at its end. Used under the lock.</summary>
+        public bool IsGivenUp { get; set; }
 
         /// <summary>The end or the last read after it.</summary>
         public long LastUse { get; set; }

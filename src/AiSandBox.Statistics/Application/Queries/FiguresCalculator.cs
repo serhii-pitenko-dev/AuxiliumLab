@@ -1,7 +1,7 @@
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Statistics.Contracts;
 
-namespace AiSandBox.Statistics.Application.Queries.CompareSeries;
+namespace AiSandBox.Statistics.Application.Queries;
 
 /// <summary>The meaning of the totals of a series. Sums have 64 bits, divisions keep their fraction.</summary>
 internal static class FiguresCalculator

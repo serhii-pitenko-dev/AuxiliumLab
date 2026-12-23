@@ -6,6 +6,8 @@ namespace AiSandBox.Host.Series;
 /// <summary>Between the DTOs of the API and the contracts of Simulation.</summary>
 internal static class SeriesMapping
 {
+    private static readonly SeriesState[] Unfinished = [SeriesState.Running, SeriesState.Queued, SeriesState.Interrupted];
+
     /// <summary>The DTO must be valid. What it omits keeps the default of the contracts.</summary>
     /// <param name="dto">The request.</param>
     /// <param name="seed">The given or the random one.</param>
@@ -18,6 +20,13 @@ internal static class SeriesMapping
         dto.StartFrom is { } from ? new RecordingStep(from.SeriesId!.Value, from.Episode!.Value, from.Step!.Value) : null,
         dto.Map?.ToState(),
         requestKey);
+
+    /// <summary>The DTO must be valid.</summary>
+    public static SeriesFilter ToFilter(this SeriesFilterDto dto) => new()
+    {
+        Origin = dto.Origin is null ? null : Enum.Parse<SeriesOrigin>(dto.Origin, ignoreCase: true),
+        States = dto.Unfinished is true ? Unfinished : null,
+    };
 
     public static SeriesDto ToDto(this SeriesProgress progress) => new()
     {

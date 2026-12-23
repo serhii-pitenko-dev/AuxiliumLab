@@ -21,4 +21,17 @@ public sealed class StatisticsController : ControllerBase
 
         return (await compareSeries.ExecuteAsync(query.SeriesId!, cancellationToken)).ToDto();
     }
+
+    /// <summary>The completed series, the highest id first.</summary>
+    [HttpGet("series")]
+    public async Task<ActionResult<PagedListDto<SeriesFiguresDto>>> List(
+        [FromQuery] PageDto page,
+        [FromServices] IValidator<PageDto> validator,
+        [FromServices] IListSeriesFigures listFigures,
+        CancellationToken cancellationToken)
+    {
+        validator.ValidateAndThrow(page);
+
+        return (await listFigures.ExecuteAsync(page.Skip, page.Take, cancellationToken)).ToDto();
+    }
 }

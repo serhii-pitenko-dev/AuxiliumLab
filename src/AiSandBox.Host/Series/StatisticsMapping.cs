@@ -9,6 +9,9 @@ internal static class StatisticsMapping
     public static SeriesComparisonDto ToDto(this SeriesComparison comparison) =>
         new(comparison.SameConditions, [.. comparison.Series.Select(ToDto)]);
 
+    public static PagedListDto<SeriesFiguresDto> ToDto(this SeriesFiguresList list) =>
+        new([.. list.Items.Select(ToDto)], list.Total);
+
     private static SeriesFiguresDto ToDto(SeriesFigures figures) => new()
     {
         Series = figures.Series.ToDto(),

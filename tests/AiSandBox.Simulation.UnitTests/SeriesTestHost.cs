@@ -123,6 +123,9 @@ internal sealed class SeriesTestHost : IAsyncDisposable
     public Task<SeriesProgress> GetAsync(long id) =>
         Limit(Get<IGetSeries>().ExecuteAsync(id, CancellationToken.None));
 
+    public Task<SeriesList> ListAsync(SeriesFilter filter, int skip = 0, int take = 100) =>
+        Limit(Get<IListSeries>().ExecuteAsync(filter, skip, take, CancellationToken.None));
+
     public Task<SeriesResults> GetResultsAsync(long id) =>
         Limit(Get<IGetSeriesResults>().ExecuteAsync(id, CancellationToken.None));
 
@@ -153,6 +156,9 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken = default) =>
         Limit(Get<IStopLiveRun>().ExecuteAsync(id, cancellationToken));
+
+    public Task CancelLiveRunAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Limit(Get<ICancelLiveRun>().ExecuteAsync(id, cancellationToken));
 
     public Task<StartedSeries> SaveLiveRunAsync(Guid id) => Limit(Get<ISaveLiveRun>().ExecuteAsync(id, CancellationToken.None));
 

@@ -1,4 +1,5 @@
 using System.Data;
+using AiSandBox.Simulation.Application.LiveRuns;
 using AiSandBox.Simulation.Application.Queries;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
@@ -22,13 +23,17 @@ internal sealed class SeriesReader(
     public Task<SavedSeries?> FindAsync(long id, CancellationToken cancellationToken) =>
         ReadAsync(context => FindSeriesAsync(context, id, cancellationToken));
 
-    public Task<SavedSeriesPage> ListAsync(int skip, int take, CancellationToken cancellationToken) =>
+    public Task<SavedSeriesPage> ListAsync(
+        SeriesFilter filter, int skip, int take, CancellationToken cancellationToken) =>
         ReadSnapshotAsync(
-            async context => new SavedSeriesPage(
-                await Project(
-                    context,
-                    context.Series.OrderByDescending(series => series.Id).Skip(skip).Take(take)).ToListAsync(cancellationToken),
-                await context.Series.CountAsync(cancellationToken)),
+            async context =>
+            {
+                var matching = Filter(context.Series, filter);
+                return new SavedSeriesPage(
+                    await Project(context, matching.OrderByDescending(series => series.Id).Skip(skip).Take(take))
+                        .ToListAsync(cancellationToken),
+                    await matching.CountAsync(cancellationToken));
+            },
             cancellationToken);
 
     public Task<IReadOnlyList<Preset>> ListPresetsAsync(CancellationToken cancellationToken) =>
@@ -113,6 +118,21 @@ internal sealed class SeriesReader(
     private static Task<SavedSeries?> FindSeriesAsync(
         SimulationDbContext context, long id, CancellationToken cancellationToken) =>
         Project(context, context.Series.Where(series => series.Id == id)).SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>Internal for the database of the unit tests, which has no filter of its own.</summary>
+    internal static IQueryable<Series> Filter(IQueryable<Series> all, SeriesFilter filter)
+    {
+        var matching = filter.States is { } states ? all.Where(series => states.Contains(series.State)) : all;
+        return filter.Origin switch
+        {
+            null => matching,
+            SeriesOrigin.LiveRun => matching.Where(
+                series => series.RequestKey != null && series.RequestKey.StartsWith(LiveRunRequestKey.Prefix)),
+            SeriesOrigin.Series => matching.Where(
+                series => series.RequestKey == null || !series.RequestKey.StartsWith(LiveRunRequestKey.Prefix)),
+            _ => throw new ArgumentOutOfRangeException(nameof(filter), filter.Origin, "There is no such origin."),
+        };
+    }
 
     private static IQueryable<SavedSeries> Project(SimulationDbContext context, IQueryable<Series> selected) =>
         selected.Select(series => new SavedSeries

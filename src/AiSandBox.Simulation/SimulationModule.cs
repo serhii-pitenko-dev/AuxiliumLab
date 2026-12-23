@@ -1,4 +1,5 @@
 using AiSandBox.Simulation.Application;
+using AiSandBox.Simulation.Application.Commands.CancelLiveRun;
 using AiSandBox.Simulation.Application.Commands.CancelSeries;
 using AiSandBox.Simulation.Application.Commands.DeletePreset;
 using AiSandBox.Simulation.Application.Commands.DeleteRecordings;
@@ -73,6 +74,7 @@ public static class SimulationModule
         services.AddSingleton<IDeletePreset, DeletePresetHandler>();
         services.AddSingleton<IStartLiveRun, StartLiveRunHandler>();
         services.AddSingleton<IStopLiveRun, StopLiveRunHandler>();
+        services.AddSingleton<ICancelLiveRun, CancelLiveRunHandler>();
         services.AddSingleton<ISaveLiveRun, SaveLiveRunHandler>();
         services.AddSingleton<IGetLiveRun, GetLiveRunHandler>();
         services.AddSingleton<IGetLiveRunSteps, GetLiveRunStepsHandler>();

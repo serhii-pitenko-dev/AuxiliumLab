@@ -51,6 +51,7 @@ ValidatorOptions.Global.LanguageManager.Enabled = false;
 builder.Services.AddSingleton<IValidator<StartSeriesDto>, StartSeriesDtoValidator>();
 builder.Services.AddSingleton<IValidator<ResumeSeriesDto>, ResumeSeriesDtoValidator>();
 builder.Services.AddSingleton<IValidator<PageDto>, PageDtoValidator>();
+builder.Services.AddSingleton<IValidator<SeriesFilterDto>, SeriesFilterDtoValidator>();
 builder.Services.AddSingleton<IValidator<CompareSeriesDto>, CompareSeriesDtoValidator>();
 builder.Services.AddSingleton<IValidator<StartLiveRunDto>, StartLiveRunDtoValidator>();
 builder.Services.AddSingleton<IValidator<StepRangeDto>, StepRangeDtoValidator>();

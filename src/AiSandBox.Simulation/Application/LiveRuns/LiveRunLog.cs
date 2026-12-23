@@ -22,6 +22,9 @@ internal static partial class LiveRunLog
     [LoggerMessage(LogLevel.Information, "Live run {LiveRunId} stopped after {Steps} steps")]
     public static partial void LiveRunStopped(this ILogger logger, Guid liveRunId, int steps);
 
+    [LoggerMessage(LogLevel.Information, "Live run {LiveRunId} cancelled")]
+    public static partial void LiveRunCancelled(this ILogger logger, Guid liveRunId);
+
     [LoggerMessage(LogLevel.Information, "Live run {LiveRunId} saved as series {SeriesId}")]
     public static partial void LiveRunSaved(this ILogger logger, Guid liveRunId, long seriesId);
 
