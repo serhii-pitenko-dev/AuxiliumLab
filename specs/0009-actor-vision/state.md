@@ -31,3 +31,4 @@ updated: 2026-12-23
 - 2026-12-23: wish of the user: the visible area in a light tint of the colour of the actor (blue, later red for enemies), instead of darkening the rest
 - 2026-12-23: the user decided: -1 is the whole map, 0 is the own cell only; the Architect prepared the external review
 - 2026-12-23: external review round 1: 9 findings, 7 accepted, 2 partly
+- 2026-12-23: wish of the user: the corner cases calculated before and tested, because they cannot be checked by eye; `vision-cases.md` with 58 cases, tests in the engine, the API and the UI
