@@ -70,3 +70,17 @@ None.
 ## Notes for the Architect
 - `measure.ps1` appeared in the scratch folder while my tests were running. If OC-5 was measured in that time, the processor was under load from them; the full run ended at about 16:29.
 - I deleted only my own files there (`tester2-0005*`), by name. The Host on 5091, `src-look`, `run-host.ps1` and all containers were not touched.
+
+## Checks of the Architect (round 2)
+- **OC-2 to OC-4** count from round 1: the fixes change no layout, colour or route. Looked at once more in the browser on the new build: live run 30 x 30, pause, two steps back, one forward; map, trail, numbers and journal agree.
+- **OC-5** repeated, because the player and the journal have changed. Same recording (100,000 steps, map 100 x 100), Release build of `083c2af`, headless Edge, processor load before it 7.7% on average (21% at most), no tests running.
+
+| What | Round 1 | Round 2 |
+|---|---|---|
+| Highest speed, 60 s | 89.6 steps/s | 87.9 steps/s |
+| *Go to step* 100,000, 5 times | 194 to 233 ms | 187 to 341 ms (in the 341 ms one, Host took 94 ms for `state`; the others at most 239 ms) |
+| Journal, 100 places | 7.3 s, no missing line | 7.6 s, no missing line, 199 reads, slowest 5 ms |
+| WebAssembly memory | 98.9 to 118.7 MB | 100.2 to 120.3 MB |
+| Host memory | 303 to 354 MB | 307 to 333 MB (180 MB before the recording was read) |
+
+One run per round; the differences are small and I count them as noise, not as an effect of the fixes. **Passed.**
