@@ -53,10 +53,12 @@ A brain gets the whole map before every step, so it knows from the start where t
 10. **Viewing through the API.** Every step for viewing and every map after a step (spec 0005, requirement 12) also has `visible`: the cells the actor sees after this step, that is, what a brain would get next. After the last step it is there too.
     - Its form is a list of horizontal runs `{ "y": 3, "from": 1, "to": 5 }`, both ends included, by `y` and `from`, neighbours joined. With radius 0 it is `null`.
     - The recording as a whole (`GET` of spec 0008) and the map of a request do not have it.
-11. **Map of the player.** The layer *vision* of spec 0005 darkens the cells that are not visible at the shown step. Blocks and the exit under it can still be told apart: the user sees the whole map, the actor its part.
-    - A switch *Show vision* at the player, on at first, takes the layer away. It is disabled with radius 0, where nothing is dark.
+11. **Map of the player.** The layer *vision* colours the cells that are visible at the shown step in a light, transparent tint of the actor's own colour: light blue for the blue actor (wish of the user, 2026-12-23). All other cells look as before, nothing is darkened: the user sees the whole map, the actor its part.
+    - The layer is over the floor, the blocks and the exit, so visible ones are tinted too and keep their own colour recognizable, and under the trail and the actors. This changes the order of spec 0005, where it was over the trail.
+    - The tint comes from the colour of the actor and is not a second colour setting, so that a later enemy in red gets a light red area.
+    - A switch *Show vision* at the player, on at first, takes the layer away. It is disabled with radius 0, where there is no tint.
     - The layer follows the shown step in every way of getting there: playing, stepping back, jumping.
-    - The tooltip of a dark cell adds *not visible*.
+    - The tooltip of a cell that is not visible adds *not visible*.
 12. **Docs.** `docs/architecture/glossary.md`: *vision radius*, *visible cell*; *observation* and *same conditions* mention them. `docs/architecture/overview.md`: vision in Simulation and in the flow of viewing. `.claude/rules/simulation.md`: visible cells only on reading, one place for the rule.
 
 ## Acceptance criteria
@@ -72,11 +74,11 @@ A brain gets the whole map before every step, so it knows from the start where t
 - AC-8 [test]: Given two series that differ only in the radius, then *same conditions* is false; with the same radius it is true.
 - AC-9 [test]: Given a live run and a series with radius 7, then the answers of the API have it; the series made by saving the live run has it and a recording equal to the live run. A preset keeps it. `GET /api/options` has its limits and default from the place the validators use.
 - AC-10 [test]: Given an episode as a live run and as a recording, when its steps and the map after steps 0, 1 and the last one are read, then `visible` has exactly the cells that a scripted brain got before the next step, or would have got after the last one, in the form of requirement 10; the map after step N and step N have the same. With radius 0 it is `null`. The saved recording has no visible cells and still the format version of spec 0011.
-- AC-11 [test]: Given the player (bUnit) with a step that has `visible`, then the layer darkens all other cells, with Y flipped, over the objects and the trail and under the labels; stepping back and jumping show the cells of that step; the switch takes the layer away and brings it back; with radius 0 there is no layer and the switch is disabled; the tooltip of a dark cell says *not visible*.
+- AC-11 [test]: Given the player (bUnit) with a step that has `visible`, then the layer covers exactly these cells, with Y flipped, over the objects and under the trail and the actors; stepping back and jumping show the cells of that step; the switch takes the layer away and brings it back; with radius 0 there is no layer and the switch is disabled; the tooltip of a cell outside says *not visible*.
 - AC-12 [test]: Given the forms of Run and Start series (bUnit), then the field is filled from the preset, checked against the options and sent. The card of a series and the panel of the figures show *5 cells* and *whole map*.
 - AC-13 [test]: Given a database of the version before this feature with a series and with presets, when the migrations are applied, then the series has radius 0 and every preset 5; applying them again changes nothing.
 - AC-14 [one-off]: Given Host with the Random brain, when a live run of 30x30 with the default radius is played, stepped back and moved with *Go to step*, then the visible part follows the actor.
-- AC-15 [manual]: Given the live run of AC-14, when the user watches it, then it is easy to see what the actor sees, and blocks and the exit in the dark part can still be told apart.
+- AC-15 [manual]: Given the live run of AC-14, when the user watches it, then the tint is easy to see and light enough: blocks, the exit, the trail and the actor can be told apart in it.
 
 ## Constraints and assumptions
 - Constraints:
