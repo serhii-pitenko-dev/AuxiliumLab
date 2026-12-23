@@ -22,7 +22,7 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 |---|---|---|
 | `src/AiSandBox.Simulation` | World, episode loop, series | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of a series, `ISeriesWorker`, the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded or watched episode and its state after any step, presets. `Application/`: the episode loop with cancellation and `Debug` messages; the worker that runs series and records episodes, the commands and queries, the format of recordings and ready maps; the live run and the one recording that is being viewed, both in memory. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results`, `recordings` and `presets`; the totals that Statistics asks for. Later: enemies. |
 | `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: internal `IDecisionMaker`, `RandomDecisionMaker`. `Application/`: the service and its session. Later: A*, Scripted; the session groups actors per brain and batches AI calls. |
-| `src/AiSandBox.Statistics` | Results and comparison | `Contracts/`: `ICompareSeries`, the figures of 1 to 10 series side by side and whether they have the *same conditions*. `Application/`: that query; it asks Simulation (`IGetSeriesResults`) and calculates rates and averages. Stores nothing: its schema is empty. |
+| `src/AiSandBox.Statistics` | Results and comparison | `Contracts/`: `ICompareSeries`, the figures of 1 to 10 series side by side and whether they have the *same conditions*; `IListSeriesFigures`, the completed series in pages with their figures. `Application/`: these queries; they ask Simulation (`IListSeries`, `IGetSeriesResults`) and calculate rates and averages. Stores nothing: its schema is empty. |
 | `src/AiSandBox.Integrations.AI` | AI brain (provisional) | Calls a trained model (gRPC to a model service proposed; in-process ONNX also open). How it plugs into Decision is TBD (ADR): `IDecisionMaker` is internal to Decision, so the project cannot implement it as described today. |
 | `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, basic value objects such as `Position`, the random number generator `Pcg32`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Dtos and Host (ADR 0003). |
 | `src/AiSandBox.Api.Dtos` | Data exchanged with the UI | DTOs (for example `PositionDto`); domain value objects are never exposed to the UI. Referenced by Host and Web. |
@@ -149,7 +149,7 @@ Cancel is possible in every state and deletes the series with its results and re
 ## Flow: watch an episode
 Exists since feature 0005. Decisions and reasons: ADR 0005; details: `specs/0005-ui/spec.md`.
 
-A live run is one episode that Host plays at full speed in its memory; at most one exists. It is not a series, does not wait for one and needs no database. The UI follows at its own pace, so playing, stepping back and jumping never reach the engine. A live run that has ended is forgotten 10 minutes after the last read. A recording is watched in the same way: Host reads it once, keeps it in memory while it is being viewed, and answers the same two questions.
+A live run is one episode that Host plays at full speed in its memory; at most one exists. It is not a series, does not wait for one and needs no database. The UI follows at its own pace, so playing, stepping back and jumping never reach the engine. A live run that has ended is forgotten 10 minutes after the last read, or at once with *Cancel* (`DELETE /api/live-runs/{id}`), which also ends a running one. A recording is watched in the same way: Host reads it once, keeps it in memory while it is being viewed, and answers the same two questions.
 
 ```mermaid
 sequenceDiagram
@@ -198,6 +198,8 @@ sequenceDiagram
     T-->>H: SeriesComparison
     H-->>C: figures in the order asked for
 ```
+
+This request serves the comparison. The table of the UI reads `GET /api/statistics/series?skip=&take=`: the completed series in pages, with the same figures.
 
 ## Invariants (checked by the reviewer)
 - A context never references another context's internals, only its `Contracts/`.

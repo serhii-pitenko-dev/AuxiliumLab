@@ -33,7 +33,7 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Live run | One episode that Host plays in its memory while the user watches it in the UI. Not a series: no queue, nothing in the database unless it is saved; at most one at a time. | Series of one episode; recording |
 | Preset | A named set of episode settings of a generated map, stored in the database, that fills a form. | The limits and defaults of the settings, which are in code |
 | Journal | The list of the steps of an episode in words, next to the map in the UI. | The log of Host |
-| Executions | The page of the UI with all series, their states and commands. | |
+| Executions | The page of the UI with all series, their states and commands. It shows either the *series runs* or the *live runs* (series made by saving a live run). | |
 | Training run | A run that trains an ML model through the background worker. Non-resumable: `Running -> Completed \| Failed`; an interrupted run is marked `Failed` and never resumed. | Series |
 | EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the actor ids, the brains and the seed (in code `DecisionSetup`), never the map. | |
 | Seed | The value that initializes the episode RNG; with it an episode can be replayed. | |

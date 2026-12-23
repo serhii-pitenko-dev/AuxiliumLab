@@ -16,7 +16,7 @@ ADR 0003 chose Blazor WebAssembly and left open how the UI is built inside, whic
 - **Logic that is not drawing is in plain C# classes,** not in `.razor` files, so that it can be tested without a browser and without rendering.
 
 ### Progress by polling, no SignalR
-A page reads what it shows and reads again 5 seconds after the last read has ended. There is one user, the progress of a series is saved about once a second anyway, and since spec 0008 there is no event bus that could feed a hub. Polling needs no connection state, no reconnecting and no second way for the same data.
+A page reads what it shows and reads again 5 seconds after the last read has ended. There is one user, the progress of a series is saved about once a second anyway, and since spec 0008 there is no event bus that could feed a hub. What cannot change, such as the figures of completed series, is read once and again on request. Polling needs no connection state, no reconnecting and no second way for the same data.
 
 ### Live run as its own mode
 - A live run is one episode that Host plays in its memory, at full speed, while the UI follows at its own speed. It is not a series: it does not wait in the queue, works without a database and leaves nothing behind unless the user saves it. Saving starts a series of one episode with the same seed.
