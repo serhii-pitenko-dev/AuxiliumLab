@@ -83,3 +83,10 @@ updated: 2026-12-23
 - 2026-12-23: test round 2 passed: 1,209 tests, all findings fixed, OC-5 repeated without a relevant difference; review round 2 started
 - 2026-12-23: review round 2: approved, 2 minor findings; RV-4 fixed at once (text only, after the reviewed commit)
 - 2026-12-23: AC-23, remarks of the user so far: (1) *Stop* on Run is always disabled. It works as requirement 7 says (active only while Host plays; Random ends in milliseconds), but the page does not make clear that the playback is stopped with *Pause*. Proposal of the Architect: show *Stop* only while Host plays, and say in the progress line that Host has played the steps; waiting for the answer. Seen by the Architect on the screenshot and confirmed at 2560 x 1270: the journal is about 800 px away from a 10 x 10 map (`.player-map` takes 3/5 of a wide window, a cell is at most 64 px); to be fixed in the same round, with RV-3
+- 2026-12-23: AC-23, more remarks of the user:
+  - *Stop*: agreed that it stops the simulation in Host; the page has to say so (*Stop simulation*, shown only while Host plays; *Host has played 496 steps, ...*). No change of the spec.
+  - The journal is well visible (the screenshot was cut by the user): its place is not changed.
+  - Wanted: *Cancel* on Run, which ends the live run and goes back to the empty page. Proposed for requirements 6, 7, 19 and a new AC-37: `DELETE /api/live-runs/{id}` (204, 404), stops a running one, Host forgets it, the settings are open with their values, no confirmation. Needs the spec to be reopened by the user; not approved yet.
+  - Wanted: seconds between turns in the player. Proposed for requirement 11 and a new AC-38: *Pause between turns, s*, 0 to 10 in steps of 0.5, default 0, no effect with *As fast as possible*. Not approved yet.
+  - The format of a seed is not clear: an example in every seed field (Run, common seed and row seed of Start series), a whole 64-bit number. No change of the spec.
+  - All of it goes into one fix round, together with RV-3.
