@@ -35,6 +35,29 @@ internal sealed class FakeApi : IApiClient
     /// <summary>Stop, stop all, resume and cancel. Done at once by default.</summary>
     public Func<CancellationToken, Task> SeriesCommand { get; set; } = _ => Task.CompletedTask;
 
+    /// <summary>None by default.</summary>
+    public Func<CancellationToken, Task<LiveRunDto?>> CurrentLiveRun { get; set; } = _ => Task.FromResult<LiveRunDto?>(null);
+
+    public Func<StartLiveRunDto, CancellationToken, Task<LiveRunStartedDto>>? StartLiveRun { get; set; }
+
+    public Func<Guid, CancellationToken, Task<LiveRunDto>>? LiveRun { get; set; }
+
+    /// <summary>Stop. Done at once by default.</summary>
+    public Func<CancellationToken, Task> StopLiveRun { get; set; } = _ => Task.CompletedTask;
+
+    public Func<Guid, CancellationToken, Task<SeriesStartedDto>>? SaveLiveRun { get; set; }
+
+    public Func<long, int, int, CancellationToken, Task<RecordingListDto>>? Recordings { get; set; }
+
+    /// <summary>Done at once by default.</summary>
+    public Func<CancellationToken, Task> DeleteRecordings { get; set; } = _ => Task.CompletedTask;
+
+    /// <summary>Of a live run or a recording: from, take.</summary>
+    public Func<int, int, CancellationToken, Task<PagedListDto<ViewedStepDto>>>? Steps { get; set; }
+
+    /// <summary>Of a live run or a recording, after a step.</summary>
+    public Func<int, CancellationToken, Task<MapDto>>? Map { get; set; }
+
     public Task<OptionsDto> GetOptionsAsync(CancellationToken cancellationToken) =>
         Record("options", Options)(cancellationToken);
 
@@ -67,40 +90,44 @@ internal sealed class FakeApi : IApiClient
         Record($"delete preset {id}", DeletePreset)(cancellationToken);
 
     public Task<LiveRunStartedDto> StartLiveRunAsync(StartLiveRunDto liveRun, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Record("start live run", StartLiveRun)(liveRun, cancellationToken);
 
     public Task<LiveRunDto?> GetCurrentLiveRunAsync(CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Record("current live run", CurrentLiveRun)(cancellationToken);
 
     public Task<LiveRunDto> GetLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Record("live run", LiveRun)(id, cancellationToken);
 
     public Task<PagedListDto<ViewedStepDto>> GetLiveRunStepsAsync(
-        Guid id, int from, int take, CancellationToken cancellationToken) => throw new NotSupportedException();
+        Guid id, int from, int take, CancellationToken cancellationToken) =>
+        Record($"steps {from} {take}", Steps)(from, take, cancellationToken);
 
     public Task<MapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Record($"map {step}", Map)(step, cancellationToken);
 
-    public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
+        Record("stop live run", StopLiveRun)(cancellationToken);
 
     public Task<SeriesStartedDto> SaveLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Record("save live run", SaveLiveRun)(id, cancellationToken);
 
     public Task<SeriesDto> GetSeriesAsync(long id, CancellationToken cancellationToken) =>
         Record($"series {id}", Series)(id, cancellationToken);
 
     public Task<RecordingListDto> GetRecordingsAsync(
-        long seriesId, int skip, int take, CancellationToken cancellationToken) => throw new NotSupportedException();
+        long seriesId, int skip, int take, CancellationToken cancellationToken) =>
+        Record($"recordings {seriesId} {skip} {take}", Recordings)(seriesId, skip, take, cancellationToken);
 
     public Task<PagedListDto<ViewedStepDto>> GetRecordingStepsAsync(
         long seriesId, int episode, int from, int take, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Record($"steps {from} {take}", Steps)(from, take, cancellationToken);
 
     public Task<MapDto> GetRecordingStateAsync(
-        long seriesId, int episode, int step, CancellationToken cancellationToken) => throw new NotSupportedException();
+        long seriesId, int episode, int step, CancellationToken cancellationToken) =>
+        Record($"map {step}", Map)(step, cancellationToken);
 
     public Task DeleteRecordingsAsync(long seriesId, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Record($"delete recordings {seriesId}", DeleteRecordings)(cancellationToken);
 
     public Task<SeriesComparisonDto> GetFiguresAsync(
         IReadOnlyList<long> seriesIds, CancellationToken cancellationToken) =>

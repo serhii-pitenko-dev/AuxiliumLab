@@ -1,0 +1,12 @@
+@* The actors with their ids. An actor on the exit is over it. *@
+@inherits MapLayer<IReadOnlyList<MapObject>>
+
+@foreach (var actor in Shown)
+{
+    var (x, y) = Geometry.GetCenter(actor.Cell);
+    <g @key="actor.Id">
+        <circle class="map-actor" cx="@MapGeometry.Text(x)" cy="@MapGeometry.Text(y)" r="@MapGeometry.Text(Geometry.ActorRadius)" />
+        <text class="map-actor-id" x="@MapGeometry.Text(x)" y="@MapGeometry.Text(y)"
+              font-size="@MapGeometry.Text(Geometry.ActorRadius)">@actor.Id</text>
+    </g>
+}

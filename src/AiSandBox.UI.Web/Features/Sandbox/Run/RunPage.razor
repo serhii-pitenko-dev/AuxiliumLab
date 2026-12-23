@@ -1,3 +1,225 @@
 @attribute [Route(Routes.Run)]
+@using AiSandBox.SharedKernel
+@using AiSandBox.UI.Web.Features.Sandbox.Player
+@inherits EpisodeFormPage
 
-<PageHeader Title="Run" />
+<PageHeader Title="Run">
+    <BusyButton Text="Run" Variant="Variant.Filled" Size="Size.Medium" Busy="isStarting" Disabled="@(!CanRun)"
+                OnClick="RunAsync" />
+</PageHeader>
+
+@if (form is null)
+{
+    <MudText Class="mb-4">Reading the limits and defaults...</MudText>
+}
+else
+{
+    <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
+        <EpisodeSettingsFields @ref="fields" Form="form" Presets="Presets" PresetsChanged="ReadPresetsAgain"
+                               Disabled="isStarting" />
+        <MudForm @ref="seedForm" Class="mt-2" Disabled="isStarting">
+            <MudNumericField T="long?" Label="Seed" @bind-Value="seed" Clearable="true" HideSpinButtons="true"
+                             HelperText="Empty: drawn by Host" Style="max-width: 20rem" />
+        </MudForm>
+    </MudPaper>
+}
+
+@if (live is not null)
+{
+    <div class="d-flex flex-wrap align-center gap-4 mb-2">
+        <MudText><b>@LiveRunTexts.GetProgress(live.State)</b></MudText>
+        <BusyButton Text="Stop" Busy="live.IsStopping" Disabled="@(!live.IsRunning)" OnClick="@(() => StopAsync(live))" />
+        <BusyButton Text="Save" Busy="live.IsSaving" Disabled="@(!live.CanSave)" OnClick="@(() => SaveAsync(live))" />
+        @if (live.SavedAs is { } seriesId)
+        {
+            <MudLink Href="@Routes.GetRecordings(seriesId)">Saved as series @seriesId</MudLink>
+        }
+        <MudText Typo="Typo.body2">@LiveRunTexts.GetSettings(live.State)</MudText>
+    </div>
+    <EpisodePlayerView Player="live.Player" />
+}
+else if (!isLooking)
+{
+    <MudText>Host keeps no live run now. <b>Run</b> starts one.</MudText>
+}
+
+@code {
+    private EpisodeForm? form;
+    private EpisodeSettingsFields fields = null!;
+    private MudForm seedForm = null!;
+    private long? seed;
+    private ShownLiveRun? live;
+    private Poller state = null!;
+    private bool isStarting;
+
+    /// <summary>Which live run Host keeps has to be asked: when the page opens, and when a start did not say it.</summary>
+    private bool isLooking = true;
+
+    /// <summary>Not while Host is known to play one, or while it is not known whether it does.</summary>
+    private bool CanRun => form is not null && !isStarting && !isLooking && live is not { IsRunning: true };
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        state = Poll(ReadStateAsync);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            live?.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private protected override void StartForms(OptionsDto options)
+    {
+        form ??= new EpisodeForm(options);
+        if (Presets.Default is { } preset && !isStarting)
+        {
+            form.StartWith(preset);
+        }
+    }
+
+    /// <summary>Also keeps the live run in the memory of Host for as long as the page is open.</summary>
+    private async Task<Action> ReadStateAsync(CancellationToken cancellationToken)
+    {
+        if (isLooking || live is null)
+        {
+            var current = await Reader.ReadAsync(
+                Api.GetCurrentLiveRunAsync, ApiReader.DefaultLimit, cancellationToken, needsDatabase: false);
+            return () => ShowCurrent(current);
+        }
+
+        if (live.IsGone)
+        {
+            return () => { };
+        }
+
+        var shown = live;
+        try
+        {
+            var answer = await Reader.ReadAsync(
+                token => Api.GetLiveRunAsync(shown.State.Id, token),
+                ApiReader.DefaultLimit,
+                cancellationToken,
+                needsDatabase: false);
+            return () => shown.Accept(answer);
+        }
+        catch (ApiException exception) when (exception.Code == ErrorCodes.LiveRunNotFound)
+        {
+            return () => shown.MarkGone(exception);
+        }
+    }
+
+    private void ShowCurrent(LiveRunDto? current)
+    {
+        isLooking = false;
+        if (current is not null && current.Id == live?.State.Id)
+        {
+            live.Accept(current);
+        }
+        else if (current is not null)
+        {
+            Show(current);
+        }
+    }
+
+    private void Show(LiveRunDto liveRun)
+    {
+        live?.Dispose();
+        live = new ShownLiveRun(
+            liveRun,
+            (accept, progress) => new EpisodePlayer(
+                new LiveRunSource(Api, Reader, liveRun.Id, state => { accept(state); StateHasChanged(); }),
+                progress,
+                Time,
+                exception => _ = DispatchExceptionAsync(exception)));
+        _ = live.Player.OpenAsync();
+    }
+
+    private async Task RunAsync()
+    {
+        form!.Refusal = null;
+        await seedForm.ValidateAsync();
+        if (!await fields.ValidateAsync() || !seedForm.IsValid)
+        {
+            return;
+        }
+
+        var closing = Closing;
+        var start = new StartLiveRunDto
+        {
+            Width = form.Settings.Width,
+            Height = form.Settings.Height,
+            BlockSharePercent = form.Settings.BlockSharePercent,
+            MaxTurns = form.Settings.MaxTurns,
+            ActorSpeed = form.Settings.ActorSpeed,
+            Brain = form.Settings.Brain,
+            Seed = seed,
+        };
+        isStarting = true;
+        try
+        {
+            var started = await Commands.SendAsync(token => Api.StartLiveRunAsync(start, token));
+            if (!closing.IsCancellationRequested)
+            {
+                Show(ShownLiveRun.CreateState(start, started));
+                live!.Player.Play();
+            }
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, "Live run");
+            if (exception.IsUnconfirmed || exception.Code == ErrorCodes.LiveRunStateConflict)
+            {
+                // Never sent again: that could replace an episode. Host says which one it keeps.
+                isLooking = true;
+            }
+            else
+            {
+                form.Refusal = new Refusal(start, exception);
+            }
+        }
+
+        isStarting = false;
+        state.ReadNow();
+    }
+
+    private async Task StopAsync(ShownLiveRun shown)
+    {
+        shown.IsStopping = true;
+        try
+        {
+            await Commands.SendAsync(token => Api.StopLiveRunAsync(shown.State.Id, token));
+            Notifications.Success("The live run is stopped.");
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, "Stop");
+        }
+
+        shown.IsStopping = false;
+        state.ReadNow();
+    }
+
+    private async Task SaveAsync(ShownLiveRun shown)
+    {
+        shown.IsSaving = true;
+        try
+        {
+            var series = await Commands.SendAsync(token => Api.SaveLiveRunAsync(shown.State.Id, token));
+            shown.SavedAs = series.Id;
+            Notifications.Success($"The live run is saved as series {series.Id}.");
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, "Save");
+        }
+
+        shown.IsSaving = false;
+        state.ReadNow();
+    }
+}

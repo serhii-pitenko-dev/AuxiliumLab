@@ -62,16 +62,18 @@ public abstract class PollingComponent : ComponentBase, IDisposable
     /// <param name="untilSuccess">
     /// For what does not change by itself: read again only after a failure and on <see cref="Poller.ReadNow"/>.
     /// </param>
+    /// <param name="needsDatabase">False when Host can answer without the database; see <see cref="ApiReader"/>.</param>
     private protected Poller Poll<T>(
         Func<CancellationToken, Task<T>> read,
         Action<T> show,
         Func<ApiException, bool>? handle = null,
         TimeSpan? limit = null,
-        bool untilSuccess = false) =>
+        bool untilSuccess = false,
+        bool needsDatabase = true) =>
         Poll(
             async token =>
             {
-                var answer = await Reader.ReadAsync(read, limit ?? ApiReader.DefaultLimit, token);
+                var answer = await Reader.ReadAsync(read, limit ?? ApiReader.DefaultLimit, token, needsDatabase);
                 return () => show(answer);
             },
             handle,

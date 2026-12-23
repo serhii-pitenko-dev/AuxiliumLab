@@ -18,10 +18,10 @@ public sealed class MainLayoutTests
         var availability = context.Services.GetRequiredService<ServerAvailability>();
         Assert.DoesNotContain(ServerAvailability.UnavailableText, layout.Markup);
 
-        await layout.InvokeAsync(availability.ReportUnavailable);
+        await layout.InvokeAsync(() => availability.ReportUnavailable());
         layout.WaitForAssertion(() => Assert.Contains(ServerAvailability.UnavailableText, layout.Markup));
 
-        await layout.InvokeAsync(availability.ReportAvailable);
+        await layout.InvokeAsync(() => availability.ReportAvailable());
         layout.WaitForAssertion(() => Assert.IsEmpty(layout.FindAll(".unavailable-bar")));
     }
 

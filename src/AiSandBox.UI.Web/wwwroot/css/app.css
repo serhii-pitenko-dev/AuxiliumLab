@@ -33,3 +33,156 @@ h1:focus {
     top: calc(var(--mud-appbar-height) * 0.75);
     z-index: 100;
 }
+
+/* The player: the map on the left, the journal next to it, or under it when there is no room. */
+.player {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.player-map {
+    flex: 3 1 26rem;
+    min-width: 0;
+}
+
+.journal {
+    display: flex;
+    flex: 2 1 22rem;
+    flex-direction: column;
+    height: calc(100vh - 9rem);
+    min-height: 16rem;
+    min-width: 0;
+}
+
+.journal-end {
+    border-left: 4px solid var(--mud-palette-primary);
+    margin-bottom: 0.25rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.journal-lines {
+    border: 1px solid var(--mud-palette-lines-default);
+    flex: 1;
+    overflow-y: scroll;
+}
+
+/* The height is also in JournalList.razor. */
+.journal-line {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    display: block;
+    font: inherit;
+    font-size: 0.875rem;
+    height: 26px;
+    line-height: 26px;
+    overflow: hidden;
+    padding: 0 0.5rem;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    width: 100%;
+}
+
+button.journal-line:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.map {
+    position: relative;
+}
+
+.map svg {
+    display: block;
+    height: 100%;
+    width: 100%;
+}
+
+.map-floor {
+    fill: #ffffff;
+}
+
+.map-grid {
+    fill: none;
+    stroke: #dcdcdc;
+}
+
+.map-border {
+    fill: none;
+    stroke: #9e9e9e;
+}
+
+.map-block {
+    fill: #4a4a4a;
+}
+
+.map-exit {
+    fill: #43a047;
+}
+
+.map-actor {
+    fill: #1565c0;
+}
+
+.map-actor-id {
+    dominant-baseline: central;
+    fill: #ffffff;
+    text-anchor: middle;
+}
+
+.map-trail {
+    fill: none;
+    stroke: #fb8c00;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.map-trail-end, .map-stay {
+    fill: #fb8c00;
+}
+
+.map-bump {
+    stroke: #d50000;
+}
+
+.map-label {
+    fill: var(--mud-palette-text-secondary);
+}
+
+.map-pointer {
+    position: absolute;
+}
+
+.map-pointer-cell {
+    outline: 2px solid var(--mud-palette-primary);
+    pointer-events: none;
+    position: absolute;
+}
+
+/* The mouse is always over the element that covers the grid, so its position is never relative to the tooltip. */
+.map-tooltip {
+    padding: 0.125rem 0.5rem;
+    pointer-events: none;
+    position: absolute;
+    white-space: nowrap;
+}
+
+/* The list of recordings, with the player next to it when there is room. */
+.recordings {
+    align-items: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+}
+
+.recordings-list {
+    flex: 1 1 34rem;
+    min-width: 0;
+}
+
+.recordings-player {
+    flex: 3 1 44rem;
+    min-width: 0;
+}

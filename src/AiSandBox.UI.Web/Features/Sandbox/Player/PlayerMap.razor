@@ -1,0 +1,12 @@
+@* The map and the trail at the shown step. *@
+@inherits PlayerPart
+
+@if (Player.Map is { } map)
+{
+    <MapView Map="map" Trail="Player.Trail" />
+}
+
+@code {
+    /// <summary>Both are other objects after every step.</summary>
+    protected override object GetShown() => (Player.Map, Player.Trail);
+}

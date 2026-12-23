@@ -19,9 +19,10 @@ internal sealed class Notifications(ISnackbar snackbar, NotificationHistory hist
 
     /// <param name="exception">A failed command or read. Its code is shown in words.</param>
     /// <param name="subject">What it was about, for example <c>Series 16</c>.</param>
-    public void Error(ApiException exception, string? subject = null)
+    /// <param name="text">Only when another text than that of the code is right.</param>
+    public void Error(ApiException exception, string? subject = null, string? text = null)
     {
-        var text = ErrorTexts.Get(exception.Code);
+        text ??= ErrorTexts.Get(exception.Code);
         if (subject is not null)
         {
             text = $"{subject}: {text}";

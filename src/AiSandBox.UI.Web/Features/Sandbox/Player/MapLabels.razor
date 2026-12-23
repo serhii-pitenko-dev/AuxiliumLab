@@ -1,0 +1,28 @@
+@* The coordinates on the left and under the grid. Drawn again only when the size changes. *@
+@foreach (var column in geometry.GetLabels(Width))
+{
+    <g @key="@($"x{column}")">
+        <text class="map-label" text-anchor="middle" x="@MapGeometry.Text(column + 0.5)"
+              y="@MapGeometry.Text(Height + (geometry.BottomMargin * 0.75))" font-size="@MapGeometry.Text(geometry.FontSize)">@column</text>
+    </g>
+}
+@foreach (var row in geometry.GetLabels(Height))
+{
+    var (_, y) = geometry.GetCenter(new PositionDto(0, row));
+    <g @key="@($"y{row}")">
+        <text class="map-label" text-anchor="end" dominant-baseline="central" x="@MapGeometry.Text(-6 * geometry.Pixel)"
+              y="@MapGeometry.Text(y)" font-size="@MapGeometry.Text(geometry.FontSize)">@row</text>
+    </g>
+}
+
+@code {
+    private MapGeometry geometry = null!;
+
+    [Parameter, EditorRequired]
+    public int Width { get; set; }
+
+    [Parameter, EditorRequired]
+    public int Height { get; set; }
+
+    protected override void OnParametersSet() => geometry = new MapGeometry(Width, Height);
+}

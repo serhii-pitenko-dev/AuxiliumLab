@@ -1,0 +1,81 @@
+@* The journal: a virtualized list whose lines are made or read when they are seen. *@
+@inherits PlayerPart
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@inject IScrollManager Scroll
+
+<section class="journal" aria-label="Journal">
+    <MudText Typo="Typo.subtitle1" HtmlTag="h2">Journal</MudText>
+    @if (Player.Journal.End is { } end)
+    {
+        <div class="journal-end">
+            <div>@end</div>
+            @if (Player.Progress.End?.Failure?.TraceId is { } traceId)
+            {
+                <TraceIdText TraceId="@traceId" />
+            }
+        </div>
+    }
+    <div id="@ListId" class="journal-lines">
+        <MudVirtualize @ref="list" T="JournalLine" Enabled="true" ItemsProvider="GetLinesAsync" ItemSize="LineHeight"
+                       OverscanCount="5">
+            <ChildContent>
+                <button @key="context.Step" type="button" class="journal-line" title="@context.Text"
+                        @onclick="@(() => Player.GoToAsync(context.Step))">
+                    @context.Text
+                </button>
+            </ChildContent>
+            <Placeholder>
+                <div class="journal-line">...</div>
+            </Placeholder>
+        </MudVirtualize>
+    </div>
+</section>
+
+@code {
+    /// <summary>In pixels, the same as in app.css: the list calculates with it.</summary>
+    private const float LineHeight = 26;
+
+    private const string ListId = "journal-lines";
+
+    private MudVirtualize<JournalLine>? list;
+    private int jumps;
+    private bool isRefreshing;
+    private bool isOutdated;
+
+    protected override object GetShown() => (Player.Map, Player.Shown, Player.IsAtEnd, Player.Jumps);
+
+    /// <summary>
+    /// One refresh at a time. A new one ends the one before, so at a high speed none of them would come to its end.
+    /// </summary>
+    protected override async Task OnShownChangedAsync()
+    {
+        isOutdated = true;
+        if (isRefreshing || list is null)
+        {
+            return;
+        }
+
+        isRefreshing = true;
+        while (isOutdated)
+        {
+            isOutdated = false;
+            await list.RefreshDataAsync();
+            StateHasChanged();
+            if (jumps != Player.Jumps)
+            {
+                // The line of the step that was asked for is the first one.
+                jumps = Player.Jumps;
+                await Scroll.ScrollToTopAsync(ListId);
+            }
+        }
+
+        isRefreshing = false;
+    }
+
+    private async ValueTask<ItemsProviderResult<JournalLine>> GetLinesAsync(ItemsProviderRequest request)
+    {
+        var count = Player.Journal.Count;
+        var lines = await Player.Journal.GetLinesAsync(request.StartIndex, request.Count, request.CancellationToken);
+        return new ItemsProviderResult<JournalLine>(lines, count);
+    }
+}

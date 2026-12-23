@@ -91,6 +91,8 @@ public sealed class StartSeriesPageTests
         Assert.DoesNotContain("Could not confirm", GetRow(page, 1).Markup);
         Assert.IsTrue(IsDisabled(GetRow(page, 0), "Episodes"));
         Assert.Contains("the series can be in", GetRow(page, 0).Markup);
+        // The message says the same as the row: this command can be sent again, other than the others.
+        Assert.AreEqual($"Start series: {ErrorTexts.UnconfirmedStart}", context.History.Entries.First().Text);
 
         await SetAsync(page, "Steps from", "6");
         await SetAsync(page, "Seed of all series", "77");

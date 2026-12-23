@@ -1,0 +1,81 @@
+using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.Sandbox.Player;
+
+namespace AiSandBox.UI.Web.Features.Sandbox.Run;
+
+/// <summary>The live run that the page shows: how far Host is, and the player, which follows at its own pace.</summary>
+public sealed class ShownLiveRun : IDisposable
+{
+    /// <param name="state">What is known about it now.</param>
+    /// <param name="createPlayer">Gets the source, with the method that takes what the player reads.</param>
+    internal ShownLiveRun(LiveRunDto state, Func<Action<LiveRunDto>, EpisodeProgress, EpisodePlayer> createPlayer)
+    {
+        State = state;
+        Player = createPlayer(Accept, GetProgress(state));
+    }
+
+    /// <summary>As Host said last.</summary>
+    internal LiveRunDto State { get; private set; }
+
+    internal EpisodePlayer Player { get; }
+
+    /// <summary>Host does not keep it any more. What the browser has can still be looked at.</summary>
+    internal bool IsGone { get; private set; }
+
+    /// <summary>The series that a save has created.</summary>
+    internal long? SavedAs { get; set; }
+
+    internal bool IsStopping { get; set; }
+
+    internal bool IsSaving { get; set; }
+
+    internal bool IsRunning => !IsGone && State.State == LiveRunStates.Running;
+
+    internal bool CanSave => !IsGone && State.State == LiveRunStates.Completed;
+
+    public void Dispose() => Player.Dispose();
+
+    internal static EpisodeProgress GetProgress(LiveRunDto liveRun) => new(
+        liveRun.Steps,
+        liveRun.State == LiveRunStates.Running
+            ? null
+            : new EpisodeEnd(liveRun.Turns ?? 0, liveRun.Outcome, liveRun.Failure));
+
+    /// <summary>The state of a live run that Host has just started.</summary>
+    /// <param name="start">With all its settings.</param>
+    /// <param name="started">The answer.</param>
+    internal static LiveRunDto CreateState(StartLiveRunDto start, LiveRunStartedDto started) => new()
+    {
+        Id = started.Id,
+        State = LiveRunStates.Running,
+        Width = start.Width!.Value,
+        Height = start.Height!.Value,
+        BlockSharePercent = start.BlockSharePercent!.Value,
+        MaxTurns = start.MaxTurns!.Value,
+        ActorSpeed = start.ActorSpeed!.Value,
+        Brain = start.Brain!,
+        Seed = started.Seed,
+        Steps = 0,
+        Turns = null,
+        Outcome = null,
+        Failure = null,
+    };
+
+    /// <summary>The page and the player both read the state, so an older answer can come after a newer one.</summary>
+    internal void Accept(LiveRunDto state)
+    {
+        var isOlder = state.State == LiveRunStates.Running && state.Steps < State.Steps;
+        if (state.Id == State.Id && State.State == LiveRunStates.Running && !isOlder)
+        {
+            State = state;
+            Player.Report(GetProgress(state));
+        }
+    }
+
+    internal void MarkGone(ApiException exception)
+    {
+        IsGone = true;
+        Player.Fail(exception);
+    }
+}

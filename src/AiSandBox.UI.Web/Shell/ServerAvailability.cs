@@ -8,13 +8,29 @@ internal sealed class ServerAvailability(NotificationHistory history)
     public const string UnavailableText = "Server or database unavailable, retrying...";
     public const string AvailableText = "Server and database are available again.";
 
+    /// <summary>A read that needs the database has failed. Only such a read can show that it is back.</summary>
+    private bool isDatabaseMissed;
+
     public event Action? Changed;
 
     public bool IsAvailable { get; private set; } = true;
 
-    public void ReportAvailable() => Set(isAvailable: true, AvailableText);
+    /// <param name="needsDatabase">False: the read says nothing about the database.</param>
+    public void ReportAvailable(bool needsDatabase = true)
+    {
+        if (needsDatabase || !isDatabaseMissed)
+        {
+            isDatabaseMissed = false;
+            Set(isAvailable: true, AvailableText);
+        }
+    }
 
-    public void ReportUnavailable() => Set(isAvailable: false, UnavailableText);
+    /// <inheritdoc cref="ReportAvailable"/>
+    public void ReportUnavailable(bool needsDatabase = true)
+    {
+        isDatabaseMissed |= needsDatabase;
+        Set(isAvailable: false, UnavailableText);
+    }
 
     private void Set(bool isAvailable, string text)
     {

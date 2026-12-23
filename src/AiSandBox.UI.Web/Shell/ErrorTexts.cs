@@ -9,6 +9,14 @@ internal static class ErrorTexts
     /// <summary>For a code that this UI does not know.</summary>
     public const string Unknown = "The request failed. The details are in the log of Host.";
 
+    /// <summary>
+    /// For the start of a series whose outcome is not known. Other than after the other commands, trying again is safe: the
+    /// start has a key.
+    /// </summary>
+    public const string UnconfirmedStart =
+        "Could not confirm whether the series was created. "
+        + "It is safe to press Try again in its row: that never makes a second series.";
+
     public static string Get(string code) => code switch
     {
         ErrorCodes.Unexpected => "Something unexpected went wrong. The details are in the log of Host.",

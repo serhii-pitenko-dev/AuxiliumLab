@@ -1,0 +1,23 @@
+@* The blocks, all in one element, and the exit. *@
+@inherits MapLayer<IReadOnlyList<MapObject>>
+
+<path class="map-block" d="@GetBlocks()" />
+@foreach (var exit in Shown.Where(thing => thing.Kind == MapObjectKinds.Exit))
+{
+    <rect @key="exit.Id" class="map-exit" x="@MapGeometry.GetColumn(exit.Cell)" y="@Geometry.GetRow(exit.Cell)"
+          width="1" height="1" />
+}
+
+@code {
+    private string GetBlocks()
+    {
+        var path = new System.Text.StringBuilder();
+        foreach (var block in Shown.Where(thing => thing.Kind == MapObjectKinds.Block))
+        {
+            path.Append(System.Globalization.CultureInfo.InvariantCulture,
+                $"M{MapGeometry.GetColumn(block.Cell)} {Geometry.GetRow(block.Cell)}h1v1h-1z");
+        }
+
+        return path.ToString();
+    }
+}

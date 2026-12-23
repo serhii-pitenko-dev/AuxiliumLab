@@ -13,7 +13,7 @@ baseline: 676 passed in 4 projects, all green #  unit tests before the feature, 
 updated: 2026-12-23
 
 ## Next step
-- Implement, part A (T-1 to T-4) done, endpoints and DTOs in `reports/implement-2.md`. Part B: T-5 and T-6 done, shared UI classes in `reports/implement-3.md`; T-7 and T-8 done, form of the episode settings in `reports/implement-4.md`; pages looked at. Part C: next T-9 and T-10 (with the own text of a start that is not confirmed), then the Architect looks at the pages, then the rest of T-11. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md` and the rules are done; `overview.md` follows after part C.
+- Implement, part A (T-1 to T-4) done, endpoints and DTOs in `reports/implement-2.md`. Part B: T-5 and T-6 done, shared UI classes in `reports/implement-3.md`; T-7 and T-8 done, form of the episode settings in `reports/implement-4.md`; pages looked at. Part C: T-9 and T-10 done; the Architect looks at Run and Recordings, then the test stage. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md`, the rules and `overview.md` are done.
 - Decisions behind the spec (user, 2026-12-22 and 2026-12-23):
   1. One spec for the whole UI (not split into series and results).
   2. MudBlazor; as much of its built-in functionality as possible; own components only for the map and the player.
@@ -66,3 +66,4 @@ updated: 2026-12-23
 - 2026-12-23: T-5 and T-6 done, 916 unit tests green; deviations accepted. To look at with T-10: on the Run page without a database the bar can flicker, because reads that need no database remove it
 - 2026-12-23: T-7 and T-8 done, 968 unit tests green; deviations accepted. Decided: a second *Run* skips a row that is not confirmed and sends the rows after it (requirement 14, last but one point)
 - 2026-12-23: looked at Executions, Start series and Series figures in the browser, no defects. For the final summary: the published Host (`dotnet publish`) answers `/` with 404, because index.html is missing in its static web asset endpoints; the same on `main` without this feature, publishing is in no spec yet
+- 2026-12-23: T-9, T-10 and T-11 done, 1,032 unit tests green; deviations accepted. Reading of requirement 4, to be confirmed by the user in the final summary: after a read that needs the database has failed, only such a read removes the bar

@@ -1,0 +1,14 @@
+@* The player: an episode step by step, the same for a live run and a recording. The page owns the EpisodePlayer. *@
+<div class="player">
+    <div class="player-map">
+        <PlayerStatus Player="Player" />
+        <PlayerControls Player="Player" />
+        <PlayerMap Player="Player" />
+    </div>
+    <JournalList @key="Player" Player="Player" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public EpisodePlayer Player { get; set; } = null!;
+}

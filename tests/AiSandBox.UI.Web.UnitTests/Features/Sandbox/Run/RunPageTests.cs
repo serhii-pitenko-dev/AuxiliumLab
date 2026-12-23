@@ -1,0 +1,321 @@
+using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
+using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.Sandbox.Player;
+using AiSandBox.UI.Web.Features.Sandbox.Run;
+using AiSandBox.UI.Web.Shell;
+using AngleSharp.Dom;
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AiSandBox.UI.Web.UnitTests.Features.Sandbox.Run;
+
+/// <summary>Requirements 4 and 6 to 9 of spec 0005, the page.</summary>
+[TestClass]
+public sealed class RunPageTests
+{
+    private static readonly Guid FirstId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+    private static readonly Guid SecondId = Guid.Parse("00000000-0000-0000-0000-000000000002");
+
+    private readonly TestEpisode episode = new(40);
+    private readonly List<StartLiveRunDto> starts = [];
+
+    /// <summary>What Host keeps, null when nothing.</summary>
+    private LiveRunDto? kept;
+
+    [TestMethod]
+    public async Task StartPlaysTheNewLiveRunWithTheFieldsOfTheForm()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        Assert.Contains("Host keeps no live run now.", page.Markup);
+
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, starts));
+
+        Assert.AreEqual(new StartLiveRunDto
+        {
+            Width = 10, Height = 10, BlockSharePercent = 20, MaxTurns = 100, ActorSpeed = 3, Brain = "Random", Seed = null,
+        }, starts.Single());
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        Assert.IsTrue(IsDisabled(page, "Run"));
+        Assert.IsFalse(IsDisabled(page, "Stop"));
+        Assert.IsTrue(IsDisabled(page, "Save"));
+        await AdvanceAsync(context, page, 1);
+        page.WaitForAssertion(() => Assert.StartsWith("Step 5 of 40", GetPosition(page)));
+
+        // Host is ready long before the UI has shown it: the next one can start.
+        kept = kept! with { State = LiveRunStates.Completed, Turns = 20, Outcome = "ExitReached" };
+        await AdvanceAsync(context, page, 5);
+        page.WaitForAssertion(() => Assert.Contains("40 steps played, exit reached", page.Markup));
+        Assert.IsFalse(IsDisabled(page, "Run"));
+        Assert.IsTrue(IsDisabled(page, "Stop"));
+        Assert.IsFalse(IsDisabled(page, "Save"));
+        await AdvanceAsync(context, page, 5);
+        page.WaitForAssertion(() => Assert.Contains("Exit reached in 20 turns, 40 steps", page.Markup));
+    }
+
+    [TestMethod]
+    public async Task KeptLiveRunIsShownWhenThePageOpens()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Stopped);
+
+        var page = context.RenderPage<RunPage>();
+
+        page.WaitForAssertion(() => Assert.Contains("40 steps played, stopped", page.Markup));
+        Assert.StartsWith("Step 0 of 40", GetPosition(page));
+        Assert.IsFalse(IsDisabled(page, "Run"));
+        Assert.IsTrue(IsDisabled(page, "Stop"));
+        Assert.IsTrue(IsDisabled(page, "Save"));
+        Assert.IsFalse(page.FindComponent<EpisodePlayerView>().Instance.Player.IsPlaying);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task StartWithoutAnAnswerIsNotSentAgainAndTheKeptOneIsShown(bool wasStarted)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        context.Api.StartLiveRun = (start, _) =>
+        {
+            starts.Add(start);
+            kept = wasStarted ? Create(SecondId, LiveRunStates.Running) : null;
+            throw new ApiException(ApiException.NoAnswer);
+        };
+
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.AreEqual(2, CountCalls(context, "current live run")));
+        if (wasStarted)
+        {
+            page.WaitForAssertion(() => Assert.Contains("still running", page.Markup));
+            Assert.IsTrue(IsDisabled(page, "Run"));
+        }
+        else
+        {
+            page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Run")));
+            Assert.Contains("Host keeps no live run now.", page.Markup);
+        }
+
+        await AdvanceAsync(context, page, 30);
+        Assert.HasCount(1, starts);
+        Assert.StartsWith("Live run: Could not confirm", context.History.Entries.First().Text);
+    }
+
+    [TestMethod]
+    public async Task RefusedStartShowsTheOneThatIsRunning()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Completed);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Run")));
+        context.Api.StartLiveRun = (_, _) =>
+        {
+            // Started in another tab.
+            kept = Create(SecondId, LiveRunStates.Running) with { Seed = 99 };
+            throw new ApiException(ErrorCodes.LiveRunStateConflict, 409);
+        };
+
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.Contains("seed 99", page.Markup));
+        Assert.IsTrue(IsDisabled(page, "Run"));
+        Assert.IsFalse(IsDisabled(page, "Stop"));
+    }
+
+    [TestMethod]
+    public async Task LiveRunThatIsGoneIsANormalCase()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Running);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsTrue(IsDisabled(page, "Run")));
+
+        kept = null;
+        await AdvanceAsync(context, page, 5);
+
+        page.WaitForAssertion(() => Assert.Contains("The live run is gone", page.Markup));
+        Assert.IsFalse(IsDisabled(page, "Run"));
+        Assert.IsTrue(IsDisabled(page, "Stop"));
+        Assert.IsTrue(IsDisabled(page, "Save"));
+        Assert.IsEmpty(context.History.Entries);
+        var calls = context.Api.Calls.Count;
+        await AdvanceAsync(context, page, 30);
+        Assert.HasCount(calls, context.Api.Calls);
+
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        Assert.DoesNotContain("The live run is gone", page.Markup);
+    }
+
+    [TestMethod]
+    public async Task FailureIsShownAfterTheLastAppliedStep()
+    {
+        await using var context = CreateContext();
+        const string TraceId = "0123456789abcdef0123456789abcdef";
+        kept = Create(FirstId, LiveRunStates.Failed) with { Failure = new LiveRunFailureDto("InvalidDecision", 41, TraceId) };
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.Contains("40 steps played, failed at step 41", page.Markup));
+        Assert.DoesNotContain(TraceId, page.Markup);
+
+        await page.InvokeAsync(() => page.FindComponent<EpisodePlayerView>().Instance.Player.GoToAsync(40));
+
+        page.WaitForAssertion(() => Assert.Contains(
+            "Failed at step 41: The brain gave a decision that is not valid. (InvalidDecision)", page.Markup));
+        Assert.Contains(TraceId, page.Markup);
+        Assert.IsTrue(IsDisabled(page, "Save"));
+    }
+
+    [TestMethod]
+    public async Task StopReadsTheStateAgain()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Running);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Stop")));
+        context.Api.StopLiveRun = _ =>
+        {
+            kept = Create(FirstId, LiveRunStates.Stopped);
+            return Task.CompletedTask;
+        };
+
+        Click(page, "Stop");
+
+        page.WaitForAssertion(() => Assert.Contains("40 steps played, stopped", page.Markup));
+        Assert.AreEqual(1, CountCalls(context, "stop live run"));
+    }
+
+    [TestMethod]
+    public async Task SaveShowsTheLinkToTheNewSeries()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Completed);
+        context.Api.SaveLiveRun = (_, _) => Task.FromResult(new SeriesStartedDto(16, 77));
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Save")));
+
+        Click(page, "Save");
+
+        page.WaitForAssertion(() =>
+            Assert.AreEqual("Saved as series 16", page.Find("a[href='/recordings?series=16']").TextContent.Trim()));
+    }
+
+    [TestMethod]
+    public async Task RefusedValueIsShownUnderItsField()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        context.Api.StartLiveRun = (_, _) => throw TestData.Refused("width", "Not ten.");
+
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.Contains("Not ten.", page.Markup));
+        Assert.IsFalse(IsDisabled(page, "Run"));
+    }
+
+    [TestMethod]
+    public async Task WithoutADatabaseTheBarStaysAndALiveRunWorks()
+    {
+        await using var context = CreateContext();
+        context.Api.Presets = _ => throw TestData.NotReady();
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.Contains("Presets are not available", page.Markup));
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+
+        // The player and the state of the live run are read all the time.
+        await AdvanceAsync(context, page, 60);
+
+        Assert.IsGreaterThan(5, CountCalls(context, "live run"));
+        Assert.IsGreaterThan(5, CountCalls(context, "presets"));
+        Assert.IsFalse(context.Services.GetRequiredService<ServerAvailability>().IsAvailable);
+        Assert.AreEqual(ServerAvailability.UnavailableText, context.History.Entries.Single().Text);
+
+        context.Api.Presets = _ => Task.FromResult<IReadOnlyList<PresetDto>>([TestData.DefaultPreset]);
+        await AdvanceAsync(context, page, 5);
+        page.WaitForAssertion(() =>
+            Assert.IsTrue(context.Services.GetRequiredService<ServerAvailability>().IsAvailable));
+    }
+
+    [TestMethod]
+    public async Task LeavingThePageStopsThePlayer()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        var player = page.FindComponent<EpisodePlayerView>().Instance.Player;
+        await AdvanceAsync(context, page, 1);
+        Assert.IsTrue(player.IsPlaying);
+
+        page.Render(parameters => parameters.Add(layout => layout.Body, _ => { }));
+
+        Assert.IsFalse(player.IsPlaying);
+        var (shown, calls) = (player.Shown, context.Api.Calls.Count);
+        await AdvanceAsync(context, page, 30);
+        Assert.AreEqual(shown, player.Shown);
+        Assert.HasCount(calls, context.Api.Calls);
+    }
+
+    private UiTestContext CreateContext()
+    {
+        var context = new UiTestContext();
+        context.Api.Options = _ => Task.FromResult(TestData.Options);
+        context.Api.Presets = _ => Task.FromResult<IReadOnlyList<PresetDto>>([TestData.DefaultPreset]);
+        context.Api.CurrentLiveRun = _ => Task.FromResult(kept);
+        context.Api.LiveRun = (id, _) => kept?.Id == id ? Task.FromResult(kept) : throw Gone();
+        context.Api.StartLiveRun = (start, _) =>
+        {
+            starts.Add(start);
+            kept = Create(SecondId, LiveRunStates.Running);
+            return Task.FromResult(new LiveRunStartedDto(SecondId, 77));
+        };
+        context.Api.Steps = (from, take, _) =>
+            kept is null ? throw Gone() : Task.FromResult(episode.GetSteps(from, take));
+        context.Api.Map = (step, _) => kept is null ? throw Gone() : Task.FromResult(episode.GetMap(step));
+        return context;
+    }
+
+    private static ApiException Gone() => new(ErrorCodes.LiveRunNotFound, 404);
+
+    private LiveRunDto Create(Guid id, string state) => new()
+    {
+        Id = id,
+        State = state,
+        Width = TestEpisode.Width,
+        Height = TestEpisode.Height,
+        BlockSharePercent = 20,
+        MaxTurns = 100,
+        ActorSpeed = 3,
+        Brain = "Random",
+        Seed = 77,
+        Steps = episode.Steps.Count,
+        Turns = state == LiveRunStates.Running ? null : 20,
+        Outcome = state == LiveRunStates.Completed ? "ExitReached" : null,
+        Failure = null,
+    };
+
+    /// <summary>In parts, so that the player makes its steps one after another.</summary>
+    private static async Task AdvanceAsync(UiTestContext context, IRenderedComponent<MainLayout> page, int seconds)
+    {
+        for (var part = 0; part < seconds * 20; part++)
+        {
+            await page.InvokeAsync(() => context.Clock.Advance(TimeSpan.FromMilliseconds(50)));
+        }
+    }
+
+    private static string GetPosition(IRenderedComponent<MainLayout> page) =>
+        page.Find(".player-position").TextContent.Trim();
+
+    private static int CountCalls(UiTestContext context, string call) => context.Api.Calls.Count(made => made == call);
+
+    private static IElement GetButton(IRenderedComponent<MainLayout> page, string text) =>
+        page.FindAll("button").Single(button => button.TextContent.Trim() == text);
+
+    private static bool IsDisabled(IRenderedComponent<MainLayout> page, string text) => GetButton(page, text).IsDisabled();
+
+    // Not the asynchronous Click: it waits for the end of the command.
+    private static void Click(IRenderedComponent<MainLayout> page, string text) => GetButton(page, text).Click();
+}

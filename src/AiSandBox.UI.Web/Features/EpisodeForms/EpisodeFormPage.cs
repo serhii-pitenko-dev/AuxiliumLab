@@ -26,7 +26,8 @@ public abstract class EpisodeFormPage : PollingComponent
                 Options = answer;
                 StartForms(answer);
             },
-            untilSuccess: true);
+            untilSuccess: true,
+            needsDatabase: false);
         presetPoller = Poll(
             ReadPresetsAsync,
             answer =>

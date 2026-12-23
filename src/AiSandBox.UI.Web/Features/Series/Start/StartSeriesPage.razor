@@ -92,8 +92,11 @@ else
             case BatchRowState.Started:
                 Notifications.Success($"Series {row.Started!.Id} is started.");
                 break;
-            case BatchRowState.Refused or BatchRowState.NotConfirmed:
+            case BatchRowState.Refused:
                 Notifications.Error(row.Failure!, "Start series");
+                break;
+            case BatchRowState.NotConfirmed:
+                Notifications.Error(row.Failure!, "Start series", ErrorTexts.UnconfirmedStart);
                 break;
         }
 

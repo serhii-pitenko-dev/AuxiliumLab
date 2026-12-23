@@ -63,6 +63,56 @@ public sealed class ApiReaderTests
     }
 
     [TestMethod]
+    public async Task ReadWithoutTheDatabaseDoesNotRemoveTheBarOfTheDatabase()
+    {
+        await FailAsync();
+
+        await ReadWithoutDatabaseAsync();
+        Assert.IsFalse(availability.IsAvailable);
+        await reader.ReadAsync(_ => Task.FromResult(true), TestContext.CancellationToken);
+
+        Assert.IsTrue(availability.IsAvailable);
+        Assert.HasCount(2, history.Entries);
+    }
+
+    [TestMethod]
+    public async Task ReadWithoutTheDatabaseRemovesTheBarOfTheServer()
+    {
+        var read = reader.ReadAsync(
+            FailTimes(int.MaxValue), ApiReader.DefaultLimit, TestContext.CancellationToken, needsDatabase: false);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        clock.Advance(TimeSpan.FromSeconds(2));
+        clock.Advance(TimeSpan.FromSeconds(4));
+        await Assert.ThrowsExactlyAsync<ApiException>(() => read);
+        Assert.IsFalse(availability.IsAvailable);
+
+        await ReadWithoutDatabaseAsync();
+
+        Assert.IsTrue(availability.IsAvailable);
+    }
+
+    [TestMethod]
+    public async Task ReadUntilAvailableGoesOnLikePolling()
+    {
+        var read = reader.ReadUntilAvailableAsync(FailTimes(6), TestContext.CancellationToken);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        clock.Advance(TimeSpan.FromSeconds(2));
+        clock.Advance(TimeSpan.FromSeconds(4));
+        Assert.AreEqual(4, tries);
+        Assert.IsFalse(availability.IsAvailable);
+
+        clock.Advance(TimeSpan.FromSeconds(4.9));
+        Assert.AreEqual(4, tries);
+        clock.Advance(TimeSpan.FromSeconds(0.1));
+        Assert.AreEqual(5, tries);
+        clock.Advance(TimeSpan.FromSeconds(5));
+        clock.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.AreEqual(7, await read);
+        Assert.IsTrue(availability.IsAvailable);
+    }
+
+    [TestMethod]
     public async Task WhileTheBarIsOnAReadIsTriedOnce()
     {
         await FailAsync();
@@ -125,6 +175,9 @@ public sealed class ApiReaderTests
         Assert.IsTrue(availability.IsAvailable);
         Assert.IsEmpty(history.Entries);
     }
+
+    private Task<bool> ReadWithoutDatabaseAsync() => reader.ReadAsync(
+        _ => Task.FromResult(true), ApiReader.DefaultLimit, TestContext.CancellationToken, needsDatabase: false);
 
     private async Task FailAsync()
     {

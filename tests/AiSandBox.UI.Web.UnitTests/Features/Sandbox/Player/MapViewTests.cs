@@ -1,0 +1,137 @@
+using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Features.Sandbox.Player;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using MudBlazor.Interop;
+using MudBlazor.Services;
+
+namespace AiSandBox.UI.Web.UnitTests.Features.Sandbox.Player;
+
+/// <summary>Requirement 11 of spec 0005, the map.</summary>
+[TestClass]
+public sealed class MapViewTests
+{
+    private static readonly PositionDto Exit = new(3, 2);
+    private static readonly Trail OneMove = new([new(0, 1), new(0, 0)], [new Bump(new(0, 0), "left")], new(0, 0));
+
+    [TestMethod]
+    public async Task ThingsAreAtTheirCellsWithTheOriginAtTheBottomLeft()
+    {
+        await using var context = new UiTestContext();
+        var map = Render(context, CreateMap(new(0, 0)), OneMove);
+
+        var actor = map.Find(".map-actor");
+        Assert.AreEqual("0.5", actor.GetAttribute("cx"));
+        Assert.AreEqual("2.5", actor.GetAttribute("cy"));
+        var exit = map.Find(".map-exit");
+        Assert.AreEqual("3", exit.GetAttribute("x"));
+        Assert.AreEqual("0", exit.GetAttribute("y"));
+        Assert.StartsWith("M1 1h1v1h-1z", map.Find(".map-block").GetAttribute("d"));
+        Assert.HasCount(1, map.FindAll(".map-block"));
+        Assert.HasCount(1, map.FindAll(".map-bump"));
+        Assert.HasCount(1, map.FindAll(".map-stay"));
+    }
+
+    [TestMethod]
+    public async Task OnlyLayersThatChangedAreDrawnAgain()
+    {
+        await using var context = new UiTestContext();
+        var state = CreateMap(new(0, 0));
+        var map = Render(context, state, OneMove);
+        var things = map.FindComponent<MapThings>();
+        var actors = map.FindComponent<MapActors>();
+        var (thingsBefore, actorsBefore) = (things.RenderCount, actors.RenderCount);
+
+        map.Render(parameters => parameters
+            .Add(view => view.Map, state.Move(1, new(0, 1)))
+            .Add(view => view.Trail, Trail.Empty));
+
+        Assert.AreEqual("1.5", map.Find(".map-actor").GetAttribute("cy"));
+        Assert.IsEmpty(map.FindAll(".map-trail"));
+        Assert.AreEqual(thingsBefore, things.RenderCount);
+        Assert.AreEqual(actorsBefore + 1, actors.RenderCount);
+        Assert.AreEqual(1, map.FindComponent<MapFloor>().RenderCount);
+        Assert.AreEqual(1, map.FindComponent<MapLabels>().RenderCount);
+    }
+
+    [TestMethod]
+    public async Task CellUnderTheMouseIsNamedWithWhatIsInIt()
+    {
+        await using var context = new UiTestContext();
+        context.Services.AddScoped<IResizeObserverFactory, FixedSizeObserverFactory>();
+        var map = Render(context, CreateMap(Exit), Trail.Empty);
+        Assert.IsEmpty(map.FindAll(".map-tooltip"));
+
+        await MoveAsync(x: 350, y: 50);
+        Assert.AreEqual("(3,2) exit, actor 1", map.Find(".map-tooltip").TextContent);
+        await MoveAsync(x: 150, y: 199);
+        Assert.AreEqual("(1,1) block", map.Find(".map-tooltip").TextContent);
+        await MoveAsync(x: 1, y: 299);
+        Assert.AreEqual("(0,0) empty", map.Find(".map-tooltip").TextContent);
+
+        // The actor comes under the mouse, which has not moved.
+        map.Render(parameters => parameters
+            .Add(view => view.Map, CreateMap(new(0, 0)))
+            .Add(view => view.Trail, Trail.Empty));
+        Assert.AreEqual("(0,0) actor 1", map.Find(".map-tooltip").TextContent);
+
+        await map.Find(".map-pointer").TriggerEventAsync("onpointerleave", new PointerEventArgs());
+        Assert.IsEmpty(map.FindAll(".map-tooltip"));
+
+        Task MoveAsync(double x, double y) => map.Find(".map-pointer")
+            .TriggerEventAsync("onpointermove", new PointerEventArgs { OffsetX = x, OffsetY = y });
+    }
+
+    private static IRenderedComponent<MapView> Render(UiTestContext context, EpisodeMap map, Trail trail) =>
+        context.Render<MapView>(parameters => parameters.Add(view => view.Map, map).Add(view => view.Trail, trail));
+
+    private static EpisodeMap CreateMap(PositionDto actor) => EpisodeMap.From(new MapDto
+    {
+        Width = 4,
+        Height = 3,
+        Objects =
+        [
+            new MapObjectDto { Id = 1, Kind = "actor", X = actor.X, Y = actor.Y },
+            new MapObjectDto { Id = 2, Kind = "exit", X = Exit.X, Y = Exit.Y },
+            new MapObjectDto { Id = 3, Kind = "block", X = 1, Y = 1 },
+        ],
+    });
+
+    /// <summary>Every element is 400 x 300 pixels.</summary>
+    private sealed class FixedSizeObserverFactory : IResizeObserverFactory
+    {
+        public IResizeObserver Create() => new FixedSizeObserver();
+
+        public IResizeObserver Create(ResizeObserverOptions options) => new FixedSizeObserver();
+    }
+
+    private sealed class FixedSizeObserver : IResizeObserver
+    {
+        private static readonly BoundingClientRect Size = new() { Width = 400, Height = 300 };
+
+        public event SizeChanged? OnResized
+        {
+            add { }
+            remove { }
+        }
+
+        public Task<BoundingClientRect?> Observe(ElementReference element) => Task.FromResult<BoundingClientRect?>(Size);
+
+        public Task<IEnumerable<BoundingClientRect>> Observe(IEnumerable<ElementReference> elements) =>
+            Task.FromResult<IEnumerable<BoundingClientRect>>([]);
+
+        public Task Unobserve(ElementReference element) => Task.CompletedTask;
+
+        public bool IsElementObserved(ElementReference reference) => true;
+
+        public BoundingClientRect? GetSizeInfo(ElementReference reference) => Size;
+
+        public double GetHeight(ElementReference reference) => Size.Height;
+
+        public double GetWidth(ElementReference reference) => Size.Width;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}
