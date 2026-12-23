@@ -179,6 +179,8 @@ public sealed class RecordingsPageTests
         await WaitForEpisodeAsync(page, 20);
         GetButton(page, "Next").Click();
         await WaitForEpisodeAsync(page, 21);
+        Assert.IsFalse(GetButton(page, "Previous").IsDisabled());
+        Assert.IsFalse(GetButton(page, "Next").IsDisabled());
 
         await BackToRecordingsAsync(context, page);
         page.WaitForAssertion(() => Assert.HasCount(20, page.FindAll("tbody tr")));

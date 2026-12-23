@@ -91,6 +91,33 @@ public sealed class ApiReaderTests
         Assert.IsTrue(availability.IsAvailable);
     }
 
+    /// <summary>The database is missed later than the server, or the other way round.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task OnlyTheDatabaseRemovesTheBarWhenBothKindsOfReadsHaveFailed(bool databaseIsFirst)
+    {
+        foreach (var needsDatabase in new[] { databaseIsFirst, !databaseIsFirst })
+        {
+            var read = reader.ReadAsync(
+                FailTimes(int.MaxValue), ApiReader.DefaultLimit, TestContext.CancellationToken, needsDatabase);
+            foreach (var seconds in new[] { 1, 2, 4 })
+            {
+                clock.Advance(TimeSpan.FromSeconds(seconds));
+            }
+
+            await Assert.ThrowsExactlyAsync<ApiException>(() => read);
+        }
+
+        await ReadWithoutDatabaseAsync();
+        Assert.IsFalse(availability.IsAvailable);
+        Assert.HasCount(1, history.Entries);
+        await reader.ReadAsync(_ => Task.FromResult(true), TestContext.CancellationToken);
+
+        Assert.IsTrue(availability.IsAvailable);
+        Assert.HasCount(2, history.Entries);
+    }
+
     [TestMethod]
     public async Task ReadUntilAvailableGoesOnLikePolling()
     {

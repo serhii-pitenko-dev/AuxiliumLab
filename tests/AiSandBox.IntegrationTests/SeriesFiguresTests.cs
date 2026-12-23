@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using AiSandBox.Api.Dtos;
 using Npgsql;
 
@@ -131,6 +132,74 @@ public sealed class SeriesFiguresTests
         Assert.IsNull(figures.WonTurns);
         Assert.AreEqual(0.25, figures.BlockedStepShare);
         Assert.IsNull(figures.PathRatio);
+    }
+
+    /// <summary>35 completed series, every fifth of them a saved live run, and one in each other state between them.</summary>
+    [TestMethod]
+    public async Task PageOfFiguresHasTheCompletedSeriesWithTheFiguresOfTheComparison()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var completed = new List<long>();
+
+        // Interrupted, which holds the queue, then Queued, Running, Stopped and Failed.
+        var others = new Queue<int>([4, 1, 2, 3, 6]);
+        for (var number = 1; number <= 35; number++)
+        {
+            if (number % 7 == 1)
+            {
+                await SavedRows.InsertSeriesAsync(scenario, [new(true, 1, 1, 0, 1)], state: others.Dequeue(), left: 1);
+            }
+
+            ResultRow[] results =
+            [
+                new(true, number, 3 * number, number % 3, number), new(true, 2, 5, 1, 4), new(number % 2 == 0, 50, 150, 7, 3),
+            ];
+            completed.Insert(0, await SavedRows.InsertSeriesAsync(scenario, number == 20 ? [] : results, failed: number % 4));
+            if (number % 5 == 0)
+            {
+                await scenario.ExecuteAsync(
+                    $"UPDATE simulation.series SET request_key = 'live:{Guid.NewGuid()}' WHERE id = {completed[0]}");
+            }
+        }
+
+        Assert.IsEmpty(others);
+        var expected = new List<string>();
+        foreach (var ids in completed.Chunk(10))
+        {
+            var query = string.Join('&', ids.Select(id => $"seriesId={id}"));
+            expected.AddRange((await scenario.ReadAsync<JsonElement>($"/statistics?{query}")).GetProperty("series")
+                .EnumerateArray().Select(figures => figures.GetRawText()));
+        }
+
+        Assert.HasCount(35, expected.Distinct().ToArray());
+        foreach (var (page, skip, take) in new[]
+        {
+            ("", 0, 20), ("?take=30", 0, 30), ("?skip=30&take=30", 30, 30), ("?skip=3&take=1", 3, 1), ("?take=100", 0, 100),
+            ("?skip=35&take=30", 35, 30),
+        })
+        {
+            var answer = await scenario.ReadAsync<JsonElement>($"/statistics/series{page}");
+            Assert.AreEqual(35, answer.GetProperty("total").GetInt32(), page);
+            Assert.AreSequenceEqual(
+                expected.Skip(skip).Take(take),
+                answer.GetProperty("items").EnumerateArray().Select(figures => figures.GetRawText()),
+                page);
+        }
+
+        foreach (var page in new[] { "take=0", "take=101", "take=-1", "skip=-1", "take=x" })
+        {
+            using var answer = await scenario.Host.Client.GetAsync(
+                $"/api/statistics/series?{page}", TestContext.CancellationToken);
+            Assert.AreEqual(HttpStatusCode.BadRequest, answer.StatusCode, page);
+            Assert.Contains(
+                "\"code\":\"ValidationFailed\"", await answer.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+
+        // One that is cancelled is gone from the page and from the total.
+        Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Delete, $"/{completed[1]}"));
+        var after = await scenario.ReadAsync<PagedListDto<SeriesFiguresDto>>("/statistics/series?take=2");
+        Assert.AreEqual(34, after.Total);
+        Assert.AreSequenceEqual([completed[0], completed[2]], after.Items.Select(figures => figures.Series.Id));
     }
 
     /// <summary>

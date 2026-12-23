@@ -223,6 +223,7 @@ public sealed class ResultsApiTests
     [DataRow("?origin=LiveRun", SeriesOrigin.LiveRun, false)]
     [DataRow("?origin=series", SeriesOrigin.Series, false)]
     [DataRow("?unfinished=true", null, true)]
+    [DataRow("?origin=&unfinished=", null, false)]
     [DataRow("?unfinished=false", null, false)]
     [DataRow("?origin=Series&unfinished=true&take=1", SeriesOrigin.Series, true)]
     public async Task FiltersOfTheListReachSimulation(string query, SeriesOrigin? origin, bool onlyUnfinished)

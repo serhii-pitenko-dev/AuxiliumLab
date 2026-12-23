@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using AiSandBox.Api.Dtos;
 
 namespace AiSandBox.IntegrationTests;
@@ -222,6 +223,23 @@ public sealed class OldSeriesTests
             ["2 -", "6 -", "7 -", "8 -", "9 -", "10 key-1"],
             await QueryAsync("SELECT concat_ws(' ', id, coalesce(request_key, '-')) FROM simulation.series ORDER BY id"));
 
+        // In the lists the old ones are series runs, like every other one without the key of a live run.
+        var liveRun = await scenario.PostAsync("/live-runs", new StartLiveRunDto { Seed = 1, MaxTurns = 1 });
+        Assert.AreEqual(HttpStatusCode.Created, liveRun.Status, liveRun.Text);
+        var liveRunId = JsonSerializer.Deserialize<LiveRunStartedDto>(liveRun.Text, JsonSerializerOptions.Web)!.Id;
+        await SeriesHost.WaitUntilAsync(
+            async () => ((await scenario.ReadAsync<LiveRunDto>($"/live-runs/{liveRunId}")).State == "Completed", "It runs."),
+            TestContext.CancellationToken);
+        var savedLiveRun = await scenario.PostAsync($"/live-runs/{liveRunId}/save");
+        Assert.AreEqual(HttpStatusCode.Created, savedLiveRun.Status, savedLiveRun.Text);
+        Assert.AreEqual((1, 1), await GetDoneAsync(11));
+        await AssertListAsync("origin=Series", 10, 9, 8, 7, 6, 2);
+        await AssertListAsync("origin=LiveRun", 11);
+        await AssertListAsync("origin=Series&unfinished=true");
+        var figures = await scenario.ReadAsync<PagedListDto<SeriesFiguresDto>>("/statistics/series?take=30");
+        Assert.AreEqual(7, figures.Total);
+        Assert.AreSequenceEqual([11L, 10L, 9L, 8L, 7L, 6L, 2L], figures.Items.Select(item => item.Series.Id));
+
         // The first preset of the user does not get the id of the one that the migration has made.
         var preset = await scenario.PostAsync("/presets", new SavePresetDto { Name = "mine" });
         Assert.AreEqual(HttpStatusCode.Created, preset.Status, preset.Text);
@@ -229,6 +247,13 @@ public sealed class OldSeriesTests
             ["1 Default", "2 mine"], await QueryAsync("SELECT concat_ws(' ', id, name) FROM simulation.presets ORDER BY id"));
 
         Task<string[]> QueryAsync(string sql) => PostgresServer.QueryAsync(database, sql, TestContext.CancellationToken);
+
+        async Task AssertListAsync(string filter, params long[] expected)
+        {
+            var list = await scenario.ReadAsync<PagedListDto<SeriesDto>>($"/series?{filter}");
+            Assert.AreSequenceEqual(expected, list.Items.Select(series => series.Id), filter);
+            Assert.AreEqual(expected.Length, list.Total, filter);
+        }
 
         async Task<(int Done, int Recordings)> GetDoneAsync(long id)
         {

@@ -82,6 +82,50 @@ public sealed class LiveRunTests
         Assert.HasCount(2, GetMessages(scenario, liveRun.Id).Where(entry => entry.Contains(" saved as ")));
     }
 
+    /// <summary>Whichever is first: a series that was made is whole, and a refused save has made none.</summary>
+    [TestMethod]
+    public async Task CancelDuringASaveLeavesAWholeSeriesOrNone()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var saved = new List<long>();
+        for (var round = 0; round < 20; round++)
+        {
+            var liveRun = await PlayAsync(scenario, new StartLiveRunDto { Seed = 100 + round, MaxTurns = 3 });
+            using var start = new Barrier(2);
+            var cancel = Task.Run(async () =>
+            {
+                start.SignalAndWait(TestContext.CancellationToken);
+                using var response = await scenario.Host.Client.DeleteAsync(
+                    $"/api/live-runs/{liveRun.Id}", TestContext.CancellationToken);
+                return response.StatusCode;
+            });
+            var save = Task.Run(() =>
+            {
+                start.SignalAndWait(TestContext.CancellationToken);
+                return scenario.PostAsync($"/live-runs/{liveRun.Id}/save");
+            });
+
+            var limit = TimeSpan.FromSeconds(30);
+            var (status, text, code) = await save.WaitAsync(limit, TestContext.CancellationToken);
+            Assert.AreEqual(HttpStatusCode.NoContent, await cancel.WaitAsync(limit, TestContext.CancellationToken));
+            using var current = await scenario.Host.Client.GetAsync("/api/live-runs/current", TestContext.CancellationToken);
+            Assert.AreEqual(HttpStatusCode.NoContent, current.StatusCode);
+            if (status == HttpStatusCode.Created)
+            {
+                saved.Insert(0, JsonSerializer.Deserialize<SeriesStartedDto>(text, JsonSerializerOptions.Web)!.Id);
+                var series = await scenario.WaitForStateAsync(saved[0], "Completed");
+                Assert.AreEqual((liveRun.Seed, 1, 1), (series.Seed, series.Done, series.Recordings));
+            }
+            else
+            {
+                Assert.AreEqual((HttpStatusCode.NotFound, "LiveRunNotFound"), (status, code));
+            }
+
+            var list = await scenario.ReadAsync<PagedListDto<SeriesDto>>("/series?origin=LiveRun&take=100");
+            Assert.AreSequenceEqual(saved, list.Items.Select(series => series.Id));
+        }
+    }
+
     /// <summary>The key of the save has a colon, so nobody else can take or guess it.</summary>
     [TestMethod]
     public async Task SeriesWithTheIdOfTheLiveRunAsItsKeyIsNeverTheAnswer()
