@@ -15,7 +15,7 @@ Rules:
 | 0007 | Series on the database: background worker, parallel episodes, API (start, stop, stop all, resume, cancel, progress), continuing after a crash; adds series and episode ids to the log lines | 0002, 0004 |
 | 0008 | Results: statistics, episode recordings, loading a recorded state | 0007 |
 | 0005 | UI | 0008 |
-| 0006 | Basic end-to-end tests (Playwright), separate test project | 0005 |
 | 0009 | Actor vision: limited sight, objects that are not transparent block it (before the first trained model) | 0004 |
+| 0006 | Basic end-to-end tests (Playwright), separate test project | 0005 |
 
 First batch run: `/architect queue 0002 0003 0004` (user decision, 2026-12-21).

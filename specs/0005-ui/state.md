@@ -1,7 +1,7 @@
 # State: 0005-ui
 
-stage: spec-review     # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: preflight     # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-23
 
 ## Next step
-- The user reads the full text in Russian (posted in the thread) and approves the spec, or asks for another round. At approval: move 0006 to the end of `specs/queue.md` (after 0009, depends on 0005 only); add the glossary terms.
+- In a new session: `/architect 0005` (preflight creates the feature branch).
 - Decisions behind the spec (user, 2026-12-22 and 2026-12-23):
   1. One spec for the whole UI (not split into series and results).
   2. MudBlazor; as much of its built-in functionality as possible; own components only for the map and the player.
@@ -57,3 +57,4 @@ updated: 2026-12-23
 - 2026-12-23: draft reviewed by the Architect on the wish of the user, corrected; second trial closed the feasibility checks
 - 2026-12-23: the user confirmed the rule for *Threads* at a resume and the draft; handed to external review, round 1
 - 2026-12-23: review round 1 decided: 11 accepted, 3 partly (`reports/spec-review.md`); spec updated
+- 2026-12-23: spec approved by the user; 0006 moved to the end of the queue

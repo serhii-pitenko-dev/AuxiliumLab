@@ -30,6 +30,10 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Recording | The initial state and all steps of one episode, saved to be viewed step by step without a brain. | The result of an episode, which is always saved |
 | Recording filter | The conditions, given at the start of a series, under which its episodes are recorded. | |
 | Ready map | A state given at the start of a series, from a step of a recording or as JSON; all its episodes start from it. | A generated map |
+| Live run | One episode that Host plays in its memory while the user watches it in the UI. Not a series: no queue, nothing in the database unless it is saved; at most one at a time. | Series of one episode; recording |
+| Preset | A named set of episode settings of a generated map, stored in the database, that fills a form. | The limits and defaults of the settings, which are in code |
+| Journal | The list of the steps of an episode in words, next to the map in the UI. | The log of Host |
+| Executions | The page of the UI with all series, their states and commands. | |
 | Training run | A run that trains an ML model through the background worker. Non-resumable: `Running -> Completed \| Failed`; an interrupted run is marked `Failed` and never resumed. | Series |
 | EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the actor ids, the brains and the seed (in code `DecisionSetup`), never the map. | |
 | Seed | The value that initializes the episode RNG; with it an episode can be replayed. | |
