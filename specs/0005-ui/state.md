@@ -1,0 +1,51 @@
+# State: 0005-ui
+
+stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+mode: interactive      # interactive | batch
+branch:                # feature/NNNN-short-name
+from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
+reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+base commit:           # HEAD after the dependency merges; the reviewer diffs against it
+test round: 0          # max 6
+review round: 0        # max 6
+baseline:              # unit tests before the feature, e.g. "128 passed, all green"
+updated: 2026-12-23
+
+## Next step
+- The user reads the draft; then external review (`stages/spec-review.md`). At approval: move 0006 to the end of `specs/queue.md` (after 0009, depends on 0005 only); add the glossary terms.
+- Decisions behind the spec (user, 2026-12-22 and 2026-12-23):
+  1. One spec for the whole UI (not split into series and results).
+  2. MudBlazor; as much of its built-in functionality as possible; own components only for the map and the player.
+  3. UI structure: folders by feature, one typed API client, state in the page or a small scoped service; no Fluxor, no MVVM.
+  4. Menu: Sandbox (Run, Recordings) | Series (Start series, Executions) | Training (later, after Series) | Statistics (last; Series figures; dashboards later). English UI, glossary terms.
+  5. Live run: its own mode, not a series; Host plays ahead at full speed, the UI follows at its own speed; on a failure the UI plays to the failing step and shows it. Can be extended later.
+  6. The UI never shows exception details: code, step, TraceId; details stay in the log (ADR 0003 unchanged).
+  7. Save of a live run = series of 1 episode with the same seed and recording.
+  8. Progress by polling every 5 s; no SignalR for now.
+  9. Steps are read from the server in pieces (future enemies, abilities, filtering of actions); the browser keeps only what it shows. No slider; one step back at a time and *Go to step* (a jump) are wanted. Starting a series or a live run from a step: not now (useful with several AIs).
+  10. One live run at a time; a start while one runs is refused and shows the running one.
+  11. Journal next to the map, newest on top; filters later.
+  12. Request key (`Idempotency-Key`) for starting a series.
+  13. Limits from code through `GET /api/options`; presets in the database (Default, save as preset, delete except the last).
+  14. Paged lists: one shape `{ items, total }`, rules instead of a framework (no OData, Gridify, Sieve, GraphQL).
+  15. Errors: reads retried, then a banner; commands not retried; texts by code; notifications with a history drawer, kept only in browser memory (persistence not even planned).
+  16. Map in SVG layers (vision layer later, 0009); actor trail of the current turn.
+  17. Series section only basic data; all analysis in Statistics; Series figures with expandable rows; minimal compare from ticked rows.
+  18. Start series is a batch of several series (one per brain), same seed for all by default; recording block for the whole batch, off by default.
+  19. Tests: unit tests and bUnit (behavior, not markup); e2e later, 0006 moves to the end of the queue.
+
+## Findings
+| Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
+|---|---|---|---|---|
+
+## Manual checks
+| AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
+|---|---|---|
+
+## Blocker
+- None.
+
+## Log
+- 2026-12-22: discussion started (before `/architect`, notes kept outside the repository while 0008 was implemented)
+- 2026-12-23: 19 decisions agreed; trial build passed; `/architect` typed; first full draft written
