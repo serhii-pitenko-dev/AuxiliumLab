@@ -109,3 +109,17 @@ Built-in browser, Release build of `616f2fc`, throwaway PostgreSQL, 1700 x 950 a
 | Executions | *Series runs* without the saved live run, *Live runs* only with it; *Compare with...* in the card of a completed series | pass |
 | Series figures | `compare=9` ticked, comparison of 9 and 6 opens; `compare=5` (stopped): the page says that it cannot be selected | pass |
 | Labels of the map | 20 x 15: rows 10 to 14 are complete (they were cut off before `616f2fc`) | pass |
+
+### Measurement OC-5 (round 3)
+Release build of `616f2fc`, headless Edge, 24 logical processors, load before it 5.4% (one minute). Recording of 100,000 steps on 100 x 100. One run, 95 s; the other values are of round 2 (`083c2af`).
+
+| Number | Round 3 | Round 2 |
+|---|---|---|
+| Playing as fast as possible, 60 s | 6,424 steps, 107.1 per second | 87.9 per second |
+| *Go to step* 100,000, 5 times | 141 to 152 ms | 187 to 341 ms |
+| Journal, 100 places from top to bottom | 7.0 s, slowest 92 ms, no line missing | 7.6 s, no line missing |
+| WebAssembly memory, before opening / at the end | 95.8 / 115.0 MB | 100.2 / 120.3 MB |
+| JavaScript heap, before opening / at the end | 3.3 / 4.0 MB | - |
+| Host, before opening / at the end | 265 / 333 MB | 307 / 333 MB |
+
+The changes of the player have not made it slower. The spec sets no limit. The difference to round 2 is not explained; the load of the computer can be a part of it.
