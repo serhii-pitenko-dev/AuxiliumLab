@@ -49,10 +49,10 @@ internal static class RecordingMapping
 
     public static RecordingListDto ToDto(this RecordingList list) => new()
     {
-        Recordings = list.Total,
+        Items = [.. list.Items.Select(ToDto)],
+        Total = list.Total,
         Maximum = list.Maximum,
         Matching = list.Matching,
-        Page = [.. list.Items.Select(ToDto)],
     };
 
     public static RecordingDto ToDto(this Recording recording) => new(
@@ -71,7 +71,7 @@ internal static class RecordingMapping
         Saved = summary.Saved,
     };
 
-    private static MapDto ToDto(this WorldState state) => new()
+    public static MapDto ToDto(this WorldState state) => new()
     {
         Width = state.Width,
         Height = state.Height,
@@ -95,7 +95,7 @@ internal static class RecordingMapping
         ToLowerCase(step.Result),
         [.. step.Changes.Select(change => new ObjectChangeDto(change.ObjectId, change.Position.X, change.Position.Y))]);
 
-    private static string ToLowerCase<T>(T value)
+    public static string ToLowerCase<T>(T value)
         where T : struct, Enum => value.ToString().ToLowerInvariant();
 
     /// <summary>The database gives back 1.5 as 1.50, and JSON would show it.</summary>

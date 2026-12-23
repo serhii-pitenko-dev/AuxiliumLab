@@ -3,10 +3,18 @@ using AiSandBox.Simulation.Application.Commands.CancelSeries;
 using AiSandBox.Simulation.Application.Commands.DeletePreset;
 using AiSandBox.Simulation.Application.Commands.DeleteRecordings;
 using AiSandBox.Simulation.Application.Commands.ResumeSeries;
+using AiSandBox.Simulation.Application.Commands.SaveLiveRun;
 using AiSandBox.Simulation.Application.Commands.SavePreset;
+using AiSandBox.Simulation.Application.Commands.StartLiveRun;
 using AiSandBox.Simulation.Application.Commands.StartSeries;
 using AiSandBox.Simulation.Application.Commands.StopAllSeries;
+using AiSandBox.Simulation.Application.Commands.StopLiveRun;
 using AiSandBox.Simulation.Application.Commands.StopSeries;
+using AiSandBox.Simulation.Application.LiveRuns;
+using AiSandBox.Simulation.Application.Queries.GetDefaultThreads;
+using AiSandBox.Simulation.Application.Queries.GetLiveRun;
+using AiSandBox.Simulation.Application.Queries.GetLiveRunState;
+using AiSandBox.Simulation.Application.Queries.GetLiveRunSteps;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetRecordingState;
 using AiSandBox.Simulation.Application.Queries.GetRecordingSteps;
@@ -44,6 +52,8 @@ public static class SimulationModule
         services.AddSingleton<SeriesCoordinator>();
         services.AddSingleton<ISeriesWorker, SeriesWorker>();
         services.AddSingleton<RecordingKeeper>();
+        services.AddSingleton<LiveRunKeeper>();
+        services.AddSingleton<ILiveRunShutdown, LiveRunShutdown>();
 
         services.AddSingleton<IStartSeries, StartSeriesHandler>();
         services.AddSingleton<IStopSeries, StopSeriesHandler>();
@@ -61,7 +71,15 @@ public static class SimulationModule
         services.AddSingleton<IListPresets, ListPresetsHandler>();
         services.AddSingleton<ISavePreset, SavePresetHandler>();
         services.AddSingleton<IDeletePreset, DeletePresetHandler>();
+        services.AddSingleton<IStartLiveRun, StartLiveRunHandler>();
+        services.AddSingleton<IStopLiveRun, StopLiveRunHandler>();
+        services.AddSingleton<ISaveLiveRun, SaveLiveRunHandler>();
+        services.AddSingleton<IGetLiveRun, GetLiveRunHandler>();
+        services.AddSingleton<IGetLiveRunSteps, GetLiveRunStepsHandler>();
+        services.AddSingleton<IGetLiveRunState, GetLiveRunStateHandler>();
+        services.AddSingleton<IGetDefaultThreads, GetDefaultThreadsHandler>();
 
+        services.AddSingleton<ILiveRunIds, LiveRunIds>();
         services.AddSingleton<ISeriesConfiguration, SeriesConfiguration>();
         services.AddSingleton<ISeriesUnitOfWorkFactory, SeriesUnitOfWorkFactory>();
         services.AddSingleton<IGetSeriesReader, SeriesReader>();

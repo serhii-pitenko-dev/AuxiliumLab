@@ -1,0 +1,41 @@
+using AiSandBox.Api.Dtos;
+using AiSandBox.Host.Series;
+using AiSandBox.Simulation.Contracts;
+
+namespace AiSandBox.Host.LiveRuns;
+
+/// <summary>Between the DTOs of the API and the contracts of Simulation.</summary>
+internal static class LiveRunMapping
+{
+    /// <summary>The DTO must be valid. What it omits keeps the default of the contracts.</summary>
+    public static LiveRunSettings ToSettings(this StartLiveRunDto dto)
+    {
+        var defaults = new LiveRunSettings();
+        return new LiveRunSettings
+        {
+            Map = dto.ToMap(),
+            MaxTurns = dto.MaxTurns ?? defaults.MaxTurns,
+            ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
+            ActorBrain = dto.ToBrain() ?? defaults.ActorBrain,
+        };
+    }
+
+    public static LiveRunDto ToDto(this LiveRun liveRun) => new()
+    {
+        Id = liveRun.Id,
+        State = liveRun.State.ToString(),
+        Width = liveRun.Settings.Map.Width,
+        Height = liveRun.Settings.Map.Height,
+        BlockSharePercent = liveRun.Settings.Map.BlockSharePercent,
+        MaxTurns = liveRun.Settings.MaxTurns,
+        ActorSpeed = liveRun.Settings.ActorSpeed,
+        Brain = liveRun.Settings.ActorBrain.ToString(),
+        Seed = liveRun.Seed,
+        Steps = liveRun.Steps,
+        Turns = liveRun.Turns,
+        Outcome = liveRun.Outcome?.ToString(),
+        Failure = liveRun.Failure is { } failure
+            ? new LiveRunFailureDto(failure.Code, failure.Step, failure.TraceId)
+            : null,
+    };
+}

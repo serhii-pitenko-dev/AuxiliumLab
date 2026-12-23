@@ -94,7 +94,7 @@ public sealed class OldSeriesTests
                 (state, new MapSourceDto("Generated"), null, 0),
                 (series.State, series.MapSource, series.Recording, series.Recordings));
             var recordings = await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings");
-            Assert.AreEqual((0, null, null), (recordings.Recordings, recordings.Maximum, recordings.Matching));
+            Assert.AreEqual((0, null, null), (recordings.Total, recordings.Maximum, recordings.Matching));
         }
 
         // Old wins have every figure but the path.

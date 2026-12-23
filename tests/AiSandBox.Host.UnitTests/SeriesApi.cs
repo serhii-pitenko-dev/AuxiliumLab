@@ -56,9 +56,18 @@ internal sealed class SeriesApi : IAsyncDisposable
     public static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
 
     public async Task<HttpResponseMessage> SendAsync(
-        HttpMethod method, string path, HttpContent? content, CancellationToken cancellationToken)
+        HttpMethod method,
+        string path,
+        HttpContent? content,
+        CancellationToken cancellationToken,
+        params (string Name, string Value)[] headers)
     {
         using var request = new HttpRequestMessage(method, path) { Content = content };
+        foreach (var (name, value) in headers)
+        {
+            Assert.IsTrue(request.Headers.TryAddWithoutValidation(name, value));
+        }
+
         return await client.SendAsync(request, cancellationToken);
     }
 
@@ -78,9 +87,10 @@ internal sealed class SeriesApi : IAsyncDisposable
         HttpContent? content,
         string code,
         string[] fields,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        params (string Name, string Value)[] headers)
     {
-        using var response = await SendAsync(method, path, content, cancellationToken);
+        using var response = await SendAsync(method, path, content, cancellationToken, headers);
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode, body);
@@ -130,13 +140,16 @@ internal sealed class SeriesApi : IAsyncDisposable
         /// <summary>Thrown by the start when it is set.</summary>
         public Exception? Failure { get; set; }
 
+        /// <summary>False: the start answers with a series that was there before, which has the seed 1.</summary>
+        public bool Creates { get; set; } = true;
+
         public (long Id, int? Threads)? Resumed { get; private set; }
 
         public Task<StartedSeries> ExecuteAsync(StartSeriesCommand command, CancellationToken cancellationToken)
         {
             Started = command;
             return Failure is null
-                ? Task.FromResult(new StartedSeries(7, command.Seed, Created: true))
+                ? Task.FromResult(new StartedSeries(7, Creates ? command.Seed : 1, Creates))
                 : Task.FromException<StartedSeries>(Failure);
         }
 

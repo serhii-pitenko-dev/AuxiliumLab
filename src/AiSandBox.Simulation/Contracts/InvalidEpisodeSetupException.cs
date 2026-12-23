@@ -8,7 +8,7 @@ public sealed class InvalidEpisodeSetupException(string setting, string message)
     /// <summary>
     /// The name of the property that is not valid: of <see cref="EpisodeSetup"/>, <see cref="MapSettings"/>,
     /// <see cref="SeriesSettings"/>, <see cref="RecordingSettings"/>, <see cref="StartSeriesCommand"/>,
-    /// <see cref="PresetSettings"/> or <see cref="Preset"/> (its name).
+    /// <see cref="PresetSettings"/>, <see cref="Preset"/> (its name) or <see cref="LiveRunSettings"/>.
     /// Every problem of a ready state has the name of its source: <see cref="EpisodeSetup.InitialState"/>,
     /// <see cref="StartSeriesCommand.Map"/> or <see cref="StartSeriesCommand.StartFrom"/>.
     /// <see cref="EpisodeSetup.Map"/> also when both sources of the world or none are given.

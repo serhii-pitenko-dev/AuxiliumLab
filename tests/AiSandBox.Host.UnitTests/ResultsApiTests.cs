@@ -50,6 +50,16 @@ public sealed class ResultsApiTests
     [DataRow("GET", "/api/series/1/recordings/2147483648", "number")]
     [DataRow("GET", "/api/series/abc/recordings/1", "id")]
     [DataRow("DELETE", "/api/series/abc/recordings", "id")]
+    [DataRow("GET", "/api/series/abc/recordings/1/steps", "id")]
+    [DataRow("GET", "/api/series/1/recordings/abc/steps", "number")]
+    [DataRow("GET", "/api/series/1/recordings/1/steps?from=0", "from")]
+    [DataRow("GET", "/api/series/1/recordings/1/steps?from=abc", "from")]
+    [DataRow("GET", "/api/series/1/recordings/1/steps?take=0", "take")]
+    [DataRow("GET", "/api/series/1/recordings/1/steps?take=101", "take")]
+    [DataRow("GET", "/api/series/1/recordings/abc/state?step=0", "number")]
+    [DataRow("GET", "/api/series/1/recordings/1/state", "step")]
+    [DataRow("GET", "/api/series/1/recordings/1/state?step=-1", "step")]
+    [DataRow("GET", "/api/series/1/recordings/1/state?step=abc", "step")]
     [DataRow("GET", "/api/statistics", "seriesId")]
     [DataRow("GET", "/api/statistics?seriesId=", "seriesId")]
     [DataRow("GET", "/api/statistics?seriesId=abc", "seriesId")]
@@ -71,6 +81,8 @@ public sealed class ResultsApiTests
     [TestMethod]
     [DataRow("GET", "/api/series/1/recordings")]
     [DataRow("GET", "/api/series/1/recordings/1")]
+    [DataRow("GET", "/api/series/1/recordings/1/steps")]
+    [DataRow("GET", "/api/series/1/recordings/1/state?step=0")]
     [DataRow("DELETE", "/api/series/1/recordings")]
     [DataRow("GET", "/api/statistics?seriesId=1")]
     [DataRow(
@@ -145,6 +157,57 @@ public sealed class ResultsApiTests
     }
 
     [TestMethod]
+    public async Task StepsAndMapsOfARecordingAreReadInPieces()
+    {
+        var saved = new SavedData();
+        await using var host = new SeriesApi(saved.Register);
+        const string path = "/api/series/12/recordings/345";
+
+        const string first = """{"number":1,"turn":1,"actor":1,"actorPosition":{"x":0,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":0,"y":0},"to":{"x":1,"y":0}}]}""";
+        const string second = """{"number":2,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"up","result":"blocked","changes":[]}""";
+        const string third = """{"number":3,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":1,"y":0},"to":{"x":2,"y":0}}]}""";
+        foreach (var (query, items) in new[]
+        {
+            ("", $"{first},{second},{third}"),
+            ("?from=1&take=100", $"{first},{second},{third}"),
+            ("?from=2&take=1", second),
+            ("?from=3", third),
+            ("?from=4", ""),
+            ("?from=2147483647&take=100", ""),
+        })
+        {
+            Assert.AreEqual(
+                $$"""{"items":[{{items}}],"total":3}""",
+                await host.GetAsync($"{path}/steps{query}", TestContext.CancellationToken),
+                query);
+        }
+
+        Assert.StartsWith(
+            """{"width":3,"height":2,"objects":[{"id":1,"kind":"actor","x":1,"y":0},""",
+            await host.GetAsync($"{path}/state?step=2", TestContext.CancellationToken));
+        await host.AssertFailedAsync(
+            HttpMethod.Get,
+            $"{path}/state?step=4",
+            null,
+            HttpStatusCode.NotFound,
+            "RecordingStepNotFound",
+            TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    public async Task ListOfSeriesHasItsItemsAndTheirTotal()
+    {
+        var saved = new SavedData();
+        await using var host = new SeriesApi(saved.Register);
+
+        var text = await host.GetAsync("/api/series?skip=24&take=1", TestContext.CancellationToken);
+
+        Assert.AreEqual((24, 1), saved.AskedSeriesPage);
+        Assert.StartsWith("""{"items":[{"id":12,"state":"Completed",""", text);
+        Assert.EndsWith("""],"total":25}""", text);
+    }
+
+    [TestMethod]
     public async Task ListOfRecordingsHasTheNumbersOfTheSeries()
     {
         var saved = new SavedData();
@@ -154,14 +217,14 @@ public sealed class ResultsApiTests
         Assert.AreEqual((12L, 2, 1), saved.AskedPage);
         Assert.AreEqual(
             """
-            {"recordings":3,"maximum":5,"matching":8,"page":[{"episode":345,"outcome":"ExitReached","turns":1,"steps":3,"blockedSteps":1,"shortestPath":2,"seed":-9,"saved":"2026-12-22T10:00:00+00:00"}]}
+            {"items":[{"episode":345,"outcome":"ExitReached","turns":1,"steps":3,"blockedSteps":1,"shortestPath":2,"seed":-9,"saved":"2026-12-22T10:00:00+00:00"}],"total":3,"maximum":5,"matching":8}
             """,
             text);
 
         saved.Recordings = new RecordingList([], 0, null, null);
         text = await host.GetAsync("/api/series/12/recordings", TestContext.CancellationToken);
         Assert.AreEqual((12L, 0, 20), saved.AskedPage);
-        Assert.AreEqual("""{"recordings":0,"maximum":null,"matching":null,"page":[]}""", text);
+        Assert.AreEqual("""{"items":[],"total":0,"maximum":null,"matching":null}""", text);
     }
 
     [TestMethod]
@@ -221,7 +284,7 @@ public sealed class ResultsApiTests
     }
 
     /// <summary>Answers of Simulation and Statistics.</summary>
-    private sealed class SavedData : IGetSeries, IListRecordings, IGetRecording, ICompareSeries
+    private sealed class SavedData : IGetSeries, IListSeries, IListRecordings, IGetRecording, ICompareSeries
     {
         private static readonly RecordingSummary Summary =
             new(345, EpisodeOutcome.ExitReached, Turns: 1, Steps: 3, BlockedSteps: 1, ShortestPath: 2, Seed: -9, Time);
@@ -235,17 +298,26 @@ public sealed class ResultsApiTests
 
         public (long Id, int Skip, int Take)? AskedPage { get; private set; }
 
+        public (int Skip, int Take)? AskedSeriesPage { get; private set; }
+
         public (long Id, int Number)? AskedRecording { get; private set; }
 
         public IReadOnlyList<long>? AskedSeries { get; private set; }
 
         public void Register(IServiceCollection services) => services
             .AddSingleton<IGetSeries>(this)
+            .AddSingleton<IListSeries>(this)
             .AddSingleton<IListRecordings>(this)
             .AddSingleton<IGetRecording>(this)
             .AddSingleton<ICompareSeries>(this);
 
         public Task<SeriesProgress> ExecuteAsync(long id, CancellationToken cancellationToken) => Task.FromResult(Series);
+
+        public Task<SeriesList> ExecuteAsync(int skip, int take, CancellationToken cancellationToken)
+        {
+            AskedSeriesPage = (skip, take);
+            return Task.FromResult(new SeriesList([Series], 25));
+        }
 
         public Task<RecordingList> ExecuteAsync(long seriesId, int skip, int take, CancellationToken cancellationToken)
         {

@@ -41,11 +41,11 @@ public sealed class SeriesResultsTests
             host, new StartSeriesDto { Episodes = episodes, Seed = seed, Recording = new RecordingSettingsDto() });
         Assert.AreEqual((episodes, "Generated"), (first.Recordings, first.MapSource.Kind));
         var list = await GetAsync<RecordingListDto>(host, $"/api/series/{first.Id}/recordings");
-        Assert.AreEqual((episodes, 100, episodes), (list.Recordings, list.Maximum, list.Matching));
-        Assert.AreSequenceEqual(Enumerable.Range(1, episodes), list.Page.Select(item => item.Episode));
+        Assert.AreEqual((episodes, 100, episodes), (list.Total, list.Maximum, list.Matching));
+        Assert.AreSequenceEqual(Enumerable.Range(1, episodes), list.Items.Select(item => item.Episode));
 
         // The recording is the same as the episode run directly.
-        var summary = list.Page.First(item => item.Steps > 1);
+        var summary = list.Items.First(item => item.Steps > 1);
         var recording = await GetAsync<RecordingDto>(host, $"/api/series/{first.Id}/recordings/{summary.Episode}");
         var direct = new Listener();
         var result = await host.Services.GetRequiredService<IEpisodeRunner>().RunAsync(
@@ -100,9 +100,9 @@ public sealed class SeriesResultsTests
             host, $"/api/statistics?seriesId={second.Id}&seriesId={first.Id}");
         Assert.IsFalse(comparison.SameConditions);
         Assert.AreSequenceEqual([second.Id, first.Id], comparison.Series.Select(figures => figures.Series.Id));
-        AssertFigures(list.Page, comparison.Series[1]);
+        AssertFigures(list.Items, comparison.Series[1]);
         AssertFigures(
-            (await GetAsync<RecordingListDto>(host, $"/api/series/{second.Id}/recordings")).Page, comparison.Series[0]);
+            (await GetAsync<RecordingListDto>(host, $"/api/series/{second.Id}/recordings")).Items, comparison.Series[0]);
         comparison = await GetAsync<SeriesComparisonDto>(
             host, $"/api/statistics?seriesId={second.Id}&seriesId={third.Id}");
         Assert.IsTrue(comparison.SameConditions);

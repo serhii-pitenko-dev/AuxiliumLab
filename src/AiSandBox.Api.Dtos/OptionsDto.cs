@@ -1,0 +1,31 @@
+namespace AiSandBox.Api.Dtos;
+
+/// <summary>What the forms need to know: the limits and defaults that Host uses. A seed is any 64-bit number.</summary>
+public sealed record OptionsDto
+{
+    /// <summary>The number of logical processors of Host's computer.</summary>
+    public required int Processors { get; init; }
+
+    /// <summary>The known brains.</summary>
+    public required IReadOnlyList<string> Brains { get; init; }
+
+    public required string DefaultBrain { get; init; }
+
+    /// <summary>The number of episodes of a series.</summary>
+    public required LimitsDto Episodes { get; init; }
+
+    public required LimitsDto Width { get; init; }
+
+    public required LimitsDto Height { get; init; }
+
+    public required LimitsDto BlockSharePercent { get; init; }
+
+    public required LimitsDto MaxTurns { get; init; }
+
+    public required LimitsDto ActorSpeed { get; init; }
+
+    /// <summary>The default is what a series without a number of its own would get now.</summary>
+    public required LimitsDto Threads { get; init; }
+
+    public required RecordingOptionsDto Recording { get; init; }
+}

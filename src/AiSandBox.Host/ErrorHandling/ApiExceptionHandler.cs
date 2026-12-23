@@ -58,9 +58,11 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
 
     private static int GetStatus(string code) => code switch
     {
-        ErrorCodes.SeriesNotFound or ErrorCodes.RecordingNotFound or ErrorCodes.RecordingStepNotFound =>
+        ErrorCodes.SeriesNotFound or ErrorCodes.RecordingNotFound or ErrorCodes.RecordingStepNotFound
+            or ErrorCodes.LiveRunNotFound or ErrorCodes.StepNotPlayed or ErrorCodes.PresetNotFound =>
             StatusCodes.Status404NotFound,
-        ErrorCodes.SeriesStateConflict => StatusCodes.Status409Conflict,
+        ErrorCodes.SeriesStateConflict or ErrorCodes.LiveRunStateConflict or ErrorCodes.PresetNameTaken
+            or ErrorCodes.PresetLimitReached or ErrorCodes.LastPreset => StatusCodes.Status409Conflict,
         ErrorCodes.RecordingUnreadable => StatusCodes.Status500InternalServerError,
         ErrorCodes.DatabaseNotReady or ErrorCodes.DatabaseLost => StatusCodes.Status503ServiceUnavailable,
         _ => StatusCodes.Status400BadRequest,

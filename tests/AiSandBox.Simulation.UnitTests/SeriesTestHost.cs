@@ -23,8 +23,14 @@ internal sealed class SeriesTestHost : IAsyncDisposable
     /// <param name="processors">The number of logical processors.</param>
     /// <param name="before">A host that was stopped: this one starts with its database and its clock.</param>
     /// <param name="bufferBytes">The bytes of waiting recordings that start a save and pause the episodes.</param>
+    /// <param name="decisions">Takes the place of <see cref="Brain"/>.</param>
+    /// <param name="wrapRunner">Puts a runner of the test in front of the real one.</param>
     public SeriesTestHost(
-        int processors = 12, SeriesTestHost? before = null, long bufferBytes = RecordingBuffer.DefaultBytes)
+        int processors = 12,
+        SeriesTestHost? before = null,
+        long bufferBytes = RecordingBuffer.DefaultBytes,
+        IDecisionService? decisions = null,
+        Func<IEpisodeRunner, IEpisodeRunner>? wrapRunner = null)
     {
         Watch = before?.Watch ?? new StateWatch();
         Clock = before?.Clock ?? new TestClock(Watch);
@@ -37,7 +43,7 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             .AddSingleton(new ProcessorCount(processors))
             .AddSingleton(new RecordingBuffer(bufferBytes))
             .AddSingleton<IConfiguration>(configuration)
-            .AddSingleton<IDecisionService>(Brain)
+            .AddSingleton(decisions ?? Brain)
             .AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Log))
             .AddSimulation(configuration)
             .AddSingleton<ISeriesUnitOfWorkFactory>(Store)
@@ -47,6 +53,11 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             .AddSingleton<IListRecordingsReader>(Store)
             .AddSingleton<IGetRecordingReader>(Store)
             .AddSingleton<IListPresetsReader>(Store)
+            .AddSingleton(provider =>
+            {
+                IEpisodeRunner real = ActivatorUtilities.CreateInstance<EpisodeRunner>(provider);
+                return wrapRunner?.Invoke(real) ?? real;
+            })
             .BuildServiceProvider();
     }
 
@@ -133,6 +144,36 @@ internal sealed class SeriesTestHost : IAsyncDisposable
         Limit(Get<ISavePreset>().ExecuteAsync(name, settings ?? new PresetSettings(), CancellationToken.None));
 
     public Task DeletePresetAsync(long id) => Limit(Get<IDeletePreset>().ExecuteAsync(id, CancellationToken.None));
+
+    public Guid StartLiveRun(LiveRunSettings settings, long seed)
+    {
+        Brain.Know(seed, episodes: 1);
+        return Get<IStartLiveRun>().Execute(settings, seed);
+    }
+
+    public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Limit(Get<IStopLiveRun>().ExecuteAsync(id, cancellationToken));
+
+    public Task<StartedSeries> SaveLiveRunAsync(Guid id) => Limit(Get<ISaveLiveRun>().ExecuteAsync(id, CancellationToken.None));
+
+    public Task ShutDownLiveRunAsync() => Limit(Get<ILiveRunShutdown>().ExecuteAsync(CancellationToken.None));
+
+    public LiveRun GetLiveRun(Guid id) => Get<IGetLiveRun>().Execute(id);
+
+    public LiveRun? GetCurrentLiveRun() => Get<IGetLiveRun>().ExecuteForCurrent();
+
+    public StepPage GetLiveRunSteps(Guid id, int from = 1, int take = 100) => Get<IGetLiveRunSteps>().Execute(id, from, take);
+
+    public WorldState GetLiveRunState(Guid id, int step) => Get<IGetLiveRunState>().Execute(id, step);
+
+    public int GetDefaultThreads() => Get<IGetDefaultThreads>().Execute();
+
+    /// <summary>Waits until the live run has ended. This reads it.</summary>
+    public async Task<LiveRun> UntilLiveRunEndedAsync(Guid id)
+    {
+        await Watch.UntilAsync(() => GetLiveRun(id).State != LiveRunState.Running, "the live run has ended");
+        return GetLiveRun(id);
+    }
 
     /// <summary>Exactly these episodes are saved, each with the result that it must have.</summary>
     public void AssertResults(long id, IEnumerable<int> numbers) => CollectionAssert.AreEqual(

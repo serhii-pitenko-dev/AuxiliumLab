@@ -150,6 +150,57 @@ public sealed class SeriesApiTests
     }
 
     [TestMethod]
+    [DataRow("a")]
+    [DataRow("0f8fad5b-D9CB-469f-a165-70867728950e")]
+    [DataRow("1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890", DisplayName = "100 characters")]
+    public async Task RepeatedStartReturnsTheSeriesOfItsKey(string key)
+    {
+        await using var host = new SeriesApi();
+        foreach (var creates in new[] { true, false })
+        {
+            host.Commands.Creates = creates;
+
+            using var response = await host.SendAsync(
+                HttpMethod.Post,
+                "/api/series",
+                Json("""{"episodes":1,"seed":5}"""),
+                TestContext.CancellationToken,
+                ("Idempotency-Key", key));
+
+            Assert.AreEqual(creates ? HttpStatusCode.Created : HttpStatusCode.OK, response.StatusCode);
+            Assert.AreEqual(
+                $$"""{"id":7,"seed":{{(creates ? 5 : 1)}}}""",
+                await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
+            Assert.AreEqual(key, host.Commands.Started?.RequestKey);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("live:1")]
+    [DataRow("a b")]
+    [DataRow("a_b")]
+    [DataRow("a,b")]
+    [DataRow("a", "a")]
+    [DataRow("12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901", DisplayName = "101 characters")]
+    public async Task KeyThatIsNotValidIsRejected(params string[] keys)
+    {
+        // On Kestrel: the in-memory server drops a header without a value.
+        await using var host = new SeriesApi(maxBodySize: 1000);
+
+        await host.AssertInvalidAsync(
+            HttpMethod.Post,
+            "/api/series",
+            Json("""{"episodes":1}"""),
+            "ValidationFailed",
+            ["idempotencyKey"],
+            TestContext.CancellationToken,
+            [.. keys.Select(key => ("Idempotency-Key", key))]);
+
+        Assert.IsNull(host.Commands.Started);
+    }
+
+    [TestMethod]
     public async Task StartWithoutASeedReturnsTheRandomOne()
     {
         await using var host = new SeriesApi();

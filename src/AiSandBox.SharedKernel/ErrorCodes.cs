@@ -41,6 +41,15 @@ public static class ErrorCodes
     /// <summary>The last preset cannot be deleted.</summary>
     public const string LastPreset = "LastPreset";
 
+    /// <summary>There is no live run with the given id, or not any more.</summary>
+    public const string LiveRunNotFound = "LiveRunNotFound";
+
+    /// <summary>The state of the live run does not allow the command, or another one is running.</summary>
+    public const string LiveRunStateConflict = "LiveRunStateConflict";
+
+    /// <summary>The live run has not played the given step, or not yet.</summary>
+    public const string StepNotPlayed = "StepNotPlayed";
+
     /// <summary>The database cannot be used now; nothing was changed.</summary>
     public const string DatabaseNotReady = "DatabaseNotReady";
 

@@ -1,0 +1,37 @@
+namespace AiSandBox.Api.Dtos;
+
+/// <summary>The live run that Host keeps, as it is now.</summary>
+public sealed record LiveRunDto
+{
+    public required Guid Id { get; init; }
+
+    /// <summary>Running, Completed, Failed or Stopped.</summary>
+    public required string State { get; init; }
+
+    public required int Width { get; init; }
+
+    public required int Height { get; init; }
+
+    public required int BlockSharePercent { get; init; }
+
+    public required int MaxTurns { get; init; }
+
+    public required int ActorSpeed { get; init; }
+
+    public required string Brain { get; init; }
+
+    /// <summary>The given or the random one, as in <see cref="LiveRunStartedDto"/>.</summary>
+    public required long Seed { get; init; }
+
+    /// <summary>The steps that Host has played until now. No step is added after the live run has ended.</summary>
+    public required int Steps { get; init; }
+
+    /// <summary>The turn of the last step, 0 when there is none. Null while it is running.</summary>
+    public required int? Turns { get; init; }
+
+    /// <summary>Only of a completed one: ExitReached or TurnLimitReached.</summary>
+    public required string? Outcome { get; init; }
+
+    /// <summary>Only of a failed one.</summary>
+    public required LiveRunFailureDto? Failure { get; init; }
+}

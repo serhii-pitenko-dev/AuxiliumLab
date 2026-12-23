@@ -127,7 +127,7 @@ public sealed class SeriesRecordingsTests
 
             var list = await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings");
 
-            Assert.AreEqual((0, 1, expected), (list.Recordings, list.Maximum, list.Matching), recording.ToString());
+            Assert.AreEqual((0, 1, expected), (list.Total, list.Maximum, list.Matching), recording.ToString());
         }
     }
 
@@ -257,7 +257,7 @@ public sealed class SeriesRecordingsTests
 
         Assert.AreSequenceEqual(["1"], await scenario.QueryAsync("SELECT count(*)::text FROM simulation.series"));
         var list = await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings");
-        Assert.AreSequenceEqual(Enumerable.Range(1, 7), list.Page.Select(item => item.Episode));
+        Assert.AreSequenceEqual(Enumerable.Range(1, 7), list.Items.Select(item => item.Episode));
         Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Delete, $"/{id}/recordings"));
         Assert.IsEmpty(await GetRecordedAsync(scenario, id));
         Assert.HasCount(7, await scenario.GetSavedNumbersAsync(id));
@@ -322,7 +322,7 @@ public sealed class SeriesRecordingsTests
         Assert.AreSequenceEqual(["1"], await scenario.QueryAsync("SELECT count(*)::text FROM simulation.series"));
         Assert.AreSequenceEqual(Enumerable.Range(1, damages.Length), await GetRecordedAsync(scenario, id));
         var list = await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings");
-        Assert.HasCount(damages.Length, list.Page);
+        Assert.HasCount(damages.Length, list.Items);
         Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Delete, $"/{id}/recordings"));
         Assert.IsEmpty(await GetRecordedAsync(scenario, id));
 
@@ -388,7 +388,7 @@ public sealed class SeriesRecordingsTests
         await scenario.WaitForStateAsync(id, "Completed");
         Assert.AreSequenceEqual([4, 5], await GetRecordedAsync(scenario, id));
         var list = await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings");
-        Assert.AreEqual((2, 2, 6), (list.Recordings, list.Maximum, list.Matching));
+        Assert.AreEqual((2, 2, 6), (list.Total, list.Maximum, list.Matching));
 
         // A cancel leaves nothing at all.
         Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Delete, $"/{id}"));
@@ -460,18 +460,18 @@ public sealed class SeriesRecordingsTests
 
         var first = await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings");
         var second = await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings?skip=20");
-        Assert.AreSequenceEqual(recorded.Take(20), first.Page.Select(item => item.Episode));
-        Assert.AreSequenceEqual(recorded.Skip(20), second.Page.Select(item => item.Episode));
-        Assert.AreEqual((25, 25, 30), (second.Recordings, second.Maximum, second.Matching));
-        Assert.HasCount(25, (await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings?take=100")).Page);
-        Assert.IsEmpty((await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings?skip=25")).Page);
+        Assert.AreSequenceEqual(recorded.Take(20), first.Items.Select(item => item.Episode));
+        Assert.AreSequenceEqual(recorded.Skip(20), second.Items.Select(item => item.Episode));
+        Assert.AreEqual((25, 25, 30), (second.Total, second.Maximum, second.Matching));
+        Assert.HasCount(25, (await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings?take=100")).Items);
+        Assert.IsEmpty((await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings?skip=25")).Items);
         var text = await scenario.Host.Client.GetStringAsync(
             $"/api/series/{id}/recordings?take=100", TestContext.CancellationToken);
         Assert.DoesNotContain("initialState", text);
         Assert.DoesNotContain("\"steps\":[", text);
 
         var none = await scenario.ReadAsync<RecordingListDto>($"/series/{without}/recordings");
-        Assert.AreEqual((0, null, null, 0), (none.Recordings, none.Maximum, none.Matching, none.Page.Count));
+        Assert.AreEqual((0, null, null, 0), (none.Total, none.Maximum, none.Matching, none.Items.Count));
 
         (HttpMethod Method, string Path, HttpStatusCode Status, string Code)[] errors =
         [

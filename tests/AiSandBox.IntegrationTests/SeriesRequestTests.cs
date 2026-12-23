@@ -124,9 +124,10 @@ public sealed class SeriesRequestTests
 
         async Task AssertPageAsync(string query, IEnumerable<long> expected)
         {
-            var page = await scenario.Host.Client.GetFromJsonAsync<SeriesDto[]>(
+            var page = await scenario.Host.Client.GetFromJsonAsync<PagedListDto<SeriesDto>>(
                 $"/api/series{query}", TestContext.CancellationToken);
-            Assert.AreSequenceEqual(expected, page!.Select(series => series.Id), query);
+            Assert.AreSequenceEqual(expected, page!.Items.Select(series => series.Id), query);
+            Assert.AreEqual(ids.Count, page.Total, query);
         }
     }
 
