@@ -90,3 +90,4 @@ updated: 2026-12-23
   - Wanted: seconds between turns in the player. Proposed for requirement 11 and a new AC-38: *Pause between turns, s*, 0 to 10 in steps of 0.5, default 0, no effect with *As fast as possible*. Not approved yet.
   - The format of a seed is not clear: an example in every seed field (Run, common seed and row seed of Start series), a whole 64-bit number. No change of the spec.
   - All of it goes into one fix round, together with RV-3.
+- 2026-12-23: the user approved *Pause between turns* (both speeds can be changed while it plays) and *Cancel* as proposed above. Open: the user sets the spec to `draft`; whether the reading of requirement 4 (only a read that needs the database removes the bar after such a read has failed) is written into the spec
