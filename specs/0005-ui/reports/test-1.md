@@ -106,3 +106,34 @@ None.
 | Criterion | Steps | Expected |
 |---|---|---|
 | AC-23 | Start a live run (for example 30x30, 5 steps per second), watch it, step back, click in the journal. Then open a recording and do the same. | Map, trail and journal are easy to follow |
+
+## Checks by the Architect
+In a copy of `58bb01f` in the scratch folder, with its own Host (Release build) and PostgreSQL container, in the built-in browser. Pages were also looked at after each implementation part.
+
+| Check | Steps and observed result | Result |
+|---|---|---|
+| OC-2 (AC-1) | Root address: Executions. The menus list Run/Recordings, Start series/Executions, Series figures; every item opened its page with its title. | pass |
+| OC-3 (AC-21) | Live run 30x30, 5 steps per second: map, trail and journal followed. Pause at step 69; two steps back: 67; one forward: 68; click on a line of the journal: 55; hover over the exit: *(29,19) exit*; *Go to step* 495; played to step 504: *Turn limit reached after 200 turns, 504 steps*. *Save*: *Saved as series 12*; the link opened its recording of 504 steps. | pass |
+| OC-4 (AC-34) | Executions open, container stopped: bar after 15 s. Container started again: bar gone after 5 s, without a reload; both are entries of the history. | pass |
+| OC-5 (AC-22) | See below. | pass, no limit |
+
+### Measurement OC-5
+Commit `58bb01f` (production code), Release build, Edge 159 headless at 1500x950, i7-14650HX, 2026-12-23. Processor load in the minute before: 5.7% on average. One run. Recording: 100,000 steps on 100x100, 10.3 MB as JSON.
+
+| What | Value |
+|---|---|
+| Open the recording (Host had it in memory from a trial) | 98 ms; in the trial, read from the database: 141 ms |
+| One minute as fast as possible | 5,378 steps, 89.6 per second |
+| *Go to step* 100,000 until the map is shown, 5 times | 217, 231, 233, 203, 194 ms; the slowest request of each 8 to 12 ms |
+| Journal scrolled from step 100,000 to step 1, 100 places | 7.3 s with the 50 ms the script waits at each place; slowest place 104 ms; 199 reads, slowest 5 ms; no line left without text |
+
+| Memory, MB | JavaScript heap | WebAssembly | Renderer processes, working set | Host, working set |
+|---|---|---|---|---|
+| Before opening | 3.3 | 98.9 | 579 | 303 (179 in the trial, before the recording was read) |
+| After opening | 3.5 | 98.9 | 584 | 304 (293 in the trial) |
+| After playing | 3.8 | 118.7 | 302 | 317 |
+| At the end | 4.0 | 118.7 | 325 | 354 |
+
+- The working set of the renderer processes is no measure of growth: the browser gives memory back when it likes. The WebAssembly memory only grows; it stayed below 120 MB with an episode of 100,000 steps.
+- The recording costs Host about 115 MB while it is kept.
+- Two starts of the script before it failed for a reason of the script (looking up the process), without numbers used here.
