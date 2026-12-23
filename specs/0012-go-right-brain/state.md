@@ -1,7 +1,7 @@
 # State: 0012-go-right-brain
 
-stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: spec-review        # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for external review # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/0012-go-right-brain
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-23
 
 ## Next step
-- The user reads the full text in Russian and agrees; then the external review (`stages/spec-review.md`). At approval: row in `specs/queue.md` after 0009 (depends on 0009, 0011), glossary.
+- ChatGPT writes its answer to `.review/0012-response.md`; then record and decide the findings (`stages/spec-review.md`). At approval also the glossary (*open cell*, DecisionMaker).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -29,3 +29,4 @@ updated: 2026-12-23
 ## Log
 - 2026-12-23: created; decided by the user: go right, memory, random side in the last column, remembered cells not on the map now
 - 2026-12-23: the user chose the name `GoRight`; no open questions
+- 2026-12-23: the user agreed with the draft; external review requested
