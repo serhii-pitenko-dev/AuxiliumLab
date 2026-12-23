@@ -1,8 +1,8 @@
 # Go-right brain: cases with their expected steps
 
-Part of spec 0012 (AC-1): 21 maps with the steps of the actor, calculated before the implementation. The code follows these lists, not the other way round; a list changes only together with the spec.
+Part of spec 0012 (AC-1): 26 maps with the steps of the actor, calculated before the implementation. The code follows these lists, not the other way round; a list changes only together with the spec.
 
-`A` the actor, `E` the exit, `#` a block, `.` a free cell. The upper row is the one with the largest Y. *up* and *down* are the side that was drawn at the start of the episode (requirement 5). A blocked step is in the list like any other.
+`A` the actor, `E` the exit, `#` a block, `.` a free cell. The upper row is the one with the largest Y. *up* and *down* are the side that was drawn at the start of the episode (requirement 5): episode seed 2 gives *up*, seed 1 *down* for actor id 1. A blocked step is in the list like any other.
 
 ## How the lists were made
 Two programs, the second written separately from the text of the requirements (other data structures, and lines of sight instead of shadowcasting for the vision), gave the same steps for every case, and also on 22,080 runs on random maps from 2x1 to 14x13 with 0 to 50% blocks, the radii -1, 0, 1, 2, 5 and both sides (2026-12-23).
@@ -94,7 +94,7 @@ A . . . . . . . . . # .
 - up: 32 steps: right x8, left x6, up-left x2, up-right, right x9, down-right, down x5
 - down: 27 steps: right x8, left x6, down-left x2, down-right, right x10
 
-### B-08 the exit is visible, the way to it is not known yet
+### B-08 a block hides the exit, which comes into sight after a detour
 
 ```text
 radius 5, shortest path 5
@@ -295,3 +295,74 @@ A . . # E
 ```
 
 - up and down: 12 steps, 3 blocked: right x2, up-right, up, up-right, up-left, up, up-right, right, down x3
+
+### B-22 the exit is visible, but no way to it is known yet
+
+```text
+radius 5, shortest path 4
+. . . . # #
+. # # . E .
+A . . # . .
+```
+
+- up and down: 4 steps: right x2, up-right, right
+
+### B-23 the exit is behind the actor, not in the last column
+
+```text
+radius 2, shortest path 4
+. . . . . .
+. # . . . .
+E # . A . .
+. # . . . .
+. . . . . .
+```
+
+- up: 16 steps: right, up-right, down, down-left x2, up x3, left, up-left, down-right, down x2, down-left, up-left, up
+- down: 16 steps: right, down-right, up, up-left x2, down x3, left, down-left, up-right, up x2, up-left, down-left, down
+
+### B-24 the actor starts in the last column, the exit is inside the map
+
+```text
+radius 2, shortest path 4
+. . . . . .
+. . . . . .
+. E . . . .
+. . . . . .
+. . . . . A
+. . . . . .
+```
+
+- up and down: 11 steps: up x3, up-left, down x4, left, up-left x2
+
+### B-25 the target stays although an equally good one is nearer now
+
+```text
+radius 2, shortest path 3
+. . . E
+A . . #
+. . . .
+```
+
+- up and down: 3 steps: right x2, up-right
+
+### B-26 the last column: the side stays the same when a detour is needed
+
+```text
+radius 6, shortest path 6
+. . . . . E
+. . . . # .
+. . . . . #
+# # . . # #
+A . . . # .
+. . . . # .
+. . . . . .
+. . # . # .
+. # . # . .
+. . # . . .
+. . # # . .
+# . . . . .
+```
+
+- up: 12 steps: right x2, down-right x2, up-right, down-left, up-left, up x2, up-right x2, up
+- down: 12 steps: right x2, down-right x3, up-left x2, up x2, up-right x2, up
