@@ -34,6 +34,11 @@ updated: 2026-12-23
   17. Series section only basic data; all analysis in Statistics; Series figures with expandable rows; minimal compare from ticked rows.
   18. Start series is a batch of several series (one per brain), same seed for all by default; recording block for the whole batch, off by default.
   19. Tests: unit tests and bUnit (behavior, not markup); e2e later, 0006 moves to the end of the queue.
+- Own review of the draft against the code (2026-12-23), to be confirmed by the user:
+  - corrected against an approved spec: an empty *Threads* at a resume keeps the number of the series (spec 0007, requirement 12; `Series.Resume`), it does not go back to `appsettings.json` as agreed in the discussion;
+  - missing and added: `GET /api/live-runs/current`, the cell of the actor in every step, locked rows and the life of a request key in a batch, one common seed for rows sent later, dropping a deleted recording from memory, ids of live runs that are never repeated, repeated save, options and presets without a database;
+  - figures are polled only for series whose counters changed; the comparison is read once and has *Refresh*;
+  - the three feasibility checks were done in Edge and are closed.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -49,3 +54,4 @@ updated: 2026-12-23
 ## Log
 - 2026-12-22: discussion started (before `/architect`, notes kept outside the repository while 0008 was implemented)
 - 2026-12-23: 19 decisions agreed; trial build passed; `/architect` typed; first full draft written
+- 2026-12-23: draft reviewed by the Architect on the wish of the user, corrected; second trial closed the feasibility checks
