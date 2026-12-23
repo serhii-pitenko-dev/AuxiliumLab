@@ -32,7 +32,8 @@ internal static class ErrorTexts
         ErrorCodes.PresetNameTaken => "Another preset has this name already.",
         ErrorCodes.PresetLimitReached => "There are already as many presets as there can be. Delete one first.",
         ErrorCodes.LastPreset => "The last preset cannot be deleted.",
-        ErrorCodes.LiveRunNotFound => "The live run is gone: it was replaced, not read for a while, or Host was restarted.",
+        ErrorCodes.LiveRunNotFound =>
+            "The live run is gone: it was cancelled, replaced, not read for a while, or Host was restarted.",
         ErrorCodes.LiveRunStateConflict => "The state of the live run does not allow this, or another one is running.",
         ErrorCodes.StepNotPlayed => "The live run has not played this step.",
         ErrorCodes.DatabaseNotReady => "The database cannot be used now. Nothing changed.",

@@ -85,22 +85,31 @@ internal sealed class RecordingPages(Func<int, int, CancellationToken, Task<Reco
         return page;
     }
 
-    /// <summary>The nearest page after or before the shown one with a neighbour of an episode.</summary>
-    /// <returns>A page without one when there is none.</returns>
+    /// <summary>
+    /// The page with the neighbour of an episode. The search begins at the page that the episode is on now, because new
+    /// recordings of a running series move the others to later pages.
+    /// </summary>
+    /// <returns>A page without a neighbour when there is none.</returns>
     /// <inheritdoc cref="FindNeighbour(int, int)"/>
     public async Task<RecordingPage> ReadNeighbourAsync(
         int episode, int direction, CancellationToken cancellationToken)
     {
-        var page = await ReadAsync(Math.Max(1, Paging.Page + direction), cancellationToken);
-        // While the series runs, new recordings can move the others to later pages.
-        while (FindNeighbour(page.List, episode, direction) is null
-            && page.Number + direction >= 1
-            && page.Number + direction <= GetPageCount(page))
+        while (true)
         {
-            page = await ReadAsync(page.Number + direction, cancellationToken);
-        }
+            var page = await ReadPageOfAsync(episode, cancellationToken);
+            var number = page.Number + direction;
+            if (FindNeighbour(page.List, episode, direction) is not null || number < 1 || number > GetPageCount(page))
+            {
+                return page;
+            }
 
-        return page;
+            var next = await ReadAsync(number, cancellationToken);
+            // With another total the recordings have moved meanwhile, and the neighbour can be on the page read before.
+            if (next.List.Total == page.List.Total)
+            {
+                return next;
+            }
+        }
     }
 
     private static RecordingSummaryDto? FindNeighbour(RecordingListDto list, int episode, int direction) =>

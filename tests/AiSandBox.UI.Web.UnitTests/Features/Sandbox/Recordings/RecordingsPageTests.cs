@@ -300,6 +300,62 @@ public sealed class RecordingsPageTests
         page.WaitForAssertion(() => Assert.AreEqual("2100", page.Find("tbody td").TextContent.Trim()));
     }
 
+    /// <summary>It is then on the page of the opened one, and no longer on the page before.</summary>
+    [TestMethod]
+    public async Task PreviousOneIsFoundWhenARecordingWasSavedSinceTheLastPoll()
+    {
+        series = series with { State = SeriesStates.Running };
+        numbers = [.. Enumerable.Range(59, 40)];
+        await using var context = CreateContext();
+        var page = Open(context, "/recordings?series=16&episode=79");
+        await WaitForEpisodeAsync(page, 79);
+
+        numbers = [58, .. numbers];
+        GetButton(page, "Previous").Click();
+
+        await WaitForEpisodeAsync(page, 78);
+    }
+
+    [TestMethod]
+    public async Task PreviousOneIsFoundWhenARecordingIsSavedDuringTheSearch()
+    {
+        series = series with { State = SeriesStates.Running };
+        numbers = [.. Enumerable.Range(59, 40)];
+        await using var context = CreateContext();
+        var page = Open(context, "/recordings?series=16&episode=79");
+        await WaitForEpisodeAsync(page, 79);
+        var answer = context.Api.Recordings!;
+        context.Api.Recordings = (id, skip, take, cancellationToken) =>
+        {
+            if (skip == 0 && numbers is { Count: 40 })
+            {
+                numbers = [58, .. numbers];
+            }
+
+            return answer(id, skip, take, cancellationToken);
+        };
+
+        GetButton(page, "Previous").Click();
+
+        await WaitForEpisodeAsync(page, 78);
+    }
+
+    /// <summary>All were deleted in another tab, and the resumed series has recorded other episodes since then.</summary>
+    [TestMethod]
+    public async Task PreviousOneIsFoundWhenTheOpenedOneIsNoLongerInTheList()
+    {
+        series = series with { State = SeriesStates.Running };
+        numbers = [.. Enumerable.Range(59, 40)];
+        await using var context = CreateContext();
+        var page = Open(context, "/recordings?series=16&episode=79");
+        await WaitForEpisodeAsync(page, 79);
+
+        numbers = [.. Enumerable.Range(1, 30), .. Enumerable.Range(120, 30)];
+        GetButton(page, "Previous").Click();
+
+        await WaitForEpisodeAsync(page, 30);
+    }
+
     [TestMethod]
     public async Task NeighbourOnAnotherPageComesWhenTheDatabaseIsBack()
     {
@@ -421,6 +477,25 @@ public sealed class RecordingsPageTests
         Assert.DoesNotContain("Series 16 · Random", page.Markup);
         Assert.IsTrue(context.Api.Calls.Where(call => call.StartsWith("recordings", StringComparison.Ordinal))
             .All(call => call == "recordings 17 0 20" || call == "recordings 16 0 20"));
+    }
+
+    /// <summary>The page goes on reading: the series can be chosen again.</summary>
+    [TestMethod]
+    public async Task AnswerAfterTheSeriesWasLeftForTheEmptyPageIsDropped()
+    {
+        await using var context = CreateContext();
+        var late = new TaskCompletionSource<SeriesDto>();
+        context.Api.Series = (_, _) => late.Task;
+        var page = Open(context, "/recordings?series=16");
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+
+        await page.InvokeAsync(() => navigation.NavigateTo("/recordings"));
+        await page.InvokeAsync(() => late.SetResult(series));
+
+        page.WaitForAssertion(() => Assert.Contains("Choose a series to see its recordings.", page.Markup));
+        Assert.DoesNotContain("12 of 100 recorded", page.Markup);
+        await page.InvokeAsync(() => navigation.NavigateTo("/recordings?series=16"));
+        page.WaitForAssertion(() => Assert.Contains("12 of 100 recorded", page.Markup));
     }
 
     private UiTestContext CreateContext()

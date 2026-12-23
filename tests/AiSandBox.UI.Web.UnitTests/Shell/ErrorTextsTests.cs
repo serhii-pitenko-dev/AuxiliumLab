@@ -31,6 +31,12 @@ public sealed class ErrorTextsTests
         Assert.AreEqual(ErrorTexts.Unknown, ErrorTexts.Get("SomethingNew"));
 
     [TestMethod]
+    public void EveryCauseOfALiveRunThatIsGoneIsNamed() =>
+        Assert.AreEqual(
+            "The live run is gone: it was cancelled, replaced, not read for a while, or Host was restarted.",
+            ErrorTexts.Get(ErrorCodes.LiveRunNotFound));
+
+    [TestMethod]
     public void OutcomeOfACommandIsSaid()
     {
         Assert.Contains("Nothing changed", ErrorTexts.Get(ErrorCodes.DatabaseNotReady));

@@ -255,20 +255,23 @@ else
     /// <summary>The series and a page of its recordings, with the player the one that the recording is on.</summary>
     private async Task<Action> ReadChosenAsync(CancellationToken cancellationToken)
     {
-        if (SeriesId is not { } id || pages is null || isGone)
+        if (SeriesId is not { } id || pages is not { } list || isGone)
         {
             return () => { };
         }
 
+        // Navigation can change the fields while an answer is on its way.
+        var (episode, direction) = (Episode, move);
+
         try
         {
             var answer = await Reader.ReadAsync(token => Api.GetSeriesAsync(id, token), cancellationToken);
-            var page = (answer.Recording, Episode) switch
+            var page = (answer.Recording, episode) switch
             {
                 (null, _) => null,
-                (_, null) => await pages.ReadShownAsync(cancellationToken),
-                (_, { } episode) when move != 0 => await pages.ReadNeighbourAsync(episode, move, cancellationToken),
-                (_, { } episode) => await pages.ReadPageOfAsync(episode, cancellationToken),
+                (_, null) => await list.ReadShownAsync(cancellationToken),
+                (_, { } number) when direction != 0 => await list.ReadNeighbourAsync(number, direction, cancellationToken),
+                (_, { } number) => await list.ReadPageOfAsync(number, cancellationToken),
             };
             return () => Show(answer, page);
         }
