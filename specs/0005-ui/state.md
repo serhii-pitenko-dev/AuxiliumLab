@@ -92,3 +92,4 @@ updated: 2026-12-23
   - All of it goes into one fix round, together with RV-3.
 - 2026-12-23: the user approved *Pause between turns* (both speeds can be changed while it plays) and *Cancel* as proposed above. Open: the user sets the spec to `draft`; whether the reading of requirement 4 (only a read that needs the database removes the bar after such a read has failed) is written into the spec
 - 2026-12-23: the user asked what *Figures* means and why the link of a series shows all series. Proposed for requirements 16 and 17, not approved yet: the name *Series statistics* in the UI, and the link from the card of a series opens the page with the details of that series on top, the list below it
+- 2026-12-23: the user rejected the name *Series statistics*. New proposal, not approved yet: the name *Figures* stays, only the link from the card of a series changes (details of that series on top)
