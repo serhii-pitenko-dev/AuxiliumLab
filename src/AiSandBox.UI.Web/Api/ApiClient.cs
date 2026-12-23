@@ -53,8 +53,14 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     public Task<SeriesStartedDto> SaveLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
         PostAsync<SeriesStartedDto>($"api/live-runs/{id}/save", body: null, cancellationToken);
 
-    public Task<PagedListDto<SeriesDto>> GetSeriesListAsync(int skip, int take, CancellationToken cancellationToken) =>
-        GetAsync<PagedListDto<SeriesDto>>($"api/series?skip={skip}&take={take}", cancellationToken);
+    public Task<PagedListDto<SeriesDto>> GetSeriesListAsync(
+        SeriesFilterDto filter, int skip, int take, CancellationToken cancellationToken)
+    {
+        var origin = filter.Origin is { } value ? $"&origin={value}" : "";
+        var unfinished = filter.Unfinished == true ? "&unfinished=true" : "";
+        return GetAsync<PagedListDto<SeriesDto>>(
+            $"api/series?skip={skip}&take={take}{origin}{unfinished}", cancellationToken);
+    }
 
     public Task<SeriesDto> GetSeriesAsync(long id, CancellationToken cancellationToken) =>
         GetAsync<SeriesDto>($"api/series/{id}", cancellationToken);
@@ -101,6 +107,10 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         IReadOnlyList<long> seriesIds, CancellationToken cancellationToken) =>
         GetAsync<SeriesComparisonDto>(
             $"api/statistics?{string.Join('&', seriesIds.Select(id => $"seriesId={id}"))}", cancellationToken);
+
+    public Task<PagedListDto<SeriesFiguresDto>> GetFiguresListAsync(
+        int skip, int take, CancellationToken cancellationToken) =>
+        GetAsync<PagedListDto<SeriesFiguresDto>>($"api/statistics/series?skip={skip}&take={take}", cancellationToken);
 
     private async Task<T> GetAsync<T>(string address, CancellationToken cancellationToken)
     {

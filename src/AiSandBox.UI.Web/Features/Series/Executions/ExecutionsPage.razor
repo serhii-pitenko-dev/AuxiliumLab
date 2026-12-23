@@ -5,6 +5,11 @@
 
 <PageHeader Title="Executions">
     <BusyButton Text="Stop all" Busy="isStoppingAll" OnClick="StopAllAsync" />
+    <MudToggleGroup T="SeriesTable" Value="table" ValueChanged="Switch" Color="Color.Primary" Size="Size.Small"
+                    aria-label="Shown list">
+        <MudToggleItem Value="seriesRuns" ChildContent="@(GetLabel("Series runs", seriesRuns))" />
+        <MudToggleItem Value="liveRuns" ChildContent="@(GetLabel("Live runs", liveRuns))" />
+    </MudToggleGroup>
 </PageHeader>
 
 <MudTable Items="@(table.Rows ?? [])" Loading="@(table.Rows is null)" Hover="true" Dense="true"
@@ -71,7 +76,14 @@
         }
     </ChildRowContent>
     <NoRecordsContent>
-        <MudText>There are no series yet. <MudLink Href="@Routes.StartSeries">Start one</MudLink></MudText>
+        @if (table == seriesRuns)
+        {
+            <MudText>There are no series runs yet. <MudLink Href="@Routes.StartSeries">Start one</MudLink></MudText>
+        }
+        else
+        {
+            <MudText>There are no saved live runs yet. <MudLink Href="@Routes.Run">Run and save one</MudLink></MudText>
+        }
     </NoRecordsContent>
     <LoadingContent>
         <MudText>Loading...</MudText>
@@ -84,15 +96,34 @@
 }
 
 @code {
-    private readonly SeriesTable table = new();
+    private const string UnfinishedText = "A series in this list is running, queued or interrupted.";
+
+    private readonly SeriesTable seriesRuns = new(SeriesOrigins.Series);
+    private readonly SeriesTable liveRuns = new(SeriesOrigins.LiveRun);
+
+    /// <summary>The shown one of the two.</summary>
+    private SeriesTable table = null!;
+
     private Poller series = null!;
     private bool isStoppingAll;
 
-    protected override void OnInitialized() =>
-        series = Poll(
-            cancellationToken =>
-                Api.GetSeriesListAsync(table.Paging.Skip, table.Paging.Size, cancellationToken),
-            Show);
+    protected override void OnInitialized()
+    {
+        table = seriesRuns;
+        series = Poll(ReadAsync);
+    }
+
+    /// <summary>
+    /// The text of a button of the switch. The list that is not shown has a mark while something in it uses the queue.
+    /// </summary>
+    private RenderFragment<bool> GetLabel(string text, SeriesTable list) => isShown =>
+        @<MudTooltip Text="@(!isShown && list.HasUnfinished ? UnfinishedText : "")">
+            @* Inside the button, because the group cuts off what is over its edges. *@
+            <MudBadge Class="mx-1" Dot="true" Origin="Origin.CenterRight" Color="Color.Warning"
+                      Visible="@(!isShown && list.HasUnfinished)" BadgeAriaLabel="@UnfinishedText">
+                <span class="px-2">@text</span>
+            </MudBadge>
+        </MudTooltip>;
 
     private static string? GetHint(SeriesDto series) => series.State switch
     {
@@ -101,12 +132,32 @@
         _ => null,
     };
 
-    private void Show(PagedListDto<SeriesDto> answer)
+    /// <summary>The shown list, and whether the other one has a mark.</summary>
+    private async Task<Action> ReadAsync(CancellationToken cancellationToken)
     {
-        if (!table.Show(answer))
+        var (shown, other) = table == seriesRuns ? (seriesRuns, liveRuns) : (liveRuns, seriesRuns);
+        var answer = await Reader.ReadAsync(
+            token => Api.GetSeriesListAsync(shown.Filter, shown.Paging.Skip, shown.Paging.Size, token),
+            cancellationToken);
+        var unfinished = await Reader.ReadAsync(
+            token => Api.GetSeriesListAsync(other.UnfinishedFilter, 0, 1, token), cancellationToken);
+        return () =>
         {
-            series.ReadNow();
-        }
+            other.HasUnfinished = unfinished.Total > 0;
+            if (!shown.Show(answer))
+            {
+                series.ReadNow();
+            }
+        };
+    }
+
+    /// <summary>Each list keeps its page and its rows; what they show can be old, so it is read at once.</summary>
+    private void Switch(SeriesTable? list)
+    {
+        // Not known yet: the last answer is from the time before it was shown.
+        table.HasUnfinished = false;
+        table = list ?? table;
+        series.ReadNow();
     }
 
     private void GoTo(int page)
@@ -170,7 +221,11 @@
     private async Task StopAllAsync()
     {
         if (!await ConfirmDialog.AskAsync(
-                Dialogs, "Stop all", "Stop all running, interrupted and queued series?", "Stop all", Color.Primary))
+                Dialogs,
+                "Stop all",
+                "Stop all running, interrupted and queued series? This includes series runs and live runs.",
+                "Stop all",
+                Color.Primary))
         {
             return;
         }

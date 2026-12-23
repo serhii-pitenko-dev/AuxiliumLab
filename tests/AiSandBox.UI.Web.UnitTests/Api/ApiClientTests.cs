@@ -141,7 +141,9 @@ public sealed class ApiClientTests
             () => client.StopLiveRunAsync(LiveRun, token),
             () => client.CancelLiveRunAsync(LiveRun, token),
             () => client.SaveLiveRunAsync(LiveRun, token),
-            () => client.GetSeriesListAsync(20, 10, token),
+            () => client.GetSeriesListAsync(new SeriesFilterDto(), 20, 10, token),
+            () => client.GetSeriesListAsync(
+                new SeriesFilterDto { Origin = SeriesOrigins.LiveRun, Unfinished = true }, 0, 1, token),
             () => client.GetSeriesAsync(16, token),
             () => client.StartSeriesAsync(new StartSeriesDto(), "key", token),
             () => client.StopSeriesAsync(16, token),
@@ -153,6 +155,7 @@ public sealed class ApiClientTests
             () => client.GetRecordingStateAsync(16, 4, 0, token),
             () => client.DeleteRecordingsAsync(16, token),
             () => client.GetFiguresAsync([16, 15], token),
+            () => client.GetFiguresListAsync(30, 30, token),
         ];
 
         foreach (var call in calls)
@@ -175,6 +178,7 @@ public sealed class ApiClientTests
             $"DELETE /api/live-runs/{LiveRun}",
             $"POST /api/live-runs/{LiveRun}/save",
             "GET /api/series?skip=20&take=10",
+            "GET /api/series?skip=0&take=1&origin=LiveRun&unfinished=true",
             "GET /api/series/16",
             "POST /api/series",
             "POST /api/series/16/stop",
@@ -186,6 +190,7 @@ public sealed class ApiClientTests
             "GET /api/series/16/recordings/4/state?step=0",
             "DELETE /api/series/16/recordings",
             "GET /api/statistics?seriesId=16&seriesId=15",
+            "GET /api/statistics/series?skip=30&take=30",
         ];
         CollectionAssert.AreEqual(expected, requests);
     }

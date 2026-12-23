@@ -35,7 +35,7 @@
 
 @if (live is not null)
 {
-    <EpisodePlayerView Player="live.Player">
+    <EpisodePlayerView Player="live.Player" Pace="pace">
         <div class="d-flex flex-wrap align-center gap-4 mb-2">
             <LiveRunProgress Player="live.Player" />
             @if (live.IsRunning)
@@ -63,6 +63,7 @@ else if (!isLooking)
 @code {
     private const string SettingsId = "run-settings";
 
+    private readonly PlayerPace pace = new();
     private EpisodeForm? form;
     private EpisodeSettingsFields fields = null!;
     private MudForm seedForm = null!;

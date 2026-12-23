@@ -113,9 +113,11 @@ button.journal-line:hover {
     position: relative;
 }
 
+/* The spacing of the page is in pixels, and in the map a pixel is a cell. */
 .map svg {
     display: block;
     height: 100%;
+    letter-spacing: 0;
     width: 100%;
 }
 
@@ -186,22 +188,4 @@ button.journal-line:hover {
     pointer-events: none;
     position: absolute;
     white-space: nowrap;
-}
-
-/* The list of recordings, with the player next to it when there is room. */
-.recordings {
-    align-items: flex-start;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.5rem;
-}
-
-.recordings-list {
-    flex: 1 1 34rem;
-    min-width: 0;
-}
-
-.recordings-player {
-    flex: 3 1 44rem;
-    min-width: 0;
 }

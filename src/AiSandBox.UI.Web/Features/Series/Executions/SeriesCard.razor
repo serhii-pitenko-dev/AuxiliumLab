@@ -5,7 +5,10 @@
     <LabeledValues Lines="SeriesCardLines.Get(Series, Time.LocalTimeZone)" />
     <div class="d-flex gap-6 mt-4">
         <MudLink Href="@Routes.GetRecordings(Series.Id)">Recordings (@Format.Count(Series.Recordings))</MudLink>
-        <MudLink Href="@Routes.SeriesFigures">Figures</MudLink>
+        @if (Series.State == SeriesStates.Completed)
+        {
+            <MudLink Href="@Routes.GetComparison(Series.Id)">Compare with...</MudLink>
+        }
     </div>
 </div>
 

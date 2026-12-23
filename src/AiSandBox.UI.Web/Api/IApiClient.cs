@@ -50,7 +50,8 @@ internal interface IApiClient
     // Series
 
     /// <summary>Highest id first.</summary>
-    Task<PagedListDto<SeriesDto>> GetSeriesListAsync(int skip, int take, CancellationToken cancellationToken);
+    Task<PagedListDto<SeriesDto>> GetSeriesListAsync(
+        SeriesFilterDto filter, int skip, int take, CancellationToken cancellationToken);
 
     Task<SeriesDto> GetSeriesAsync(long id, CancellationToken cancellationToken);
 
@@ -95,4 +96,9 @@ internal interface IApiClient
     /// The figures of 1 to 10 different series, in the order of the ids. Read it with <see cref="ApiReader.FiguresLimit"/>.
     /// </summary>
     Task<SeriesComparisonDto> GetFiguresAsync(IReadOnlyList<long> seriesIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The completed series with their figures, highest id first. Read it with <see cref="ApiReader.FiguresLimit"/>.
+    /// </summary>
+    Task<PagedListDto<SeriesFiguresDto>> GetFiguresListAsync(int skip, int take, CancellationToken cancellationToken);
 }

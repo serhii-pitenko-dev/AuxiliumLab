@@ -228,6 +228,28 @@ public sealed class RunPageTests
     }
 
     [TestMethod]
+    public async Task SpeedAndPauseAreKeptWhenALiveRunIsCancelled()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        await GetInput(page, "Steps per second").InputAsync("20");
+        await GetInput(page, "Pause between turns, s").InputAsync("1.5");
+        kept = null;
+        Click(page, "Cancel");
+        page.WaitForAssertion(() => AssertHasNoLiveRun(page));
+
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        var player = page.FindComponent<EpisodePlayerView>().Instance.Player;
+        Assert.AreEqual(20, player.StepsPerSecond);
+        Assert.AreEqual(TimeSpan.FromSeconds(1.5), player.PauseBetweenTurns);
+        Assert.AreEqual("20", GetInput(page, "Steps per second").GetAttribute("value"));
+    }
+
+    [TestMethod]
     public async Task CancelOfOneThatIsGoneSendsNothing()
     {
         await using var context = CreateContext();

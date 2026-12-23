@@ -93,8 +93,9 @@ public sealed class CommandErrorsTests
     {
         page.FindAll("tbody button").Single(button => button.TextContent.Trim() == "Stop").Click();
 
-        string[] expected = ["list 0 20", "stop 16", "list 0 20"];
-        page.WaitForAssertion(() => Assert.AreSequenceEqual(expected, context.Api.Calls));
+        string[] expected = ["list Series 0 20", "stop 16", "list Series 0 20"];
+        page.WaitForAssertion(() => Assert.AreSequenceEqual(
+            expected, context.Api.Calls.Where(call => !call.Contains("unfinished", StringComparison.Ordinal))));
         for (var second = 0; second < 60; second++)
         {
             await page.InvokeAsync(() => context.Clock.Advance(TimeSpan.FromSeconds(1)));
@@ -108,7 +109,7 @@ public sealed class CommandErrorsTests
         var client = new ApiClient(new HttpClient(new FakeServer(answer)) { BaseAddress = new Uri("http://localhost/") });
         var context = new UiTestContext();
         context.Api.Options = _ => Task.FromResult(TestData.Options);
-        context.Api.SeriesList = (_, _, _) => Task.FromResult(
+        context.Api.SeriesList = (_, _, _, _) => Task.FromResult(
             new PagedListDto<SeriesDto>([TestData.CreateSeries(16, SeriesStates.Running)], 1));
         context.Api.SeriesCommand = token => client.StopSeriesAsync(16, token);
         return context;

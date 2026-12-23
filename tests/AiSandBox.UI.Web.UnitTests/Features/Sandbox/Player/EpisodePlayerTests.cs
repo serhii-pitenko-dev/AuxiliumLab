@@ -121,11 +121,15 @@ public sealed class EpisodePlayerTests
         Assert.AreEqual(10, player.Shown);
     }
 
-    /// <summary>AC-38: a speed of 10, a pause of 2 seconds and turns of at most 3 steps.</summary>
+    /// <summary>
+    /// AC-38: a speed of 10, a pause of 2 seconds and turns of at most 3 steps. A pause shorter than the time of a step counts
+    /// for nothing.
+    /// </summary>
     [TestMethod]
     [DataRow(2000, 2000, false)]
     [DataRow(2000, 2000, true)]
     [DataRow(500, 500, false)]
+    [DataRow(50, 100, false)]
     [DataRow(0, 100, false)]
     [DataRow(0, 100, true)]
     public void TurnsBeginAfterThePause(int pause, int betweenTurns, bool isLive)

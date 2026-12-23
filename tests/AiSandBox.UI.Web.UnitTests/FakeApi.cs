@@ -28,7 +28,11 @@ internal sealed class FakeApi : IApiClient
 
     public Func<IReadOnlyList<long>, CancellationToken, Task<SeriesComparisonDto>>? Figures { get; set; }
 
-    public Func<int, int, CancellationToken, Task<PagedListDto<SeriesDto>>>? SeriesList { get; set; }
+    /// <summary>The filter, skip, take.</summary>
+    public Func<SeriesFilterDto, int, int, CancellationToken, Task<PagedListDto<SeriesDto>>>? SeriesList { get; set; }
+
+    /// <summary>Of the completed series: skip, take.</summary>
+    public Func<int, int, CancellationToken, Task<PagedListDto<SeriesFiguresDto>>>? FiguresList { get; set; }
 
     public Func<StartSeriesDto, string, CancellationToken, Task<SeriesStartedDto>>? StartSeries { get; set; }
 
@@ -64,8 +68,13 @@ internal sealed class FakeApi : IApiClient
     public Task<OptionsDto> GetOptionsAsync(CancellationToken cancellationToken) =>
         Record("options", Options)(cancellationToken);
 
-    public Task<PagedListDto<SeriesDto>> GetSeriesListAsync(int skip, int take, CancellationToken cancellationToken) =>
-        Record($"list {skip} {take}", SeriesList)(skip, take, cancellationToken);
+    /// <summary>For example <c>list Series 0 20</c> or <c>list LiveRun unfinished 0 1</c>.</summary>
+    public Task<PagedListDto<SeriesDto>> GetSeriesListAsync(
+        SeriesFilterDto filter, int skip, int take, CancellationToken cancellationToken)
+    {
+        string?[] parts = ["list", filter.Origin, filter.Unfinished == true ? "unfinished" : null, $"{skip} {take}"];
+        return Record(string.Join(' ', parts.OfType<string>()), SeriesList)(filter, skip, take, cancellationToken);
+    }
 
     public Task<SeriesStartedDto> StartSeriesAsync(
         StartSeriesDto series, string requestKey, CancellationToken cancellationToken) =>
@@ -138,6 +147,10 @@ internal sealed class FakeApi : IApiClient
     public Task<SeriesComparisonDto> GetFiguresAsync(
         IReadOnlyList<long> seriesIds, CancellationToken cancellationToken) =>
         Record($"figures {string.Join(' ', seriesIds)}", Figures)(seriesIds, cancellationToken);
+
+    public Task<PagedListDto<SeriesFiguresDto>> GetFiguresListAsync(
+        int skip, int take, CancellationToken cancellationToken) =>
+        Record($"figures list {skip} {take}", FiguresList)(skip, take, cancellationToken);
 
     private T Record<T>(string call, T? answer)
         where T : Delegate

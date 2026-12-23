@@ -19,15 +19,15 @@
 
     <div class="ms-4" style="width: 7rem">
         <MudNumericField T="int?" Label="Steps per second" Value="speed" ValueChanged="SetSpeed" Immediate="true"
-                         Disabled="isFastest" Margin="Margin.Dense"
+                         Disabled="Pace.IsFastest" Margin="Margin.Dense"
                          Validation="@(new Func<int?, string?>(value => LimitTexts.GetErrorOfRequired(SpeedLimits, value)))" />
     </div>
     <div style="width: 10rem">
         <MudNumericField T="decimal?" Label="Pause between turns, s" Value="pause" ValueChanged="SetPause" Step="0.5m"
-                         Immediate="true" Disabled="isFastest" Margin="Margin.Dense" Culture="Format.PointOnly"
+                         Immediate="true" Disabled="Pace.IsFastest" Margin="Margin.Dense" Culture="Format.PointOnly"
                          Validation="@(new Func<decimal?, string?>(GetPauseError))" />
     </div>
-    <MudSwitch T="bool" Label="As fast as possible" Color="Color.Primary" Size="Size.Small" Value="isFastest"
+    <MudSwitch T="bool" Label="As fast as possible" Color="Color.Primary" Size="Size.Small" Value="Pace.IsFastest"
                ValueChanged="SetFastest" />
 
     <form class="d-flex align-center gap-2 ms-4" @onsubmit="GoToAsync">
@@ -43,72 +43,67 @@
 </div>
 
 @code {
-    private static readonly LimitsDto SpeedLimits = new(1, 50, 5);
-    private static readonly LimitsDto PauseLimits = new(0, 10, 0);
+    private static readonly LimitsDto SpeedLimits = new(1, 50, null);
+    private static readonly LimitsDto PauseLimits = new(0, 10, null);
 
-    /// <summary>What the field has; the player gets it only when it is right.</summary>
+    /// <summary>What the field has; <see cref="Pace"/> gets it only when it is right.</summary>
     private int? speed;
 
-    /// <summary>In seconds. As with <see cref="speed"/>, the player gets it only when it is right.</summary>
-    private decimal? pause = 0.0m;
+    /// <summary>In seconds. As with <see cref="speed"/>, <see cref="Pace"/> gets it only when it is right.</summary>
+    private decimal? pause;
 
-    private bool isFastest;
     private int? step;
+
+    /// <summary>Of the page, so it outlives this component.</summary>
+    [Parameter, EditorRequired]
+    public PlayerPace Pace { get; set; } = null!;
 
     private bool CanPlay => !Player.IsAtEnd && !Player.HasNoMap;
 
     protected override object GetShown() =>
         (Player.IsPlaying, CanPlay, Player.CanStepBack, Player.CanStepForward, Player.Progress.Steps);
 
+    protected override void OnInitialized()
+    {
+        speed = Pace.StepsPerSecond;
+        pause = Pace.PauseBetweenTurns;
+    }
+
     /// <summary>Another episode is shown with the same speed and pause.</summary>
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
-        speed ??= Player.StepsPerSecond;
-        ApplySpeed();
-        ApplyPause();
+        Pace.ApplyTo(Player);
     }
 
     private void SetSpeed(int? value)
     {
         speed = value;
-        ApplySpeed();
+        if (value is { } steps && LimitTexts.GetError(SpeedLimits, steps) is null)
+        {
+            Pace.StepsPerSecond = steps;
+            Pace.ApplyTo(Player);
+        }
     }
 
     private void SetFastest(bool value)
     {
-        isFastest = value;
-        ApplySpeed();
+        Pace.IsFastest = value;
+        Pace.ApplyTo(Player);
     }
 
     private void SetPause(decimal? value)
     {
         pause = value;
-        ApplyPause();
-    }
-
-    private void ApplyPause()
-    {
-        if (pause is { } seconds && GetPauseError(seconds) is null)
+        if (value is { } seconds && GetPauseError(seconds) is null)
         {
-            Player.PauseBetweenTurns = TimeSpan.FromSeconds((double)seconds);
+            Pace.PauseBetweenTurns = seconds;
+            Pace.ApplyTo(Player);
         }
     }
 
     private static string? GetPauseError(decimal? value) =>
         LimitTexts.GetErrorOfRequired(PauseLimits, value) ?? LimitTexts.GetErrorOfDecimals(1, value);
-
-    private void ApplySpeed()
-    {
-        if (isFastest)
-        {
-            Player.StepsPerSecond = null;
-        }
-        else if (speed is not null && LimitTexts.GetError(SpeedLimits, speed) is null)
-        {
-            Player.StepsPerSecond = speed;
-        }
-    }
 
     private string? GetStepError(int? value) => LimitTexts.GetError(new LimitsDto(0, Player.Progress.Steps, null), value);
 

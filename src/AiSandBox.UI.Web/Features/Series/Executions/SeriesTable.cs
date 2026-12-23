@@ -1,10 +1,12 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.Series.Executions;
 
-/// <summary>The rows of the shown page.</summary>
-internal sealed class SeriesTable
+/// <summary>One of the two lists of Executions: its page and the rows of it.</summary>
+/// <param name="origin">Which series it has, one of <see cref="SeriesOrigins"/>.</param>
+internal sealed class SeriesTable(string origin)
 {
     private const int PageSize = 20;
 
@@ -14,6 +16,14 @@ internal sealed class SeriesTable
     private Dictionary<long, SeriesRow> known = [];
 
     public Paging Paging { get; } = new(PageSize);
+
+    public SeriesFilterDto Filter { get; } = new() { Origin = origin };
+
+    /// <summary>The series that make the mark of this list while the other one is shown.</summary>
+    public SeriesFilterDto UnfinishedFilter { get; } = new() { Origin = origin, Unfinished = true };
+
+    /// <summary>A series of the list is running, queued or interrupted. Known only while the other list is shown.</summary>
+    public bool HasUnfinished { get; set; }
 
     /// <summary>Null before the first answer.</summary>
     public IReadOnlyList<SeriesRow>? Rows { get; private set; }

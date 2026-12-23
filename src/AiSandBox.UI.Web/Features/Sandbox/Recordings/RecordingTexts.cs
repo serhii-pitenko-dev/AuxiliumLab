@@ -1,5 +1,6 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Features.Sandbox.Player;
+using AiSandBox.UI.Web.Features.Series;
 using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.Sandbox.Recordings;
@@ -14,6 +15,11 @@ internal static class RecordingTexts
     public static string GetTotals(RecordingListDto recordings) =>
         $"{Format.Count(recordings.Total)} of {Format.Count(recordings.Maximum ?? 0)} recorded, "
         + $"{Format.Count(recordings.Matching ?? 0)} matching";
+
+    /// <summary><c>Series 16 · Episode 2 · exit reached · 5 turns, 15 steps</c></summary>
+    public static string GetLine(long seriesId, RecordingSummaryDto recording) =>
+        $"Series {seriesId} · Episode {recording.Episode} · {SeriesTexts.GetOutcome(recording.Outcome)} · "
+        + $"{JournalTexts.GetCount(recording.Turns, "turn")}, {JournalTexts.GetCount(recording.Steps, "step")}";
 
     public static string GetDeletionQuestion(long seriesId, int count) =>
         $"Delete {GetCount(count)} of series {seriesId}? Results and figures stay.";

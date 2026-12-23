@@ -126,8 +126,8 @@ public sealed class EpisodePlayer : IDisposable
     }
 
     /// <summary>
-    /// The wait after the last step of a turn, instead of the time of a step. Zero: turns follow each other like steps. It has
-    /// no effect with <em>as fast as possible</em>.
+    /// The wait after the last step of a turn, when it is longer than the time of a step: a short one never makes the turns
+    /// faster than none. It has no effect with <em>as fast as possible</em>.
     /// </summary>
     internal TimeSpan PauseBetweenTurns
     {
@@ -434,8 +434,9 @@ public sealed class EpisodePlayer : IDisposable
             return TimeSpan.Zero;
         }
 
+        var timeOfAStep = TimeSpan.FromSeconds(1.0 / speed);
         var isNewTurn = ShownStep is { } shown && shown.Turn != next.Turn;
-        return isNewTurn && pauseBetweenTurns > TimeSpan.Zero ? pauseBetweenTurns : TimeSpan.FromSeconds(1.0 / speed);
+        return isNewTurn && pauseBetweenTurns > timeOfAStep ? pauseBetweenTurns : timeOfAStep;
     }
 
     private bool NeedsNext() =>

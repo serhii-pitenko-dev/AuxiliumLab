@@ -71,6 +71,32 @@ public sealed class PlayerControlsTests
         Assert.AreEqual("1.5", GetInput(controls, Pause).GetAttribute("value"));
     }
 
+    /// <summary>For example Run after Cancel, or another recording from the list.</summary>
+    [TestMethod]
+    public async Task PlayerAfterATimeWithoutOneHasTheSameSpeedAndPause()
+    {
+        await using var context = new UiTestContext();
+        using var first = Create(context);
+        using var second = Create(context);
+        var pace = new PlayerPace();
+        var controls = Render(context, first, pace);
+        await GetInput(controls, Speed).InputAsync("20");
+        await GetInput(controls, Pause).InputAsync("1.5");
+        await controls.Find("input[type=checkbox]").ChangeAsync(true);
+        // The last right value counts.
+        await GetInput(controls, Speed).InputAsync("99");
+        await context.DisposeComponentsAsync();
+
+        controls = Render(context, second, pace);
+
+        Assert.IsNull(second.StepsPerSecond);
+        Assert.AreEqual(TimeSpan.FromSeconds(1.5), second.PauseBetweenTurns);
+        Assert.AreEqual("1.5", GetInput(controls, Pause).GetAttribute("value"));
+        await controls.Find("input[type=checkbox]").ChangeAsync(false);
+        Assert.AreEqual(20, second.StepsPerSecond);
+        Assert.AreEqual("20", GetInput(controls, Speed).GetAttribute("value"));
+    }
+
     /// <summary>It has no effect then.</summary>
     [TestMethod]
     public async Task PauseCannotBeChangedWithAsFastAsPossible()
@@ -93,8 +119,11 @@ public sealed class PlayerControlsTests
             source, new EpisodeProgress(40, source.End), context.Clock, exception => throw exception);
     }
 
-    private static IRenderedComponent<PlayerControls> Render(UiTestContext context, EpisodePlayer player) =>
-        context.Render<PlayerControls>(parameters => parameters.Add(part => part.Player, player));
+    private static IRenderedComponent<PlayerControls> Render(
+        UiTestContext context, EpisodePlayer player, PlayerPace? pace = null) =>
+        context.Render<PlayerControls>(parameters => parameters
+            .Add(part => part.Player, player)
+            .Add(part => part.Pace, pace ?? new PlayerPace()));
 
     private static IElement GetInput(IRenderedComponent<PlayerControls> controls, string label) =>
         controls.Find($"#{controls.FindAll("label").First(item => item.TextContent.Trim() == label).GetAttribute("for")}");

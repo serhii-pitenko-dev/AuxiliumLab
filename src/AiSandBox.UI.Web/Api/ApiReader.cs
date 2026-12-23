@@ -10,7 +10,7 @@ internal sealed class ApiReader(ServerAvailability availability, TimeProvider ti
 {
     public static readonly TimeSpan DefaultLimit = TimeSpan.FromSeconds(10);
 
-    /// <summary>For <see cref="IApiClient.GetFiguresAsync"/>.</summary>
+    /// <summary>For <see cref="IApiClient.GetFiguresAsync"/> and <see cref="IApiClient.GetFiguresListAsync"/>.</summary>
     public static readonly TimeSpan FiguresLimit = TimeSpan.FromSeconds(60);
 
     private static readonly TimeSpan[] RetryDelays =
