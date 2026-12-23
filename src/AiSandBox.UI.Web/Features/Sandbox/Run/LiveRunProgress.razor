@@ -1,0 +1,9 @@
+@* How far Host is. The player learns it from every answer, often before the page reads the state again. *@
+@using AiSandBox.UI.Web.Features.Sandbox.Player
+@inherits PlayerPart
+
+<MudText><b>@LiveRunTexts.GetProgress(Player.Progress)</b></MudText>
+
+@code {
+    protected override object GetShown() => Player.Progress;
+}

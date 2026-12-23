@@ -15,7 +15,7 @@ internal sealed class StepPieces(Func<int, Task<PagedListDto<ViewedStepDto>>> re
     private readonly Dictionary<int, IReadOnlyList<ViewedStepDto>> pieces = [];
 
     /// <summary>Reads that are running. A piece is never read twice at the same time.</summary>
-    private readonly Dictionary<int, Task> reads = [];
+    private readonly Dictionary<int, Task<IReadOnlyList<ViewedStepDto>>> reads = [];
 
     private int center;
 
@@ -27,20 +27,28 @@ internal sealed class StepPieces(Func<int, Task<PagedListDto<ViewedStepDto>>> re
             : null;
 
     /// <summary>
-    /// Reads what is missing of these steps. A piece of a live run can have been read before Host had played all of it; then
-    /// it is read again.
+    /// Gives these steps and reads what is missing of them. The answer does not depend on what is still kept at the end of the
+    /// read: another call can have needed the place meanwhile.
     /// </summary>
-    public Task ReadAsync(int first, int last)
+    public async Task<IEnumerable<ViewedStepDto>> ReadAsync(int first, int last)
     {
         center = GetPiece((first + last) / 2);
-        List<Task> needed = [];
-        for (var piece = GetPiece(first); piece <= GetPiece(last); piece++)
-        {
-            if (Find(Math.Min(last, (piece + 1) * PieceSize)) is not null)
-            {
-                continue;
-            }
+        var needed = Enumerable.Range(GetPiece(first), GetPiece(last) - GetPiece(first) + 1)
+            .Select(piece => GetAsync(piece, Math.Min(last, (piece + 1) * PieceSize)));
+        var found = await Task.WhenAll(needed);
+        return found.SelectMany(steps => steps).Where(step => step.Number >= first && step.Number <= last);
+    }
 
+    private static int GetPiece(int number) => (number - 1) / PieceSize;
+
+    /// <summary>
+    /// The piece at least up to a step that Host has played. A piece of a live run can have been asked for before that; then
+    /// it is read again.
+    /// </summary>
+    private async Task<IReadOnlyList<ViewedStepDto>> GetAsync(int piece, int last)
+    {
+        while (Find(last) is null)
+        {
             if (!reads.TryGetValue(piece, out var running))
             {
                 running = ReadPieceAsync(piece);
@@ -48,17 +56,21 @@ internal sealed class StepPieces(Func<int, Task<PagedListDto<ViewedStepDto>>> re
                 {
                     reads.Add(piece, running);
                 }
+
+                return await running;
             }
 
-            needed.Add(running);
+            var answer = await running;
+            if (answer.Count >= last - (piece * PieceSize))
+            {
+                return answer;
+            }
         }
 
-        return Task.WhenAll(needed);
+        return pieces[piece];
     }
 
-    private static int GetPiece(int number) => (number - 1) / PieceSize;
-
-    private async Task ReadPieceAsync(int piece)
+    private async Task<IReadOnlyList<ViewedStepDto>> ReadPieceAsync(int piece)
     {
         try
         {
@@ -68,6 +80,8 @@ internal sealed class StepPieces(Func<int, Task<PagedListDto<ViewedStepDto>>> re
             {
                 pieces.Remove(pieces.Keys.MaxBy(key => Math.Abs(key - center)));
             }
+
+            return answer.Items;
         }
         finally
         {

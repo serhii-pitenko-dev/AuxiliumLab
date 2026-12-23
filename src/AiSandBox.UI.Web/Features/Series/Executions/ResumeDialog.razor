@@ -38,7 +38,7 @@
     private string Hint => options is null ? "Reading the limits..." : LimitTexts.GetHint(options.Threads);
 
     protected override void OnInitialized() =>
-        Poll(Api.GetOptionsAsync, answer => options = answer, untilSuccess: true);
+        Poll(Api.GetOptionsAsync, answer => options = answer, untilSuccess: true, needsDatabase: false);
 
     private string? GetError(int? value) =>
         options is not null && LimitTexts.GetError(options.Threads, value) is { } error ? error

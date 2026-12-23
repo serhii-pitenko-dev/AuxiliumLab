@@ -273,6 +273,31 @@ public sealed class EpisodePlayerTests
     }
 
     [TestMethod]
+    public async Task ShownStepIsNeverAfterTheLastKnownOneOfALiveRun()
+    {
+        var source = new FakeEpisodeSource(new TestEpisode(500)) { Played = 354, End = null };
+        using var player = Create(source, new EpisodeProgress(354, End: null));
+        await player.OpenAsync();
+        player.Changed += () => Assert.IsLessThanOrEqualTo(player.Progress.Steps, player.Shown);
+
+        // Host has played on, but nobody has asked it for the state.
+        source.Played = 400;
+        await player.GoToAsync(354);
+
+        Assert.AreEqual(400, player.Progress.Steps);
+        Assert.IsTrue(player.CanStepForward);
+        await player.StepForwardAsync();
+        Assert.AreEqual(355, player.Shown);
+
+        player.StepsPerSecond = 50;
+        player.Play();
+        Advance(0.4);
+        Assert.IsInRange(374, 376, player.Shown);
+        Assert.DoesNotContain("progress", source.Calls);
+        Assert.DoesNotContain("waiting", PlayerTexts.GetPosition(player));
+    }
+
+    [TestMethod]
     public void WaitsUntilHostHasMadeTheMap()
     {
         var episode = new TestEpisode(10);

@@ -36,7 +36,7 @@
 {
     <EpisodePlayerView Player="live.Player">
         <div class="d-flex flex-wrap align-center gap-4 mb-2">
-            <MudText><b>@LiveRunTexts.GetProgress(live.State)</b></MudText>
+            <LiveRunProgress Player="live.Player" />
             <BusyButton Text="Stop" Busy="live.IsStopping" Disabled="@(!live.IsRunning)" OnClick="@(() => StopAsync(live))" />
             <BusyButton Text="Save" Busy="live.IsSaving" Disabled="@(!live.CanSave)" OnClick="@(() => SaveAsync(live))" />
             @if (live.SavedAs is { } seriesId)
@@ -145,6 +145,11 @@ else if (!isLooking)
         else if (current is not null)
         {
             Show(current);
+        }
+        else
+        {
+            // Also not the one that is still shown: Host was restarted, or has dropped it.
+            live?.MarkGone(new ApiException(ErrorCodes.LiveRunNotFound));
         }
     }
 

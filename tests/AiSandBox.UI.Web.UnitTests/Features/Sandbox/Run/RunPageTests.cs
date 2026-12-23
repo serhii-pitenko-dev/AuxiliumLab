@@ -434,13 +434,29 @@ public sealed class RunPageTests
         };
 
         Click(page, "Run");
-        page.WaitForAssertion(() => Assert.AreEqual(2, CountCalls(context, "current live run")));
-        await AdvanceAsync(context, page, 5);
 
+        // At once, not only when the old one is polled.
         page.WaitForAssertion(() => Assert.Contains("The live run is gone", page.Markup));
+        Assert.AreEqual(2, CountCalls(context, "current live run"));
+        Assert.AreEqual(0, CountCalls(context, "live run"));
         Assert.IsTrue(IsDisabled(page, "Save"));
         Assert.IsFalse(IsDisabled(page, "Run"));
         Assert.HasCount(1, starts);
+    }
+
+    /// <summary>The steps can be there before the state of the live run is polled again.</summary>
+    [TestMethod]
+    public async Task ReadStepsAreCountedBeforeTheNextPoll()
+    {
+        await using var context = CreateContext();
+        kept = Create(FirstId, LiveRunStates.Running) with { Steps = 0 };
+
+        var page = context.RenderPage<RunPage>();
+
+        page.WaitForAssertion(() => Assert.StartsWith("Step 0 of 40", GetPosition(page)));
+        page.WaitForAssertion(() => Assert.Contains("40 steps played, still running", page.Markup));
+        Assert.IsFalse(page.Find("button[aria-label='One step forward']").IsDisabled());
+        Assert.AreEqual(0, CountCalls(context, "live run"));
     }
 
     private UiTestContext CreateContext()

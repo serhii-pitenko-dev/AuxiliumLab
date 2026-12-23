@@ -1,26 +1,23 @@
 using AiSandBox.Api.Dtos;
-using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.Sandbox.Player;
 using AiSandBox.UI.Web.Features.Series;
 using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.Sandbox.Run;
 
-/// <summary>A <see cref="LiveRunDto"/> in words.</summary>
+/// <summary>A live run in words.</summary>
 internal static class LiveRunTexts
 {
     /// <summary>How far Host is: <c>534 steps played, exit reached</c></summary>
-    public static string GetProgress(LiveRunDto liveRun)
+    public static string GetProgress(EpisodeProgress progress)
     {
-        var steps = $"{JournalTexts.GetCount(liveRun.Steps, "step")} played";
-        return liveRun.State switch
+        var steps = $"{JournalTexts.GetCount(progress.Steps, "step")} played";
+        return progress.End switch
         {
-            LiveRunStates.Running => $"{steps}, still running",
-            LiveRunStates.Completed when liveRun.Outcome is { } outcome => $"{steps}, {SeriesTexts.GetOutcome(outcome)}",
-            LiveRunStates.Stopped => $"{steps}, stopped",
-            LiveRunStates.Failed when liveRun.Failure is { } failure =>
-                $"{steps}, failed at step {Format.Count(failure.Step)}",
-            _ => $"{steps}, {liveRun.State}",
+            null => $"{steps}, still running",
+            { Failure: { } failure } => $"{steps}, failed at step {Format.Count(failure.Step)}",
+            { Outcome: { } outcome } => $"{steps}, {SeriesTexts.GetOutcome(outcome)}",
+            _ => $"{steps}, stopped",
         };
     }
 

@@ -5,6 +5,7 @@ using AiSandBox.UI.Web.Features.Series.Executions;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 
 namespace AiSandBox.UI.Web.UnitTests.Features.Series.Executions;
@@ -314,6 +315,34 @@ public sealed class ExecutionsPageTests
 
         Task GoToAsync(int number) =>
             page.InvokeAsync(() => page.FindComponent<MudPagination>().Instance.SelectedChanged.InvokeAsync(number));
+    }
+
+    /// <summary>Host answers with the options without its database, so they do not show that it is back.</summary>
+    [TestMethod]
+    public async Task ResumeDialogDoesNotRemoveTheBarOfTheDatabase()
+    {
+        await using var context = CreateContext(TestData.CreateSeries(16, SeriesStates.Stopped));
+        var page = context.RenderPage<ExecutionsPage>();
+        var available = context.Api.SeriesList;
+        context.Api.SeriesList = (_, _, _) => throw TestData.NotReady();
+        for (var second = 0; second < 12; second++)
+        {
+            await page.InvokeAsync(() => context.Clock.Advance(TimeSpan.FromSeconds(1)));
+        }
+
+        var availability = context.Services.GetRequiredService<ServerAvailability>();
+        page.WaitForAssertion(() => Assert.IsFalse(availability.IsAvailable));
+
+        Click(page, 16, "Resume");
+        page.WaitForAssertion(() => Assert.DoesNotContain("Reading the limits", GetDialog(page).TextContent));
+
+        Assert.Contains("options", context.Api.Calls);
+        Assert.IsFalse(availability.IsAvailable);
+        Assert.AreEqual(ServerAvailability.UnavailableText, context.History.Entries.Single().Text);
+
+        context.Api.SeriesList = available;
+        await page.InvokeAsync(() => context.Clock.Advance(Poller.Interval));
+        page.WaitForAssertion(() => Assert.IsTrue(availability.IsAvailable));
     }
 
     private UiTestContext CreateContext(params SeriesDto[] series)

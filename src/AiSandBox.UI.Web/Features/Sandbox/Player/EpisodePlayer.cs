@@ -260,13 +260,15 @@ public sealed class EpisodePlayer : IDisposable
         token.ThrowIfCancellationRequested();
 
         var map = await mapRead;
+        var steps = await stepsRead;
+        Report(new EpisodeProgress(steps.Total, End: null));
         HasNoMap = map is null;
         Target = null;
         if (map is not null)
         {
             Map = EpisodeMap.From(map);
             Shown = step;
-            window.Replace(first, (await stepsRead).Items);
+            window.Replace(first, steps.Items);
             Trail = Trail.From(window.GetTurnUpTo(step));
         }
 

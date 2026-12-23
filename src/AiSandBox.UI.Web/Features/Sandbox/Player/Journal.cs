@@ -48,12 +48,18 @@ internal sealed class Journal : IDisposable
         var newest = player.Shown - start;
         var oldest = Math.Max(1, newest - count + 1);
         var numbers = Enumerable.Range(oldest, Math.Max(0, newest - oldest + 1)).Reverse().ToArray();
-        var missing = numbers.Where(number => player.Find(number) is null).ToArray();
+
+        // Taken before the wait: the player can drop steps during it, and the list does not ask again by itself.
+        var steps = numbers.Select(player.Find).ToArray();
+        var missing = numbers.Where((_, line) => steps[line] is null).ToArray();
         if (missing.Length > 0)
         {
             try
             {
-                await pieces.ReadAsync(missing[^1], missing[0]).WaitAsync(cancellationToken);
+                foreach (var step in await pieces.ReadAsync(missing[^1], missing[0]).WaitAsync(cancellationToken))
+                {
+                    steps[newest - step.Number] = step;
+                }
             }
             catch (ApiException exception)
             {
@@ -68,11 +74,9 @@ internal sealed class Journal : IDisposable
         var exit = player.Map?.Exit;
         return
         [
-            .. numbers.Select(number => new JournalLine(
+            .. numbers.Select((number, line) => new JournalLine(
                 number,
-                (player.Find(number) ?? pieces.Find(number)) is { } step
-                    ? JournalTexts.GetLine(step, exit)
-                    : $"Step {number}: not available")),
+                steps[line] is { } step ? JournalTexts.GetLine(step, exit) : $"Step {number}: not available")),
         ];
     }
 }

@@ -20,7 +20,11 @@ public sealed class JournalTests : IDisposable
 
     public required TestContext TestContext { get; init; }
 
-    public void Dispose() => player.Dispose();
+    public void Dispose()
+    {
+        player.Dispose();
+        SynchronizationContext.SetSynchronizationContext(null);
+    }
 
     [TestMethod]
     public async Task NewestLineIsTheShownStep()
@@ -90,6 +94,100 @@ public sealed class JournalTests : IDisposable
         source.Answer("steps 4701 100");
 
         AssertLines(await wanted, 4790, 4771);
+    }
+
+    /// <summary>
+    /// Nothing refreshes the list afterwards, so a line without its text would stay so until the user scrolls.
+    /// </summary>
+    [TestMethod]
+    public async Task StepsThatThePlayerDropsDuringTheReadHaveTheirLines()
+    {
+        await player.OpenAsync();
+        while (player.Shown < 1580)
+        {
+            await player.StepForwardAsync();
+        }
+
+        source.Calls.Clear();
+        source.HoldsBack = true;
+        await player.StepForwardAsync();
+        Assert.IsNotNull(player.Find(601));
+        var lines = GetAsync(1581 - 610, 20);
+        CollectionAssert.AreEqual(new List<string> { "steps 1601 100", "steps 501 100" }, source.Calls);
+
+        source.Answer("steps 1601 100");
+        Assert.IsNull(player.Find(610));
+        source.Answer("steps 501 100");
+
+        AssertLines(await lines, 610, 591);
+        Assert.HasCount(2, source.Calls);
+        Assert.IsLessThanOrEqualTo(StepPieces.PieceSize * StepPieces.MaxPieces, player.Journal.KeptSteps);
+    }
+
+    [TestMethod]
+    public async Task PieceThatIsDroppedDuringTheReadOfAnotherOneHasItsLines()
+    {
+        await player.OpenAsync();
+        await player.GoToAsync(5000);
+        for (var newest = 1000; newest > 0; newest -= 100)
+        {
+            await GetAsync(5000 - newest, 40);
+        }
+
+        source.HoldsBack = true;
+        var lines = GetAsync(5000 - 4710, 20);
+        source.Answer("steps 4701 100");
+        var others = GetAsync(5000 - 40, 20);
+        source.Answer("steps 1 100", "steps 4601 100");
+
+        AssertLines(await lines, 4710, 4691);
+        AssertLines(await others, 40, 21);
+        Assert.IsLessThanOrEqualTo(StepPieces.PieceSize * StepPieces.MaxPieces, player.Journal.KeptSteps);
+    }
+
+    /// <summary>A read that is already running can be too old for the steps that Host has played meanwhile.</summary>
+    [TestMethod]
+    public void StepsPlayedAfterTheBeginOfARunningReadHaveTheirLines()
+    {
+        var thread = new BrowserThread();
+        SynchronizationContext.SetSynchronizationContext(thread);
+        source.Played = 1250;
+        source.End = null;
+        using var live = new EpisodePlayer(
+            source, new EpisodeProgress(1250, End: null), new FakeTimeProvider(), exception => throw exception);
+        _ = live.OpenAsync();
+        _ = live.GoToAsync(1250);
+        thread.RunPosted();
+        source.HoldsBack = true;
+        using var jumped = new CancellationTokenSource();
+        _ = live.Journal.GetLinesAsync(31, 15, jumped.Token);
+        Assert.AreEqual("steps 1201 100", source.Calls[^1]);
+
+        live.Report(new EpisodeProgress(1290, End: null));
+        source.Played = 1290;
+        _ = live.GoToAsync(1290);
+        source.Answer("map 1290", "steps 1260 100");
+        jumped.Cancel();
+        thread.RunPosted();
+        Assert.AreEqual(1290, live.Shown);
+        source.Calls.Clear();
+        var first = live.Journal.GetLinesAsync(31, 9, TestContext.CancellationToken);
+        var second = live.Journal.GetLinesAsync(31, 9, TestContext.CancellationToken);
+        Assert.IsEmpty(source.Calls);
+
+        // The answer is as old as its question.
+        source.Played = 1250;
+        source.Answer("steps 1201 100");
+        thread.RunPosted();
+        source.Played = 1290;
+        CollectionAssert.AreEqual(new List<string> { "steps 1201 100" }, source.Calls);
+        source.Answer("steps 1201 100");
+        thread.RunPosted();
+
+        Assert.IsTrue(first.IsCompletedSuccessfully);
+        Assert.IsTrue(second.IsCompletedSuccessfully);
+        AssertLines(first.Result, 1259, 1251);
+        AssertLines(second.Result, 1259, 1251);
     }
 
     [TestMethod]

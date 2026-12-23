@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
@@ -95,7 +94,6 @@ public sealed class EpisodePlayerRandomTests
         private readonly SlowSource source;
         private readonly EpisodePlayer player;
         private readonly List<Task> running = [];
-        private int journalRequests;
 
         public Run(int seed, bool isLive)
         {
@@ -244,6 +242,7 @@ public sealed class EpisodePlayerRandomTests
             Assert.IsNull(player.Failure, $"{player.Failure}");
             Assert.IsLessThanOrEqualTo(MostSteps, player.KeptSteps);
             Assert.IsLessThanOrEqualTo(MostSteps, player.Journal.KeptSteps);
+            Assert.IsLessThanOrEqualTo(player.Progress.Steps, player.Shown);
             if (player.Map is not { } map)
             {
                 return;
@@ -263,15 +262,10 @@ public sealed class EpisodePlayerRandomTests
                 player.Journal.End);
         }
 
-        /// <summary>
-        /// The list drops an answer after which it has asked again: because it was scrolled or because of another shown step.
-        /// Then a line can be missing, but it is never wrong.
-        /// </summary>
+        /// <summary>Every line has its text, whatever the player and other requests do meanwhile.</summary>
         private async Task CheckJournalAsync(int start, int count)
         {
-            var request = ++journalRequests;
-            var shown = player.Shown;
-            var newest = shown - start;
+            var newest = player.Shown - start;
             var lines = await player.Journal.GetLinesAsync(start, count, CancellationToken.None);
 
             var expected = new List<(int, string)>();
@@ -280,12 +274,7 @@ public sealed class EpisodePlayerRandomTests
                 expected.Add((number, GetLine(number)));
             }
 
-            var isCurrent = request == journalRequests && shown == player.Shown;
-            Assert.AreSequenceEqual(
-                expected,
-                lines.Select((line, index) => !isCurrent && line.Text == $"Step {line.Step}: not available"
-                    ? expected[index]
-                    : (line.Step, line.Text)));
+            Assert.AreSequenceEqual(expected, lines.Select(line => (line.Step, line.Text)));
         }
 
         private string GetLine(int number)
@@ -339,25 +328,6 @@ public sealed class EpisodePlayerRandomTests
 
         private static string Describe(Trail trail) =>
             $"{string.Concat(trail.Cells)}|{string.Concat(trail.Bumps.Select(bump => $"{bump.Cell} {bump.Direction};"))}|{trail.Stay}";
-    }
-
-    /// <summary>
-    /// Everything runs on the thread of the test, as in the browser. Without it a wait that several others share goes on in the
-    /// thread pool.
-    /// </summary>
-    private sealed class BrowserThread : SynchronizationContext
-    {
-        private readonly ConcurrentQueue<(SendOrPostCallback Work, object? State)> posted = [];
-
-        public override void Post(SendOrPostCallback d, object? state) => posted.Enqueue((d, state));
-
-        public void RunPosted()
-        {
-            while (posted.TryDequeue(out var item))
-            {
-                item.Work(item.State);
-            }
-        }
     }
 
     /// <summary>
