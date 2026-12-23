@@ -19,6 +19,7 @@ $allowed = @{
     'AiSandBox.Simulation.UnitTests' = @('AiSandBox.Simulation', 'AiSandBox.SharedKernel')
     'AiSandBox.Decision.UnitTests'   = @('AiSandBox.Decision', 'AiSandBox.SharedKernel')
     'AiSandBox.Statistics.UnitTests' = @('AiSandBox.Statistics', 'AiSandBox.SharedKernel')
+    'AiSandBox.UI.Web.UnitTests'     = @('AiSandBox.UI.Web', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel')
     'AiSandBox.IntegrationTests'     = @('AiSandBox.Host', 'AiSandBox.Migrations', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel')
 }
 

@@ -1,0 +1,95 @@
+using AiSandBox.Api.Dtos;
+
+namespace AiSandBox.UI.Web.Api;
+
+/// <summary>
+/// The API of Host. A call is one request: time limits and retries are in <see cref="ApiReader"/> and
+/// <see cref="CommandSender"/>, through which pages use it. Every failure is an <see cref="ApiException"/>, except an
+/// <see cref="OperationCanceledException"/> after the token was cancelled, which every call obeys.
+/// </summary>
+internal interface IApiClient
+{
+    // Options and presets
+
+    Task<OptionsDto> GetOptionsAsync(CancellationToken cancellationToken);
+
+    /// <summary>All, by name.</summary>
+    Task<IReadOnlyList<PresetDto>> GetPresetsAsync(CancellationToken cancellationToken);
+
+    Task<PresetDto> SavePresetAsync(SavePresetDto preset, CancellationToken cancellationToken);
+
+    Task DeletePresetAsync(long id, CancellationToken cancellationToken);
+
+    // Live run
+
+    Task<LiveRunStartedDto> StartLiveRunAsync(StartLiveRunDto liveRun, CancellationToken cancellationToken);
+
+    /// <summary>Null when Host keeps none.</summary>
+    Task<LiveRunDto?> GetCurrentLiveRunAsync(CancellationToken cancellationToken);
+
+    Task<LiveRunDto> GetLiveRunAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <param name="id">Of the live run.</param>
+    /// <param name="from">The number of the first step, at least 1.</param>
+    /// <param name="take">1 to 100.</param>
+    /// <param name="cancellationToken">Ends the request.</param>
+    Task<PagedListDto<ViewedStepDto>> GetLiveRunStepsAsync(
+        Guid id, int from, int take, CancellationToken cancellationToken);
+
+    /// <summary>The map after a step, 0 for the initial state.</summary>
+    Task<MapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken);
+
+    Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>The series of this live run, a new one or that of an earlier save.</summary>
+    Task<SeriesStartedDto> SaveLiveRunAsync(Guid id, CancellationToken cancellationToken);
+
+    // Series
+
+    /// <summary>Highest id first.</summary>
+    Task<PagedListDto<SeriesDto>> GetSeriesListAsync(int skip, int take, CancellationToken cancellationToken);
+
+    Task<SeriesDto> GetSeriesAsync(long id, CancellationToken cancellationToken);
+
+    /// <param name="series">The new series.</param>
+    /// <param name="requestKey">
+    /// 1 to 100 letters, digits and hyphens. When a series already has it, that series is the answer.
+    /// </param>
+    /// <param name="cancellationToken">Ends the request.</param>
+    Task<SeriesStartedDto> StartSeriesAsync(
+        StartSeriesDto series, string requestKey, CancellationToken cancellationToken);
+
+    Task StopSeriesAsync(long id, CancellationToken cancellationToken);
+
+    Task StopAllSeriesAsync(CancellationToken cancellationToken);
+
+    /// <param name="id">Of the series.</param>
+    /// <param name="threads">Null: the series keeps its number.</param>
+    /// <param name="cancellationToken">Ends the request.</param>
+    Task ResumeSeriesAsync(long id, int? threads, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the series with its results and recordings.</summary>
+    Task CancelSeriesAsync(long id, CancellationToken cancellationToken);
+
+    // Recordings
+
+    Task<RecordingListDto> GetRecordingsAsync(
+        long seriesId, int skip, int take, CancellationToken cancellationToken);
+
+    /// <inheritdoc cref="GetLiveRunStepsAsync"/>
+    Task<PagedListDto<ViewedStepDto>> GetRecordingStepsAsync(
+        long seriesId, int episode, int from, int take, CancellationToken cancellationToken);
+
+    /// <inheritdoc cref="GetLiveRunStateAsync"/>
+    Task<MapDto> GetRecordingStateAsync(long seriesId, int episode, int step, CancellationToken cancellationToken);
+
+    /// <summary>All of the series.</summary>
+    Task DeleteRecordingsAsync(long seriesId, CancellationToken cancellationToken);
+
+    // Statistics
+
+    /// <summary>
+    /// The figures of 1 to 10 different series, in the order of the ids. Read it with <see cref="ApiReader.FiguresLimit"/>.
+    /// </summary>
+    Task<SeriesComparisonDto> GetFiguresAsync(IReadOnlyList<long> seriesIds, CancellationToken cancellationToken);
+}

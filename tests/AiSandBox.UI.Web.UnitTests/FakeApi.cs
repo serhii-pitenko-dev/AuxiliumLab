@@ -1,0 +1,102 @@
+using System.Collections.Concurrent;
+using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Api;
+
+namespace AiSandBox.UI.Web.UnitTests;
+
+/// <summary>
+/// An API without a server. A test sets the answers of the calls it expects; every other call fails the test. The calls are
+/// recorded in <see cref="Calls"/>.
+/// </summary>
+internal sealed class FakeApi : IApiClient
+{
+    private readonly ConcurrentQueue<string> calls = [];
+
+    /// <summary>For example <c>stop 16</c>, in the order in which they came.</summary>
+    public IReadOnlyList<string> Calls => [.. calls];
+
+    public Func<CancellationToken, Task<OptionsDto>>? Options { get; set; }
+
+    public Func<int, int, CancellationToken, Task<PagedListDto<SeriesDto>>>? SeriesList { get; set; }
+
+    public Func<StartSeriesDto, string, CancellationToken, Task<SeriesStartedDto>>? StartSeries { get; set; }
+
+    /// <summary>Stop, stop all, resume and cancel. Done at once by default.</summary>
+    public Func<CancellationToken, Task> SeriesCommand { get; set; } = _ => Task.CompletedTask;
+
+    public Task<OptionsDto> GetOptionsAsync(CancellationToken cancellationToken) =>
+        Record("options", Options)(cancellationToken);
+
+    public Task<PagedListDto<SeriesDto>> GetSeriesListAsync(int skip, int take, CancellationToken cancellationToken) =>
+        Record($"list {skip} {take}", SeriesList)(skip, take, cancellationToken);
+
+    public Task<SeriesStartedDto> StartSeriesAsync(
+        StartSeriesDto series, string requestKey, CancellationToken cancellationToken) =>
+        Record($"start {requestKey}", StartSeries)(series, requestKey, cancellationToken);
+
+    public Task StopSeriesAsync(long id, CancellationToken cancellationToken) =>
+        Record($"stop {id}", SeriesCommand)(cancellationToken);
+
+    public Task StopAllSeriesAsync(CancellationToken cancellationToken) =>
+        Record("stop all", SeriesCommand)(cancellationToken);
+
+    public Task ResumeSeriesAsync(long id, int? threads, CancellationToken cancellationToken) =>
+        Record(threads is null ? $"resume {id}" : $"resume {id} {threads}", SeriesCommand)(cancellationToken);
+
+    public Task CancelSeriesAsync(long id, CancellationToken cancellationToken) =>
+        Record($"cancel {id}", SeriesCommand)(cancellationToken);
+
+    public Task<IReadOnlyList<PresetDto>> GetPresetsAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<PresetDto> SavePresetAsync(SavePresetDto preset, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task DeletePresetAsync(long id, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<LiveRunStartedDto> StartLiveRunAsync(StartLiveRunDto liveRun, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<LiveRunDto?> GetCurrentLiveRunAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<LiveRunDto> GetLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<PagedListDto<ViewedStepDto>> GetLiveRunStepsAsync(
+        Guid id, int from, int take, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<MapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<SeriesStartedDto> SaveLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<SeriesDto> GetSeriesAsync(long id, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<RecordingListDto> GetRecordingsAsync(
+        long seriesId, int skip, int take, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<PagedListDto<ViewedStepDto>> GetRecordingStepsAsync(
+        long seriesId, int episode, int from, int take, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<MapDto> GetRecordingStateAsync(
+        long seriesId, int episode, int step, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task DeleteRecordingsAsync(long seriesId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<SeriesComparisonDto> GetFiguresAsync(
+        IReadOnlyList<long> seriesIds, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    private T Record<T>(string call, T? answer)
+        where T : Delegate
+    {
+        calls.Enqueue(call);
+        return answer ?? throw new NotSupportedException($"The test has no answer for: {call}");
+    }
+}

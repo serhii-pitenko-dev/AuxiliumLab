@@ -1,0 +1,23 @@
+@* All of a series except its figures. *@
+@inject TimeProvider Time
+
+<div class="pa-4">
+    <MudGrid Spacing="2">
+        @foreach (var (label, value) in SeriesCardLines.Get(Series, Time.LocalTimeZone))
+        {
+            <MudItem xs="12" sm="6" md="3" @key="label">
+                <MudText Typo="Typo.caption">@label</MudText>
+                <MudText Typo="Typo.body2">@value</MudText>
+            </MudItem>
+        }
+    </MudGrid>
+    <div class="d-flex gap-6 mt-4">
+        <MudLink Href="@Routes.GetRecordings(Series.Id)">Recordings (@Format.Count(Series.Recordings))</MudLink>
+        <MudLink Href="@Routes.SeriesFigures">Figures</MudLink>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public SeriesDto Series { get; set; } = null!;
+}

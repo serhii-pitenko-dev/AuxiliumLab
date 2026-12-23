@@ -13,7 +13,7 @@ baseline: 676 passed in 4 projects, all green #  unit tests before the feature, 
 updated: 2026-12-23
 
 ## Next step
-- Implement, part A (T-1 to T-4) done, endpoints and DTOs in `reports/implement-2.md`. Part B: next T-5 and T-6, then T-7 and T-8. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md` and the rules are done; `overview.md` follows after part C.
+- Implement, part A (T-1 to T-4) done, endpoints and DTOs in `reports/implement-2.md`. Part B: T-5 and T-6 done, shared UI classes in `reports/implement-3.md`; next T-7 and T-8, then the Architect looks at the pages. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md` and the rules are done; `overview.md` follows after part C.
 - Decisions behind the spec (user, 2026-12-22 and 2026-12-23):
   1. One spec for the whole UI (not split into series and results).
   2. MudBlazor; as much of its built-in functionality as possible; own components only for the map and the player.
@@ -63,3 +63,4 @@ updated: 2026-12-23
 - 2026-12-23: the user approved the plan and was told about the measurement OC-5 (last step of the test round, about 6 minutes); implementation started
 - 2026-12-23: T-1 and T-2 done, 733 unit tests green; deviations accepted (PresetSettings, RecordingList already with total, checks of key length and U+0000 in the domain)
 - 2026-12-23: T-3 and T-4 done, 826 unit tests green. Decided: `GET /api/options` has no limits of a preset name (requirement 20 does not list them), the form shows the 400 of the server
+- 2026-12-23: T-5 and T-6 done, 916 unit tests green; deviations accepted. To look at with T-10: on the Run page without a database the bar can flicker, because reads that need no database remove it

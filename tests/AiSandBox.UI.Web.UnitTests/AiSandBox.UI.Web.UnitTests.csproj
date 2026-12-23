@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <!-- Both are needed by dotnet test in Microsoft.Testing.Platform mode (global.json). -->
+    <OutputType>Exe</OutputType>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="bunit" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="MSTest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AiSandBox.Api.Dtos\AiSandBox.Api.Dtos.csproj" />
+    <ProjectReference Include="..\..\src\AiSandBox.SharedKernel\AiSandBox.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\src\AiSandBox.UI.Web\AiSandBox.UI.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+</Project>

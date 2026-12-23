@@ -1,0 +1,18 @@
+@implements IDisposable
+@inject ServerAvailability Availability
+
+@if (!Availability.IsAvailable)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Square="true" Dense="true" role="alert"
+              Class="unavailable-bar">
+        @ServerAvailability.UnavailableText
+    </MudAlert>
+}
+
+@code {
+    public void Dispose() => Availability.Changed -= OnChanged;
+
+    protected override void OnInitialized() => Availability.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+}

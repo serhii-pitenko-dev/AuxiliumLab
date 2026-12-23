@@ -1,0 +1,15 @@
+@* The title of a page, in the browser tab and as its heading. *@
+<PageTitle>@Title - AiSandBox</PageTitle>
+<div class="d-flex align-center gap-4 mb-4">
+    <MudText Typo="Typo.h5" HtmlTag="h1">@Title</MudText>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>Next to the title, for example buttons for the whole page.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

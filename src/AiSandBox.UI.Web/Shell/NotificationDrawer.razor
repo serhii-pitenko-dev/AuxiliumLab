@@ -1,0 +1,51 @@
+@implements IDisposable
+@inject NotificationHistory History
+@inject TimeProvider Time
+
+<MudDrawer Open="Open" OpenChanged="OpenChanged" Anchor="Anchor.End" Variant="DrawerVariant.Temporary" Width="420px">
+    <MudDrawerHeader Class="align-center">
+        <MudText Typo="Typo.h6">Errors and warnings</MudText>
+        <MudSpacer />
+        <MudButton Disabled="@(History.Entries.Count == 0)" OnClick="History.Clear">Clear</MudButton>
+        <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="@(() => OpenChanged.InvokeAsync(false))"
+                       aria-label="Close" />
+    </MudDrawerHeader>
+    <div class="px-4 pb-4">
+        @if (History.Entries.Count == 0)
+        {
+            <MudText>There are none.</MudText>
+        }
+        @foreach (var entry in History.Entries)
+        {
+            <MudAlert @key="entry" Dense="true" Class="mb-2"
+                      Severity="@(entry.Level == NotificationLevel.Error ? Severity.Error : Severity.Warning)">
+                <MudText Typo="Typo.caption">
+                    @Format.LocalTime(entry.Time, Time.LocalTimeZone) · @entry.Level
+                    @if (entry.Code is not null)
+                    {
+                        <text> · @entry.Code</text>
+                    }
+                </MudText>
+                <MudText Typo="Typo.body2">@entry.Text</MudText>
+                @if (entry.TraceId is not null)
+                {
+                    <MudText Typo="Typo.caption"><TraceIdText TraceId="@entry.TraceId" /></MudText>
+                }
+            </MudAlert>
+        }
+    </div>
+</MudDrawer>
+
+@code {
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OpenChanged { get; set; }
+
+    public void Dispose() => History.Changed -= OnChanged;
+
+    protected override void OnInitialized() => History.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+}

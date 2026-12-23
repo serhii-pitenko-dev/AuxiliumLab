@@ -1,0 +1,35 @@
+using System.Globalization;
+
+namespace AiSandBox.UI.Web.Shell;
+
+/// <summary>Numbers and times as the UI shows them, in the English format whatever the language of the browser is.</summary>
+internal static class Format
+{
+    /// <summary>For a value that is not there.</summary>
+    public const string None = "—";
+
+    public static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-US");
+
+    /// <summary>1,234. Not for ids and seeds, which are written without separators.</summary>
+    public static string Count(int value) => value.ToString("N0", Culture);
+
+    /// <summary>1,234.5</summary>
+    public static string OneDecimal(double value) => value.ToString("N1", Culture);
+
+    /// <summary>Dec 23, 2026 14:05:09, in the given time zone.</summary>
+    public static string LocalTime(DateTimeOffset value, TimeZoneInfo zone) =>
+        TimeZoneInfo.ConvertTime(value, zone).ToString("MMM d, yyyy HH:mm:ss", Culture);
+
+    /// <summary>The two largest units: 45 s, 5 min 3 s, 2 h 5 min, 3 d 4 h.</summary>
+    public static string Duration(long seconds)
+    {
+        var value = TimeSpan.FromSeconds(seconds);
+        return value switch
+        {
+            { TotalMinutes: < 1 } => $"{value.Seconds} s",
+            { TotalHours: < 1 } => $"{value.Minutes} min {value.Seconds} s",
+            { TotalDays: < 1 } => $"{value.Hours} h {value.Minutes} min",
+            _ => string.Create(Culture, $"{value.Days:N0} d {value.Hours} h"),
+        };
+    }
+}

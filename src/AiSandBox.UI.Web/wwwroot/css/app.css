@@ -1,5 +1,6 @@
+/* Before the theme of MudBlazor is there. Fonts of the computer only: the UI has to work offline. */
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: system-ui, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
 }
 
 h1:focus {
@@ -10,11 +11,13 @@ h1:focus {
     background: lightyellow;
     bottom: 0;
     box-sizing: border-box;
+    color: black;
     display: none;
     left: 0;
     padding: 0.6rem 1.25rem 0.7rem 1.25rem;
     position: fixed;
     width: 100%;
+    z-index: 2000;
 }
 
 #blazor-error-ui .dismiss {
@@ -22,4 +25,11 @@ h1:focus {
     position: absolute;
     right: 0.75rem;
     top: 0.5rem;
+}
+
+/* Stays under the app bar (dense: three quarters of its height) when the page is scrolled. */
+.unavailable-bar {
+    position: sticky;
+    top: calc(var(--mud-appbar-height) * 0.75);
+    z-index: 100;
 }

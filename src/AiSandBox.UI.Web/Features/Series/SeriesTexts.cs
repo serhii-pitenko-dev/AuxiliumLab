@@ -1,0 +1,63 @@
+using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Shell;
+
+namespace AiSandBox.UI.Web.Features.Series;
+
+/// <summary>The values of a <see cref="SeriesDto"/> in words.</summary>
+internal static class SeriesTexts
+{
+    public static string GetFailureReason(string reason) => reason switch
+    {
+        "FailedEpisodesLimitReached" => "Too many episodes failed.",
+        "NoValidResult" => "No episode has a valid result.",
+        "WorkerFault" => "The worker of Host failed. The details are in the log of Host.",
+        "ReadyMapUnreadable" => "The saved map of the series cannot be read.",
+        _ => "The reason is unknown.",
+    };
+
+    public static string GetOutcome(string outcome) => outcome switch
+    {
+        "ExitReached" => "exit reached",
+        "TurnLimitReached" => "turn limit reached",
+        _ => outcome,
+    };
+
+    public static string GetMapSource(MapSourceDto source) => source.Kind switch
+    {
+        MapSourceDto.Generated => "Generated",
+        MapSourceDto.Recording =>
+            $"Series {source.SeriesId}, episode {source.Episode}, step {source.Step} of its recording",
+        MapSourceDto.Json => "Given as JSON",
+        _ => source.Kind,
+    };
+
+    /// <summary>All conditions in one line.</summary>
+    public static string GetRecording(RecordingSettingsDto? recording)
+    {
+        if (recording is null)
+        {
+            return "No recording";
+        }
+
+        string?[] parts =
+        [
+            recording.Outcome is { } outcome ? GetOutcome(outcome) : "any outcome",
+            GetRange("steps", Show(recording.StepsFrom), Show(recording.StepsTo)),
+            GetRange("path compared with the shortest", Show(recording.PathFrom), Show(recording.PathTo)),
+            recording.Maximum is { } maximum ? $"at most {Format.Count(maximum)} recordings" : null,
+        ];
+        return string.Join(", ", parts.OfType<string>());
+    }
+
+    private static string? GetRange(string what, string? from, string? to) => (from, to) switch
+    {
+        (null, null) => null,
+        (_, null) => $"{what} from {from}",
+        (null, _) => $"{what} up to {to}",
+        _ => $"{what} {from} to {to}",
+    };
+
+    private static string? Show(int? value) => value is { } number ? Format.Count(number) : null;
+
+    private static string? Show(decimal? value) => value?.ToString("0.##", Format.Culture);
+}
