@@ -132,10 +132,12 @@ internal sealed class SeriesApi : IAsyncDisposable
 
         public (long Id, int? Threads)? Resumed { get; private set; }
 
-        public Task<long> ExecuteAsync(StartSeriesCommand command, CancellationToken cancellationToken)
+        public Task<StartedSeries> ExecuteAsync(StartSeriesCommand command, CancellationToken cancellationToken)
         {
             Started = command;
-            return Failure is null ? Task.FromResult(7L) : Task.FromException<long>(Failure);
+            return Failure is null
+                ? Task.FromResult(new StartedSeries(7, command.Seed, Created: true))
+                : Task.FromException<StartedSeries>(Failure);
         }
 
         public Task ExecuteAsync(long id, int? threads, CancellationToken cancellationToken)

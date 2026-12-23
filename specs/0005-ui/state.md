@@ -13,7 +13,7 @@ baseline: 676 passed in 4 projects, all green #  unit tests before the feature, 
 updated: 2026-12-23
 
 ## Next step
-- Implement, part A: T-1 and T-2, then T-3 and T-4. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md` and the rules are done; `overview.md` follows after part C.
+- Implement, part A: T-1 and T-2 done (`reports/implement-1.md`), next T-3 and T-4. T-11: ADR 0005, ADR 0002 and 0003, `CLAUDE.md` and the rules are done; `overview.md` follows after part C.
 - Decisions behind the spec (user, 2026-12-22 and 2026-12-23):
   1. One spec for the whole UI (not split into series and results).
   2. MudBlazor; as much of its built-in functionality as possible; own components only for the map and the player.
@@ -61,3 +61,4 @@ updated: 2026-12-23
 - 2026-12-23: preflight passed: no FAIL; WARN for the Compose database (not started), ports and Playwright (not there yet)
 - 2026-12-23: plan written (three parts: backend, series and statistics screens, live run and player), waiting for the user
 - 2026-12-23: the user approved the plan and was told about the measurement OC-5 (last step of the test round, about 6 minutes); implementation started
+- 2026-12-23: T-1 and T-2 done, 733 unit tests green; deviations accepted (PresetSettings, RecordingList already with total, checks of key length and U+0000 in the domain)

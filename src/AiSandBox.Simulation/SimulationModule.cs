@@ -1,16 +1,22 @@
 using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Commands.CancelSeries;
+using AiSandBox.Simulation.Application.Commands.DeletePreset;
 using AiSandBox.Simulation.Application.Commands.DeleteRecordings;
 using AiSandBox.Simulation.Application.Commands.ResumeSeries;
+using AiSandBox.Simulation.Application.Commands.SavePreset;
 using AiSandBox.Simulation.Application.Commands.StartSeries;
 using AiSandBox.Simulation.Application.Commands.StopAllSeries;
 using AiSandBox.Simulation.Application.Commands.StopSeries;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
+using AiSandBox.Simulation.Application.Queries.GetRecordingState;
+using AiSandBox.Simulation.Application.Queries.GetRecordingSteps;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
+using AiSandBox.Simulation.Application.Queries.ListPresets;
 using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
 using AiSandBox.Simulation.Application.Recordings;
+using AiSandBox.Simulation.Application.Viewing;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +43,7 @@ public static class SimulationModule
         services.AddSingleton<SeriesDatabase>();
         services.AddSingleton<SeriesCoordinator>();
         services.AddSingleton<ISeriesWorker, SeriesWorker>();
+        services.AddSingleton<RecordingKeeper>();
 
         services.AddSingleton<IStartSeries, StartSeriesHandler>();
         services.AddSingleton<IStopSeries, StopSeriesHandler>();
@@ -48,7 +55,12 @@ public static class SimulationModule
         services.AddSingleton<IListSeries, ListSeriesHandler>();
         services.AddSingleton<IListRecordings, ListRecordingsHandler>();
         services.AddSingleton<IGetRecording, GetRecordingHandler>();
+        services.AddSingleton<IGetRecordingSteps, GetRecordingStepsHandler>();
+        services.AddSingleton<IGetRecordingState, GetRecordingStateHandler>();
         services.AddSingleton<IGetSeriesResults, GetSeriesResultsHandler>();
+        services.AddSingleton<IListPresets, ListPresetsHandler>();
+        services.AddSingleton<ISavePreset, SavePresetHandler>();
+        services.AddSingleton<IDeletePreset, DeletePresetHandler>();
 
         services.AddSingleton<ISeriesConfiguration, SeriesConfiguration>();
         services.AddSingleton<ISeriesUnitOfWorkFactory, SeriesUnitOfWorkFactory>();
@@ -57,6 +69,7 @@ public static class SimulationModule
         services.AddSingleton<IListRecordingsReader, SeriesReader>();
         services.AddSingleton<IGetRecordingReader, SeriesReader>();
         services.AddSingleton<IGetSeriesResultsReader, SeriesReader>();
+        services.AddSingleton<IListPresetsReader, SeriesReader>();
 
         // Also registers the context itself as a scoped service, which the migration runner and dotnet ef use.
         services.AddDbContextFactory<SimulationDbContext>(options => options

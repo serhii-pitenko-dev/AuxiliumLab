@@ -3,6 +3,7 @@ using AiSandBox.Simulation.Application.Queries;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
+using AiSandBox.Simulation.Application.Queries.ListPresets;
 using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
 using AiSandBox.Simulation.Contracts;
@@ -15,15 +16,26 @@ namespace AiSandBox.Simulation.Infrastructure;
 internal sealed class SeriesReader(
     IDbContextFactory<SimulationDbContext> contexts,
     IConfiguration configuration)
-    : IGetSeriesReader, IListSeriesReader, IGetSeriesResultsReader, IListRecordingsReader, IGetRecordingReader
+    : IGetSeriesReader, IListSeriesReader, IGetSeriesResultsReader, IListRecordingsReader, IGetRecordingReader,
+        IListPresetsReader
 {
     public Task<SavedSeries?> FindAsync(long id, CancellationToken cancellationToken) =>
         ReadAsync(context => FindSeriesAsync(context, id, cancellationToken));
 
-    public Task<IReadOnlyList<SavedSeries>> ListAsync(int skip, int take, CancellationToken cancellationToken) =>
-        ReadAsync<IReadOnlyList<SavedSeries>>(async context => await Project(
-            context,
-            context.Series.OrderByDescending(series => series.Id).Skip(skip).Take(take)).ToListAsync(cancellationToken));
+    public Task<SavedSeriesPage> ListAsync(int skip, int take, CancellationToken cancellationToken) =>
+        ReadSnapshotAsync(
+            async context => new SavedSeriesPage(
+                await Project(
+                    context,
+                    context.Series.OrderByDescending(series => series.Id).Skip(skip).Take(take)).ToListAsync(cancellationToken),
+                await context.Series.CountAsync(cancellationToken)),
+            cancellationToken);
+
+    public Task<IReadOnlyList<Preset>> ListPresetsAsync(CancellationToken cancellationToken) =>
+        ReadAsync<IReadOnlyList<Preset>>(async context => await context.Presets
+            .OrderBy(preset => preset.NormalizedName)
+            .Select(preset => new Preset(preset.Id, preset.Name, preset.Settings))
+            .ToListAsync(cancellationToken));
 
     public Task<SavedSeriesResults?> FindResultsAsync(long seriesId, CancellationToken cancellationToken) =>
         ReadSnapshotAsync(
@@ -55,7 +67,7 @@ internal sealed class SeriesReader(
 
                 if (series.Recording is not { } settings)
                 {
-                    return new RecordingList(0, null, null, []);
+                    return new RecordingList([], 0, null, null);
                 }
 
                 var matching = await context.EpisodeResults
@@ -68,10 +80,10 @@ internal sealed class SeriesReader(
                     .Select(item => new { item.Result, item.Recording.Saved })
                     .ToListAsync(cancellationToken);
                 return new RecordingList(
+                    [.. page.Select(item => ToSummary(item.Result, series.Seed, item.Saved))],
                     series.Recordings,
                     settings.Maximum,
-                    matching,
-                    [.. page.Select(item => ToSummary(item.Result, series.Seed, item.Saved))]);
+                    matching);
             },
             cancellationToken);
 

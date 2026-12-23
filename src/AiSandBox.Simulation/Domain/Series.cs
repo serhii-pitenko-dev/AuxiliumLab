@@ -17,6 +17,9 @@ internal sealed class Series
     /// <summary>Given by the database when the series is saved for the first time.</summary>
     public long Id { get; private set; }
 
+    /// <summary>Unique. Null when the start had none.</summary>
+    public string? RequestKey { get; private set; }
+
     public SeriesSettings Settings { get; private set; } = null!;
 
     /// <summary>Where the map of all episodes comes from. Null when every episode generates its own.</summary>
@@ -74,7 +77,8 @@ internal sealed class Series
     /// <param name="recording">Null: nothing is recorded.</param>
     /// <param name="queuePosition">Behind all other series.</param>
     /// <exception cref="InvalidEpisodeSetupException">
-    /// A setting or the number of threads is outside its limits, or there is not exactly one source of the maps.
+    /// A setting, the number of threads or the length of the request key is outside its limits, or there is not exactly one
+    /// source of the maps.
     /// </exception>
     public static Series Create(
         SeriesSettings settings,
@@ -84,7 +88,8 @@ internal sealed class Series
         int? threads,
         ProcessorCount processors,
         long queuePosition,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? requestKey = null)
     {
         EpisodeSetupValidator.CheckLimits(
             nameof(SeriesSettings.Episodes), settings.Episodes, SeriesLimits.MinEpisodes, SeriesLimits.MaxEpisodes);
@@ -103,8 +108,18 @@ internal sealed class Series
         }
 
         CheckThreads(threads, processors);
+        if (requestKey is not null)
+        {
+            EpisodeSetupValidator.CheckLimits(
+                nameof(StartSeriesCommand.RequestKey),
+                requestKey.Length,
+                SeriesLimits.MinRequestKeyLength,
+                SeriesLimits.MaxRequestKeyLength);
+        }
+
         return new Series
         {
+            RequestKey = requestKey,
             Settings = settings,
             ReadyMap = readyMap?.Source,
             Recording = recording,

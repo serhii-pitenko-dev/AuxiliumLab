@@ -74,7 +74,7 @@ public sealed class OldSeriesTests
         Assert.HasCount(3 + 6, before);
 
         var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
-        Assert.AreEqual((0, 1), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 2), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(before, await QueryAsync(OldValues));
         run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
         Assert.AreEqual((0, 0), (run.ExitCode, run.GetApplied("Simulation")), run.Output);

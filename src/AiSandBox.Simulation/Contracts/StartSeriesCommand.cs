@@ -12,10 +12,15 @@ namespace AiSandBox.Simulation.Contracts;
 /// or <see cref="SeriesSettings.Map"/>.
 /// </param>
 /// <param name="Map">All episodes get this map.</param>
+/// <param name="RequestKey">
+/// Tells a repeated start from a new one: as long as a series with this key exists, a start with it creates nothing. The rest
+/// of the command is not compared. Null: always a new series. Its length is limited by <see cref="SeriesLimits"/>.
+/// </param>
 public sealed record StartSeriesCommand(
     SeriesSettings Settings,
     long Seed,
     int? Threads,
     RecordingSettings? Recording = null,
     RecordingStep? StartFrom = null,
-    WorldState? Map = null);
+    WorldState? Map = null,
+    string? RequestKey = null);

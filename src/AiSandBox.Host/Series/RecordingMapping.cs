@@ -49,10 +49,10 @@ internal static class RecordingMapping
 
     public static RecordingListDto ToDto(this RecordingList list) => new()
     {
-        Recordings = list.Recordings,
+        Recordings = list.Total,
         Maximum = list.Maximum,
         Matching = list.Matching,
-        Page = [.. list.Page.Select(ToDto)],
+        Page = [.. list.Items.Select(ToDto)],
     };
 
     public static RecordingDto ToDto(this Recording recording) => new(

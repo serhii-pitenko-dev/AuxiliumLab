@@ -158,7 +158,7 @@ public sealed class ResultsApiTests
             """,
             text);
 
-        saved.Recordings = new RecordingList(0, null, null, []);
+        saved.Recordings = new RecordingList([], 0, null, null);
         text = await host.GetAsync("/api/series/12/recordings", TestContext.CancellationToken);
         Assert.AreEqual((12L, 0, 20), saved.AskedPage);
         Assert.AreEqual("""{"recordings":0,"maximum":null,"matching":null,"page":[]}""", text);
@@ -228,7 +228,7 @@ public sealed class ResultsApiTests
 
         public SeriesProgress Series { get; set; } = ResultsApiTests.Series;
 
-        public RecordingList Recordings { get; set; } = new(3, 5, 8, [Summary]);
+        public RecordingList Recordings { get; set; } = new([Summary], 3, 5, 8);
 
         /// <summary>Thrown for a recording when it is set.</summary>
         public Exception? Failure { get; init; }

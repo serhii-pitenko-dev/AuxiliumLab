@@ -25,8 +25,8 @@ public sealed class SeriesController : ControllerBase
         validator.ValidateAndThrow(dto);
 
         var seed = dto.Seed ?? BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long)));
-        var id = await startSeries.ExecuteAsync(dto.ToCommand(seed), cancellationToken);
-        return CreatedAtAction(nameof(Get), new { id }, new SeriesStartedDto(id, seed));
+        var started = await startSeries.ExecuteAsync(dto.ToCommand(seed), cancellationToken);
+        return CreatedAtAction(nameof(Get), new { id = started.Id }, new SeriesStartedDto(started.Id, started.Seed));
     }
 
     [HttpGet]
@@ -39,7 +39,7 @@ public sealed class SeriesController : ControllerBase
         validator.ValidateAndThrow(page);
 
         var series = await listSeries.ExecuteAsync(page.Skip, page.Take, cancellationToken);
-        return series.Select(progress => progress.ToDto()).ToArray();
+        return series.Items.Select(progress => progress.ToDto()).ToArray();
     }
 
     [HttpGet("{id}")]

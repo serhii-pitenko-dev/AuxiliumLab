@@ -9,4 +9,8 @@ public static class SeriesLimits
     public const int MinEpisodes = 1;
     public const int MaxEpisodes = 1_000_000;
     public const int MinThreads = 1;
+
+    /// <summary>The length of <see cref="StartSeriesCommand.RequestKey"/>.</summary>
+    public const int MinRequestKeyLength = 1;
+    public const int MaxRequestKeyLength = 100;
 }

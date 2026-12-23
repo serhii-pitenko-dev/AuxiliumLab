@@ -4,5 +4,5 @@ public interface IListSeries
 {
     /// <summary>Returns a page of the series, the highest id first.</summary>
     /// <exception cref="DatabaseNotReadyException">The database cannot be used now.</exception>
-    Task<IReadOnlyList<SeriesProgress>> ExecuteAsync(int skip, int take, CancellationToken cancellationToken);
+    Task<SeriesList> ExecuteAsync(int skip, int take, CancellationToken cancellationToken);
 }

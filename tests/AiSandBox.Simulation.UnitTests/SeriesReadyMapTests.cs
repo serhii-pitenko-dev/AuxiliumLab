@@ -63,7 +63,7 @@ public sealed class SeriesReadyMapTests
         host.Store.ReplaceRecording(source, 1, version: 99, "{}");
         await Assert.ThrowsExactlyAsync<RecordingUnreadableException>(() => StartFromAsync(source, 1, 0));
         await Assert.ThrowsExactlyAsync<RecordingUnreadableException>(() => host.GetRecordingAsync(source, 1));
-        Assert.HasCount(1, (await host.ListRecordingsAsync(source, 0, 10)).Page);
+        Assert.HasCount(1, (await host.ListRecordingsAsync(source, 0, 10)).Items);
         Assert.HasCount(saves, host.Store.Saves);
 
         Task<long> StartFromAsync(long series, int episode, int step) => host.StartAsync(

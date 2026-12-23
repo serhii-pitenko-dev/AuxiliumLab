@@ -2,6 +2,7 @@ using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
+using AiSandBox.Simulation.Application.Queries.ListPresets;
 using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
 using AiSandBox.Simulation.Application.Recordings;
@@ -45,6 +46,7 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             .AddSingleton<IGetSeriesResultsReader>(Store)
             .AddSingleton<IListRecordingsReader>(Store)
             .AddSingleton<IGetRecordingReader>(Store)
+            .AddSingleton<IListPresetsReader>(Store)
             .BuildServiceProvider();
     }
 
@@ -87,7 +89,9 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             threads,
             recording));
 
-    public Task<long> StartAsync(StartSeriesCommand command)
+    public async Task<long> StartAsync(StartSeriesCommand command) => (await StartForAnswerAsync(command)).Id;
+
+    public Task<StartedSeries> StartForAnswerAsync(StartSeriesCommand command)
     {
         Brain.Know(command.Seed, command.Settings.Episodes);
         return Limit(Get<IStartSeries>().ExecuteAsync(command, CancellationToken.None));
@@ -116,6 +120,19 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     public Task<RecordingList> ListRecordingsAsync(long id, int skip, int take) =>
         Limit(Get<IListRecordings>().ExecuteAsync(id, skip, take, CancellationToken.None));
+
+    public Task<StepPage> GetRecordingStepsAsync(long id, int episode, int from = 1, int take = 100) =>
+        Limit(Get<IGetRecordingSteps>().ExecuteAsync(id, episode, from, take, CancellationToken.None));
+
+    public Task<WorldState> GetRecordingStateAsync(long id, int episode, int step) =>
+        Limit(Get<IGetRecordingState>().ExecuteAsync(new RecordingStep(id, episode, step), CancellationToken.None));
+
+    public Task<IReadOnlyList<Preset>> ListPresetsAsync() => Limit(Get<IListPresets>().ExecuteAsync(CancellationToken.None));
+
+    public Task<long> SavePresetAsync(string name, PresetSettings? settings = null) =>
+        Limit(Get<ISavePreset>().ExecuteAsync(name, settings ?? new PresetSettings(), CancellationToken.None));
+
+    public Task DeletePresetAsync(long id) => Limit(Get<IDeletePreset>().ExecuteAsync(id, CancellationToken.None));
 
     /// <summary>Exactly these episodes are saved, each with the result that it must have.</summary>
     public void AssertResults(long id, IEnumerable<int> numbers) => CollectionAssert.AreEqual(
