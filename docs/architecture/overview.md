@@ -20,26 +20,27 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 ## Projects
 | Project | Responsibility | Contents |
 |---|---|---|
-| `src/AiSandBox.Simulation` | World, episode loop, series | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of a series, `ISeriesWorker`, the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded episode and its state after any step. `Application/`: the episode loop with cancellation and `Debug` messages; the worker that runs series and records episodes, the commands and queries, the format of recordings and ready maps. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results` and `recordings`; the totals that Statistics asks for. Later: enemies. |
+| `src/AiSandBox.Simulation` | World, episode loop, series | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of a series, `ISeriesWorker`, the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded or watched episode and its state after any step, presets. `Application/`: the episode loop with cancellation and `Debug` messages; the worker that runs series and records episodes, the commands and queries, the format of recordings and ready maps; the live run and the one recording that is being viewed, both in memory. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results`, `recordings` and `presets`; the totals that Statistics asks for. Later: enemies. |
 | `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: internal `IDecisionMaker`, `RandomDecisionMaker`. `Application/`: the service and its session. Later: A*, Scripted; the session groups actors per brain and batches AI calls. |
 | `src/AiSandBox.Statistics` | Results and comparison | `Contracts/`: `ICompareSeries`, the figures of 1 to 10 series side by side and whether they have the *same conditions*. `Application/`: that query; it asks Simulation (`IGetSeriesResults`) and calculates rates and averages. Stores nothing: its schema is empty. |
 | `src/AiSandBox.Integrations.AI` | AI brain (provisional) | Calls a trained model (gRPC to a model service proposed; in-process ONNX also open). How it plugs into Decision is TBD (ADR): `IDecisionMaker` is internal to Decision, so the project cannot implement it as described today. |
 | `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, basic value objects such as `Position`, the random number generator `Pcg32`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Dtos and Host (ADR 0003). |
-| `src/AiSandBox.Api.Dtos` | Data exchanged with the UI | DTOs (for example `PositionDto`) and SignalR event models; domain value objects are never exposed to the UI. Referenced by Host and Web. |
-| `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, DI composition (calls each context's module), Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails, the hosted service that runs `ISeriesWorker`. Later: SignalR hubs (0005), the in-process event bus (with its first user). References Web only to serve its static files. |
-| `src/AiSandBox.UI.Web` | UI | Blazor WebAssembly; internal UI architecture TBD (ADR, before feature 0005, UI). |
+| `src/AiSandBox.Api.Dtos` | Data exchanged with the UI | DTOs (for example `PositionDto`); domain value objects are never exposed to the UI. Referenced by Host and Web. |
+| `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, DI composition (calls each context's module), Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails, the hosted service that runs `ISeriesWorker`, the one that ends a live run at the shutdown. Later: the in-process event bus (with its first user). References Web only to serve its static files. |
+| `src/AiSandBox.UI.Web` | UI | Blazor WebAssembly with MudBlazor. `Features/<Area>/` (page, components and logic together), `Api/` (one typed client, retries, `ApiException`), `Shell/` (layout, notifications, polling, error texts). Progress by polling (ADR 0005). |
 | `src/AiSandBox.Migrations` | Database schema | EF Core migrations of all contexts (`MigrationsAssembly`), console runner, SQL scripts, seeds, statistics views. |
 | `tests/AiSandBox.IntegrationTests` | Tests that need PostgreSQL | MSTest, Testcontainers: the runner as a process, Host through the in-memory test host. |
 | `contracts/` | Cross-process contracts | `.proto` files (later). |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |
 | `tests/AiSandBox.Host.UnitTests` | In-process tests of Host | MSTest, HTTP tests through the in-memory test host. |
+| `tests/AiSandBox.UI.Web.UnitTests` | Unit tests of the UI | MSTest; the logic with a fake clock and a fake API, the behavior of components with bUnit. No browser. |
 
 Non-AI brains (random, pathfinding, scripted, any algorithm written in C#) live in `Decision/Domain`. AI brains that call an external model are planned in `Integrations.AI`; how they plug into Decision is open ("Still open" in ADR 0003), because `IDecisionMaker` is internal to Decision.
 
 ## Dependencies
 ```mermaid
 flowchart LR
-    Web["AiSandBox.UI.Web"] -- "HTTP + SignalR" --> Host["AiSandBox.Host"]
+    Web["AiSandBox.UI.Web"] -- "HTTP" --> Host["AiSandBox.Host"]
     Web --> ApiC["AiSandBox.Api.Dtos"]
     Host --> ApiC
     Host -- "static files only" --> Web
@@ -74,7 +75,7 @@ Host starts without a database; `GET /api/health/database` tells whether it is r
 Host logs to the console and to `logs/host-<date>.log` in its working directory (`src/AiSandBox.Host/logs/` with `dotnet run`; git-ignored, at most 10 files of 100 MB). Our `Debug` messages go only to the file. They are switched on without a restart: `Serilog:MinimumLevel:Override:AiSandBox` in `src/AiSandBox.Host/appsettings.json`; the committed value stays `Information`. The skill `debug-logs` describes how the agent uses it; what is logged at which level: `.claude/rules/shared.md`.
 
 ## Flow: run an episode
-Exists since feature 0004. A series calls it for each of its episodes; a single episode is a series of 1.
+Exists since feature 0004. A series calls it for each of its episodes, a live run for its only one.
 
 ```mermaid
 sequenceDiagram
@@ -98,7 +99,7 @@ sequenceDiagram
 The initial state plus the changes of the steps gives the state after every step. The same setup, seed and code version give the same episode when the brain is deterministic (ADR 0003, Randomness and reruns).
 
 ## Flow: run a series
-Exists since feature 0007, recordings, ready maps and statistics since 0008. Progress over SignalR and the UI come with 0005.
+Exists since feature 0007, recordings, ready maps and statistics since 0008, the UI since 0005. The UI reads the progress every 5 seconds.
 
 A series never runs inside an HTTP request. The request saves it as `Queued` and returns its id; the worker, started by Host, runs one series at a time in the order of the queue, its episodes in parallel. Results are saved in batches together with the counters. The API reads the progress from the database.
 
@@ -111,7 +112,7 @@ sequenceDiagram
     participant S as Simulation (commands, worker)
     participant E as IEpisodeRunner and Decision
     participant DB as PostgreSQL (schema simulation)
-    C->>H: POST /api/series
+    C->>H: POST /api/series, with a request key
     H->>S: IStartSeries
     S->>DB: save as Queued
     H-->>C: 201, id and seed
@@ -145,6 +146,37 @@ stateDiagram-v2
 
 Cancel is possible in every state and deletes the series with its results and recordings. The recordings alone can be deleted unless the series is running. An `Interrupted` series holds the queue until the user decides. Commands and the worker's choice of the next series take effect one after another. While the database is lost, commands get 503 and the worker tries again every 5 seconds. Decisions and reasons: ADR 0003, "Background worker and recovery"; details: `specs/0007-series/spec.md`.
 
+## Flow: watch an episode
+Exists since feature 0005. Decisions and reasons: ADR 0005; details: `specs/0005-ui/spec.md`.
+
+A live run is one episode that Host plays at full speed in its memory; at most one exists. It is not a series, does not wait for one and needs no database. The UI follows at its own pace, so playing, stepping back and jumping never reach the engine. A live run that has ended is forgotten 10 minutes after the last read. A recording is watched in the same way: Host reads it once, keeps it in memory while it is being viewed, and answers the same two questions.
+
+```mermaid
+sequenceDiagram
+    participant U as UI (player)
+    participant H as Host API
+    participant S as Simulation (live run in memory)
+    participant E as IEpisodeRunner and Decision
+    U->>H: POST /api/live-runs
+    H->>S: IStartLiveRun
+    H-->>U: 201, id and seed
+    S->>E: RunAsync(setup, listener, token)
+    E-->>S: initial state, steps
+    loop every 5 seconds, until the end
+        U->>H: GET /api/live-runs/{id}: state, steps played
+    end
+    U->>H: GET .../state?step=n: map after a step
+    U->>H: GET .../steps?from=n: at most 100 steps
+    opt save, when it is completed
+        U->>H: POST /api/live-runs/{id}/save
+        H->>S: a series of one episode with the same seed (one series, however often it is sent)
+    end
+```
+
+The UI builds the map after every step itself from a map and the changes of the steps, and keeps only what is near the shown step. The endpoints of a recording are `GET /api/series/{id}/recordings/{number}/steps` and `.../state`.
+
+The forms read `GET /api/options` (limits, defaults and brains, from the code that validates; works without a database) and `/api/presets` (list, save, delete).
+
 ## Flow: read the figures
 Exists since feature 0008. Decisions and reasons: ADR 0003, "Results, statistics and recordings".
 
@@ -177,7 +209,7 @@ sequenceDiagram
 Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI. Feature order: `specs/queue.md`.
 
 ## Open decisions
-The single list is "Still open" in ADR 0003 (UI architecture, ML inference and training stack, Integrations.AI plug-in, integration protocol policy, e2e test setup, the live view of an episode, the event bus). The worker mechanism and the cleanup are implementation details, not ADRs.
+The single list is "Still open" in ADR 0003 (ML inference and training stack, Integrations.AI plug-in, integration protocol policy, e2e test setup, the event bus). The worker mechanism and the cleanup are implementation details, not ADRs.
 
 ## ADR index
 Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its own file and removed from this list.
@@ -188,3 +220,4 @@ Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its ow
 | [0002](../adr/0002-modular-monolith.md) | Backend as a modular monolith of bounded contexts; series run in a background worker, episodes in parallel. |
 | [0003](../adr/0003-stack-and-runtime.md) | .NET 11, Blazor WebAssembly, MVC controllers, plain handlers, FluentValidation, typed errors, Serilog + OpenTelemetry, episode-level recovery, statistics on request without a copy, recordings in `jsonb` with a format version, PostgreSQL with a schema per context. |
 | [0004](../adr/0004-lightweight-cqrs.md) | Lightweight CQRS: application use cases are commands (through the domain) or queries (read ports straight to DTOs, bypassing the domain); same database, no read store. |
+| [0005](../adr/0005-ui-architecture.md) | UI: MudBlazor, folders by feature, one typed API client, polling instead of SignalR; the live run in the memory of Host, steps read in pieces; presets in the database, limits in code. |
