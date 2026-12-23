@@ -5,7 +5,7 @@ status: in progress # in progress | waiting for user | waiting for external revi
 mode: interactive      # interactive | batch
 branch: feature/0005-ui #  feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
-reviewed commit:         # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: b1ddd84 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 2a55843 #  HEAD after the dependency merges; the reviewer diffs against it
 test round: 3          # max 6
 review round: 3        # max 6
@@ -50,6 +50,10 @@ updated: 2026-12-23
 | RV-2 | 1 | minor | ADR 0004 does not mention two exceptions decided in the plan: queries on what is kept in memory, a start that returns also seed and created | fixed |
 | RV-3 | 2 | minor | When the read of one piece is refused, the journal also loses the lines that the browser still has (`Journal.GetLinesAsync`) | fixed |
 | RV-4 | 2 | minor | ADR 0004 said that a viewed recording has no store | fixed |
+| RV-5 | 3 | minor | *Previous* can skip a recording when it goes to another page of the list while the series runs (`RecordingPages.ReadNeighbourAsync`) | open |
+| RV-6 | 3 | minor | `NullReferenceException` when the series is taken out of the address of Recordings while an answer arrives (`RecordingsPage.ReadChosenAsync`) | open |
+| RV-7 | 3 | minor | The text of a live run that is gone does not name a cancel (`ErrorTexts`) | open |
+| RV-8 | 3 | minor | The glossary knows *Cancel* and *Stop* only for a series | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -109,3 +113,4 @@ updated: 2026-12-23
 - 2026-12-23: the user approved the changes and allowed the Architect, in words and for this one change, to reopen the spec, write the approved 10 points into it and set it to approved again. Approval commit of the changed spec: `708e735`. `reviewed commit` is emptied, because the spec was reopened (the last complete review was `f2fb976`). Next: plan of part D, implementation, test round 3, review round 3
 - 2026-12-23: T-12 to T-15 done, 1,209 unit tests green, RV-3 fixed in T-13. D-27 corrected by the Architect: at a new turn the wait is the longer of the pause and the time of a step. Deviations accepted, one against D-28: *Previous* and *Next* are buttons, because a link always adds an entry to the history of the browser. Found on the way and fixed by the Architect: the labels of small maps were cut off on the left (inherited `letter-spacing`)
 - 2026-12-23: test round 3 passed: 1,333 tests, no defects, OC-1 to OC-5 passed (`reports/test-3.md`); review round 3 of the whole feature started
+- 2026-12-23: review round 3 of the whole feature: approved, 4 minor findings (R-5 to R-8 in `reports/review-3.md` are RV-5 to RV-8). RV-8 fixed by the Architect; RV-5 to RV-7 are fixed now, because they are small and RV-6 can stop the page. The user can do AC-23 meanwhile: the build on port 5091 (`616f2fc`) has everything that was approved
