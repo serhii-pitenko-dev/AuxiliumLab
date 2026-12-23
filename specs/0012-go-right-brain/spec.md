@@ -19,7 +19,7 @@ The only brain is Random. The user wants a second one: a simple algorithm withou
   - Another brain for each actor; enemies.
 
 ## Requirements
-1. **Choice.** A new brain `GoRight` (name: see Open questions) next to `Random`, wherever a brain is chosen or shown. `Random` stays the default and plays every seed as before.
+1. **Choice.** A new brain `GoRight` (name chosen by the user, 2026-12-23) next to `Random`, wherever a brain is chosen or shown. `Random` stays the default and plays every seed as before.
 2. **Memory.** The brain remembers every cell it has seen in the episode, and whether it is free or a block. When a move into a cell that it does not know is blocked, it remembers a block there. The memory belongs to one actor and one episode. The brain uses only its observations, its own actions and the seed; it knows that the exit is in the last column only through the rule *go right*.
 3. **Terms.** Distances are numbers of steps in the eight directions through remembered free cells. An *open cell* is a remembered free cell that the actor can reach in this way and that has at least one unknown cell among its up to eight neighbours inside the grid.
 4. **Decision.** Before every step, after the new observation is remembered:
@@ -68,4 +68,4 @@ The only brain is Random. The user wants a second one: a simple algorithm withou
 - Verified in the code: the list of brains, its check in the API and the select in the forms come from the enum `BrainKind`; the comparison ignores the brain.
 
 ## Open questions
-- The name of the brain in the list. Proposed: `GoRight`.
+- None.

@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-23
 
 ## Next step
-- The user chooses the name; then the external review (`stages/spec-review.md`). At approval: row in `specs/queue.md` after 0009 (depends on 0009, 0011), glossary.
+- The user reads the full text in Russian and agrees; then the external review (`stages/spec-review.md`). At approval: row in `specs/queue.md` after 0009 (depends on 0009, 0011), glossary.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -28,3 +28,4 @@ updated: 2026-12-23
 
 ## Log
 - 2026-12-23: created; decided by the user: go right, memory, random side in the last column, remembered cells not on the map now
+- 2026-12-23: the user chose the name `GoRight`; no open questions
