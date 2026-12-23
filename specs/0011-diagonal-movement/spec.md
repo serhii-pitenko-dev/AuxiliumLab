@@ -42,7 +42,7 @@ An actor moves only in four directions. The user wants it to move diagonally too
 8. **UI.**
    - Journal: `Step 12 · Turn 4 · Actor 1: up-right (2,3) → (3,4)` and `... up-right, blocked at (3,3)`.
    - Trail: a diagonal move is a straight line between the centres of the two cells; its arrow points in the direction of the move and ends at the edge of the actor. A blocked diagonal step is a short red mark at the corner of the cell it bumped into, across the direction of the move.
-9. **Earlier series.** Series made before this feature are not supported: the user cancels them before the update. The program does not recognize them. It would call an old and a new series *same conditions*, and would continue a stopped old one with the new rules.
+9. **Earlier series.** Series made before this feature are not supported and are deleted (user decision, 2026-12-23): before the update the user cancels those that a database still has. The program does not recognize them. It would call an old and a new series *same conditions*, and would continue a stopped old one with the new rules.
 10. **Docs.** `docs/architecture/glossary.md`: Action. Comments and rules that name four directions or five actions. Specs 0004 and 0008 stay as they are; this spec replaces their rules about directions, the number of actions and the recording version.
 
 ## Acceptance criteria
@@ -76,4 +76,4 @@ An actor moves only in four directions. The user wants it to move diagonally too
 - Verified in the code: map generation, the check of a ready map and the shortest path share one search (`PathSearch`). Requirement 4 needs it to know both sets of directions.
 
 ## Open questions
-- Requirement 9: does the user agree that earlier series are not supported? The alternative is to save a version of the rules with every series. Proposed because the database with the earlier series seems to be gone already.
+- None.

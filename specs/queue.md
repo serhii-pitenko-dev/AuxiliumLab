@@ -15,6 +15,7 @@ Rules:
 | 0007 | Series on the database: background worker, parallel episodes, API (start, stop, stop all, resume, cancel, progress), continuing after a crash; adds series and episode ids to the log lines | 0002, 0004 |
 | 0008 | Results: statistics, episode recordings, loading a recorded state | 0007 |
 | 0005 | UI | 0008 |
+| 0011 | Diagonal movement: four more actions, before the first trained model | 0005 |
 | 0009 | Actor vision: limited sight, objects that are not transparent block it (before the first trained model) | 0004 |
 | 0006 | Basic end-to-end tests (Playwright), separate test project | 0005 |
 | 0010 | Small improvements of the UI, collected in one spec (not urgent; the place in the order is decided when the user wants to build it) | 0005 |

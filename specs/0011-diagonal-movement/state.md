@@ -1,7 +1,7 @@
 # State: 0011-diagonal-movement
 
-stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: spec-review          # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for external review  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/0011-diagonal-movement
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-23
 
 ## Next step
-- The user answers the open question of `spec.md` and agrees with the draft. Then: add 0011 to `specs/queue.md` before 0009 (depends on 0005), stage spec-review. The glossary (term Action) changes at approval.
+- ChatGPT reviews `.review/0011-request.md` and answers in `.review/0011-response.md`; then decide every finding (`stages/spec-review.md`). The glossary (term Action) changes at approval.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -28,3 +28,4 @@ updated: 2026-12-23
 
 ## Log
 - 2026-12-23: created; draft written from the decisions of the user in the project chat
+- 2026-12-23: the user decided that earlier series are deleted, not supported; the Architect prepared the external review
