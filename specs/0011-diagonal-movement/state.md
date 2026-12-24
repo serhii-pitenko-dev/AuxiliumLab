@@ -1,19 +1,19 @@
 # State: 0011-diagonal-movement
 
-stage: preflight       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
-mode: interactive      # interactive | batch
-branch:                # feature/0011-diagonal-movement
-from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
+mode: batch            # interactive | batch
+branch: feature/0011-diagonal-movement
+from: batch/2026-12-24-1139
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
-base commit:           # HEAD after the dependency merges; the reviewer diffs against it
+base commit: 87729ae091e3a940afe3342186c138784d1f4f64
 test round: 0          # max 6
 review round: 0        # max 6
-baseline:              # unit tests before the feature, e.g. "128 passed, all green"
-updated: 2026-12-23
+baseline: 1225 passed, all green (5 unit test projects)
+updated: 2026-12-24
 
 ## Next step
-- Preflight in a new session: `/architect 0011`.
+- Implementer: T-1 to T-5 of `plan.md`.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -31,3 +31,4 @@ updated: 2026-12-23
 - 2026-12-23: the user decided that earlier series are deleted, not supported; the Architect prepared the external review
 - 2026-12-23: external review round 1: 7 findings, 5 accepted, 2 partly; new: a migration deletes the earlier series
 - 2026-12-23: approved by the user
+- 2026-12-24: batch run; preflight OK (WARN: local database not started, no ports, no Playwright project); plan written
