@@ -269,6 +269,25 @@ public sealed class RunPageTests
     }
 
     [TestMethod]
+    public async Task VisionRadiusOfThePresetIsSentAndAWrongOneIsNot()
+    {
+        await using var context = CreateContext();
+        context.Api.Presets = _ => Task.FromResult<IReadOnlyList<PresetDto>>([TestData.DefaultPreset with { VisionRadius = 8 }]);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.AreEqual("8", GetInput(page, "Vision radius").GetAttribute("value")));
+
+        await GetInput(page, "Vision radius").ChangeAsync("101");
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("Must be -1 to 100.", page.Markup));
+        Assert.IsEmpty(starts);
+
+        await GetInput(page, "Vision radius").ChangeAsync("8");
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, starts));
+        Assert.AreEqual(8, starts.Single().VisionRadius);
+    }
+
+    [TestMethod]
     public async Task SwitchTakesTheTintAwayAlsoForTheNextLiveRun()
     {
         await using var context = CreateContext();

@@ -51,6 +51,7 @@ public sealed class PresetsApiTests
     [DataRow("""{"name":" x"}""", "name")]
     [DataRow("""{"name":"x\t"}""", "name")]
     [DataRow("""{"name":"123456789012345678901234567890123456789012345678901"}""", "name")]
+    [DataRow("""{"name":"x","visionRadius":101}""", "visionRadius")]
     [DataRow("""{"name":"x","width":1,"height":101,"blockSharePercent":51,"maxTurns":0,"actorSpeed":11,"visionRadius":-2,"brain":"Clever"}""",
         "actorSpeed", "blockSharePercent", "brain", "height", "maxTurns", "visionRadius", "width")]
     public async Task SaveRejectsAPresetThatIsNotValid(string body, params string[] fields)

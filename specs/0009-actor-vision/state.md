@@ -22,6 +22,7 @@ updated: 2026-12-24
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
+| AC-15 | Start Host, open *Run*, 30x30 with the default radius, play and watch: the tint is easy to see and light enough, and blocks, exit, trail and actor can be told apart in it | pending |
 
 ## Blocker
 - None.
@@ -36,3 +37,5 @@ updated: 2026-12-24
 - 2026-12-24: batch run; preflight OK (WARN: no ports, no Playwright project); plan written
 - 2026-12-24: T-1 to T-5 done (`reports/implement-1.md`), 1,768 unit tests green
 - 2026-12-24: T-6 to T-8 done (`reports/implement-2.md`), 1,783 unit tests green; test round 1 started
+- 2026-12-24: OC-1 (AC-14) passed, run by the Architect with a Release Host on the local database in the built-in browser. Live run 30x30, defaults, seed 5: at the steps 0 and 300 (*Go to step*), after four steps back, one forward and 3 s of playing, the drawn cells equal `visible` of the map after the same step and the actor is in its cell; the switch takes the tint away and brings it back. 12 cases of `vision-cases.md` played through the API as recordings (V-12, 32, 33, 44, 45, 49, 50, 51, 52, 54, 55, 58): the cells read by a script from the page at step 0 are those of the pictures. Test series deleted, Host stopped
+- 2026-12-24: test round 1 (`reports/test-1.md`): no defects, 1,839 unit and 126 integration tests green; the measurement OC-2 is left

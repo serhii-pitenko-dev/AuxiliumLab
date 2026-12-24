@@ -22,6 +22,39 @@ internal sealed record VisionCase(string Name, int Radius, IReadOnlyList<string>
     /// <summary>By Y and then by X.</summary>
     public IReadOnlyList<Position> Visible => Find("A.#E");
 
+    /// <summary>The visible cells of each row from left to right as (Y, From, To), taken from the signs, not from the cells.</summary>
+    public IReadOnlyList<(int Y, int From, int To)> Runs =>
+    [
+        .. from y in Enumerable.Range(0, Height)
+           from Match run in Regex.Matches(Rows[Height - 1 - y], "[A.#E]+")
+           select (y, run.Index, run.Index + run.Length - 1),
+    ];
+
+    /// <summary>An episode can start from it: it is not too narrow and has one target, which the actor can reach.</summary>
+    public bool IsReadyMap
+    {
+        get
+        {
+            var reached = new HashSet<Position> { Actor };
+            var waiting = new Queue<Position>(reached);
+            while (waiting.TryDequeue(out var cell))
+            {
+                foreach (var next in from x in Enumerable.Range(cell.X - 1, 3)
+                                     from y in Enumerable.Range(cell.Y - 1, 3)
+                                     where x >= 0 && x < Width && y >= 0 && y < Height && !"#x".Contains(Rows[Height - 1 - y][x])
+                                     select new Position(x, y))
+                {
+                    if (reached.Add(next))
+                    {
+                        waiting.Enqueue(next);
+                    }
+                }
+            }
+
+            return Width >= 2 && Targets.Count == 1 && reached.Contains(Targets[0]);
+        }
+    }
+
     public override string ToString() => Name;
 
     /// <summary>The cells with one of the signs, by Y and then by X.</summary>

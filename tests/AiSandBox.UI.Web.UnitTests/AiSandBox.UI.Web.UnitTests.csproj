@@ -19,6 +19,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\VisionCases.cs" Link="Shared\VisionCases.cs" />
+    <None Include="..\..\specs\0009-actor-vision\vision-cases.md" Link="Fixtures\vision-cases.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="AiSandBox.Tests.Shared" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
   </ItemGroup>
 

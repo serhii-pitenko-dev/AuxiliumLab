@@ -23,7 +23,7 @@ public sealed class EpisodeLoggingTests
 
         AssertMessages("finished", stepCount: 2);
         Assert.Contains("987654321", logger.Entries[0].Message);
-        Assert.Contains("vision radius 5,", logger.Entries[0].Message);
+        Assert.Contains("vision radius 7,", logger.Entries[0].Message);
         Assert.Contains("TurnLimitReached", logger.Entries[^1].Message);
     }
 
@@ -120,6 +120,7 @@ public sealed class EpisodeLoggingTests
                 Map = generated ? new MapSettings() : null,
                 InitialState = generated ? null : TextWorld.Parse("..E/.A."),
                 MaxTurns = 1,
+                VisionRadius = 7,
             },
             listener,
             cancellationToken ?? TestContext.CancellationToken);

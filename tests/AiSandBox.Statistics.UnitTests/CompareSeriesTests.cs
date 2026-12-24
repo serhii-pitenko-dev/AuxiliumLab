@@ -140,6 +140,11 @@ public sealed class CompareSeriesTests
         await AssertSameAsync(false, one, WithSettings(one, settings => settings with { Episodes = 11 }));
         await AssertSameAsync(false, one, WithSettings(one, settings => settings with { MaxTurns = 11 }));
         await AssertSameAsync(false, one, WithSettings(one, settings => settings with { ActorSpeed = 1 }));
+        await AssertSameAsync(false, one, WithSettings(one, settings => settings with { VisionRadius = 7 }));
+        await AssertSameAsync(
+            true,
+            WithSettings(one, settings => settings with { VisionRadius = 7 }),
+            WithSettings(one, settings => settings with { VisionRadius = 7 }));
         await AssertSameAsync(false, one, WithSettings(one, settings => settings with { Map = new MapSettings { Width = 11 } }));
     }
 

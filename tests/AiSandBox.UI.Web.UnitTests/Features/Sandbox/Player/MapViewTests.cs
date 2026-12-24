@@ -101,6 +101,36 @@ public sealed class MapViewTests
         Assert.IsEmpty(map.FindAll(".map-vision"));
     }
 
+    /// <summary>The runs are those of the pictures of the spec, and so are the cells that are read back from the drawing.</summary>
+    [TestMethod]
+    public async Task CellsOfEveryCaseAreDrawnAsInThePicture()
+    {
+        await using var context = new UiTestContext();
+        IRenderedComponent<MapView>? map = null;
+        foreach (var vision in VisionCases.All)
+        {
+            var state = EpisodeMap.From(new(
+                vision.Width,
+                vision.Height,
+                [new MapObjectDto { Id = 1, Kind = "actor", X = vision.Actor.X, Y = vision.Actor.Y }],
+                [.. vision.Runs.Select(run => new CellRunDto(run.Y, run.From, run.To))]));
+            if (map is null)
+            {
+                map = Render(context, state, Trail.Empty);
+            }
+            else
+            {
+                map.Render(parameters => parameters.Add(view => view.Map, state));
+            }
+
+            var drawn = DrawnVision.Read(map.FindAll(".map-vision").Single());
+
+            Assert.IsTrue(
+                DrawnVision.FromPicture(vision.Rows, hidden: "?xe").SetEquals(drawn),
+                $"{vision.Name}: {map.Find(".map-vision").GetAttribute("d")}");
+        }
+    }
+
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]

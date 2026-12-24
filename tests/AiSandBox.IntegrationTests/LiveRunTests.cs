@@ -18,6 +18,7 @@ public sealed class LiveRunTests
         BlockSharePercent = 15,
         MaxTurns = 90,
         ActorSpeed = 4,
+        VisionRadius = 7,
         Seed = 5,
     };
 
@@ -44,6 +45,7 @@ public sealed class LiveRunTests
         await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
         var liveRun = await PlayAsync(scenario, LongRun);
         Assert.IsGreaterThan(200, liveRun.Steps);
+        Assert.AreEqual(7, liveRun.VisionRadius);
         var played = await ReadEpisodeAsync(scenario, $"/live-runs/{liveRun.Id}", liveRun.Steps);
 
         // Twice: the series of the first time is cancelled, so the second time needs a new one.
@@ -61,9 +63,9 @@ public sealed class LiveRunTests
 
             var series = await scenario.WaitForStateAsync(saved.Id, "Completed");
             Assert.AreEqual(
-                (1, 14, 11, (int?)15, 90, 4, "Random", 5L, new MapSourceDto(MapSourceDto.Generated)),
+                (1, 14, 11, (int?)15, 90, 4, 7, "Random", 5L, new MapSourceDto(MapSourceDto.Generated)),
                 (series.Episodes, series.Width, series.Height, series.BlockSharePercent, series.MaxTurns, series.ActorSpeed,
-                    series.Brain, series.Seed, series.MapSource));
+                    series.VisionRadius, series.Brain, series.Seed, series.MapSource));
             Assert.AreEqual((new RecordingSettingsDto { Maximum = 1 }, 1), (series.Recording, series.Recordings));
 
             // Once more after it has run.

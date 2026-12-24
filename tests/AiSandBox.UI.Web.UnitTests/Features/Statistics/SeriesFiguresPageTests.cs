@@ -58,6 +58,21 @@ public sealed class SeriesFiguresPageTests
     }
 
     [TestMethod]
+    [DataRow(5, "5 cells")]
+    [DataRow(0, "own cell only")]
+    [DataRow(-1, "whole map")]
+    public async Task PanelHasTheVisionRadiusInWords(int radius, string text)
+    {
+        await using var context = CreateContext(16);
+        list[0] = list[0] with { VisionRadius = radius };
+        var page = context.RenderPage<SeriesFiguresPage>();
+
+        await GetRow(page, 16).ClickAsync();
+
+        Assert.Contains(text, page.FindComponent<FiguresPanel>().Markup);
+    }
+
+    [TestMethod]
     public async Task PageIsReadOnceAndWithRefresh()
     {
         await using var context = CreateContext(3, 2, 1);
