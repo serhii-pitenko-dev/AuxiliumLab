@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223112842_Ui";
+    public override string LastMigrationId => "20261224104705_DeleteEarlierSeries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {

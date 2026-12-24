@@ -4,7 +4,7 @@ using AiSandBox.Simulation.Contracts;
 namespace AiSandBox.Simulation.UnitTests;
 
 /// <summary>
-/// Files of format version 1, written by hand from the spec. They are never changed: whoever raises the version adds new
+/// Files of each format version, written by hand from the spec. They are never changed: whoever raises the version adds new
 /// ones, and these stay readable.
 /// </summary>
 [TestClass]
@@ -44,6 +44,31 @@ public sealed class SavedFormatTests
             "11 4 actor 7 Right Moved 7 to (3, 1)",
         ];
         Assert.AreSequenceEqual(steps, recorded.Steps.Select(TextWorld.Describe));
+    }
+
+    [TestMethod]
+    public void RecordingOfVersion2IsReadable()
+    {
+        const string world = "...E/.A../#.#.";
+
+        var recorded = RecordingFormat.ReadRecording(2, ReadFile("recording-v2.json"));
+
+        AssertWorld(world, recorded.InitialState);
+        string[] steps =
+        [
+            "1 1 actor 7 DownLeft Blocked",
+            "2 1 actor 7 UpLeft Moved 7 to (0, 2)",
+            "3 1 actor 7 UpLeft Blocked",
+            "4 2 actor 7 DownRight Moved 7 to (1, 1)",
+            "5 2 actor 7 DownRight Blocked",
+            "6 2 actor 7 UpRight Moved 7 to (2, 2)",
+            "7 3 actor 7 DownLeft Moved 7 to (1, 1)",
+            "8 3 actor 7 Stay Stayed",
+            "9 4 actor 7 Right Moved 7 to (2, 1)",
+            "10 4 actor 7 UpRight Moved 7 to (3, 2)",
+        ];
+        Assert.AreSequenceEqual(steps, recorded.Steps.Select(TextWorld.Describe));
+        AssertWorld("...X/..../#.#.", recorded.GetStateAfter(steps.Length));
     }
 
     [TestMethod]

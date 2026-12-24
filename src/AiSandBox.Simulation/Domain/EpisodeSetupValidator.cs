@@ -77,7 +77,7 @@ internal static class EpisodeSetupValidator
             throw InvalidState(setting, "the actor is already on the exit");
         }
 
-        if (PathSearch.FindPath(size, closed, actor.Position, exit.Position) is null)
+        if (PathSearch.FindPath(size, closed, actor.Position, exit.Position, Movement.All) is null)
         {
             throw InvalidState(setting, "there is no path from the actor to the exit");
         }

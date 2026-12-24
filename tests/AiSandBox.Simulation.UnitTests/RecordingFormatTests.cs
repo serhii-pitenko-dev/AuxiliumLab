@@ -45,9 +45,11 @@ public sealed class RecordingFormatTests
     }
 
     [TestMethod]
-    public void ReadsTheDocumentedForm()
+    [DataRow(1)]
+    [DataRow(2)]
+    public void ReadsTheDocumentedForm(int version)
     {
-        var recorded = RecordingFormat.ReadRecording(1, Encoding.UTF8.GetBytes(Recorded));
+        var recorded = RecordingFormat.ReadRecording(version, Encoding.UTF8.GetBytes(Recorded));
 
         AssertEqual(World, Steps, recorded.InitialState, recorded.Steps);
         Assert.AreEqual(
@@ -63,7 +65,8 @@ public sealed class RecordingFormatTests
             .ToArray();
         Assert.IsTrue(Enum.GetValues<GridObjectKind>().All(kind => World.Objects.Any(item => item.Kind == kind)));
 
-        var recorded = RecordingFormat.ReadRecording(1, RecordingFormat.WriteRecording(World, steps));
+        var recorded = RecordingFormat.ReadRecording(
+            RecordingFormat.RecordingVersion, RecordingFormat.WriteRecording(World, steps));
 
         AssertEqual(World, steps, recorded.InitialState, recorded.Steps);
     }
@@ -139,14 +142,31 @@ public sealed class RecordingFormatTests
     }
 
     [TestMethod]
+    [DataRow("up-left", ActorAction.UpLeft)]
+    [DataRow("up-right", ActorAction.UpRight)]
+    [DataRow("down-left", ActorAction.DownLeft)]
+    [DataRow("down-right", ActorAction.DownRight)]
+    public void DiagonalActionIsKnownFromVersion2On(string name, ActorAction action)
+    {
+        var json = Encoding.UTF8.GetBytes(Recorded.Replace("\"up\"", $"\"{name}\"", StringComparison.Ordinal));
+
+        Assert.AreEqual(action, RecordingFormat.ReadRecording(2, json).Steps[1].Action);
+        AssertUnreadable(() => RecordingFormat.ReadRecording(1, json));
+    }
+
+    [TestMethod]
     [DataRow(0)]
-    [DataRow(2)]
+    [DataRow(3)]
     [DataRow(-1)]
     public void UnknownVersionIsUnreadable(int version)
     {
         AssertUnreadable(() => RecordingFormat.ReadRecording(version, Encoding.UTF8.GetBytes(Recorded)));
         AssertUnreadable(() => RecordingFormat.ReadReadyMap(version, Encoding.UTF8.GetBytes(Map)));
     }
+
+    [TestMethod]
+    public void ReadyMapHasNoVersion2() =>
+        AssertUnreadable(() => RecordingFormat.ReadReadyMap(2, Encoding.UTF8.GetBytes(Map)));
 
     /// <summary>Its form is right, but no episode could start from it.</summary>
     [TestMethod]
@@ -159,7 +179,8 @@ public sealed class RecordingFormatTests
         AssertUnreadable(() => ReadMap(Map.Replace(old, changed, StringComparison.Ordinal)));
     }
 
-    private static void ReadRecording(string json) => RecordingFormat.ReadRecording(1, Encoding.UTF8.GetBytes(json));
+    private static void ReadRecording(string json) =>
+        RecordingFormat.ReadRecording(RecordingFormat.RecordingVersion, Encoding.UTF8.GetBytes(json));
 
     private static void ReadMap(string json) => RecordingFormat.ReadReadyMap(1, Encoding.UTF8.GetBytes(json));
 

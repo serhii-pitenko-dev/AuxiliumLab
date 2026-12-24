@@ -277,7 +277,7 @@ public sealed class LiveRunsApiTests
             {
                 var change = step.Changes.Single();
                 Assert.AreEqual((actor.Id, cell), (change.Id, change.From));
-                Assert.AreEqual(1, Math.Abs(change.To.X - cell.X) + Math.Abs(change.To.Y - cell.Y));
+                Assert.AreEqual(1, Math.Max(Math.Abs(change.To.X - cell.X), Math.Abs(change.To.Y - cell.Y)));
                 cell = change.To;
             }
             else

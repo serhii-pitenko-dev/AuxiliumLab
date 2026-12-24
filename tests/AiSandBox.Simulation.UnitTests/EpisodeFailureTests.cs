@@ -20,7 +20,7 @@ public sealed class EpisodeFailureTests
         new([Decision(1, ActorAction.Up), Decision(2, ActorAction.Up)]) { DisplayName = "One more for another actor" },
         new([Decision(2, ActorAction.Up)]) { DisplayName = "Only for another actor" },
         new([Decision(1, 0)]) { DisplayName = "Action 0" },
-        new([Decision(1, (ActorAction)6)]) { DisplayName = "Unknown action" },
+        new([Decision(1, (ActorAction)10)]) { DisplayName = "Unknown action" },
     ];
 
     [TestMethod]

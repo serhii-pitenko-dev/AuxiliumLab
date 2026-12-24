@@ -18,7 +18,7 @@ internal static class StepMapping
         step.Turn,
         step.ActorId.Value,
         ToDto(step.ActorPosition),
-        RecordingMapping.ToLowerCase(step.Action),
+        RecordingMapping.ToName(step.Action),
         RecordingMapping.ToLowerCase(step.Result),
         [.. step.Changes.Select(change => new ObjectShiftDto(change.ObjectId, ToDto(change.From), ToDto(change.To)))]);
 

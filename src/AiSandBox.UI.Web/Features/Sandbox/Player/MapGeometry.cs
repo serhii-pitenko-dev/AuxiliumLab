@@ -67,6 +67,10 @@ public sealed record MapGeometry(int Width, int Height)
         StepActions.Down => (0, 1),
         StepActions.Left => (-1, 0),
         StepActions.Right => (1, 0),
+        StepActions.UpLeft => (-1, -1),
+        StepActions.UpRight => (1, -1),
+        StepActions.DownLeft => (-1, 1),
+        StepActions.DownRight => (1, 1),
         _ => (0, 0),
     };
 

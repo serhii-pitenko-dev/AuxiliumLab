@@ -18,6 +18,10 @@ public sealed class EpisodeRulesTests
     [DataRow(ActorAction.Down, StepResult.Moved, 2, 1)]
     [DataRow(ActorAction.Left, StepResult.Moved, 1, 2)]
     [DataRow(ActorAction.Right, StepResult.Moved, 3, 2)]
+    [DataRow(ActorAction.UpLeft, StepResult.Moved, 1, 3)]
+    [DataRow(ActorAction.UpRight, StepResult.Moved, 3, 3)]
+    [DataRow(ActorAction.DownLeft, StepResult.Moved, 1, 1)]
+    [DataRow(ActorAction.DownRight, StepResult.Moved, 3, 1)]
     [DataRow(ActorAction.Stay, StepResult.Stayed, 2, 2)]
     public async Task ActionInFreeAreaChangesThePosition(ActorAction action, StepResult result, int x, int y)
     {
@@ -39,6 +43,10 @@ public sealed class EpisodeRulesTests
     [DataRow(ActorAction.Down, "..E/.A./.#.", DisplayName = "Down into a block")]
     [DataRow(ActorAction.Left, "..E/#A./...", DisplayName = "Left into a block")]
     [DataRow(ActorAction.Right, "..E/.A#/...", DisplayName = "Right into a block")]
+    [DataRow(ActorAction.UpLeft, "#../.A./..E", DisplayName = "Up-left into a block")]
+    [DataRow(ActorAction.UpRight, "..#/.A./..E", DisplayName = "Up-right into a block")]
+    [DataRow(ActorAction.DownLeft, "..E/.A./#..", DisplayName = "Down-left into a block")]
+    [DataRow(ActorAction.DownRight, "..E/.A./..#", DisplayName = "Down-right into a block")]
     [DataRow(ActorAction.Up, ".A./.../..E", DisplayName = "Up over the edge")]
     [DataRow(ActorAction.Down, "..E/.../.A.", DisplayName = "Down over the edge")]
     [DataRow(ActorAction.Left, "..E/A../...", DisplayName = "Left over the edge")]
@@ -104,7 +112,7 @@ public sealed class EpisodeRulesTests
         StepResult?[] previousResults = [null, StepResult.Blocked, StepResult.Stayed];
         CollectionAssert.AreEqual(
             previousResults, decisions.Observations.Select(observation => observation.PreviousResult).ToArray());
-        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.TurnLimitReached, 2, 3, 1, Seed, 3), result);
+        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.TurnLimitReached, 2, 3, 1, Seed, 2), result);
     }
 
     [TestMethod]
