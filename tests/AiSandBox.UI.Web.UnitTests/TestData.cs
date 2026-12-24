@@ -11,7 +11,7 @@ internal static class TestData
     public static readonly OptionsDto Options = new()
     {
         Processors = 24,
-        Brains = ["Random"],
+        Brains = ["Random", "GoRight"],
         DefaultBrain = "Random",
         Episodes = new LimitsDto(1, 1_000_000, null),
         Width = new LimitsDto(2, 100, 10),

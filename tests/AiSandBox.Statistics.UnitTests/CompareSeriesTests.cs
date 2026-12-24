@@ -131,7 +131,7 @@ public sealed class CompareSeriesTests
         var one = Generated();
 
         await AssertSameAsync(true, one, one);
-        await AssertSameAsync(true, one, WithSettings(one, settings => settings with { ActorBrain = (BrainKind)99 }));
+        await AssertSameAsync(true, one, WithSettings(one, settings => settings with { ActorBrain = BrainKind.GoRight }));
         await AssertSameAsync(true, one, one with
         {
             Progress = one.Progress with { Threads = 7, Recording = new RecordingSettings(), State = SeriesState.Stopped },

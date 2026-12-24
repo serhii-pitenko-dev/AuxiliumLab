@@ -28,6 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\BrainCases.cs" Link="Shared\BrainCases.cs" />
     <Compile Include="..\Shared\EveryMove.cs" Link="Shared\EveryMove.cs" />
     <Compile Include="..\Shared\HealthTestHost.cs" Link="Shared\HealthTestHost.cs" />
     <Compile Include="..\Shared\HostFactory.cs" Link="Shared\HostFactory.cs" />
@@ -40,6 +41,7 @@
 
   <ItemGroup>
     <None Include="Fixtures\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\specs\0012-go-right-brain\brain-cases.md" Link="Fixtures\brain-cases.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Shared\Fixtures\*.json" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

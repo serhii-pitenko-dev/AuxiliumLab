@@ -269,6 +269,23 @@ public sealed class RunPageTests
     }
 
     [TestMethod]
+    [DataRow("GoRight")]
+    [DataRow("Random")]
+    public async Task ChosenBrainIsSent(string brain)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+
+        // The other one first, so that the default alone is not enough.
+        UiTestContext.ChooseBrain(page, page, brain == "Random" ? "GoRight" : "Random");
+        Assert.AreSequenceEqual(["Random", "GoRight"], UiTestContext.ChooseBrain(page, page, brain));
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, starts));
+        Assert.AreEqual(brain, starts.Single().Brain);
+    }
+
+    [TestMethod]
     public async Task VisionRadiusOfThePresetIsSentAndAWrongOneIsNot()
     {
         await using var context = CreateContext();
