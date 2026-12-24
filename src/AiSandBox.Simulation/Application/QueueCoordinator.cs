@@ -18,6 +18,7 @@ internal sealed class QueueCoordinator(
     ProcessorCount processors,
     RecordingBuffer recordingBuffer,
     TrainingRunFactory trainingRuns,
+    ITrainedModelLoader modelLoader,
     TimeProvider timeProvider,
     ILogger<QueueCoordinator> logger,
     ILogger<SeriesRun> runLogger) : IDisposable
@@ -192,7 +193,10 @@ internal sealed class QueueCoordinator(
                 database,
                 episodeRunner,
                 timeProvider,
-                runLogger);
+                runLogger,
+                next.Series.Settings.ModelId is null
+                    ? null
+                    : () => modelLoader.LoadSaved(next.Model, next.Series.Settings.VisionRadius));
             return currentRun;
         }
         catch (DatabaseLostException lost)
@@ -411,6 +415,9 @@ internal sealed class QueueCoordinator(
             return new Choice(withoutRun, Unreadable: new UnreadableSeries(next, problem));
         }
 
+        var model = next.Settings.ModelId is { } modelId
+            ? await unitOfWork.FindModelAsync(modelId, cancellationToken)
+            : null;
         var savedEpisodeNumbers = next.Won + next.Lost > 0
             ? await unitOfWork.GetSavedEpisodeNumbersAsync(next.Id, cancellationToken)
             : [];
@@ -424,7 +431,7 @@ internal sealed class QueueCoordinator(
         return new Choice(
             withoutRun,
             new NextSeries(
-                next, readyMap, threads, configuredThreads, savedEpisodeNumbers, savedRecordings, failedEpisodesLimit));
+                next, readyMap, model, threads, configuredThreads, savedEpisodeNumbers, savedRecordings, failedEpisodesLimit));
     }
 
     /// <exception cref="RecordingUnreadableException">The map is damaged or missing.</exception>
@@ -450,11 +457,13 @@ internal sealed class QueueCoordinator(
     private sealed record UnreadableSeries(Series Series, RecordingUnreadableException Problem);
 
     /// <param name="ReadyMap">Null when every episode generates its own map.</param>
+    /// <param name="Model">Null when the series needs none, and when the one it needs is missing.</param>
     /// <param name="Threads">Before it was brought within the limits of this computer.</param>
     /// <param name="ConfiguredThreads">Null when the series has its own number.</param>
     private sealed record NextSeries(
         Series Series,
         WorldState? ReadyMap,
+        SavedModel? Model,
         int Threads,
         SeriesSetting? ConfiguredThreads,
         IReadOnlyList<int> SavedEpisodeNumbers,

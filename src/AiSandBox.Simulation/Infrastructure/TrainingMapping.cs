@@ -31,6 +31,7 @@ internal sealed class TrainingMapping : IEntityTypeConfiguration<Training>
             .HasForeignKey(stage => stage.TrainingId)
             .OnDelete(DeleteBehavior.Cascade);
         builder.Ignore(training => training.RunningStage);
+        builder.Ignore(training => training.ModelRadius);
 
         builder.Property(training => training.Id).HasColumnName(IdColumn);
         builder.Property(training => training.Revision).HasColumnName("revision").IsConcurrencyToken();

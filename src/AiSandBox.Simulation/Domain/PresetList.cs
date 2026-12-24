@@ -27,6 +27,7 @@ internal sealed class PresetList(IEnumerable<SavedPreset> saved)
             VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
         });
+        ModelChoice.Check(settings.ActorBrain, settings.ModelId);
 
         var added = new SavedPreset(name, settings);
         if (presets.Any(preset => preset.NormalizedName == added.NormalizedName))

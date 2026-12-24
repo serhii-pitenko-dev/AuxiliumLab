@@ -65,6 +65,9 @@ public static class ErrorCodes
     /// <summary>A preset or a series that has not ended uses the model, so its training cannot be deleted.</summary>
     public const string ModelInUse = "ModelInUse";
 
+    /// <summary>The live run cannot be saved any more, because its model is deleted.</summary>
+    public const string ModelDeleted = "ModelDeleted";
+
     /// <summary>The file of a trained model is damaged or does not fit.</summary>
     public const string ModelUnreadable = "ModelUnreadable";
 

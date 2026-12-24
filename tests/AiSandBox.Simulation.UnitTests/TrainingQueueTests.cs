@@ -153,10 +153,23 @@ public sealed class TrainingQueueTests
         await using var host = await TrainingRunTests.StartHostAsync();
         var id = await host.StartTrainingAsync(Short with { Name = "Mine" });
         await host.Store.UntilTrainingStateAsync(id, TrainingState.Completed);
-        await host.SavePresetAsync("With the model", new PresetSettings { ModelId = id });
+        await host.SavePresetAsync(
+            "With the model",
+            new PresetSettings { ActorBrain = BrainKind.TrainedModel, ModelId = id, VisionRadius = 10 });
         host.Brain.Holds = _ => true;
         var series = await host.StartAsync(new StartSeriesCommand(
-            new SeriesSettings { Episodes = 1, Map = SeriesBrain.Map, MaxTurns = 1, ActorSpeed = 1, ModelId = id }, 100, null));
+            new SeriesSettings
+            {
+                Episodes = 1,
+                Map = SeriesBrain.Map,
+                MaxTurns = 1,
+                ActorSpeed = 1,
+                VisionRadius = 10,
+                ActorBrain = BrainKind.TrainedModel,
+                ModelId = id,
+            },
+            100,
+            null));
         await host.Brain.UntilStartedAsync(1);
 
         var refused = await Assert.ThrowsExactlyAsync<ModelInUseException>(() => host.CancelTrainingAsync(id));

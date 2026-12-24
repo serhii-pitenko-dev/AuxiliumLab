@@ -130,28 +130,6 @@ public sealed class TrainingStorageTests
             (await ListModelsAsync(scenario)).Select(model => (model.Id, model.TrainingFailed)));
     }
 
-    /// <summary>Series and presets with a model come with the next task, so their columns are written here.</summary>
-    [TestMethod]
-    public async Task ModelInUseIsKeptAndAnEndedSeriesKeepsItsName()
-    {
-        await using var scenario = await StartAsync(new Trainer { HoldsStage = 0 });
-        var id = (await StartAsync(scenario, Short with { Name = "Mine" })).Id;
-        await UntilAsync(scenario, id, TrainingState.Completed);
-        var series = await scenario.RunSeriesAsync(new StartSeriesDto { Episodes = 1, Seed = 1 });
-        await ExecuteAsync(scenario, $"UPDATE simulation.series SET model_id = {id}; UPDATE simulation.presets SET model_id = {id}");
-
-        var refused = await Assert.ThrowsExactlyAsync<ModelInUseException>(() =>
-            Get<ICancelTraining>(scenario).ExecuteAsync(id, TestContext.CancellationToken));
-        Assert.IsEmpty(refused.SeriesIds);
-        Assert.AreSequenceEqual(["Default"], refused.PresetNames);
-
-        await ExecuteAsync(scenario, "UPDATE simulation.presets SET model_id = NULL");
-        await Get<ICancelTraining>(scenario).ExecuteAsync(id, TestContext.CancellationToken);
-        Assert.AreSequenceEqual(
-            [$"{series.Id} {id} Mine"],
-            await QueryAsync(scenario, "SELECT concat_ws(' ', id, model_id, deleted_model_name) FROM simulation.series"));
-    }
-
     private static T Get<T>(SeriesScenario scenario)
         where T : notnull => scenario.Host.Services.GetRequiredService<T>();
 
@@ -176,9 +154,6 @@ public sealed class TrainingStorageTests
 
     private Task<string[]> QueryAsync(SeriesScenario scenario, string sql) =>
         PostgresServer.QueryAsync(scenario.Database, sql, TestContext.CancellationToken);
-
-    private Task ExecuteAsync(SeriesScenario scenario, string sql) =>
-        PostgresServer.ExecuteAsync(scenario.Database, sql, TestContext.CancellationToken);
 
     private async Task<TrainingProgress> UntilAsync(SeriesScenario scenario, long id, TrainingState state)
     {

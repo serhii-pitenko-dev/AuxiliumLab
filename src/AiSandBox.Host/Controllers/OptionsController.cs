@@ -18,8 +18,7 @@ public sealed class OptionsController : ControllerBase
         return new OptionsDto
         {
             Processors = processors.Value,
-            // A request cannot name a model yet, so this brain cannot be chosen (spec 0013, plan task T-7).
-            Brains = [.. Enum.GetNames<BrainKind>().Where(brain => brain != nameof(BrainKind.TrainedModel))],
+            Brains = Enum.GetNames<BrainKind>(),
             DefaultBrain = defaults.ActorBrain.ToString(),
             Episodes = new LimitsDto(SeriesLimits.MinEpisodes, SeriesLimits.MaxEpisodes, Default: null),
             Width = new LimitsDto(EpisodeLimits.MinWidth, EpisodeLimits.MaxWidth, defaults.Map.Width),
@@ -40,6 +39,40 @@ public sealed class OptionsController : ControllerBase
                 Maximum = new LimitsDto(
                     RecordingLimits.MinMaximum, RecordingLimits.MaxMaximum, new RecordingSettings().Maximum),
             },
+            Training = GetTrainingOptions(),
+        };
+    }
+
+    private static TrainingOptionsDto GetTrainingOptions()
+    {
+        var defaults = new TrainingSettings();
+        return new TrainingOptionsDto
+        {
+            LargestMap = new LimitsDto(TrainingLimits.SideStep, TrainingLimits.MaxSide, defaults.LargestMap),
+            SideStep = TrainingLimits.SideStep,
+            BlockSharePercent = new LimitsDto(
+                EpisodeLimits.MinBlockSharePercent, EpisodeLimits.MaxBlockSharePercent, defaults.BlockSharePercent),
+            ActorSpeed = new LimitsDto(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed, defaults.ActorSpeed),
+            VisionRadius = new LimitsDto(
+                TrainingLimits.MinVisionRadius, TrainingLimits.MaxVisionRadius, defaults.VisionRadius),
+            ExitReward = new DecimalLimitsDto(
+                TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward, defaults.ExitReward),
+            Penalty = new DecimalLimitsDto(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty, defaults.Penalty),
+            RewardDecimals = TrainingLimits.MaxRewardDecimals,
+            ThresholdPercent = new LimitsDto(
+                TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent, defaults.ThresholdPercent),
+            Episodes = new LimitsDto(
+                TrainingLimits.MinEpisodes, TrainingLimits.MaxEpisodes, TrainingStageSettings.DefaultEpisodes),
+            MaxTurns = new LimitsDto(TrainingLimits.MinTurns, TrainingLimits.MaxTurns, Default: null),
+            DefaultTurnsPerSide = TrainingStageSettings.DefaultTurnsPerSide,
+            MaxEpisodeSteps = TrainingLimits.MaxEpisodeSteps,
+            Rollout = new RolloutRulesDto(
+                RolloutRules.EpisodesPerGame,
+                RolloutRules.MinStepsPerGame,
+                RolloutRules.Steps,
+                RolloutRules.MinGames,
+                RolloutRules.MaxGames),
+            MaxNameLength = TrainingLimits.MaxNameLength,
         };
     }
 }

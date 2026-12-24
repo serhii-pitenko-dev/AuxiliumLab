@@ -18,6 +18,7 @@ public sealed class ResultsApiTests
         Id = 12,
         State = SeriesState.Completed,
         Settings = new SeriesSettings { Episodes = 4 },
+        Model = null,
         ReadyMap = null,
         Recording = null,
         Recordings = 0,

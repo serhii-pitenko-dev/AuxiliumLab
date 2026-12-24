@@ -1,0 +1,295 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using AiSandBox.Api.Dtos;
+using AiSandBox.Simulation.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AiSandBox.IntegrationTests;
+
+/// <summary>
+/// Series, live runs and presets with a trained model, through the API and with the real database, the real brain and a real
+/// ONNX file. Only the training is not real: its trainer is in memory and always returns this file.
+/// </summary>
+[TestClass]
+[DoNotParallelize]
+public sealed class TrainedModelTests
+{
+    private const string Brain = "TrainedModel";
+
+    /// <summary>Of the file.</summary>
+    private const int Radius = 3;
+
+    /// <summary>What the deletion of a training waits for, and what a start waits for.</summary>
+    private const string DeletionLock = "FOR UPDATE";
+    private const string StartLock = "FOR KEY SHARE";
+
+    private static PostgresServer server = null!;
+
+    public required TestContext TestContext { get; init; }
+
+    [ClassInitialize]
+    public static async Task StartServer(TestContext context) =>
+        server = await PostgresServer.StartAsync(context.CancellationToken);
+
+    [ClassCleanup]
+    public static async Task RemoveServer()
+    {
+        if (server is not null)
+        {
+            await server.DisposeAsync();
+        }
+    }
+
+    [TestMethod]
+    public async Task ModelPlaysUntilItIsDeletedAndLeavesItsName()
+    {
+        await using var scenario = await StartAsync();
+        var model = await TrainAsync(scenario, "Mine");
+        Assert.AreEqual(
+            new ModelDto(model, "Mine", Radius, TrainingFailed: false),
+            Assert.ContainsSingle(await scenario.ReadAsync<ModelDto[]>("/models")));
+
+        var preset = Read<PresetDto>(await scenario.PostAsync(
+            "/presets", new SavePresetDto { Name = "with model", Brain = Brain, ModelId = model }));
+        Assert.AreEqual((Radius, model, "Mine"), (preset.VisionRadius, preset.ModelId, preset.ModelName));
+        scenario.Brain.Know(seriesSeed: 9, episodes: 1);
+        var liveRun = Read<LiveRunStartedDto>(await scenario.PostAsync(
+            "/live-runs", new StartLiveRunDto { Brain = Brain, ModelId = model, Seed = 9 }));
+        await WaitForLiveRunAsync(scenario, liveRun.Id);
+        var saved = Read<SeriesStartedDto>(await scenario.PostAsync($"/live-runs/{liveRun.Id}/save"));
+        var series = await scenario.WaitForStateAsync(saved.Id, "Completed");
+        Assert.AreEqual(
+            (Brain, Radius, model, "Mine", false),
+            (series.Brain, series.VisionRadius, series.ModelId, series.ModelName, series.ModelDeleted));
+
+        // The same episode in both.
+        var played = await scenario.ReadAsync<LiveRunDto>($"/live-runs/{liveRun.Id}");
+        var recorded = await scenario.ReadAsync<JsonElement>($"/series/{saved.Id}/recordings/1");
+        Assert.AreEqual(played.Steps, recorded.GetProperty("body").GetProperty("steps").GetArrayLength());
+
+        using (var refused = await DeleteTrainingAsync(scenario, model))
+        {
+            Assert.AreEqual(HttpStatusCode.Conflict, refused.StatusCode);
+            var problem = await refused.Content.ReadFromJsonAsync<JsonElement>(TestContext.CancellationToken);
+            Assert.AreEqual(
+                ("ModelInUse", "[]", """["with model"]"""),
+                (problem.GetProperty("code").GetString(), problem.GetProperty("seriesIds").GetRawText(),
+                    problem.GetProperty("presetNames").GetRawText()));
+        }
+
+        using var renamed = await scenario.Host.Client.PutAsJsonAsync(
+            $"/api/trainings/{model}/name", new RenameTrainingDto { Name = "Yours" }, TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.NoContent, renamed.StatusCode);
+        Assert.AreEqual(
+            "Yours", (await scenario.ReadAsync<PresetDto[]>("/presets")).Single(item => item.Id == preset.Id).ModelName);
+        using (await scenario.Host.Client.DeleteAsync($"/api/presets/{preset.Id}", TestContext.CancellationToken))
+        using (var deleted = await DeleteTrainingAsync(scenario, model))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+
+        series = await scenario.GetAsync(saved.Id);
+        Assert.AreEqual((model, "Yours", true), (series.ModelId, series.ModelName, series.ModelDeleted));
+        Assert.IsTrue((await scenario.ReadAsync<LiveRunDto>("/live-runs/current")).ModelDeleted);
+        var again = await scenario.PostAsync($"/live-runs/{liveRun.Id}/save");
+        Assert.AreEqual(HttpStatusCode.OK, again.Status, "It was saved before.");
+        Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Delete, $"/{saved.Id}"));
+        again = await scenario.PostAsync($"/live-runs/{liveRun.Id}/save");
+        Assert.AreEqual((HttpStatusCode.Conflict, "ModelDeleted"), (again.Status, again.Code));
+    }
+
+    /// <summary>After a restart of Host the series loads the same file, so its episodes are those of a whole run.</summary>
+    [TestMethod]
+    public async Task ResumedSeriesPlaysTheSameEpisodes()
+    {
+        const int episodes = 8;
+        const int playedBefore = 3;
+        await using var scenario = await StartAsync();
+        var settings = new StartSeriesDto
+        {
+            Episodes = episodes, Seed = 12, Threads = 4, Brain = Brain, ModelId = await TrainAsync(scenario, "Mine"),
+            Recording = new RecordingSettingsDto(),
+        };
+        var whole = await scenario.RunSeriesAsync(settings);
+
+        scenario.Brain.Holds = key => key.Number > playedBefore;
+        var id = (await scenario.StartSeriesAsync(settings with { Threads = 1 })).Id;
+        await scenario.Host.WaitForSeriesAsync(id, series => series.Done == playedBefore, TestContext.CancellationToken);
+        await scenario.RestartAsync();
+        scenario.Brain.Release();
+        Assert.AreEqual("Interrupted", (await scenario.GetAsync(id)).State);
+        Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Post, $"/{id}/resume"));
+        await scenario.WaitForStateAsync(id, "Completed");
+
+        for (var number = 1; number <= episodes; number++)
+        {
+            Assert.AreEqual(await ReadBodyAsync(whole.Id, number), await ReadBodyAsync(id, number), $"Episode {number}");
+        }
+
+        async Task<string> ReadBodyAsync(long series, int number) =>
+            (await scenario.ReadAsync<JsonElement>($"/series/{series}/recordings/{number}")).GetProperty("body").GetRawText();
+    }
+
+    [TestMethod]
+    [DataRow("UPDATE simulation.trained_models SET onnx = '\\x00'")]
+    [DataRow("DELETE FROM simulation.trained_models")]
+    public async Task DamagedModelFailsTheSeriesAndTheLiveRun(string damage)
+    {
+        await using var scenario = await StartAsync();
+        var model = await TrainAsync(scenario, "Mine");
+        await scenario.ExecuteAsync(damage);
+
+        var series = await scenario.StartSeriesAsync(
+            new StartSeriesDto { Episodes = 2, Seed = 1, Brain = Brain, ModelId = model });
+        var next = await scenario.StartSeriesAsync(1);
+        var liveRun = Read<LiveRunStartedDto>(await scenario.PostAsync(
+            "/live-runs", new StartLiveRunDto { Brain = Brain, ModelId = model }));
+
+        await scenario.WaitForStateAsync(next.Id, "Completed");
+        Assert.AreEqual("ModelUnreadable", (await scenario.WaitForStateAsync(series.Id, "Failed")).FailureReason);
+        Assert.AreEqual("ModelUnreadable", (await WaitForLiveRunAsync(scenario, liveRun.Id)).Failure!.Code);
+    }
+
+    /// <summary>
+    /// The transaction of the test is a start that was given up by Host and is still open, or a save of a preset by another
+    /// connection. The deletion waits for it and then finds what uses the model.
+    /// </summary>
+    [TestMethod]
+    [DataRow("SELECT 1 FROM simulation.trainings WHERE id = {0} FOR KEY SHARE;"
+        + "UPDATE simulation.series SET model_id = {0}, state = 5, ended = NULL", DeletionLock, false)]
+    [DataRow("LOCK TABLE simulation.presets IN SHARE ROW EXCLUSIVE MODE; UPDATE simulation.presets SET model_id = {0}",
+        "LOCK TABLE simulation.presets", true)]
+    public async Task DeletionWaitsForWhatIsAboutToUseTheModel(string sql, string lockOfHost, bool isPreset)
+    {
+        await using var scenario = await StartAsync();
+        var model = await TrainAsync(scenario, "Mine");
+        var series = await scenario.BringToAsync("Stopped");
+        var stopped = (await scenario.QueryAsync("SELECT state::text FROM simulation.series")).Single();
+        await using var other = await TestTransaction.BeginAsync(
+            scenario.Database,
+            string.Format(System.Globalization.CultureInfo.InvariantCulture, sql.Replace("state = 5", $"state = {stopped}"), model),
+            TestContext.CancellationToken);
+
+        var deletion = DeleteTrainingAsync(scenario, model);
+        await scenario.WaitForBlockedAsync(lockOfHost);
+        await other.CommitAsync(TestContext.CancellationToken);
+
+        using var refused = await deletion;
+        Assert.AreEqual(HttpStatusCode.Conflict, refused.StatusCode);
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>(TestContext.CancellationToken);
+        Assert.AreEqual(
+            isPreset ? ("[]", """["Default"]""") : ($"[{series.Id}]", "[]"),
+            (problem.GetProperty("seriesIds").GetRawText(), problem.GetProperty("presetNames").GetRawText()));
+        Assert.HasCount(1, await scenario.ReadAsync<ModelDto[]>("/models"));
+    }
+
+    /// <summary>The other order: the deletion is not committed yet, and what is new finds no model afterwards.</summary>
+    [TestMethod]
+    public async Task StartAndPresetWaitForTheDeletion()
+    {
+        await using var scenario = await StartAsync();
+        foreach (var path in new[] { "/series", "/presets" })
+        {
+            var model = await TrainAsync(scenario, path);
+            await using var other = await TestTransaction.BeginAsync(
+                scenario.Database, $"DELETE FROM simulation.trainings WHERE id = {model}", TestContext.CancellationToken);
+
+            var request = scenario.PostAsync(path, path == "/series"
+                ? new StartSeriesDto { Episodes = 1, Brain = Brain, ModelId = model }
+                : new SavePresetDto { Name = "a", Brain = Brain, ModelId = model });
+            await scenario.WaitForBlockedAsync(StartLock);
+            await other.CommitAsync(TestContext.CancellationToken);
+
+            var (status, text, _) = await request;
+            Assert.AreEqual(HttpStatusCode.BadRequest, status, text);
+            Assert.IsTrue(JsonElement.Parse(text).GetProperty("errors").TryGetProperty("modelId", out _), text);
+        }
+
+        Assert.AreSequenceEqual(
+            ["0 1"],
+            await scenario.QueryAsync("SELECT concat_ws(' ', (SELECT count(*) FROM simulation.series), "
+                + "(SELECT count(*) FROM simulation.presets))"));
+    }
+
+    private Task<SeriesScenario> StartAsync() => SeriesScenario.StartAsync(
+        server,
+        TestContext.CancellationToken,
+        configure: services => services.AddSingleton<ITrainer>(new Trainer()));
+
+    /// <summary>One stage with episodes of one turn.</summary>
+    private async Task<long> TrainAsync(SeriesScenario scenario, string name)
+    {
+        var id = Read<TrainingStartedDto>(await scenario.PostAsync("/trainings", new StartTrainingDto
+        {
+            Name = name,
+            LargestMap = 10,
+            VisionRadius = Radius,
+            Stages = [new StartTrainingStageDto { Side = 10, Episodes = 100, MaxTurns = 1 }],
+        })).Id;
+        await SeriesHost.WaitUntilAsync(
+            async () =>
+            {
+                var training = await scenario.ReadAsync<TrainingDto>($"/trainings/{id}");
+                return (training.State == "Completed", $"Last seen: {training}");
+            },
+            TestContext.CancellationToken);
+        return id;
+    }
+
+    private Task<HttpResponseMessage> DeleteTrainingAsync(SeriesScenario scenario, long id) =>
+        scenario.Host.Client.DeleteAsync($"/api/trainings/{id}", TestContext.CancellationToken);
+
+    private async Task<LiveRunDto> WaitForLiveRunAsync(SeriesScenario scenario, Guid id)
+    {
+        LiveRunDto? liveRun = null;
+        await SeriesHost.WaitUntilAsync(
+            async () =>
+            {
+                liveRun = await scenario.ReadAsync<LiveRunDto>($"/live-runs/{id}");
+                return (liveRun.State != "Running", $"Last seen: {liveRun}");
+            },
+            TestContext.CancellationToken);
+        return liveRun!;
+    }
+
+    private static T Read<T>((HttpStatusCode Status, string Text, string? Code) answer)
+    {
+        Assert.AreEqual(HttpStatusCode.Created, answer.Status, answer.Text);
+        return JsonSerializer.Deserialize<T>(answer.Text, JsonSerializerOptions.Web)!;
+    }
+
+    private sealed class Trainer : ITrainer
+    {
+        private static readonly byte[] Model =
+            File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"model-r{Radius}.onnx"));
+
+        public Task<TrainerStatus> GetStatusAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new TrainerStatus(IsReachable: true, IsBusy: false));
+
+        public Task<ITrainerSession> OpenAsync(TrainerStart start, CancellationToken cancellationToken) =>
+            Task.FromResult<ITrainerSession>(new Session());
+
+        private sealed class Session : ITrainerSession
+        {
+            private ActorAction[] actions = [];
+
+            public TrainerStarted Start { get; } = new(new Dictionary<string, string>(), new Dictionary<string, string>());
+
+            public Task<IReadOnlyList<ActorAction>> StartStageAsync(
+                TrainerStage stage, ReadOnlyMemory<float> inputs, CancellationToken cancellationToken)
+            {
+                actions = [.. Enumerable.Repeat(ActorAction.Up, stage.Games)];
+                return Task.FromResult<IReadOnlyList<ActorAction>>(actions);
+            }
+
+            public Task<IReadOnlyList<ActorAction>> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
+                Task.FromResult<IReadOnlyList<ActorAction>>(actions);
+
+            public Task<byte[]> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
+                Task.FromResult(Model);
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+}

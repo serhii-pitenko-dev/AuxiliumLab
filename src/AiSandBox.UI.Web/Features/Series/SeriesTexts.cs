@@ -37,6 +37,7 @@ internal static class SeriesTexts
         "NoValidResult" => "No episode has a valid result.",
         "WorkerFault" => "The worker of Host failed. The details are in the log of Host.",
         "ReadyMapUnreadable" => "The saved map of the series cannot be read.",
+        "ModelUnreadable" => "The trained model of the series cannot be loaded.",
         _ => "The reason is unknown.",
     };
 

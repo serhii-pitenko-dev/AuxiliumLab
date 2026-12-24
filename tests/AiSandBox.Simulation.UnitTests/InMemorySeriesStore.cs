@@ -219,7 +219,8 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
             return Task.FromResult<IReadOnlyList<Preset>>(
             [
                 .. presets.OrderBy(preset => preset.NormalizedName, StringComparer.Ordinal)
-                    .Select(preset => new Preset(preset.Id, preset.Name, preset.Settings)),
+                    .Select(preset => new Preset(
+                        preset.Id, preset.Name, preset.Settings, GetModelName(preset.Settings.ModelId))),
             ]);
         }
     }
@@ -325,6 +326,8 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
         Id = series.Id,
         State = series.State,
         Settings = series.Settings,
+        ModelName = GetModelName(series.Settings.ModelId),
+        DeletedModelName = series.DeletedModelName,
         ReadyMap = series.ReadyMap,
         Recording = series.Recording,
         Recordings = recordings.Keys.Count(key => key.SeriesId == series.Id),

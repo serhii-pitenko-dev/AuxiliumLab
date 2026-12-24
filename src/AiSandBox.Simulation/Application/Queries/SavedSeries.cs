@@ -11,6 +11,12 @@ internal sealed record SavedSeries
 
     public required SeriesSettings Settings { get; init; }
 
+    /// <summary>Of the training of its model. Null when that is deleted, and without a model.</summary>
+    public required string? ModelName { get; init; }
+
+    /// <summary>The last name of a model that is deleted.</summary>
+    public required string? DeletedModelName { get; init; }
+
     public required ReadyMapSource? ReadyMap { get; init; }
 
     public required RecordingSettings? Recording { get; init; }
@@ -58,6 +64,9 @@ internal sealed record SavedSeries
             Id = Id,
             State = State,
             Settings = Settings,
+            Model = Settings.ModelId is null
+                ? null
+                : new UsedModel(ModelName ?? DeletedModelName, IsDeleted: ModelName is null),
             ReadyMap = ReadyMap,
             Recording = Recording,
             Recordings = Recordings,

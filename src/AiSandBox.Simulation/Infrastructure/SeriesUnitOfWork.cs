@@ -26,6 +26,14 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
         SELECT nextval(pg_get_serial_sequence('{SimulationDbContext.Schema}.{TrainingMapping.Table}', '{TrainingMapping.IdColumn}'))
         """;
 
+    private const string SelectTraining =
+        $"SELECT 1 FROM {SimulationDbContext.Schema}.{TrainingMapping.Table} WHERE {TrainingMapping.IdColumn} = {{0}}";
+
+    /// <summary>Conflicts with a deletion of the row, not with a save of a running training.</summary>
+    private const string LockModel = $"{SelectTraining} FOR KEY SHARE";
+
+    private const string LockTrainingToDelete = $"{SelectTraining} FOR UPDATE";
+
     /// <summary>Null when <c>SaveChanges</c> makes its own.</summary>
     private IDbContextTransaction? transaction;
 
@@ -123,6 +131,16 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
         DatabaseErrors.GuardAsync(
             () => TrainingsWithStages.SingleOrDefaultAsync(training => training.Id == id, cancellationToken));
 
+    public Task<Training?> FindModelToUseAsync(long trainingId, CancellationToken cancellationToken) =>
+        FindLockedTrainingAsync(LockModel, trainingId, cancellationToken);
+
+    public Task<Training?> FindTrainingToDeleteAsync(long id, CancellationToken cancellationToken) =>
+        FindLockedTrainingAsync(LockTrainingToDelete, id, cancellationToken);
+
+    public Task<SavedModel?> FindModelAsync(long trainingId, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(() => context.Models.AsNoTracking().SingleOrDefaultAsync(
+            model => model.TrainingId == trainingId, cancellationToken));
+
     public Task<Training?> FindTrainingByRequestKeyAsync(string requestKey, CancellationToken cancellationToken) =>
         DatabaseErrors.GuardAsync(() => TrainingsWithStages.SingleOrDefaultAsync(
             training => training.RequestKey == requestKey, cancellationToken));
@@ -170,6 +188,17 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
             }
 
             return saved;
+        });
+
+    /// <summary>
+    /// The statements after the lock see what was committed while it was waited for: the transaction is READ COMMITTED.
+    /// </summary>
+    private Task<Training?> FindLockedTrainingAsync(string lockStatement, long id, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(async () =>
+        {
+            transaction ??= await context.Database.BeginTransactionAsync(cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(lockStatement, [id], cancellationToken);
+            return await FindTrainingAsync(id, cancellationToken);
         });
 
     private IQueryable<Training> TrainingsWithStages =>

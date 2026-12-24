@@ -29,6 +29,24 @@ internal static class TestData
             PathDecimals = 2,
             Maximum = new LimitsDto(1, 1_000, 100),
         },
+        Training = new TrainingOptionsDto
+        {
+            LargestMap = new LimitsDto(10, 100, 30),
+            SideStep = 10,
+            BlockSharePercent = new LimitsDto(0, 50, 20),
+            ActorSpeed = new LimitsDto(1, 10, 3),
+            VisionRadius = new LimitsDto(1, 10, 5),
+            ExitReward = new DecimalLimitsDto(0.1m, 100m, 1m),
+            Penalty = new DecimalLimitsDto(-100m, 0m, -1m),
+            RewardDecimals = 2,
+            ThresholdPercent = new LimitsDto(1, 100, 80),
+            Episodes = new LimitsDto(100, 1_000_000, 10_000),
+            MaxTurns = new LimitsDto(1, 10_000, null),
+            DefaultTurnsPerSide = 20,
+            MaxEpisodeSteps = 20_000,
+            Rollout = new RolloutRulesDto(3, 2048, 16_384, 1, 8),
+            MaxNameLength = 50,
+        },
     };
 
     public static SeriesDto CreateSeries(long id, string state) => new()
@@ -46,6 +64,9 @@ internal static class TestData
         ActorSpeed = 3,
         VisionRadius = 5,
         Brain = "Random",
+        ModelId = null,
+        ModelName = null,
+        ModelDeleted = false,
         Seed = long.MinValue,
         Threads = null,
         Done = 250,
@@ -61,6 +82,7 @@ internal static class TestData
         Ended = null,
         FailureReason = null,
         LastErrorCode = null,
+        Queue = null,
     };
 
     public static readonly PresetDto DefaultPreset = new()
@@ -74,6 +96,8 @@ internal static class TestData
         ActorSpeed = 3,
         VisionRadius = 5,
         Brain = "Random",
+        ModelId = null,
+        ModelName = null,
     };
 
     /// <summary>Figures of a series with won episodes. The average of the steps depends on the id.</summary>

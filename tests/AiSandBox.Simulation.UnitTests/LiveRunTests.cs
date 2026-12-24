@@ -52,6 +52,7 @@ public sealed class LiveRunTests
                 Id = id,
                 State = LiveRunState.Completed,
                 Settings = Large,
+                Model = null,
                 Seed = Seed,
                 Steps = result.Steps,
                 Turns = result.Turns,

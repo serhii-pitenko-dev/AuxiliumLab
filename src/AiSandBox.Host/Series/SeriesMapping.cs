@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.Host.Trainings;
 using AiSandBox.Simulation.Contracts;
 
 namespace AiSandBox.Host.Series;
@@ -19,7 +20,8 @@ internal static class SeriesMapping
         dto.Recording?.ToSettings(),
         dto.StartFrom is { } from ? new RecordingStep(from.SeriesId!.Value, from.Episode!.Value, from.Step!.Value) : null,
         dto.Map?.ToState(),
-        requestKey);
+        requestKey,
+        dto.UsesRadiusOfModel());
 
     /// <summary>The DTO must be valid.</summary>
     public static SeriesFilter ToFilter(this SeriesFilterDto dto) => new()
@@ -44,6 +46,9 @@ internal static class SeriesMapping
         ActorSpeed = progress.Settings.ActorSpeed,
         VisionRadius = progress.Settings.VisionRadius,
         Brain = progress.Settings.ActorBrain.ToString(),
+        ModelId = progress.Settings.ModelId,
+        ModelName = progress.Model?.Name,
+        ModelDeleted = progress.Model?.IsDeleted is true,
         Seed = progress.Seed,
         Threads = progress.Threads,
         Done = progress.Done,
@@ -59,6 +64,7 @@ internal static class SeriesMapping
         Ended = progress.Ended,
         FailureReason = progress.FailureReason?.ToString(),
         LastErrorCode = progress.LastErrorCode,
+        Queue = progress.Queue?.ToDto(),
     };
 
     private static SeriesSettings ToSettings(this StartSeriesDto dto)
@@ -71,6 +77,7 @@ internal static class SeriesMapping
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
             VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
             ActorBrain = dto.ToBrain() ?? defaults.ActorBrain,
+            ModelId = dto.ModelId,
         };
     }
 

@@ -28,6 +28,8 @@ public sealed class PresetStorageTests
         ActorSpeed = 3,
         VisionRadius = 5,
         Brain = "Random",
+        ModelId = null,
+        ModelName = null,
     };
 
     private static PostgresServer server = null!;
@@ -80,6 +82,8 @@ public sealed class PresetStorageTests
                 ActorSpeed = 10,
                 VisionRadius = 100,
                 Brain = "Random",
+                ModelId = null,
+                ModelName = null,
             },
             zebra);
         Assert.AreEqual(Default with { Id = apple.Id, Name = "apple" }, apple);

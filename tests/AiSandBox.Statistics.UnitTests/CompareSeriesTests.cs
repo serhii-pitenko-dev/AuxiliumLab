@@ -183,6 +183,18 @@ public sealed class CompareSeriesTests
         Assert.IsTrue((await CompareAsync(missing)).SameConditions);
     }
 
+    /// <summary>The model belongs to the brain, and only the brain may differ.</summary>
+    [TestMethod]
+    public async Task ModelIsNotACondition()
+    {
+        var model = WithSettings(
+            Generated(), settings => settings with { ActorBrain = BrainKind.TrainedModel, ModelId = 1 });
+
+        await AssertSameAsync(true, model, Generated());
+        await AssertSameAsync(true, model, WithSettings(model, settings => settings with { ModelId = 2 }));
+        await AssertSameAsync(false, model, WithSettings(model, settings => settings with { ModelId = 2, VisionRadius = 3 }));
+    }
+
     [TestMethod]
     public async Task OneDifferentSeriesOfThreeIsEnough()
     {

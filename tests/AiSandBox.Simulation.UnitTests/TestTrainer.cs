@@ -259,12 +259,14 @@ internal sealed class TestModelInputs : IModelInputs
 }
 
 /// <summary>Knows which models are loaded, and refuses <see cref="TestTrainer.BadModel"/>.</summary>
-internal sealed class TestModelLoader : ITrainedModelLoader
+internal sealed class TestModelLoader(StateWatch watch) : ITrainedModelLoader
 {
     private int loaded;
 
     /// <summary>Models that are not disposed yet.</summary>
     public int Loaded => Volatile.Read(ref loaded);
+
+    public Task UntilDisposedAsync() => watch.UntilAsync(() => Loaded == 0, "no model is loaded");
 
     public ITrainedModel Load(TrainedModelFile file)
     {
@@ -277,10 +279,16 @@ internal sealed class TestModelLoader : ITrainedModelLoader
         return new Model(this, file.VisionRadius);
     }
 
+    private void Pulse() => watch.Pulse();
+
     private sealed class Model(TestModelLoader loader, int visionRadius) : ITrainedModel
     {
         public int VisionRadius => visionRadius;
 
-        public void Dispose() => Interlocked.Decrement(ref loader.loaded);
+        public void Dispose()
+        {
+            Interlocked.Decrement(ref loader.loaded);
+            loader.Pulse();
+        }
     }
 }

@@ -1,3 +1,4 @@
+using AiSandBox.Simulation.Application.LiveRuns;
 using AiSandBox.Simulation.Application.Recordings;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
@@ -43,9 +44,10 @@ internal sealed class StartSeriesHandler(
                 return (earlier, false);
             }
 
+            var settings = await GetSettingsAsync(command, unitOfWork, token);
             var readyMap = await GetReadyMapAsync(command, unitOfWork, token);
             var created = Series.Create(
-                command.Settings,
+                settings,
                 readyMap,
                 command.Recording,
                 command.Seed,
@@ -87,6 +89,31 @@ internal sealed class StartSeriesHandler(
             throw new InvalidEpisodeSetupException(
                 nameof(StartSeriesCommand.StartFrom), $"The step of StartFrom is {from.Step}, but must be at least 0.");
         }
+    }
+
+    /// <summary>With the vision radius of the model, when there is one.</summary>
+    private static async Task<SeriesSettings> GetSettingsAsync(
+        StartSeriesCommand command, ISeriesUnitOfWork unitOfWork, CancellationToken cancellationToken)
+    {
+        var settings = command.Settings;
+        ModelChoice.Check(settings.ActorBrain, settings.ModelId);
+        if (settings.ModelId is not { } modelId)
+        {
+            return settings;
+        }
+
+        var training = await unitOfWork.FindModelToUseAsync(modelId, cancellationToken);
+        if (training is null && LiveRunRequestKey.IsOfLiveRun(command.RequestKey))
+        {
+            // The live run has played with it, so it was there.
+            throw new ModelDeletedException(modelId);
+        }
+
+        return settings with
+        {
+            VisionRadius = ModelChoice.GetVisionRadius(
+                modelId, training?.ModelRadius, command.UseRadiusOfModel ? null : settings.VisionRadius),
+        };
     }
 
     /// <summary>Null when every episode generates its own map.</summary>

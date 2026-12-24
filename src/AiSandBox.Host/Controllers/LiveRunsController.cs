@@ -14,17 +14,19 @@ namespace AiSandBox.Host.Controllers;
 public sealed class LiveRunsController : ControllerBase
 {
     [HttpPost]
-    public ActionResult<LiveRunStartedDto> Start(
+    public async Task<ActionResult<LiveRunStartedDto>> Start(
         // Without a body every setting gets its default, like for an empty object.
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] StartLiveRunDto? body,
         [FromServices] IValidator<StartLiveRunDto> validator,
-        [FromServices] IStartLiveRun startLiveRun)
+        [FromServices] IStartLiveRun startLiveRun,
+        CancellationToken cancellationToken)
     {
         var dto = body ?? new StartLiveRunDto();
         validator.ValidateAndThrow(dto);
 
         var seed = dto.Seed ?? RandomSeed.Create();
-        var id = startLiveRun.Execute(dto.ToSettings(), seed);
+        var id = await startLiveRun.ExecuteAsync(
+            dto.ToSettings(), seed, dto.UsesRadiusOfModel(), cancellationToken);
         return CreatedAtAction(nameof(Get), new { id }, new LiveRunStartedDto(id, seed));
     }
 

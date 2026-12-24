@@ -112,6 +112,7 @@ public static class SimulationModule
         services.AddSingleton<IListTrainingsReader, TrainingReader>();
         services.AddSingleton<IListModelsReader, TrainingReader>();
         services.AddSingleton<IStartedTrainingReader, TrainingReader>();
+        services.AddSingleton<IModelToPlayReader, TrainingReader>();
 
         // Also registers the context itself as a scoped service, which the migration runner and dotnet ef use.
         services.AddDbContextFactory<SimulationDbContext>(options => options

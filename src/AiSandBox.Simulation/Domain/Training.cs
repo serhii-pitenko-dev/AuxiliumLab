@@ -64,6 +64,13 @@ internal sealed class Training
     /// <summary>Null before the first stage and after the end, unless the training has failed in it.</summary>
     public TrainingStage? RunningStage => stages.Find(stage => stage.State == TrainingStageState.Running);
 
+    /// <summary>The vision radius of its model. Null while the training has no model that can be chosen.</summary>
+    public int? ModelRadius =>
+        State is TrainingState.Completed or TrainingState.Failed
+        && stages.Exists(stage => stage.State is TrainingStageState.Reached or TrainingStageState.NotReached)
+            ? Settings.VisionRadius
+            : null;
+
     /// <summary>A new training, queued.</summary>
     /// <param name="queuePosition">Behind all series and trainings.</param>
     /// <exception cref="InvalidEpisodeSetupException">

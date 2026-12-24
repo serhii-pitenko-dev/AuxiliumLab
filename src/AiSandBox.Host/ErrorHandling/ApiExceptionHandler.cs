@@ -51,20 +51,38 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
         // Both write application/problem+json whatever the request's Accept header says.
         IResult problem = exception is InvalidEpisodeSetupException invalidSetup
             ? InvalidRequest.ToProblem(invalidSetup)
-            : TypedResults.Problem(statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code });
+            : TypedResults.Problem(statusCode: status, extensions: GetExtensions(exception, code));
         await problem.ExecuteAsync(httpContext);
         return true;
+    }
+
+    private static Dictionary<string, object?> GetExtensions(Exception exception, string code)
+    {
+        var extensions = new Dictionary<string, object?> { ["code"] = code };
+        if (exception is ModelInUseException inUse)
+        {
+            // What the user has to end or delete first.
+            extensions["seriesIds"] = inUse.SeriesIds;
+            extensions["presetNames"] = inUse.PresetNames;
+        }
+
+        return extensions;
     }
 
     private static int GetStatus(string code) => code switch
     {
         ErrorCodes.SeriesNotFound or ErrorCodes.RecordingNotFound or ErrorCodes.RecordingStepNotFound
-            or ErrorCodes.LiveRunNotFound or ErrorCodes.StepNotPlayed or ErrorCodes.PresetNotFound =>
-            StatusCodes.Status404NotFound,
+            or ErrorCodes.LiveRunNotFound or ErrorCodes.StepNotPlayed or ErrorCodes.PresetNotFound
+            or ErrorCodes.TrainingNotFound => StatusCodes.Status404NotFound,
         ErrorCodes.SeriesStateConflict or ErrorCodes.LiveRunStateConflict or ErrorCodes.PresetNameTaken
-            or ErrorCodes.PresetLimitReached or ErrorCodes.LastPreset => StatusCodes.Status409Conflict,
-        ErrorCodes.RecordingUnreadable => StatusCodes.Status500InternalServerError,
-        ErrorCodes.DatabaseNotReady or ErrorCodes.DatabaseLost => StatusCodes.Status503ServiceUnavailable,
+            or ErrorCodes.PresetLimitReached or ErrorCodes.LastPreset or ErrorCodes.TrainingNameTaken
+            or ErrorCodes.ModelInUse or ErrorCodes.ModelDeleted => StatusCodes.Status409Conflict,
+
+        // The last two are ends of a series, a live run or a training. As the answer to a request they would be our fault.
+        ErrorCodes.RecordingUnreadable or ErrorCodes.TrainerFailed or ErrorCodes.ModelUnreadable =>
+            StatusCodes.Status500InternalServerError,
+        ErrorCodes.DatabaseNotReady or ErrorCodes.DatabaseLost or ErrorCodes.TrainerNotAvailable =>
+            StatusCodes.Status503ServiceUnavailable,
         _ => StatusCodes.Status400BadRequest,
     };
 

@@ -7,4 +7,6 @@ internal static class LiveRunRequestKey
     public const string Prefix = "live:";
 
     public static string Create(Guid liveRunId) => $"{Prefix}{liveRunId}";
+
+    public static bool IsOfLiveRun(string? requestKey) => requestKey?.StartsWith(Prefix, StringComparison.Ordinal) is true;
 }

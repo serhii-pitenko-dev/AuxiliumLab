@@ -36,7 +36,14 @@ internal sealed class SeriesReader(DatabaseReader database)
     public Task<IReadOnlyList<Preset>> ListPresetsAsync(CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<Preset>>(async context => await context.Presets
             .OrderBy(preset => preset.NormalizedName)
-            .Select(preset => new Preset(preset.Id, preset.Name, preset.Settings))
+            .Select(preset => new Preset(
+                preset.Id,
+                preset.Name,
+                preset.Settings,
+                context.Trainings
+                    .Where(training => training.Id == preset.Settings.ModelId)
+                    .Select(training => training.Name)
+                    .FirstOrDefault()))
             .ToListAsync(cancellationToken));
 
     public Task<SavedSeriesResults?> FindResultsAsync(long seriesId, CancellationToken cancellationToken) =>
@@ -155,6 +162,11 @@ internal sealed class SeriesReader(DatabaseReader database)
             Id = series.Id,
             State = series.State,
             Settings = series.Settings,
+            ModelName = context.Trainings
+                .Where(training => training.Id == series.Settings.ModelId)
+                .Select(training => training.Name)
+                .FirstOrDefault(),
+            DeletedModelName = series.DeletedModelName,
             ReadyMap = series.ReadyMap,
             Recording = series.Recording,
             Recordings = context.Recordings.Count(recording => recording.SeriesId == series.Id),

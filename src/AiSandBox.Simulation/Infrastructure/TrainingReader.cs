@@ -1,3 +1,4 @@
+using AiSandBox.Simulation.Application.Commands.StartLiveRun;
 using AiSandBox.Simulation.Application.Commands.StartTraining;
 using AiSandBox.Simulation.Application.Queries;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AiSandBox.Simulation.Infrastructure;
 
 internal sealed class TrainingReader(DatabaseReader database)
-    : IGetTrainingReader, IListTrainingsReader, IListModelsReader, IStartedTrainingReader
+    : IGetTrainingReader, IListTrainingsReader, IListModelsReader, IStartedTrainingReader, IModelToPlayReader
 {
     public Task<SavedTraining?> FindAsync(long id, CancellationToken cancellationToken) =>
         database.ReadSnapshotAsync(
@@ -35,11 +36,7 @@ internal sealed class TrainingReader(DatabaseReader database)
             cancellationToken);
 
     public Task<IReadOnlyList<ModelSummary>> ListModelsAsync(CancellationToken cancellationToken) =>
-        database.ReadAsync<IReadOnlyList<ModelSummary>>(async context => await context.Trainings
-            .Where(training => training.State == TrainingState.Completed
-                || (training.State == TrainingState.Failed
-                    && training.Stages.Any(stage =>
-                        stage.State == TrainingStageState.Reached || stage.State == TrainingStageState.NotReached)))
+        database.ReadAsync<IReadOnlyList<ModelSummary>>(async context => await SelectWithModel(context)
             .OrderByDescending(training => training.Id)
             .Select(training => new ModelSummary(
                 training.Id,
@@ -53,6 +50,25 @@ internal sealed class TrainingReader(DatabaseReader database)
             .Where(training => training.RequestKey == requestKey)
             .Select(training => new StartedTraining(training.Id, training.Name, training.Seed, false))
             .SingleOrDefaultAsync(cancellationToken));
+
+    public Task<ModelToPlay?> FindModelToPlayAsync(long id, CancellationToken cancellationToken) =>
+        database.ReadSnapshotAsync(
+            async context => await SelectWithModel(context)
+                .Where(training => training.Id == id)
+                .Select(training => new { training.Name, training.Settings.VisionRadius })
+                .SingleOrDefaultAsync(cancellationToken) is { } found
+                ? new ModelToPlay(
+                    found.Name,
+                    found.VisionRadius,
+                    await context.Models.SingleOrDefaultAsync(model => model.TrainingId == id, cancellationToken))
+                : null,
+            cancellationToken);
+
+    /// <summary>The trainings whose model can be chosen, the same as those with a <see cref="Training.ModelRadius"/>.</summary>
+    private static IQueryable<Training> SelectWithModel(SimulationDbContext context) => context.Trainings.Where(training =>
+        (training.State == TrainingState.Completed || training.State == TrainingState.Failed)
+        && training.Stages.Any(stage =>
+            stage.State == TrainingStageState.Reached || stage.State == TrainingStageState.NotReached));
 
     private static async Task<IReadOnlyList<SavedTraining>> AddPlacesAsync(
         SimulationDbContext context, IReadOnlyList<SavedTraining> trainings, CancellationToken cancellationToken)

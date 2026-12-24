@@ -1,4 +1,5 @@
 using AiSandBox.Simulation.Application;
+using AiSandBox.Simulation.Application.Commands.StartLiveRun;
 using AiSandBox.Simulation.Application.Commands.StartTraining;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
@@ -43,6 +44,7 @@ internal sealed class SeriesTestHost : IAsyncDisposable
         Store = before?.Store ?? new InMemorySeriesStore(Watch);
         Brain = new SeriesBrain(Watch);
         Trainer = new TestTrainer(Watch);
+        Models = new TestModelLoader(Watch);
         Log = new CollectingLog(Watch);
         var configuration = new TestConfiguration(Settings);
         services = new ServiceCollection()
@@ -67,6 +69,7 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             .AddSingleton<IListTrainingsReader>(Store)
             .AddSingleton<IListModelsReader>(Store)
             .AddSingleton<IStartedTrainingReader>(Store)
+            .AddSingleton<IModelToPlayReader>(Store)
             .AddSingleton(provider =>
             {
                 IEpisodeRunner real = ActivatorUtilities.CreateInstance<EpisodeRunner>(provider);
@@ -85,7 +88,7 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     public TestTrainer Trainer { get; }
 
-    public TestModelLoader Models { get; } = new();
+    public TestModelLoader Models { get; }
 
     public CollectingLog Log { get; }
 
@@ -181,15 +184,27 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     public Task<IReadOnlyList<Preset>> ListPresetsAsync() => Limit(Get<IListPresets>().ExecuteAsync(CancellationToken.None));
 
-    public Task<long> SavePresetAsync(string name, PresetSettings? settings = null) =>
-        Limit(Get<ISavePreset>().ExecuteAsync(name, settings ?? new PresetSettings(), CancellationToken.None));
+    public async Task<long> SavePresetAsync(string name, PresetSettings? settings = null) =>
+        (await SavePresetForAnswerAsync(name, settings ?? new PresetSettings())).Id;
+
+    public Task<AddedPreset> SavePresetForAnswerAsync(string name, PresetSettings settings, bool useRadiusOfModel = false) =>
+        Limit(Get<ISavePreset>().ExecuteAsync(name, settings, useRadiusOfModel, CancellationToken.None));
 
     public Task DeletePresetAsync(long id) => Limit(Get<IDeletePreset>().ExecuteAsync(id, CancellationToken.None));
 
+    /// <summary>Without a model: this needs no database, so it never waits.</summary>
     public Guid StartLiveRun(LiveRunSettings settings, long seed)
     {
+        Assert.IsNull(settings.ModelId);
+        var start = StartLiveRunAsync(settings, seed);
+        Assert.IsTrue(start.IsCompleted);
+        return start.GetAwaiter().GetResult();
+    }
+
+    public Task<Guid> StartLiveRunAsync(LiveRunSettings settings, long seed, bool useRadiusOfModel = false)
+    {
         Brain.Know(seed, episodes: 1);
-        return Get<IStartLiveRun>().Execute(settings, seed);
+        return Limit(Get<IStartLiveRun>().ExecuteAsync(settings, seed, useRadiusOfModel, CancellationToken.None));
     }
 
     public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken = default) =>

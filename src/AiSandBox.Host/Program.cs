@@ -58,6 +58,8 @@ builder.Services.AddSingleton<IValidator<StartLiveRunDto>, StartLiveRunDtoValida
 builder.Services.AddSingleton<IValidator<StepRangeDto>, StepRangeDtoValidator>();
 builder.Services.AddSingleton<IValidator<MapAfterStepDto>, MapAfterStepDtoValidator>();
 builder.Services.AddSingleton<IValidator<SavePresetDto>, SavePresetDtoValidator>();
+builder.Services.AddSingleton<IValidator<StartTrainingDto>, StartTrainingDtoValidator>();
+builder.Services.AddSingleton<IValidator<RenameTrainingDto>, RenameTrainingDtoValidator>();
 
 builder.Services
     .AddSimulation(builder.Configuration)

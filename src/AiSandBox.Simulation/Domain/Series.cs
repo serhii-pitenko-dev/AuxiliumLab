@@ -83,8 +83,8 @@ internal sealed class Series
     /// <param name="recording">Null: nothing is recorded.</param>
     /// <param name="queuePosition">Behind all other series.</param>
     /// <exception cref="InvalidEpisodeSetupException">
-    /// A setting, the number of threads or the length of the request key is outside its limits, or there is not exactly one
-    /// source of the maps.
+    /// A setting, the number of threads or the length of the request key is outside its limits, there is not exactly one
+    /// source of the maps, or the model does not fit to the brain.
     /// </exception>
     public static Series Create(
         SeriesSettings settings,
@@ -109,6 +109,7 @@ internal sealed class Series
             VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
         });
+        ModelChoice.Check(settings.ActorBrain, settings.ModelId);
         if (recording is not null)
         {
             RecordingFilter.Check(recording);
@@ -227,6 +228,13 @@ internal sealed class Series
     {
         Require(SeriesState.Queued);
         Fail(SeriesFailureReason.ReadyMapUnreadable, now);
+    }
+
+    /// <summary>The run has started, but the model of the series cannot be loaded.</summary>
+    public void EndByUnreadableModel(DateTimeOffset now)
+    {
+        Require(SeriesState.Running);
+        Fail(SeriesFailureReason.ModelUnreadable, now);
     }
 
     /// <summary>The saved recordings can be deleted only while no run adds new ones.</summary>

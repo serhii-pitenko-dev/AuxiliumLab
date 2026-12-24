@@ -26,10 +26,19 @@ internal sealed class LiveRunKeeper(
 
     private bool closed;
 
+    /// <summary>
+    /// The ids of all models that were deleted since the start of Host; they are never used again. Not only a mark at the kept
+    /// live run: the model can be deleted between the read of its file and the start.
+    /// </summary>
+    private readonly HashSet<long> deletedModels = [];
+
     /// <summary>Returns the id without waiting for the episode.</summary>
+    /// <param name="settings">Of the episode.</param>
+    /// <param name="seed">Of the live run.</param>
+    /// <param name="model">Null with a brain that needs none.</param>
     /// <exception cref="InvalidEpisodeSetupException">A setting is outside its limits.</exception>
     /// <exception cref="LiveRunStateException">Another one is running.</exception>
-    public Guid Start(LiveRunSettings settings, long seed)
+    public Guid Start(LiveRunSettings settings, long seed, LiveRunModel? model = null)
     {
         var setup = EpisodeSetupValidator.Validate(new EpisodeSetup
         {
@@ -53,10 +62,10 @@ internal sealed class LiveRunKeeper(
                 Forget(kept);
             }
 
-            var entry = new Entry(gate, ids.Create(), settings, seed);
+            var entry = new Entry(gate, ids.Create(), settings, seed, model?.Name);
 
             // On another thread: nothing of the episode runs under the lock. The trace of the request goes with it.
-            entry.Completion = Task.Run(() => RunAsync(entry, setup), CancellationToken.None);
+            entry.Completion = Task.Run(() => RunAsync(entry, setup, model?.Load), CancellationToken.None);
             kept = entry;
             return entry.Id;
         }
@@ -141,7 +150,7 @@ internal sealed class LiveRunKeeper(
     {
         lock (gate)
         {
-            return Read(Find(id)).ToLiveRun();
+            return ToLiveRun(Read(Find(id)));
         }
     }
 
@@ -150,7 +159,7 @@ internal sealed class LiveRunKeeper(
     {
         lock (gate)
         {
-            return FindKept() is { } entry ? Read(entry).ToLiveRun() : null;
+            return FindKept() is { } entry ? ToLiveRun(Read(entry)) : null;
         }
     }
 
@@ -175,6 +184,15 @@ internal sealed class LiveRunKeeper(
             return entry.State == LiveRunState.Completed
                 ? (entry.Settings, entry.Seed)
                 : throw new LiveRunStateException(id, entry.State);
+        }
+    }
+
+    /// <summary>The training of this model is deleted. A live run that plays with it goes on.</summary>
+    public void NoticeDeletedModel(long modelId)
+    {
+        lock (gate)
+        {
+            deletedModels.Add(modelId);
         }
     }
 
@@ -206,7 +224,7 @@ internal sealed class LiveRunKeeper(
         }
     }
 
-    private async Task RunAsync(Entry entry, EpisodeSetup setup)
+    private async Task RunAsync(Entry entry, EpisodeSetup setup, Func<ITrainedModel>? loadModel)
     {
         using var scope = logger.BeginLiveRun(entry.Id);
         logger.LiveRunStarted(entry.Id, entry.Settings, entry.Seed);
@@ -215,9 +233,11 @@ internal sealed class LiveRunKeeper(
         var state = LiveRunState.Completed;
         EpisodeResult? result = null;
         LiveRunFailure? failure = null;
+        ITrainedModel? model = null;
         try
         {
-            result = await episodeRunner.RunAsync(setup, entry, entry.Token);
+            model = loadModel?.Invoke();
+            result = await episodeRunner.RunAsync(setup with { Model = model }, entry, entry.Token);
             logger.LiveRunCompleted(entry.Id, result.Outcome, result.Turns, result.Steps);
         }
         catch (OperationCanceledException) when (entry.Token.IsCancellationRequested)
@@ -235,6 +255,10 @@ internal sealed class LiveRunKeeper(
                 entry.Steps + 1,
                 Activity.Current?.TraceId.ToHexString());
             logger.LiveRunFailed(exception, entry.Id, failure.Step, entry.Seed, entry.Settings);
+        }
+        finally
+        {
+            model?.Dispose();
         }
 
         bool isGivenUp;
@@ -277,6 +301,10 @@ internal sealed class LiveRunKeeper(
 
         return kept;
     }
+
+    /// <summary>Called under the lock.</summary>
+    private LiveRun ToLiveRun(Entry entry) =>
+        entry.ToLiveRun(entry.Settings.ModelId is { } modelId && deletedModels.Contains(modelId));
 
     /// <summary>Notes the read. Before the end it has no effect: the end is later. Called under the lock.</summary>
     private Entry Read(Entry entry)
@@ -324,7 +352,9 @@ internal sealed class LiveRunKeeper(
 
     /// <summary>One live run. As the listener of its episode it is called only by the thread that plays it.</summary>
     /// <param name="gate">The lock of the keeper.</param>
-    private sealed class Entry(Lock gate, Guid id, LiveRunSettings settings, long seed) : IEpisodeListener, IDisposable
+    /// <param name="modelName">Null without a model.</param>
+    private sealed class Entry(Lock gate, Guid id, LiveRunSettings settings, long seed, string? modelName)
+        : IEpisodeListener, IDisposable
     {
         private readonly CancellationTokenSource cancellation = new();
         private Task cancelling = Task.CompletedTask;
@@ -361,11 +391,12 @@ internal sealed class LiveRunKeeper(
         /// <summary>Ends the episode.</summary>
         public CancellationToken Token => cancellation.Token;
 
-        public LiveRun ToLiveRun() => new()
+        public LiveRun ToLiveRun(bool isModelDeleted) => new()
         {
             Id = id,
             State = State,
             Settings = settings,
+            Model = settings.ModelId is null ? null : new UsedModel(modelName, isModelDeleted),
             Seed = seed,
             Steps = Steps,
             Turns = State == LiveRunState.Running ? null : lastTurn,

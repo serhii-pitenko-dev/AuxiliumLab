@@ -1,5 +1,6 @@
 using System.Reflection;
 using AiSandBox.Simulation.Application;
+using AiSandBox.Simulation.Application.Commands.StartLiveRun;
 using AiSandBox.Simulation.Application.Commands.StartTraining;
 using AiSandBox.Simulation.Application.Queries;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
@@ -12,7 +13,7 @@ namespace AiSandBox.Simulation.UnitTests;
 
 /// <summary>The trainings and their models. The revision tells whether somebody else has saved.</summary>
 internal sealed partial class InMemorySeriesStore
-    : IGetTrainingReader, IListTrainingsReader, IListModelsReader, IStartedTrainingReader
+    : IGetTrainingReader, IListTrainingsReader, IListModelsReader, IStartedTrainingReader, IModelToPlayReader
 {
     private static readonly FieldInfo StagesField =
         typeof(Training).GetField("stages", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -92,6 +93,35 @@ internal sealed partial class InMemorySeriesStore
                 : null);
         }
     }
+
+    Task<ModelToPlay?> IModelToPlayReader.FindModelToPlayAsync(long id, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            return Task.FromResult(trainings.GetValueOrDefault(id) is { ModelRadius: { } radius } training
+                ? new ModelToPlay(training.Name, radius, models.GetValueOrDefault(id))
+                : null);
+        }
+    }
+
+    /// <summary>Damages the saved model, or removes it.</summary>
+    public void SetModelFile(long trainingId, byte[]? onnx)
+    {
+        lock (gate)
+        {
+            var model = models[trainingId];
+            models.Remove(trainingId);
+            if (onnx is not null)
+            {
+                models.Add(trainingId, new SavedModel(trainingId, model.Stage, model.InputVersion, onnx));
+            }
+        }
+    }
+
+    /// <summary>Called under the lock.</summary>
+    private string? GetModelName(long? modelId) =>
+        modelId is { } id ? trainings.GetValueOrDefault(id)?.Name : null;
 
     private static Training CopyTraining(Training training)
     {
@@ -177,6 +207,19 @@ internal sealed partial class InMemorySeriesStore
 
         public Task<Training?> FindTrainingAsync(long id, CancellationToken cancellationToken) =>
             Task.FromResult(LoadTrainings(training => training.Id == id).SingleOrDefault());
+
+        // The locks of the rows are a matter of the real database.
+        public Task<Training?> FindModelToUseAsync(long trainingId, CancellationToken cancellationToken) =>
+            FindTrainingAsync(trainingId, cancellationToken);
+
+        public Task<Training?> FindTrainingToDeleteAsync(long id, CancellationToken cancellationToken) =>
+            FindTrainingAsync(id, cancellationToken);
+
+        public Task<SavedModel?> FindModelAsync(long trainingId, CancellationToken cancellationToken)
+        {
+            store.CheckAvailable();
+            return Task.FromResult(store.FindModel(trainingId));
+        }
 
         public Task<Training?> FindTrainingByRequestKeyAsync(string requestKey, CancellationToken cancellationToken) =>
             Task.FromResult(LoadTrainings(training => training.RequestKey == requestKey).SingleOrDefault());

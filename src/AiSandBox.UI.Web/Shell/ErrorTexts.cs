@@ -41,6 +41,7 @@ internal static class ErrorTexts
         ErrorCodes.TrainingNotFound => "The training does not exist, or no longer.",
         ErrorCodes.TrainingNameTaken => "Another training has this name already.",
         ErrorCodes.ModelInUse => "The model is still used by a preset or by a series that has not ended.",
+        ErrorCodes.ModelDeleted => "The model of the live run is deleted, so it cannot be saved any more.",
         ErrorCodes.ModelUnreadable => "The model is damaged or does not fit.",
         ErrorCodes.DatabaseNotReady => "The database cannot be used now. Nothing changed.",
         ErrorCodes.DatabaseLost =>

@@ -80,6 +80,21 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
 
     Task<Training?> FindTrainingAsync(long id, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The training of a model that something added in this unit will use. Until the unit is disposed nobody can delete it, also
+    /// when its save is given up and committed late.
+    /// </summary>
+    Task<Training?> FindModelToUseAsync(long trainingId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The training that this unit will delete. Waits for every unit that has called <see cref="FindModelToUseAsync"/> for it, so
+    /// what these have added is seen afterwards.
+    /// </summary>
+    Task<Training?> FindTrainingToDeleteAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>The file of a model, null when there is none.</summary>
+    Task<SavedModel?> FindModelAsync(long trainingId, CancellationToken cancellationToken);
+
     /// <summary>The training that was started with this key, null when there is none.</summary>
     Task<Training?> FindTrainingByRequestKeyAsync(string requestKey, CancellationToken cancellationToken);
 

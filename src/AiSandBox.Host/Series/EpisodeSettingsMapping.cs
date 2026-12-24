@@ -21,4 +21,7 @@ internal static class EpisodeSettingsMapping
     /// <summary>Null when it is omitted.</summary>
     public static BrainKind? ToBrain(this IEpisodeSettingsDto dto) =>
         dto.Brain is null ? null : Enum.Parse<BrainKind>(dto.Brain, ignoreCase: true);
+
+    /// <summary>The radius is omitted, and it is not the default one but that of the model.</summary>
+    public static bool UsesRadiusOfModel(this IEpisodeSettingsDto dto) => dto.ModelId is not null && dto.VisionRadius is null;
 }
