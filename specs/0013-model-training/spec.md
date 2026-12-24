@@ -54,7 +54,7 @@ All brains so far are algorithms written by hand. The user wants a model that le
 4. **Reward.** Calculated by Host, in one place.
    - The step that reaches the exit gets the reward for the exit.
    - Every step gets the penalty, divided by the longest possible episode of its stage (maximum turns x speed), for each step of the turn that it uses up. A move uses one, a *stay* all that are left in the turn.
-   - So an episode without the exit always sums up to exactly the penalty of the settings, on every map size and also when the actor only stays. Without the rule for *stay* a model could halve its penalty by standing still.
+   - So an episode without the exit always sums up to exactly the penalty of the settings, on every map size and also when the actor only stays. Without the rule for *stay* a model that only stands still would pay a third of it at speed 3, and could learn to do so.
    - A blocked step costs the same as any other. The end by the turn limit is an ordinary end of the episode: nothing is expected after it.
 
    Example with the defaults, 10x10, 600 steps at most: exit after 15 steps 0.975, after 300 steps 0.5, no exit -1.
