@@ -22,6 +22,7 @@ updated: 2026-12-24
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
+| AC-12 | *Run*: 20x20, 30% blocks, default radius, brain GoRight, seeds 1, 2 and 3; play each one: the way of the actor is easy to follow and looks sensible | pending |
 
 ## Blocker
 - None / reason, stage, what the user must decide.
