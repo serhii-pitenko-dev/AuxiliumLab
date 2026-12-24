@@ -11,6 +11,9 @@ Goal: an independent review of the spec by ChatGPT, carried by the user. The exc
 7. Ask the user to approve. On approval:
    1. set `status: approved` and `approved: <date>` in the front matter of `spec.md`;
    2. set `state.md`: `stage: preflight`, `status: in progress`;
-   3. switch to `main` if needed and commit the folder `specs/<feature>/`, with `specs/queue.md` if it changed and `docs/architecture/glossary.md` if the spec added a term: `Approve spec <id>`. The working tree must be clean afterwards;
-   4. delete `.review/<id>-*.md`.
+   3. add the critical findings of all rounds to `docs/review-log.md`, by the rules at its top (what goes in, how a row is written). None: no row;
+   4. switch to `main` if needed and commit the folder `specs/<feature>/`, with `specs/queue.md` if it changed, `docs/architecture/glossary.md` if the spec added a term and `docs/review-log.md` if it got rows: `Approve spec <id>`. The working tree must be clean afterwards;
+   5. delete `.review/<id>-*.md`.
 8. Interactive mode: do not continue with preflight here. Ask the user to start a new session (a new chat thread) and type `/architect <id>` there (see One session per feature in SKILL.md); this session stays for further specs. Batch mode picks the feature up from the queue.
+
+An external review of something else (a plan, the workflow): its critical findings go into `docs/review-log.md` in the commit that applies the review.
