@@ -1,4 +1,5 @@
 using AiSandBox.Simulation.Application.Recordings;
+using AiSandBox.Simulation.Application.Trainings;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
 using Microsoft.Extensions.Logging;
@@ -6,25 +7,26 @@ using Microsoft.Extensions.Logging;
 namespace AiSandBox.Simulation.Application;
 
 /// <summary>
-/// Lets the commands and the worker's choice of the next series take effect one after another, and knows whether the
-/// database can be used. There is one lock for it. Its holder waits for the end of a run when it must end one, so a run
+/// Lets the commands and the worker's choice of the next series or training take effect one after another, and knows whether
+/// the database can be used. There is one lock for it, for both kinds. Its holder waits for the end of a run when it must end one, so a run
 /// never takes the lock.
 /// </summary>
-internal sealed class SeriesCoordinator(
+internal sealed class QueueCoordinator(
     SeriesDatabase database,
     IEpisodeRunner episodeRunner,
     ISeriesConfiguration configuration,
     ProcessorCount processors,
     RecordingBuffer recordingBuffer,
+    TrainingRunFactory trainingRuns,
     TimeProvider timeProvider,
-    ILogger<SeriesCoordinator> logger,
+    ILogger<QueueCoordinator> logger,
     ILogger<SeriesRun> runLogger) : IDisposable
 {
     private readonly SemaphoreSlim commandLock = new(1, 1);
     private readonly WakeSignal workerSignal = new(timeProvider);
 
     // Used only by the holder of the lock.
-    private SeriesRun? currentRun;
+    private IQueueRun? currentRun;
     private bool commandEndedRun;
     private bool runningWithoutRun;
 
@@ -74,9 +76,9 @@ internal sealed class SeriesCoordinator(
         }
         catch (Exception exception) when (runningWithoutRun && exception is not DatabaseNotReadyException)
         {
-            // Only the recovery brings such a series out of its state. Not ready: the shutdown was faster than a stop,
-            // which is no loss.
-            NoticeLoss($"a series could not be deleted ({exception.GetType().Name})");
+            // Only the recovery brings such a series or training out of its state. Not ready: the shutdown was faster than
+            // a stop, which is no loss.
+            NoticeLoss($"a series or training could not be deleted ({exception.GetType().Name})");
             throw;
         }
         finally
@@ -96,34 +98,45 @@ internal sealed class SeriesCoordinator(
         requestAborted);
 
     /// <summary>
-    /// Ends the current run and waits until it has ended. For commands only. Returns null when there is no run or
-    /// it is the run of another series.
+    /// Ends the run of a series and waits until it has ended. For commands only. Returns null when no series runs or it is
+    /// another one.
     /// </summary>
     /// <param name="seriesId">Null: whatever series runs.</param>
     /// <param name="request">Tells the run how to end.</param>
-    public async Task<SeriesRunEnd?> EndRunAsync(long? seriesId, Action<SeriesRun> request)
+    public async Task<SeriesRunEnd?> EndSeriesRunAsync(long? seriesId, Action<SeriesRun> request)
     {
-        if (currentRun is not { } run || (seriesId is not null && seriesId != run.SeriesId))
+        if (currentRun is not SeriesRun run || (seriesId is not null && seriesId != run.SeriesId))
         {
             return null;
         }
 
-        commandEndedRun = true;
-        request(run);
-        var end = await run.Completion;
-
-        // The next command must see the saved state, not this end.
-        currentRun = null;
-        runningWithoutRun = end.State == SeriesState.Running;
-        return end;
+        return (SeriesRunEnd)await EndRunAsync(run, () => request(run));
     }
 
     /// <summary>
-    /// Starts the first series of the queue. Returns null when there is none, an interrupted series holds the queue, or
-    /// the database is not ready. Also null when the first one cannot run because of its ready map: it has failed, and
-    /// <see cref="WaitForCommandAsync"/> returns at once. The run before must have ended.
+    /// Ends the run of a series or training that will be deleted, and waits until it has ended. For commands only. Does nothing
+    /// when it does not run.
     /// </summary>
-    public async Task<SeriesRun?> StartNextAsync(CancellationToken stoppingToken)
+    public async Task CancelRunAsync(QueueItemKind kind, long id)
+    {
+        if (currentRun is { } run && (run.Kind, run.Id) == (kind, id))
+        {
+            await EndRunAsync(run, run.Cancel);
+        }
+    }
+
+    /// <summary>
+    /// Changes a training that goes on when it runs: not at the same time as a save of its run. For commands only.
+    /// </summary>
+    public Task<T> ChangeTrainingAsync<T>(long id, Func<Task<T>> change) =>
+        currentRun is TrainingRun run && run.Id == id ? run.BetweenSavesAsync(change) : change();
+
+    /// <summary>
+    /// Starts the first series or training of the queue. Returns null when there is none, an interrupted series holds the
+    /// queue, or the database is not ready. Also null when the first one cannot run because of its ready map: it has failed,
+    /// and <see cref="WaitForCommandAsync"/> returns at once. The run before must have ended.
+    /// </summary>
+    public async Task<IQueueRun?> StartNextAsync(CancellationToken stoppingToken)
     {
         await commandLock.WaitAsync(stoppingToken);
         try
@@ -136,11 +149,7 @@ internal sealed class SeriesCoordinator(
 
             var choice = await database.ChangeAsync(ChooseNextAsync, stoppingToken);
             EndLoss();
-            foreach (var interrupted in choice.Interrupted)
-            {
-                logger.Interrupted(interrupted);
-            }
-
+            LogWithoutRun(choice.WithoutRun);
             if (choice.Unreadable is { } unreadable)
             {
                 logger.RunEnded(unreadable.Series, unreadable.Problem);
@@ -149,7 +158,14 @@ internal sealed class SeriesCoordinator(
                 workerSignal.Set();
             }
 
-            if (choice.Next is not { } next)
+            if (choice.NextTraining is { } training)
+            {
+                logger.Started(training);
+                currentRun = trainingRuns.Start(training);
+                return currentRun;
+            }
+
+            if (choice.NextSeries is not { } next)
             {
                 return null;
             }
@@ -191,9 +207,9 @@ internal sealed class SeriesCoordinator(
     }
 
     /// <summary>
-    /// What the worker does before it runs anything, and again after every loss of the database: a series that is still
-    /// running in the database has no run any more and becomes interrupted. Then commands are accepted. A loss has not
-    /// ended yet: with nothing to interrupt, a database that cannot be written gets this far too.
+    /// What the worker does before it runs anything, and again after every loss of the database: what is still running in the
+    /// database has no run any more. A series becomes interrupted, a training failed. Then commands are accepted. A loss has not
+    /// ended yet: with nothing to change, a database that cannot be written gets this far too.
     /// </summary>
     public async Task RecoverAsync(CancellationToken stoppingToken)
     {
@@ -201,24 +217,11 @@ internal sealed class SeriesCoordinator(
         try
         {
             currentRun = null;
-            var interrupted = await database.ChangeAsync(
-                async (unitOfWork, token) =>
-                {
-                    var running = await unitOfWork.GetByStatesAsync([SeriesState.Running], token);
-                    foreach (var series in running)
-                    {
-                        series.Interrupt();
-                    }
-
-                    return running;
-                },
-                stoppingToken);
+            var withoutRun = await database.ChangeAsync(
+                async (unitOfWork, token) => EndWithoutRun(await unitOfWork.GetRunningAsync(token)), stoppingToken);
 
             BecomeReady();
-            foreach (var series in interrupted)
-            {
-                logger.Interrupted(series);
-            }
+            LogWithoutRun(withoutRun);
         }
         finally
         {
@@ -306,7 +309,52 @@ internal sealed class SeriesCoordinator(
         }
     }
 
-    /// <summary>After the choice of a series has succeeded, also when there was nothing to start.</summary>
+    /// <summary>Changes all that are saved as running but have no run, and returns them.</summary>
+    private QueueContent EndWithoutRun(QueueContent content)
+    {
+        var withoutRun = new QueueContent(
+            [.. content.Series.Where(series => series.State == SeriesState.Running)],
+            [.. content.Trainings.Where(training => training.State == TrainingState.Running)]);
+        foreach (var series in withoutRun.Series)
+        {
+            series.Interrupt();
+        }
+
+        foreach (var training in withoutRun.Trainings)
+        {
+            training.Fail(TrainingFailureReason.Interrupted, timeProvider.GetUtcNow());
+        }
+
+        return withoutRun;
+    }
+
+    private void LogWithoutRun(QueueContent withoutRun)
+    {
+        foreach (var series in withoutRun.Series)
+        {
+            logger.Interrupted(series);
+        }
+
+        foreach (var training in withoutRun.Trainings)
+        {
+            logger.Failed(training);
+        }
+    }
+
+    /// <summary>For commands only.</summary>
+    private async Task<QueueRunEnd> EndRunAsync(IQueueRun run, Action request)
+    {
+        commandEndedRun = true;
+        request();
+        var end = await run.Completion;
+
+        // The next command must see the saved state, not this end.
+        currentRun = null;
+        runningWithoutRun = end.IsStillRunning;
+        return end;
+    }
+
+    /// <summary>After the choice has succeeded, also when there was nothing to start.</summary>
     private void EndLoss()
     {
         lock (readinessGate)
@@ -324,26 +372,33 @@ internal sealed class SeriesCoordinator(
 
     private async Task<Choice> ChooseNextAsync(ISeriesUnitOfWork unitOfWork, CancellationToken cancellationToken)
     {
-        // One read: a start that was given up can be committed between two reads. Then the first would not see the series
+        // One moment: a start that was given up can be committed between two reads. Then the first would not see the series
         // as running and the second not as queued, and the next one would overtake it.
-        var open = await unitOfWork.GetByStatesAsync(
-            [SeriesState.Running, SeriesState.Interrupted, SeriesState.Queued], cancellationToken);
-        var holdsQueue = open.Any(series => series.State != SeriesState.Queued);
+        var open = await unitOfWork.GetOpenAsync(cancellationToken);
 
         // Nothing runs now. A start that was given up can be committed after the recovery has looked.
-        var interrupted = open.Where(series => series.State == SeriesState.Running).ToList();
-        foreach (var series in interrupted)
+        var withoutRun = EndWithoutRun(open);
+        var next = open.Series.Count == 0 ? null : open.Series[0];
+        var nextTraining = open.Trainings.FirstOrDefault(training => training.State == TrainingState.Queued);
+
+        // A training never holds the queue after its end, also not after an interruption.
+        if (open.Series.Any(series => series.State == SeriesState.Interrupted))
         {
-            series.Interrupt();
+            return new Choice(withoutRun);
         }
 
-        if (holdsQueue || open.Count == 0)
+        // Only the chosen one is changed, so nothing is saved for the others. The same order as in QueueOrder.
+        if (nextTraining is not null && (next is null || nextTraining.QueuePosition < next.QueuePosition))
         {
-            return new Choice(interrupted, null);
+            nextTraining.Start(timeProvider.GetUtcNow());
+            return new Choice(withoutRun, NextTraining: nextTraining);
         }
 
-        // Only this one is changed, so nothing is saved for the others.
-        var next = open[0];
+        if (next is null)
+        {
+            return new Choice(withoutRun);
+        }
+
         WorldState? readyMap;
         try
         {
@@ -353,7 +408,7 @@ internal sealed class SeriesCoordinator(
         {
             // An end of this series, not of the choice: the queue goes on.
             next.EndByUnreadableMap(timeProvider.GetUtcNow());
-            return new Choice(interrupted, null, new UnreadableSeries(next, problem));
+            return new Choice(withoutRun, Unreadable: new UnreadableSeries(next, problem));
         }
 
         var savedEpisodeNumbers = next.Won + next.Lost > 0
@@ -367,7 +422,7 @@ internal sealed class SeriesCoordinator(
         var failedEpisodesLimit = configuration.GetFailedEpisodesLimit();
         next.Start(Math.Clamp(threads, SeriesLimits.MinThreads, processors.Value), timeProvider.GetUtcNow());
         return new Choice(
-            interrupted,
+            withoutRun,
             new NextSeries(
                 next, readyMap, threads, configuredThreads, savedEpisodeNumbers, savedRecordings, failedEpisodesLimit));
     }
@@ -383,9 +438,12 @@ internal sealed class SeriesCoordinator(
         return RecordingFormat.ReadReadyMap(saved.FormatVersion, saved.Body);
     }
 
+    /// <summary>At most one of the last three.</summary>
+    /// <param name="WithoutRun">See <see cref="EndWithoutRun"/>.</param>
     private sealed record Choice(
-        IReadOnlyList<Series> Interrupted,
-        NextSeries? Next,
+        QueueContent WithoutRun,
+        NextSeries? NextSeries = null,
+        Training? NextTraining = null,
         UnreadableSeries? Unreadable = null);
 
     /// <summary>It was the turn of this series, but its ready map cannot be read.</summary>

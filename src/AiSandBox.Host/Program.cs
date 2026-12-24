@@ -68,7 +68,7 @@ builder.Services
 // The worker handles its own faults. One that it does not handle is logged by the framework and must not stop the API.
 builder.Services.Configure<HostOptions>(options =>
     options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
-builder.Services.AddHostedService<SeriesWorkerService>();
+builder.Services.AddHostedService<QueueWorkerService>();
 builder.Services.AddHostedService<LiveRunShutdownService>();
 
 var app = builder.Build();

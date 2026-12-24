@@ -173,10 +173,10 @@ public sealed class SeriesFailureTests
         save.Fail(new InvalidOperationException(PlannedText));
         if (databaseLost)
         {
-            await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+            await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
             host.Store.Available = true;
-            host.Clock.Advance(SeriesWorker.RetryInterval);
-            await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+            host.Clock.Advance(QueueWorker.RetryInterval);
+            await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
             Assert.AreEqual(SeriesState.Interrupted, host.Store.Find(id)!.State);
             Assert.AreEqual(SeriesState.Queued, host.Store.Find(next)!.State);
             Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));

@@ -160,7 +160,7 @@ public sealed class SeriesRecordingChoiceTests
         Assert.AreSequenceEqual([1], GetRecorded(host, id));
         host.AssertResults(id, [1]);
 
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         await host.ResumeAsync(id);
         await host.Store.UntilStateAsync(id, SeriesState.Completed);
         Assert.HasCount(3, GetRecorded(host, id));

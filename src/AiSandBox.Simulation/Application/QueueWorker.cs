@@ -4,10 +4,10 @@ using Microsoft.Extensions.Logging;
 namespace AiSandBox.Simulation.Application;
 
 /// <summary>The loop that recovers, chooses and runs. The one handling point for faults of the worker.</summary>
-internal sealed class SeriesWorker(
-    SeriesCoordinator coordinator,
+internal sealed class QueueWorker(
+    QueueCoordinator coordinator,
     TimeProvider timeProvider,
-    ILogger<SeriesWorker> logger) : ISeriesWorker
+    ILogger<QueueWorker> logger) : IQueueWorker
 {
     internal static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
 
@@ -23,7 +23,7 @@ internal sealed class SeriesWorker(
         while (!stoppingToken.IsCancellationRequested)
         {
             var recovering = !coordinator.IsReady;
-            SeriesRun? run = null;
+            IQueueRun? run = null;
             try
             {
                 if (pause)
@@ -69,10 +69,10 @@ internal sealed class SeriesWorker(
         coordinator.RejectCommands();
     }
 
-    private static async Task WaitForEndAsync(SeriesRun run, CancellationToken stoppingToken)
+    private static async Task WaitForEndAsync(IQueueRun run, CancellationToken stoppingToken)
     {
-        // Without the token: the run saves its finished results first, then it ends by itself.
-        await using var shutdown = stoppingToken.UnsafeRegister(static state => ((SeriesRun)state!).Shutdown(), run);
+        // Without the token: the run of a series saves its finished results first, then it ends by itself.
+        await using var shutdown = stoppingToken.UnsafeRegister(static state => ((IQueueRun)state!).Shutdown(), run);
         await run.Completion;
     }
 }

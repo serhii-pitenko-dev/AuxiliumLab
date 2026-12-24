@@ -1,0 +1,22 @@
+namespace AiSandBox.Simulation.Contracts;
+
+/// <summary>One line in a list of trainings.</summary>
+public sealed record TrainingSummary
+{
+    public required long Id { get; init; }
+
+    public required string Name { get; init; }
+
+    public required TrainingState State { get; init; }
+
+    /// <summary>The last one that has started. Null before the first one.</summary>
+    public required TrainingStageProgress? CurrentStage { get; init; }
+
+    public required DateTimeOffset Created { get; init; }
+
+    /// <summary>Whole seconds over all stages.</summary>
+    public required long RunningSeconds { get; init; }
+
+    /// <summary>Only while the training is queued.</summary>
+    public required QueuePlace? Queue { get; init; }
+}

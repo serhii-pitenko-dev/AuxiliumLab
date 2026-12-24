@@ -1,13 +1,16 @@
 using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Commands.CancelLiveRun;
 using AiSandBox.Simulation.Application.Commands.CancelSeries;
+using AiSandBox.Simulation.Application.Commands.CancelTraining;
 using AiSandBox.Simulation.Application.Commands.DeletePreset;
 using AiSandBox.Simulation.Application.Commands.DeleteRecordings;
+using AiSandBox.Simulation.Application.Commands.RenameTraining;
 using AiSandBox.Simulation.Application.Commands.ResumeSeries;
 using AiSandBox.Simulation.Application.Commands.SaveLiveRun;
 using AiSandBox.Simulation.Application.Commands.SavePreset;
 using AiSandBox.Simulation.Application.Commands.StartLiveRun;
 using AiSandBox.Simulation.Application.Commands.StartSeries;
+using AiSandBox.Simulation.Application.Commands.StartTraining;
 using AiSandBox.Simulation.Application.Commands.StopAllSeries;
 using AiSandBox.Simulation.Application.Commands.StopLiveRun;
 using AiSandBox.Simulation.Application.Commands.StopSeries;
@@ -21,10 +24,14 @@ using AiSandBox.Simulation.Application.Queries.GetRecordingState;
 using AiSandBox.Simulation.Application.Queries.GetRecordingSteps;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
+using AiSandBox.Simulation.Application.Queries.GetTraining;
+using AiSandBox.Simulation.Application.Queries.ListModels;
 using AiSandBox.Simulation.Application.Queries.ListPresets;
 using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
+using AiSandBox.Simulation.Application.Queries.ListTrainings;
 using AiSandBox.Simulation.Application.Recordings;
+using AiSandBox.Simulation.Application.Trainings;
 using AiSandBox.Simulation.Application.Viewing;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Infrastructure;
@@ -39,7 +46,9 @@ namespace AiSandBox.Simulation;
 public static class SimulationModule
 {
     /// <summary>
-    /// The caller also registers logging and an <see cref="IDecisionService"/>, unless it needs only the database. A
+    /// The caller also registers logging, an <see cref="IDecisionService"/>, and for the queue and the trainings an
+    /// <see cref="ITrainer"/>, <see cref="IModelInputs"/> and <see cref="ITrainedModelLoader"/>, unless it needs only the
+    /// database. A
     /// <see cref="TimeProvider"/> or <see cref="ProcessorCount"/> of its own replaces the one of this computer.
     /// </summary>
     public static IServiceCollection AddSimulation(this IServiceCollection services, IConfiguration configuration)
@@ -50,8 +59,9 @@ public static class SimulationModule
 
         services.AddSingleton<IEpisodeRunner, EpisodeRunner>();
         services.AddSingleton<SeriesDatabase>();
-        services.AddSingleton<SeriesCoordinator>();
-        services.AddSingleton<ISeriesWorker, SeriesWorker>();
+        services.AddSingleton<QueueCoordinator>();
+        services.AddSingleton<IQueueWorker, QueueWorker>();
+        services.AddSingleton<TrainingRunFactory>();
         services.AddSingleton<RecordingKeeper>();
         services.AddSingleton<LiveRunKeeper>();
         services.AddSingleton<ILiveRunShutdown, LiveRunShutdown>();
@@ -81,15 +91,27 @@ public static class SimulationModule
         services.AddSingleton<IGetLiveRunState, GetLiveRunStateHandler>();
         services.AddSingleton<IGetDefaultThreads, GetDefaultThreadsHandler>();
 
+        services.AddSingleton<IStartTraining, StartTrainingHandler>();
+        services.AddSingleton<IRenameTraining, RenameTrainingHandler>();
+        services.AddSingleton<ICancelTraining, CancelTrainingHandler>();
+        services.AddSingleton<IGetTraining, GetTrainingHandler>();
+        services.AddSingleton<IListTrainings, ListTrainingsHandler>();
+        services.AddSingleton<IListModels, ListModelsHandler>();
+
         services.AddSingleton<ILiveRunIds, LiveRunIds>();
         services.AddSingleton<ISeriesConfiguration, SeriesConfiguration>();
         services.AddSingleton<ISeriesUnitOfWorkFactory, SeriesUnitOfWorkFactory>();
+        services.AddSingleton<DatabaseReader>();
         services.AddSingleton<IGetSeriesReader, SeriesReader>();
         services.AddSingleton<IListSeriesReader, SeriesReader>();
         services.AddSingleton<IListRecordingsReader, SeriesReader>();
         services.AddSingleton<IGetRecordingReader, SeriesReader>();
         services.AddSingleton<IGetSeriesResultsReader, SeriesReader>();
         services.AddSingleton<IListPresetsReader, SeriesReader>();
+        services.AddSingleton<IGetTrainingReader, TrainingReader>();
+        services.AddSingleton<IListTrainingsReader, TrainingReader>();
+        services.AddSingleton<IListModelsReader, TrainingReader>();
+        services.AddSingleton<IStartedTrainingReader, TrainingReader>();
 
         // Also registers the context itself as a scoped service, which the migration runner and dotnet ef use.
         services.AddDbContextFactory<SimulationDbContext>(options => options

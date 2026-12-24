@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224125707_Vision";
+    public override string LastMigrationId => "20261224192347_Training";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,6 +28,30 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.SavedModel", b =>
+            {
+                b.Property<long>("TrainingId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("training_id");
+
+                b.Property<int>("InputVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("input_version");
+
+                b.Property<byte[]>("Onnx")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("onnx");
+
+                b.Property<int>("Stage")
+                    .HasColumnType("integer")
+                    .HasColumnName("stage");
+
+                b.HasKey("TrainingId");
+
+                b.ToTable("trained_models", "simulation");
+            });
 
         modelBuilder.Entity("AiSandBox.Simulation.Domain.SavedPreset", b =>
             {
@@ -65,6 +89,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                         b1.Property<int>("MaxTurns")
                             .HasColumnType("integer")
                             .HasColumnName("max_turns");
+
+                        b1.Property<long?>("ModelId")
+                            .HasColumnType("bigint")
+                            .HasColumnName("model_id");
 
                         b1.Property<int>("VisionRadius")
                             .HasColumnType("integer")
@@ -157,6 +185,11 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("Created")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created");
+
+                b.Property<string>("DeletedModelName")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("deleted_model_name");
 
                 b.Property<DateTimeOffset?>("Ended")
                     .HasColumnType("timestamp with time zone")
@@ -304,6 +337,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                             .HasColumnType("integer")
                             .HasColumnName("max_turns");
 
+                        b1.Property<long?>("ModelId")
+                            .HasColumnType("bigint")
+                            .HasColumnName("model_id");
+
                         b1.Property<int>("VisionRadius")
                             .HasColumnType("integer")
                             .HasColumnName("vision_radius");
@@ -370,6 +407,221 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("episode_results", "simulation");
             });
 
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.Training", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("Created")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created");
+
+                b.Property<DateTimeOffset?>("Ended")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("name");
+
+                b.Property<string>("NormalizedName")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("normalized_name");
+
+                b.Property<long>("QueuePosition")
+                    .HasColumnType("bigint")
+                    .HasColumnName("queue_position");
+
+                b.Property<string>("RequestKey")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("request_key");
+
+                b.Property<long>("Revision")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint")
+                    .HasColumnName("revision");
+
+                b.Property<long>("Seed")
+                    .HasColumnType("bigint")
+                    .HasColumnName("seed");
+
+                b.Property<DateTimeOffset?>("Started")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started");
+
+                b.Property<int>("State")
+                    .HasColumnType("integer")
+                    .HasColumnName("state");
+
+                b.Property<bool>("ThresholdNotReached")
+                    .HasColumnType("boolean")
+                    .HasColumnName("threshold_not_reached");
+
+                b.Property<string>("Trainer")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("trainer");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Failure", "AiSandBox.Simulation.Domain.Training.Failure#TrainingFailure", b1 =>
+                    {
+                        b1.Property<long?>("Episodes")
+                            .HasColumnType("bigint")
+                            .HasColumnName("failure_episodes");
+
+                        b1.Property<int>("Reason")
+                            .HasColumnType("integer")
+                            .HasColumnName("failure_reason");
+
+                        b1.Property<int?>("Stage")
+                            .HasColumnType("integer")
+                            .HasColumnName("failure_stage");
+
+                        b1.Property<DateTimeOffset>("Time")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("failure_time");
+
+                        b1.Property<string>("TraceId")
+                            .HasMaxLength(32)
+                            .HasColumnType("character varying(32)")
+                            .HasColumnName("failure_trace_id");
+
+                        b1.Property<string>("TrainerText")
+                            .HasMaxLength(4000)
+                            .HasColumnType("character varying(4000)")
+                            .HasColumnName("failure_trainer_text");
+                    });
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Settings", "AiSandBox.Simulation.Domain.Training.Settings#TrainingSettings", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<int>("ActorSpeed")
+                            .HasColumnType("integer")
+                            .HasColumnName("actor_speed");
+
+                        b1.Property<int>("BlockSharePercent")
+                            .HasColumnType("integer")
+                            .HasColumnName("block_share_percent");
+
+                        b1.Property<decimal>("ExitReward")
+                            .HasPrecision(5, 2)
+                            .HasColumnType("numeric(5,2)")
+                            .HasColumnName("exit_reward");
+
+                        b1.Property<int>("LargestMap")
+                            .HasColumnType("integer")
+                            .HasColumnName("largest_map");
+
+                        b1.Property<decimal>("Penalty")
+                            .HasPrecision(5, 2)
+                            .HasColumnType("numeric(5,2)")
+                            .HasColumnName("penalty");
+
+                        b1.Property<int>("ThresholdPercent")
+                            .HasColumnType("integer")
+                            .HasColumnName("threshold_percent");
+
+                        b1.Property<int>("VisionRadius")
+                            .HasColumnType("integer")
+                            .HasColumnName("vision_radius");
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("NormalizedName")
+                    .IsUnique()
+                    .HasDatabaseName("IX_trainings_normalized_name");
+
+                b.HasIndex("RequestKey")
+                    .IsUnique()
+                    .HasDatabaseName("IX_trainings_request_key");
+
+                b.HasIndex("State", "QueuePosition");
+
+                b.ToTable("trainings", "simulation");
+            });
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.TrainingStage", b =>
+            {
+                b.Property<long>("TrainingId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("training_id");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer")
+                    .HasColumnName("number");
+
+                b.Property<long>("Episodes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("episodes");
+
+                b.Property<int>("Games")
+                    .HasColumnType("integer")
+                    .HasColumnName("games");
+
+                b.Property<int>("LatestEpisodes")
+                    .HasColumnType("integer")
+                    .HasColumnName("latest_episodes");
+
+                b.Property<int>("LatestWon")
+                    .HasColumnType("integer")
+                    .HasColumnName("latest_won");
+
+                b.Property<long>("LatestWonSteps")
+                    .HasColumnType("bigint")
+                    .HasColumnName("latest_won_steps");
+
+                b.Property<TimeSpan>("RunningTime")
+                    .HasColumnType("interval")
+                    .HasColumnName("running_time");
+
+                b.Property<int>("State")
+                    .HasColumnType("integer")
+                    .HasColumnName("state");
+
+                b.Property<int>("StepsPerGame")
+                    .HasColumnType("integer")
+                    .HasColumnName("steps_per_game");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Settings", "AiSandBox.Simulation.Domain.TrainingStage.Settings#TrainingStageSettings", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<int>("Episodes")
+                            .HasColumnType("integer")
+                            .HasColumnName("wanted_episodes");
+
+                        b1.Property<int>("MaxTurns")
+                            .HasColumnType("integer")
+                            .HasColumnName("max_turns");
+
+                        b1.Property<int>("Side")
+                            .HasColumnType("integer")
+                            .HasColumnName("side");
+                    });
+
+                b.HasKey("TrainingId", "Number");
+
+                b.ToTable("training_stages", "simulation");
+            });
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.SavedModel", b =>
+            {
+                b.HasOne("AiSandBox.Simulation.Domain.Training", null)
+                    .WithOne()
+                    .HasForeignKey("AiSandBox.Simulation.Domain.SavedModel", "TrainingId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("AiSandBox.Simulation.Domain.SavedReadyMap", b =>
             {
                 b.HasOne("AiSandBox.Simulation.Domain.Series", "Series")
@@ -397,6 +649,20 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("SeriesId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.TrainingStage", b =>
+            {
+                b.HasOne("AiSandBox.Simulation.Domain.Training", null)
+                    .WithMany("Stages")
+                    .HasForeignKey("TrainingId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.Training", b =>
+            {
+                b.Navigation("Stages");
             });
 #pragma warning restore 612, 618
     }

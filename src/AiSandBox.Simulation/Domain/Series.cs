@@ -69,6 +69,12 @@ internal sealed class Series
     /// <summary>The error code of the last counted failed episode.</summary>
     public string? LastErrorCode { get; private set; }
 
+    /// <summary>The last name of its model. Null as long as the model exists, and without one.</summary>
+    public string? DeletedModelName { get; private set; }
+
+    /// <summary>It will not play any more.</summary>
+    public bool HasEnded => State is SeriesState.Completed or SeriesState.Failed;
+
     /// <summary>Episodes without a saved result that have not failed since the last start or resume.</summary>
     public int Left => Settings.Episodes - Won - Lost - Failed;
 
@@ -282,6 +288,17 @@ internal sealed class Series
         UsedThreads = null;
         Failed = 0;
         LastErrorCode = null;
+    }
+
+    /// <summary>The model it was played with is deleted. The series keeps its id and its last name.</summary>
+    public void KeepModelName(string name)
+    {
+        if (!HasEnded || Settings.ModelId is null)
+        {
+            throw new InvalidOperationException($"The model of series {Id} cannot be deleted.");
+        }
+
+        DeletedModelName = name;
     }
 
     private void Fail(SeriesFailureReason reason, DateTimeOffset now)

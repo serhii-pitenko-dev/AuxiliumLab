@@ -62,4 +62,7 @@ public sealed record SeriesProgress
 
     /// <summary>The error code of the last failed episode. Null when none has failed.</summary>
     public required string? LastErrorCode { get; init; }
+
+    /// <summary>Only while the series is queued.</summary>
+    public required QueuePlace? Queue { get; init; }
 }

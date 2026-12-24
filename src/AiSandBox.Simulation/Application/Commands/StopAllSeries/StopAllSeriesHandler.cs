@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace AiSandBox.Simulation.Application.Commands.StopAllSeries;
 
 internal sealed class StopAllSeriesHandler(
-    SeriesCoordinator coordinator,
+    QueueCoordinator coordinator,
     SeriesDatabase database,
     ILogger<StopAllSeriesHandler> logger) : IStopAllSeries
 {
@@ -14,7 +14,8 @@ internal sealed class StopAllSeriesHandler(
 
     private async Task StopAsync()
     {
-        var end = await coordinator.EndRunAsync(seriesId: null, run => run.Stop(others: true));
+        // A training goes on: it can only be cancelled.
+        var end = await coordinator.EndSeriesRunAsync(seriesId: null, run => run.Stop(others: true));
         if (end is { State: SeriesState.Running })
         {
             // The shutdown was faster: the next start of the worker makes the series interrupted.
@@ -26,7 +27,7 @@ internal sealed class StopAllSeriesHandler(
             return;
         }
 
-        // Nothing ran, or the run ended by itself before it got the request.
+        // No series ran, or the run ended by itself before it got the request.
         var stopped = await database.ChangeAsync(async (unitOfWork, token) =>
         {
             var open = await unitOfWork.GetByStatesAsync(

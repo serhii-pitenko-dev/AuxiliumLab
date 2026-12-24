@@ -33,10 +33,10 @@ public sealed class SeriesDatabaseLossTests
         await host.Brain.UntilStartedAsync(9);
         host.Store.Available = false;
         await PassOutcomeLimitAsync(host);
-        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
         host.Store.Available = true;
-        host.Clock.Advance(SeriesWorker.RetryInterval);
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        host.Clock.Advance(QueueWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         host.AssertResults(id, [3, 4, 5, 6]);
         var series = host.Store.Find(id)!;
@@ -79,7 +79,7 @@ public sealed class SeriesDatabaseLossTests
         held.Release();
         await host.Watch.UntilAsync(() => host.Store.GetResults(id).Count == 3, "the late save is committed");
         recovery.Release();
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         Assert.AreEqual(expected, host.Store.Find(id)!.State);
         host.AssertResults(id, [1, 2, 3]);
@@ -115,11 +115,11 @@ public sealed class SeriesDatabaseLossTests
         await host.Clock.UntilTimerAsync(SeriesDatabase.AnswerLimit);
         host.Clock.Advance(SeriesDatabase.AnswerLimit);
         await Assert.ThrowsExactlyAsync<DatabaseLostException>(() => start);
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         save.Release();
         await host.Watch.UntilAsync(() => host.Store.Find(1) is not null, "the late start is committed");
-        host.Clock.Advance(SeriesWorker.IdleInterval);
+        host.Clock.Advance(QueueWorker.IdleInterval);
 
         await host.Store.UntilStateAsync(1, SeriesState.Completed);
         host.AssertResults(1, [1, 2]);
@@ -181,18 +181,18 @@ public sealed class SeriesDatabaseLossTests
         var id = await host.StartAsync(episodes: 2, Seed);
         for (var count = 1; count <= 3; count++)
         {
-            await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
-            host.Clock.Advance(SeriesWorker.RetryInterval);
+            await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
+            host.Clock.Advance(QueueWorker.RetryInterval);
         }
 
-        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
         Assert.AreSequenceEqual(
-            Enumerable.Range(0, 4).Select(count => firstTry + (count * SeriesWorker.RetryInterval)), tries);
+            Enumerable.Range(0, 4).Select(count => firstTry + (count * QueueWorker.RetryInterval)), tries);
         Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
         Assert.IsEmpty(host.Log.Find(LogLevel.Warning, "database is back"));
 
         host.Store.RejectsSave = _ => false;
-        host.Clock.Advance(SeriesWorker.RetryInterval);
+        host.Clock.Advance(QueueWorker.RetryInterval);
         await host.Store.UntilStateAsync(id, SeriesState.Completed);
 
         host.AssertResults(id, [1, 2]);
@@ -213,19 +213,19 @@ public sealed class SeriesDatabaseLossTests
         var id = await host.StartAsync(episodes: 2, Seed, threads);
         for (var count = 1; count <= 3; count++)
         {
-            await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
-            host.Clock.Advance(SeriesWorker.RetryInterval);
+            await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
+            host.Clock.Advance(QueueWorker.RetryInterval);
         }
 
-        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
         Assert.IsEmpty(host.Log.Find(LogLevel.Warning, "Setting "));
 
         host.Store.RejectsSave = _ => false;
-        host.Clock.Advance(SeriesWorker.RetryInterval);
+        host.Clock.Advance(QueueWorker.RetryInterval);
         await host.Store.UntilStateAsync(id, SeriesState.Completed);
 
         // The worker has looked at the empty queue again.
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         string[] expected = threadsReported
             ?
             [
@@ -247,12 +247,12 @@ public sealed class SeriesDatabaseLossTests
         var id = await host.StartAsync(episodes: 2, Seed);
         await save.Reached;
         save.SaveThenFail(new DatabaseLostException("planned"));
-        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
 
         await Assert.ThrowsExactlyAsync<DatabaseNotReadyException>(() => host.CancelAsync(id));
         Assert.AreEqual(SeriesState.Running, host.Store.Find(id)!.State);
-        host.Clock.Advance(SeriesWorker.RetryInterval);
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        host.Clock.Advance(QueueWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         Assert.AreEqual(SeriesState.Interrupted, host.Store.Find(id)!.State);
         Assert.IsEmpty(host.Brain.Started);
@@ -271,7 +271,7 @@ public sealed class SeriesDatabaseLossTests
         await before.StartReadyWorkerAsync();
         before.Store.RejectsSave = save => save.Has(SeriesState.Running);
         var id = await before.StartAsync(episodes: 2, Seed);
-        await before.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        await before.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
 
         // The clock stands still.
         await before.StopWorkerAsync();
@@ -297,7 +297,7 @@ public sealed class SeriesDatabaseLossTests
             // The clock moves, so that the timer below is a new one: the worker has recovered and looked for a series.
             host.Clock.Advance(TimeSpan.FromSeconds(1));
             await Assert.ThrowsExactlyAsync<DatabaseLostException>(() => host.StartAsync(episodes: 1, Seed));
-            await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+            await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
             AssertLossesThatHaveEnded(host, count);
         }
 
@@ -315,16 +315,16 @@ public sealed class SeriesDatabaseLossTests
         host.Store.RejectsSave = _ => true;
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         await Assert.ThrowsExactlyAsync<DatabaseLostException>(() => host.StartAsync(episodes: 1, Seed));
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         host.Store.RejectsSave = _ => false;
 
         // No command: the worker notices it when it looks by itself.
         host.Store.Available = false;
-        host.Clock.Advance(SeriesWorker.IdleInterval);
-        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        host.Clock.Advance(QueueWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
         host.Store.Available = true;
-        host.Clock.Advance(SeriesWorker.RetryInterval);
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        host.Clock.Advance(QueueWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         AssertLossesThatHaveEnded(host, 2);
     }
@@ -336,10 +336,10 @@ public sealed class SeriesDatabaseLossTests
         await host.StartReadyWorkerAsync();
         host.Store.Available = false;
         await Assert.ThrowsExactlyAsync<DatabaseNotReadyException>(() => host.StartAsync(episodes: 1, Seed));
-        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
 
         host.Store.Available = true;
-        host.Clock.Advance(SeriesWorker.RetryInterval);
+        host.Clock.Advance(QueueWorker.RetryInterval);
 
         await host.Log.UntilAsync(LogLevel.Warning, "database is back");
         Assert.HasCount(1, host.Log.Find(LogLevel.Warning, "is lost"));
@@ -348,7 +348,7 @@ public sealed class SeriesDatabaseLossTests
     /// <summary>The warnings are pairs: lost, then back.</summary>
     private static void AssertLossesThatHaveEnded(SeriesTestHost host, int count) => Assert.AreSequenceEqual(
         Enumerable.Range(0, 2 * count).Select(index => index % 2 == 0
-            ? "The database is lost: planned. No series runs until it is back"
+            ? "The database is lost: planned. No series and no training runs until it is back"
             : "The database is back"),
         host.Log.Entries.Where(entry => entry.Level == LogLevel.Warning).Select(entry => entry.Message));
 

@@ -282,7 +282,7 @@ public sealed class SeriesApiTests
         await using var factory = new HostFactory();
         var worker = new FailingWorker();
         await using var failing = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<ISeriesWorker>(worker)));
+            services.AddSingleton<IQueueWorker>(worker)));
         using var client = failing.CreateClient();
         await worker.Called.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
 
@@ -291,7 +291,7 @@ public sealed class SeriesApiTests
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
 
-    private sealed class FailingWorker : ISeriesWorker
+    private sealed class FailingWorker : IQueueWorker
     {
         public TaskCompletionSource Called { get; } = new();
 

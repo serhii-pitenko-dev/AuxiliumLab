@@ -6,6 +6,14 @@ namespace AiSandBox.Simulation.Domain;
 /// </summary>
 internal static class EpisodeSeed
 {
+    /// <summary>"Training" in ASCII. Gives a training other maps than a series with the same seed.</summary>
+    private const long TrainingMark = 0x547261696E696E67;
+
+    /// <summary>The seed of an episode of a training.</summary>
+    /// <param name="trainingSeed">Any 64-bit value.</param>
+    /// <param name="number">From 1, through all stages, in the order in which the episodes start.</param>
+    public static long DeriveForTraining(long trainingSeed, int number) => Derive(trainingSeed ^ TrainingMark, number);
+
     /// <param name="seriesSeed">Any 64-bit value.</param>
     /// <param name="number">The episode number, from 1.</param>
     public static long Derive(long seriesSeed, int number)

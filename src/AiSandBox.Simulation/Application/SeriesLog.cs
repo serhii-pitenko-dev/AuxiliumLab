@@ -91,7 +91,7 @@ internal static partial class SeriesLog
     [LoggerMessage(LogLevel.Error, "The worker failed in series {SeriesId}, and this could not be saved")]
     public static partial void FaultNotSaved(this ILogger logger, Exception exception, long seriesId);
 
-    [LoggerMessage(LogLevel.Error, "The worker of the series failed outside of a series; it tries again")]
+    [LoggerMessage(LogLevel.Error, "The worker of the queue failed outside of a series or training; it tries again")]
     public static partial void WorkerFailed(this ILogger logger, Exception exception);
 
     [LoggerMessage(
@@ -100,7 +100,7 @@ internal static partial class SeriesLog
     public static partial void ThreadsAdjusted(
         this ILogger logger, long seriesId, int threads, int processors, int usedThreads);
 
-    [LoggerMessage(LogLevel.Warning, "The database is lost: {Reason}. No series runs until it is back")]
+    [LoggerMessage(LogLevel.Warning, "The database is lost: {Reason}. No series and no training runs until it is back")]
     public static partial void DatabaseLost(this ILogger logger, string reason);
 
     [LoggerMessage(LogLevel.Warning, "The database is back")]

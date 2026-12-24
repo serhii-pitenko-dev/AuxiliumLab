@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace AiSandBox.Simulation.Application.Commands.StartSeries;
 
 internal sealed class StartSeriesHandler(
-    SeriesCoordinator coordinator,
+    QueueCoordinator coordinator,
     SeriesDatabase database,
     ProcessorCount processors,
     TimeProvider timeProvider,

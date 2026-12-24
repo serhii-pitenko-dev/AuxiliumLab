@@ -188,7 +188,7 @@ public sealed class SeriesRecordingTests
         AssertRecorded(host, id, [.. Enumerable.Range(1, saved ? 2 : 1)]);
         host.AssertResults(id, Enumerable.Range(1, saved ? 2 : 1));
 
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         await host.ResumeAsync(id);
         await host.Store.UntilStateAsync(id, SeriesState.Completed);
         AssertRecorded(host, id, 1, 2, 3);

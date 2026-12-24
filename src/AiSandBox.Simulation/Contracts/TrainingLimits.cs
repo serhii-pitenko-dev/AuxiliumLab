@@ -1,0 +1,53 @@
+namespace AiSandBox.Simulation.Contracts;
+
+/// <summary>
+/// The limits of the settings of a training, each value included. The block share and the speed have those of
+/// <see cref="EpisodeLimits"/>.
+/// </summary>
+public static class TrainingLimits
+{
+    /// <summary>The side of the first map, the difference to the next one, and the smallest largest map.</summary>
+    public const int SideStep = 10;
+
+    public const int MaxSide = 100;
+
+    /// <summary>The input of the model has one size, so there is no radius for the whole map.</summary>
+    public const int MinVisionRadius = 1;
+
+    public const int MaxVisionRadius = 10;
+
+    public const decimal MinExitReward = 0.1m;
+    public const decimal MaxExitReward = 100;
+    public const decimal MinPenalty = -100;
+    public const decimal MaxPenalty = 0;
+
+    /// <summary>Of both rewards.</summary>
+    public const int MaxRewardDecimals = 2;
+
+    public const int MinThresholdPercent = 1;
+    public const int MaxThresholdPercent = 100;
+
+    /// <summary>Per stage.</summary>
+    public const int MinEpisodes = 100;
+    public const int MaxEpisodes = 1_000_000;
+
+    /// <summary>Per stage.</summary>
+    public const int MinTurns = EpisodeLimits.MinTurns;
+    public const int MaxTurns = EpisodeLimits.MaxTurns;
+
+    /// <summary>The most steps of the longest possible episode of a stage: turns x speed.</summary>
+    public const int MaxEpisodeSteps = 20_000;
+
+    public const int MinNameLength = 1;
+    public const int MaxNameLength = 50;
+
+    /// <summary>The length of <see cref="StartTrainingCommand.RequestKey"/>.</summary>
+    public const int MinRequestKeyLength = 1;
+    public const int MaxRequestKeyLength = 100;
+
+    /// <summary>See <see cref="TrainingFailure.TrainerText"/>.</summary>
+    public const int MaxTrainerTextLength = 4000;
+
+    /// <summary>Found exits and average steps of a stage are those of its last episodes, at most this many.</summary>
+    public const int LatestEpisodes = 1000;
+}

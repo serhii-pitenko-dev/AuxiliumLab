@@ -90,7 +90,7 @@ public sealed class SeriesQueueTests
         // The clock moves, so that the timer below is a new one: the worker has looked at the queue after the start.
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         var third = await host.StartAsync(episodes: 1, SeedC);
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         AssertStates(
             host, (first, SeriesState.Interrupted), (second, SeriesState.Queued), (third, SeriesState.Queued));
         Assert.IsEmpty(host.Brain.Started);

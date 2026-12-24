@@ -46,6 +46,7 @@ internal static class TestResults
             Ended = null,
             FailureReason = null,
             LastErrorCode = null,
+            Queue = null,
         },
         ReadyMap: null,
         Outcomes: []);

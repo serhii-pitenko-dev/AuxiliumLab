@@ -9,10 +9,9 @@ namespace AiSandBox.Simulation.Application;
 
 /// <summary>
 /// One run of a series that was saved as running: its episodes, the results that are not saved yet, and the saves up to
-/// the last one. Never takes the lock of <see cref="SeriesCoordinator"/>, because a command holds it while it waits for
-/// the end of the run.
+/// the last one.
 /// </summary>
-internal sealed class SeriesRun : IDisposable
+internal sealed class SeriesRun : IQueueRun, IDisposable
 {
     /// <summary>
     /// The most results of one save, and the number of waiting results at which no new episode starts. The bytes of
@@ -129,13 +128,14 @@ internal sealed class SeriesRun : IDisposable
         lastSaveTime = timeProvider.GetTimestamp();
     }
 
+    public QueueItemKind Kind => QueueItemKind.Series;
+
+    public long Id => SeriesId;
+
     public long SeriesId { get; }
 
-    /// <summary>
-    /// Ends when no episode runs any more and the end is saved. The only exception is
-    /// <see cref="DatabaseLostException"/>: then everything unsaved was dropped.
-    /// </summary>
-    public Task<SeriesRunEnd> Completion { get; private set; } = null!;
+    /// <summary>Its result is always a <see cref="SeriesRunEnd"/>.</summary>
+    public Task<QueueRunEnd> Completion { get; private set; } = null!;
 
     /// <param name="series">Was just saved as running.</param>
     /// <param name="readyMap">The map of all episodes. Null when they generate their own.</param>
@@ -196,7 +196,6 @@ internal sealed class SeriesRun : IDisposable
         }
     }
 
-    /// <summary>Asks the run to end without another save, because the series will be deleted.</summary>
     public void Cancel()
     {
         lock (gate)
@@ -206,7 +205,6 @@ internal sealed class SeriesRun : IDisposable
         }
     }
 
-    /// <summary>Somebody else noticed that the database is lost.</summary>
     public void LoseDatabase(string reason)
     {
         lock (gate)
@@ -219,7 +217,7 @@ internal sealed class SeriesRun : IDisposable
     /// <summary>The run calls it itself after its end; nobody else has to.</summary>
     public void Dispose() => episodesCancellation.Dispose();
 
-    private async Task<SeriesRunEnd> RunAsync()
+    private async Task<QueueRunEnd> RunAsync()
     {
         // Not Parallel.ForEachAsync: it throws when it is cancelled, while a stop is a normal end of a run. And it takes
         // the numbers from a source, so the pause while a full batch waits would have to be hidden in that source. Here

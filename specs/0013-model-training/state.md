@@ -13,7 +13,7 @@ baseline: 1864 passed, all green (5 unit test projects)
 updated: 2026-12-24
 
 ## Next step
-- Implementer: round C (T-4, T-5), then D (T-6, T-7), E (T-8, T-9).
+- Implementer: round D (T-6, T-7), then E (T-8, T-9).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -35,3 +35,5 @@ updated: 2026-12-24
 - 2026-12-24: batch run; preflight OK (WARN: no ports, no Playwright project); F1 and F2 confirmed by experiments; plan written
 - 2026-12-24: round A done (`reports/implement-1.md`): contract, trainer and container, 19 Python tests green
 - 2026-12-24: round B done (`reports/implement-2.md`): input, playing with a model, gRPC client, ONNX; 1,932 unit tests green; plan: D-19 added (last input of an episode)
+- 2026-12-24: round C (T-4, T-5) interrupted by the usage limit and a shutdown of the computer; its files are in the working copy, the rename of D-9 is green; the same implementer goes on
+- 2026-12-24: round C done (`reports/implement-3.md`): domain, migration `Training`, one queue, run of a training; 2,019 unit tests green (checked by the Architect), 136 integration tests green (run by the implementer). Unexplained: `SeriesRestartTests` failed once at the start of the class (all 6 at 0 ms), then passed five times; the test round watches for it. The migration is not applied to the Compose database yet

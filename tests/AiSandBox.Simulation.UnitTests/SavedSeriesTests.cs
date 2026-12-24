@@ -56,5 +56,6 @@ public sealed class SavedSeriesTests
             Ended = null,
             FailureReason = null,
             LastErrorCode = null,
+            Queue = null,
         }.ToProgress();
 }

@@ -6,7 +6,7 @@ namespace AiSandBox.Simulation.UnitTests;
 
 /// <summary>The worker and the commands together, on a database in memory. No test waits for time to pass.</summary>
 [TestClass]
-public sealed class SeriesWorkerTests
+public sealed class QueueWorkerTests
 {
     private const long Seed = 42;
     private const long OtherSeed = 43;
@@ -166,15 +166,15 @@ public sealed class SeriesWorkerTests
         await Assert.ThrowsExactlyAsync<DatabaseNotReadyException>(() => host.StopAsync(id));
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
-            host.Clock.Advance(SeriesWorker.RetryInterval);
+            await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
+            host.Clock.Advance(QueueWorker.RetryInterval);
         }
 
-        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
         Assert.HasCount(1, Warnings(host));
         host.Store.Available = true;
-        host.Clock.Advance(SeriesWorker.RetryInterval);
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        host.Clock.Advance(QueueWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         var warnings = Warnings(host);
         Assert.HasCount(3, warnings);
@@ -200,7 +200,7 @@ public sealed class SeriesWorkerTests
         await lastSave.Reached;
 
         lastSave.SaveThenFail(new DatabaseLostException("planned"));
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         Assert.AreEqual(SeriesState.Completed, host.Store.Find(id)!.State);
         host.AssertResults(id, [1, 2, 3]);
@@ -218,7 +218,7 @@ public sealed class SeriesWorkerTests
 
         await host.Clock.UntilTimerAsync(SeriesDatabase.AnswerLimit);
         host.Clock.Advance(SeriesDatabase.AnswerLimit);
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         Assert.AreEqual(1, host.Store.OpenUnits, "The save that was given up keeps its own unit of work.");
         lastSave.Release();
         await host.Watch.UntilAsync(() => host.Store.OpenUnits == 0, "the late save has ended");
@@ -240,8 +240,8 @@ public sealed class SeriesWorkerTests
         var recovery = host.Store.HoldRead(SeriesState.Running);
         await host.Clock.UntilTimerAsync(SeriesDatabase.AnswerLimit);
         host.Clock.Advance(SeriesDatabase.AnswerLimit);
-        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
-        host.Clock.Advance(SeriesWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
+        host.Clock.Advance(QueueWorker.RetryInterval);
         await recovery.Reached;
         var choice = host.Store.HoldRead(SeriesState.Interrupted);
         recovery.Release();
@@ -277,9 +277,9 @@ public sealed class SeriesWorkerTests
         await start.Reached;
         await host.Clock.UntilTimerAsync(SeriesDatabase.AnswerLimit);
         host.Clock.Advance(SeriesDatabase.AnswerLimit);
-        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
         var choice = host.Store.HoldRead(SeriesState.Interrupted, afterReading);
-        host.Clock.Advance(SeriesWorker.RetryInterval);
+        host.Clock.Advance(QueueWorker.RetryInterval);
         await choice.Reached;
 
         start.Release();
@@ -290,11 +290,11 @@ public sealed class SeriesWorkerTests
         Assert.AreEqual(SeriesState.Queued, host.Store.Find(second)!.State);
         if (afterReading)
         {
-            await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
-            host.Clock.Advance(SeriesWorker.RetryInterval);
+            await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
+            host.Clock.Advance(QueueWorker.RetryInterval);
         }
 
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         Assert.AreEqual(SeriesState.Interrupted, host.Store.Find(late)!.State);
         Assert.AreEqual(SeriesState.Queued, host.Store.Find(second)!.State);
         Assert.HasCount(1, host.Brain.Started);
@@ -417,7 +417,7 @@ public sealed class SeriesWorkerTests
 
         await using var next = new SeriesTestHost(before: host);
         next.StartWorker();
-        await next.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await next.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         Assert.AreEqual(SeriesState.Interrupted, next.Store.Find(id)!.State);
         Assert.AreEqual(SeriesState.Queued, next.Store.Find(queued)!.State);
         Assert.IsEmpty(next.Brain.Started);
@@ -475,7 +475,7 @@ public sealed class SeriesWorkerTests
         // The recovery holds the lock now.
         await Assert.ThrowsExactlyAsync<DatabaseNotReadyException>(() => host.StartAsync(1, Seed));
         recovery.Release();
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         await host.StartAsync(1, Seed);
         Assert.IsEmpty(Warnings(host));
@@ -562,7 +562,7 @@ public sealed class SeriesWorkerTests
         var look = host.Store.HoldRead(SeriesState.Interrupted);
         await host.StopAsync(id);
         look.Release();
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         host.Clock.Advance(TimeSpan.FromHours(1));
         host.Brain.Holds = key => key.Number > 50;
         await host.ResumeAsync(id);
@@ -595,12 +595,12 @@ public sealed class SeriesWorkerTests
         heldSave.Fail(new InvalidOperationException("planned fault"));
         if (databaseLost)
         {
-            await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
+            await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
             host.Store.Available = true;
-            host.Clock.Advance(SeriesWorker.RetryInterval);
+            host.Clock.Advance(QueueWorker.RetryInterval);
         }
 
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         var series = host.Store.Find(id)!;
         Assert.AreEqual(databaseLost ? SeriesState.Interrupted : SeriesState.Failed, series.State);
         Assert.AreEqual(databaseLost ? null : SeriesFailureReason.WorkerFault, series.FailureReason);
@@ -622,9 +622,9 @@ public sealed class SeriesWorkerTests
         await recovery.Reached;
 
         recovery.Fail(new InvalidOperationException("planned fault"));
-        await host.Clock.UntilTimerAsync(SeriesWorker.RetryInterval);
-        host.Clock.Advance(SeriesWorker.RetryInterval);
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.RetryInterval);
+        host.Clock.Advance(QueueWorker.RetryInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         var id = await host.StartAsync(episodes: 1, Seed);
         await host.Store.UntilStateAsync(id, SeriesState.Completed);

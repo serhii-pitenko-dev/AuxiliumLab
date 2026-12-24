@@ -17,4 +17,7 @@ public sealed record PresetSettings
     public int VisionRadius { get; init; } = EpisodeSetup.DefaultVisionRadius;
 
     public BrainKind ActorBrain { get; init; } = EpisodeSetup.DefaultActorBrain;
+
+    /// <summary>See <see cref="SeriesSettings.ModelId"/>.</summary>
+    public long? ModelId { get; init; }
 }

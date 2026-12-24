@@ -383,7 +383,7 @@ public sealed class LiveRunTests
         await Assert.ThrowsExactlyAsync<DatabaseNotReadyException>(() => host.SaveLiveRunAsync(id));
         Assert.IsEmpty(host.Store.Saves);
         host.StartWorker();
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         Assert.IsTrue((await host.SaveLiveRunAsync(id)).Created);
     }

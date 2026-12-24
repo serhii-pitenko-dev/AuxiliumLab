@@ -45,6 +45,9 @@ internal sealed record SavedSeries
 
     public required string? LastErrorCode { get; init; }
 
+    /// <summary>Not a column: calculated from the whole queue.</summary>
+    public QueuePlace? Queue { get; init; }
+
     public SeriesProgress ToProgress()
     {
         var done = Won + Lost + Failed;
@@ -73,6 +76,7 @@ internal sealed record SavedSeries
             Ended = Ended,
             FailureReason = FailureReason,
             LastErrorCode = LastErrorCode,
+            Queue = Queue,
         };
     }
 

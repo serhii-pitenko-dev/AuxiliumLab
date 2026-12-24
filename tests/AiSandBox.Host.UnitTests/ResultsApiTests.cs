@@ -36,6 +36,7 @@ public sealed class ResultsApiTests
         Ended = Time,
         FailureReason = null,
         LastErrorCode = "Unexpected",
+        Queue = null,
     };
 
     public required TestContext TestContext { get; init; }
