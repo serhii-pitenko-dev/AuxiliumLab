@@ -1,19 +1,19 @@
 # State: 0009-actor-vision
 
-stage: preflight       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
-mode: interactive      # interactive | batch
-branch:                # feature/0009-actor-vision
-from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
+mode: batch            # interactive | batch
+branch: feature/0009-actor-vision
+from: batch/2026-12-24-1139
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
-base commit:           # HEAD after the dependency merges; the reviewer diffs against it
+base commit: 92a3f90f885e8d4612d8f07878e6f0919798e580
 test round: 0          # max 6
 review round: 0        # max 6
-baseline:              # unit tests before the feature, e.g. "128 passed, all green"
-updated: 2026-12-23
+baseline: 1290 passed, all green (5 unit test projects)
+updated: 2026-12-24
 
 ## Next step
-- Preflight in a new session: `/architect 0009`. First 0011 has to be done (`specs/queue.md`).
+- Implementer: T-1 to T-5, then T-6 to T-8.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -33,3 +33,4 @@ updated: 2026-12-23
 - 2026-12-23: external review round 1: 9 findings, 7 accepted, 2 partly
 - 2026-12-23: wish of the user: the corner cases calculated before and tested, because they cannot be checked by eye; `vision-cases.md` with 58 cases, tests in the engine, the API and the UI
 - 2026-12-23: approved by the user
+- 2026-12-24: batch run; preflight OK (WARN: no ports, no Playwright project); plan written
