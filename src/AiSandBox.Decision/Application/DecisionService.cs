@@ -8,14 +8,21 @@ internal sealed class DecisionService : IDecisionService
 {
     public IEpisodeDecisions StartEpisode(DecisionSetup setup)
     {
-        foreach (var actor in setup.Actors)
+        var decisionMakers = new Dictionary<ActorId, IDecisionMaker>();
+        foreach (var group in setup.Actors.GroupBy(actor => actor.Brain, actor => actor.Id))
         {
-            if (actor.Brain != BrainKind.Random)
+            IDecisionMaker decisionMaker = group.Key switch
             {
-                throw new ArgumentOutOfRangeException(nameof(setup), actor.Brain, "Unknown brain.");
+                BrainKind.Random => new RandomDecisionMaker(setup.Seed, group),
+                BrainKind.GoRight => new GoRightDecisionMaker(setup.Seed, group),
+                _ => throw new ArgumentOutOfRangeException(nameof(setup), group.Key, "Unknown brain."),
+            };
+            foreach (var actor in group)
+            {
+                decisionMakers.Add(actor, decisionMaker);
             }
         }
 
-        return new EpisodeDecisions(new RandomDecisionMaker(setup.Seed, setup.Actors.Select(actor => actor.Id)));
+        return new EpisodeDecisions(decisionMakers);
     }
 }
