@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-24
 
 ## Next step
-- The user decides whether the input has the cells the actor has visited (requirement 7, proposal of the architect), then reads the full text in Russian. Then `stages/spec-review.md`.
+- The user reads the full text in Russian (posted in the thread 2026-12-24) and says whether there are remarks. Then `stages/spec-review.md`.
 - The trial program is in the scratchpad of the session (folder `trial13`, image `aisandbox-trial13`). Delete both when the spec is approved.
 
 ## Findings
@@ -28,4 +28,4 @@ updated: 2026-12-24
 - None / reason, stage, what the user must decide.
 
 ## Log
-- 2026-12-24: discussed with the user one question at a time, trial build and trial training passed, draft written
+- 2026-12-24: discussed with the user one question at a time, trial build and trial training passed, draft written; the user agreed to the visited cells in the input
