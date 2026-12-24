@@ -16,6 +16,7 @@ The user has tried the UI of 0005 and likes it. Some places can be more convenie
 | W-1 | 2026-12-23 | Run | The speed can be set before the start | *Steps per second* and *Pause between turns* are over the map, so they are there only after *Run* |
 | W-2 | 2026-12-23 | Series figures | The series of *Compare selected* go by id, from the earliest to the latest | The highest id is first (series 9, then series 6) |
 | W-3 | 2026-12-23 | Start series | The rows are more compact: four of them already do not fit on the screen. Perhaps one line per row, or less space between the lines; the inputs for width, height, block share and so on do not need to be so wide | At 1700 x 950 one row is 280 px high, and the page with four rows 1,511 px. A row has a title, a line with the preset and two lines of fields |
+| W-4 | 2026-12-24 | Map of the player | The map shows the cells that the actor has already explored: every cell it has seen so far in the episode, apart from the ones it sees now | Not shown. Builds on 0009, which tints only the cells that are visible at the shown step and leaves explored ones out |
 
 ## Scope
 - In scope: the wishes above; only the UI.
@@ -37,3 +38,4 @@ Not written yet.
 ## Open questions
 - W-3: is the compact form also wanted for the settings on Run, which use the same component?
 - W-3: which screen size counts for "fits on the screen"?
+- W-4: can the UI get the explored cells of any shown step, also after a jump, from what the API of 0009 gives? If it needs a change of the API, the scope above gives the wish its own spec.

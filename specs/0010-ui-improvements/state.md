@@ -10,7 +10,7 @@ base commit:           # HEAD after the dependency merges; the reviewer diffs ag
 test round: 0          # max 6
 review round: 0        # max 6
 baseline:              # unit tests before the feature, e.g. "128 passed, all green"
-updated: 2026-12-23
+updated: 2026-12-24
 
 ## Next step
 - Collect wishes in `spec.md` (table *Wishes*). When the user wants to build them: discuss the open questions, write requirements and acceptance criteria.
@@ -28,3 +28,4 @@ updated: 2026-12-23
 
 ## Log
 - 2026-12-23: created on the wish of the user, who has confirmed 0005 and named three improvements for a later spec; not urgent
+- 2026-12-24: W-4 added (explored cells on the map), postponed by the user in 0012; 0010 now depends on 0009 too
