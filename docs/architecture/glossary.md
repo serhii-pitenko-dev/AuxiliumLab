@@ -12,18 +12,18 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Coordinates | Zero-based cell position. X grows from left to right, Y from bottom to top; (0, 0) is the bottom left cell. The same everywhere; only the code that draws the grid flips Y. | Screen coordinates (Y grows down) |
 | State | The grid size and all grid objects at one moment. No counters, seed, speed or brain. | The state of a series |
 | Actor | A body in the world (hero, enemy). Only executes actions; does not decide. | "Agent" is not used for in-world entities. |
-| DecisionMaker ("brain") | Chooses the next action for an actor: Random, GoRight (goes right, around blocks, to the exit when it has seen it), A*, Scripted, AI. | "Policy" is not used for this in .NET code. |
+| DecisionMaker ("brain") | Chooses the next action for an actor: Random, GoRight (goes right, around blocks, to the exit when it has seen it), A*, Scripted, a trained model. | "Policy" is not used for this in .NET code. |
 | Observation | What an actor knows before a step: its position, the steps left, its previous result, the grid size and the visible cells; input to a DecisionMaker. | |
 | Vision radius | How far an actor sees, in cells; a setting of the episode. -1: the whole map, also behind blocks; 0: only its own cell. | |
 | Visible cell | A cell that an actor sees: within its vision radius and not hidden behind an object that is not transparent. | Explored cell (seen earlier; the world does not remember it) |
 | Open cell | For the GoRight brain: a free cell that it remembers and can reach, with at least one unknown neighbour. The brain goes to the rightmost one until it has seen the exit. | Visible cell |
 | Action | What an actor does at a step: one of eight moves (up, down, left, right and the four diagonals up-left, up-right, down-left, down-right) or stay; output of a DecisionMaker. In code `ActorAction`, because `System.Action` is imported everywhere. | |
 | Episode | One run of the world from start to an end condition. | |
-| Series | N episodes run with the same settings, for statistics; each episode has its own seed, and its own generated map unless the series has a ready map. Waits in a queue, one runs at a time. After a restart it is `Interrupted` until the user resumes it; then only the unfinished episodes are run. | Training run |
+| Series | N episodes run with the same settings, for statistics; each episode has its own seed, and its own generated map unless the series has a ready map. Waits in a queue, one runs at a time. After a restart it is `Interrupted` until the user resumes it; then only the unfinished episodes are run. | Training |
 | Series states | `Queued`, `Running`, `Stopped` (by the user), `Interrupted` (Host or the database went down), `Completed`, `Failed` (because of errors). | State (of the world) |
 | Stop, stop all | The user stops one series, or the running, interrupted and all queued ones; saved results are kept, and a stopped series can be resumed. Of a live run (*Stop simulation*): Host ends the episode, and its steps stay in memory to be watched. | Cancel |
 | Resume | The user puts a stopped or interrupted series back into the queue; only episodes without a saved result are run. | |
-| Cancel | The user deletes a series with all its results and recordings from the database, in any state. Of a live run: Host ends it, if it still plays, and forgets it; a series saved from it stays. | Stop |
+| Cancel | The user deletes a series with all its results and recordings from the database, in any state. Of a live run: Host ends it, if it still plays, and forgets it; a series saved from it stays. Of a training: deletes it with all its data and its model. | Stop |
 | Series seed | The value from which, with the episode number, the seed of every episode of a series is derived. | Seed (of an episode) |
 | Episode number | The position of an episode in its series, from 1. | |
 | Failed episode | An episode ended by an exception; it has no result. | A lost episode (turn limit reached), which is a valid result |
@@ -37,7 +37,11 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Preset | A named set of episode settings of a generated map, stored in the database, that fills a form. | The limits and defaults of the settings, which are in code |
 | Journal | The list of the steps of an episode in words, next to the map in the UI. | The log of Host |
 | Executions | The page of the UI with all series, their states and commands. It shows either the *series runs* or the *live runs* (series made by saving a live run). | |
-| Training run | A run that trains an ML model through the background worker. Non-resumable: `Running -> Completed \| Failed`; an interrupted run is marked `Failed` and never resumed. | Series |
+| Training | One model learns by playing episodes, in stages on growing maps. Waits in the same queue as the series. `Queued`, `Running`, `Completed`, `Failed`; never resumed: an interrupted one becomes `Failed`. The user can only cancel it. | Series |
+| Stage | The part of a training on one map size, with its own number of episodes and turn limit. The model goes on from stage to stage. | |
+| Rollout | All steps that the trainer has collected since the last learning. The model learns from it once, then it is dropped. | Journal; recording |
+| Trained model | The result of a training, saved in the database under a name; a brain that can be chosen for live runs, series and presets. Host runs it itself, without the trainer. | Trainer |
+| Trainer | The Python program in a container in which a model learns. Host plays the games and calls it. | Trained model |
 | EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the actor ids, the brains and the seed (in code `DecisionSetup`), never the map. | |
 | Seed | The value that initializes the episode RNG; with it an episode can be replayed. | |
 | Step | One tick: observations -> decisions -> actions applied to the world. An actor moves at most one cell in a step. | Turn |

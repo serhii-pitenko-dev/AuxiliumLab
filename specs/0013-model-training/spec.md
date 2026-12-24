@@ -1,7 +1,7 @@
 ---
 id: 0013-model-training    # <feature>: folder name; dependencies live only in specs/queue.md
-status: draft          # draft | approved
-approved:              # date, set by the architect only after the user's explicit approval
+status: approved       # draft | approved
+approved: 2026-12-24   # date, set by the architect only after the user's explicit approval
 ---
 # Training of the first model
 
