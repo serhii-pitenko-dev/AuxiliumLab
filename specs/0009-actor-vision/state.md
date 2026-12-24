@@ -1,11 +1,11 @@
 # State: 0009-actor-vision
 
-stage: review          # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: done            # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch            # interactive | batch
 branch: feature/0009-actor-vision
 from: batch/2026-12-24-1139
-reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: e0ec3fd5ae77078110a5a9f86997a5ba59704dae      # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 92a3f90f885e8d4612d8f07878e6f0919798e580
 test round: 1          # max 6
 review round: 1        # max 6
@@ -13,11 +13,12 @@ baseline: 1290 passed, all green (5 unit test projects)
 updated: 2026-12-24
 
 ## Next step
-- Reviewer: round 1, whole feature from the base commit.
+- User: manual check AC-15.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| RV-1 | 1 | minor | `ViewedStepDto.Visible` has the default `null`, which means *whole map*: a forgotten value would compile | minor-left |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -40,3 +41,4 @@ updated: 2026-12-24
 - 2026-12-24: OC-1 (AC-14) passed, run by the Architect with a Release Host on the local database in the built-in browser. Live run 30x30, defaults, seed 5: at the steps 0 and 300 (*Go to step*), after four steps back, one forward and 3 s of playing, the drawn cells equal `visible` of the map after the same step and the actor is in its cell; the switch takes the tint away and brings it back. 12 cases of `vision-cases.md` played through the API as recordings (V-12, 32, 33, 44, 45, 49, 50, 51, 52, 54, 55, 58): the cells read by a script from the page at step 0 are those of the pictures. Test series deleted, Host stopped
 - 2026-12-24: test round 1 (`reports/test-1.md`): no defects, 1,839 unit and 126 integration tests green; the measurement OC-2 is left
 - 2026-12-24: OC-2 (AC-7) passed; repeated once, because another program may have run at the start of the first measurement. Test round 1 passed; review round 1 started
+- 2026-12-24: review round 1: approve, one minor (`reports/review-1.md`); done, AC-15 pending
