@@ -105,6 +105,7 @@ internal sealed class SeriesRun : IDisposable
             InitialState = readyMap,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
+            VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
         };
 

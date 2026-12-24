@@ -13,7 +13,7 @@ baseline: 1290 passed, all green (5 unit test projects)
 updated: 2026-12-24
 
 ## Next step
-- Implementer: T-1 to T-5, then T-6 to T-8.
+- Implementer: T-6 to T-8 (T-1 to T-5 are committed).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -34,3 +34,4 @@ updated: 2026-12-24
 - 2026-12-23: wish of the user: the corner cases calculated before and tested, because they cannot be checked by eye; `vision-cases.md` with 58 cases, tests in the engine, the API and the UI
 - 2026-12-23: approved by the user
 - 2026-12-24: batch run; preflight OK (WARN: no ports, no Playwright project); plan written
+- 2026-12-24: T-1 to T-5 done (`reports/implement-1.md`), 1,768 unit tests green

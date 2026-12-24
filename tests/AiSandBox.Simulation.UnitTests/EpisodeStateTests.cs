@@ -134,7 +134,7 @@ public sealed class EpisodeStateTests
 
         await Episodes.RunAsync(
             decisions,
-            new EpisodeSetup { Seed = Seed, InitialState = new WorldState(3, 2, objects), MaxTurns = 1 },
+            new EpisodeSetup { Seed = Seed, InitialState = new WorldState(3, 2, objects), MaxTurns = 1, VisionRadius = EpisodeLimits.WholeMapVision },
             listener,
             TestContext.CancellationToken);
 
@@ -203,7 +203,7 @@ public sealed class EpisodeStateTests
     }
 
     [TestMethod]
-    public async Task ObservationListsEveryCellWithItsObjects()
+    public async Task ObservationOfTheWholeMapListsEveryCellWithItsObjects()
     {
         var decisions = new ScriptedDecisionService(ActorAction.Up, ActorAction.Stay);
 
@@ -227,6 +227,38 @@ public sealed class EpisodeStateTests
         static VisibleObject[] Objects(VisibleObject item) => [item];
     }
 
+    /// <summary>First read after the end, so what the actor saw then must not depend on where it is now.</summary>
+    [TestMethod]
+    public async Task ObservationListsOnlyWhatWasVisibleAtItsStepAlsoWhenItIsReadLater()
+    {
+        var decisions = new ScriptedDecisionService(ActorAction.Down, ActorAction.Right, ActorAction.UpRight);
+
+        await Episodes.RunAsync(
+            decisions,
+            new EpisodeSetup { Seed = Seed, InitialState = TextWorld.Parse("A#E/...") },
+            new RecordingListener(),
+            TestContext.CancellationToken);
+
+        // At first the exit is behind the block.
+        Position[] first = [new(0, 0), new(1, 0), new(2, 0), new(0, 1), new(1, 1)];
+        Position[] second = [.. first, new(2, 1)];
+        for (var read = 0; read < 2; read++)
+        {
+            AssertCells(first, decisions.Observations[0].VisibleCells);
+            AssertCells(second, decisions.Observations[1].VisibleCells);
+            Assert.IsFalse(decisions.Observations[0].VisibleCells.Any(HasExit));
+            Assert.IsTrue(decisions.Observations[1].VisibleCells.Any(HasExit));
+        }
+
+        static bool HasExit(VisibleCell cell) => cell.Objects.Any(item => item.Kind == GridObjectKind.Exit);
+
+        static void AssertCells(Position[] expected, IReadOnlyList<VisibleCell> cells)
+        {
+            Assert.AreSequenceEqual(expected, cells.Select(cell => cell.Position));
+            Assert.AreSequenceEqual(expected, Enumerable.Range(0, cells.Count).Select(index => cells[index].Position));
+        }
+    }
+
     private Task<EpisodeResult> RunAsync(
         IDecisionService decisions, string world, IEpisodeListener listener, int maxTurns = 200) =>
         RunAsync(decisions, TextWorld.Parse(world), listener, maxTurns);
@@ -235,7 +267,7 @@ public sealed class EpisodeStateTests
         IDecisionService decisions, WorldState state, IEpisodeListener listener, int maxTurns = 200) =>
         Episodes.RunAsync(
             decisions,
-            new EpisodeSetup { Seed = Seed, InitialState = state, MaxTurns = maxTurns },
+            new EpisodeSetup { Seed = Seed, InitialState = state, MaxTurns = maxTurns, VisionRadius = EpisodeLimits.WholeMapVision },
             listener,
             TestContext.CancellationToken);
 

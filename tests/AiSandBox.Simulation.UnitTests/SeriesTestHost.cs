@@ -138,7 +138,7 @@ internal sealed class SeriesTestHost : IAsyncDisposable
     public Task<StepPage> GetRecordingStepsAsync(long id, int episode, int from = 1, int take = 100) =>
         Limit(Get<IGetRecordingSteps>().ExecuteAsync(id, episode, from, take, CancellationToken.None));
 
-    public Task<WorldState> GetRecordingStateAsync(long id, int episode, int step) =>
+    public Task<ViewedState> GetRecordingStateAsync(long id, int episode, int step) =>
         Limit(Get<IGetRecordingState>().ExecuteAsync(new RecordingStep(id, episode, step), CancellationToken.None));
 
     public Task<IReadOnlyList<Preset>> ListPresetsAsync() => Limit(Get<IListPresets>().ExecuteAsync(CancellationToken.None));
@@ -170,7 +170,7 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     public StepPage GetLiveRunSteps(Guid id, int from = 1, int take = 100) => Get<IGetLiveRunSteps>().Execute(id, from, take);
 
-    public WorldState GetLiveRunState(Guid id, int step) => Get<IGetLiveRunState>().Execute(id, step);
+    public ViewedState GetLiveRunState(Guid id, int step) => Get<IGetLiveRunState>().Execute(id, step);
 
     public int GetDefaultThreads() => Get<IGetDefaultThreads>().Execute();
 

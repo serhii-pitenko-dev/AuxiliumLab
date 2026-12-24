@@ -5,6 +5,6 @@ namespace AiSandBox.Simulation.Application.Queries.GetLiveRunState;
 
 internal sealed class GetLiveRunStateHandler(LiveRunKeeper liveRuns) : IGetLiveRunState
 {
-    public WorldState Execute(Guid id, int stepNumber) =>
+    public ViewedState Execute(Guid id, int stepNumber) =>
         liveRuns.FindEpisode(id)?.FindStateAfter(stepNumber) ?? throw new StepNotPlayedException(id, stepNumber);
 }

@@ -23,6 +23,7 @@ public sealed class EpisodeLoggingTests
 
         AssertMessages("finished", stepCount: 2);
         Assert.Contains("987654321", logger.Entries[0].Message);
+        Assert.Contains("vision radius 5,", logger.Entries[0].Message);
         Assert.Contains("TurnLimitReached", logger.Entries[^1].Message);
     }
 

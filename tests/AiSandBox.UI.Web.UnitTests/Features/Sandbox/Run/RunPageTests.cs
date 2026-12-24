@@ -36,7 +36,8 @@ public sealed class RunPageTests
 
         Assert.AreEqual(new StartLiveRunDto
         {
-            Width = 10, Height = 10, BlockSharePercent = 20, MaxTurns = 100, ActorSpeed = 3, Brain = "Random", Seed = null,
+            Width = 10, Height = 10, BlockSharePercent = 20, MaxTurns = 100, ActorSpeed = 3, VisionRadius = 5,
+            Brain = "Random", Seed = null,
         }, starts.Single());
         page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
         Assert.IsTrue(IsDisabled(page, "Run"));
@@ -705,6 +706,7 @@ public sealed class RunPageTests
         BlockSharePercent = 20,
         MaxTurns = 100,
         ActorSpeed = 3,
+        VisionRadius = 5,
         Brain = "Random",
         Seed = 77,
         Steps = episode.Steps.Count,

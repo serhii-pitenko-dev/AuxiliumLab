@@ -14,6 +14,7 @@ internal static class EpisodeSetupValidator
     {
         CheckLimits(nameof(EpisodeSetup.MaxTurns), setup.MaxTurns, MinTurns, MaxTurns);
         CheckLimits(nameof(EpisodeSetup.ActorSpeed), setup.ActorSpeed, MinActorSpeed, MaxActorSpeed);
+        CheckLimits(nameof(EpisodeSetup.VisionRadius), setup.VisionRadius, MinVisionRadius, MaxVisionRadius);
         if (!Enum.IsDefined(setup.ActorBrain))
         {
             throw new InvalidEpisodeSetupException(

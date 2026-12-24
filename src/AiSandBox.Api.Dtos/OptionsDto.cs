@@ -24,6 +24,9 @@ public sealed record OptionsDto
 
     public required LimitsDto ActorSpeed { get; init; }
 
+    /// <summary>The minimum -1 is the whole map.</summary>
+    public required LimitsDto VisionRadius { get; init; }
+
     /// <summary>The default is what a series without a number of its own would get now.</summary>
     public required LimitsDto Threads { get; init; }
 

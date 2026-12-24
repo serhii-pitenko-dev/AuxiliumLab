@@ -27,6 +27,8 @@ public sealed class OptionsController : ControllerBase
                 EpisodeLimits.MinBlockSharePercent, EpisodeLimits.MaxBlockSharePercent, defaults.Map.BlockSharePercent),
             MaxTurns = new LimitsDto(EpisodeLimits.MinTurns, EpisodeLimits.MaxTurns, defaults.MaxTurns),
             ActorSpeed = new LimitsDto(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed, defaults.ActorSpeed),
+            VisionRadius = new LimitsDto(
+                EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius, defaults.VisionRadius),
             Threads = new LimitsDto(SeriesLimits.MinThreads, processors.Value, getDefaultThreads.Execute()),
             Recording = new RecordingOptionsDto
             {

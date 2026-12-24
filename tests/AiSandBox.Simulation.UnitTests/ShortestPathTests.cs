@@ -75,6 +75,7 @@ public sealed class ShortestPathTests
                         Seed = seed,
                         Map = new MapSettings { Width = width, Height = height, BlockSharePercent = share },
                         MaxTurns = 10_000,
+                        VisionRadius = EpisodeLimits.WholeMapVision,
                     },
                     listener,
                     TestContext.CancellationToken);

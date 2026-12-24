@@ -22,6 +22,7 @@ internal sealed class SaveLiveRunHandler(
                     Map = settings.Map,
                     MaxTurns = settings.MaxTurns,
                     ActorSpeed = settings.ActorSpeed,
+                    VisionRadius = settings.VisionRadius,
                     ActorBrain = settings.ActorBrain,
                 },
                 seed,

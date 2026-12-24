@@ -19,18 +19,18 @@ public sealed class PresetsApiTests
 
         Assert.AreEqual(
             """
-            [{"id":1,"name":"Default","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"brain":"Random"}]
+            [{"id":1,"name":"Default","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random"}]
             """,
             await host.GetAsync("/api/presets", TestContext.CancellationToken));
     }
 
     [TestMethod]
     [DataRow(
-        """{"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"brain":"random"}""",
-        """{"id":5,"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"brain":"Random"}""")]
+        """{"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"visionRadius":0,"brain":"random"}""",
+        """{"id":5,"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"visionRadius":0,"brain":"Random"}""")]
     [DataRow(
         """{"name":"x"}""",
-        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"brain":"Random"}""")]
+        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random"}""")]
     public async Task SaveReturnsThePreset(string body, string answer)
     {
         var presets = new FakePresets();
@@ -51,8 +51,8 @@ public sealed class PresetsApiTests
     [DataRow("""{"name":" x"}""", "name")]
     [DataRow("""{"name":"x\t"}""", "name")]
     [DataRow("""{"name":"123456789012345678901234567890123456789012345678901"}""", "name")]
-    [DataRow("""{"name":"x","width":1,"height":101,"blockSharePercent":51,"maxTurns":0,"actorSpeed":11,"brain":"Clever"}""",
-        "actorSpeed", "blockSharePercent", "brain", "height", "maxTurns", "width")]
+    [DataRow("""{"name":"x","width":1,"height":101,"blockSharePercent":51,"maxTurns":0,"actorSpeed":11,"visionRadius":-2,"brain":"Clever"}""",
+        "actorSpeed", "blockSharePercent", "brain", "height", "maxTurns", "visionRadius", "width")]
     public async Task SaveRejectsAPresetThatIsNotValid(string body, params string[] fields)
     {
         var presets = new FakePresets();

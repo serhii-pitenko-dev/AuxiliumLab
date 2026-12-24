@@ -274,7 +274,10 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
             found = !rows.ContainsKey(seriesId)
                 ? null
                 : new RecordingLookup(recordings.TryGetValue((seriesId, episode), out var recording)
-                    ? new FoundRecording(ToSummary(recording), new SavedBody(recording.FormatVersion, recording.Body))
+                    ? new FoundRecording(
+                        ToSummary(recording),
+                        rows[seriesId].Series.Settings.VisionRadius,
+                        new SavedBody(recording.FormatVersion, recording.Body))
                     : null);
             heldRecordingReads.TryDequeue(out held);
         }

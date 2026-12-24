@@ -19,7 +19,7 @@ public sealed class RecordingViewTests
         var reads = host.Store.RecordingReads;
 
         // In memory, so the database is needed only for the first one.
-        var state = await host.GetRecordingStateAsync(id, 1, 0);
+        var state = (await host.GetRecordingStateAsync(id, 1, 0)).State;
         host.Store.Available = false;
         Assert.AreEqual(TextWorld.Describe(recording.InitialState), TextWorld.Describe(state));
         var page = await host.GetRecordingStepsAsync(id, 1);
@@ -33,7 +33,7 @@ public sealed class RecordingViewTests
             Assert.AreEqual(state.Objects.Single(item => item.Id == 1).Position, viewed.ActorPosition);
             state = TextWorld.Apply(state, saved);
             Assert.AreEqual(
-                TextWorld.Describe(state), TextWorld.Describe(await host.GetRecordingStateAsync(id, 1, number)));
+                TextWorld.Describe(state), TextWorld.Describe((await host.GetRecordingStateAsync(id, 1, number)).State));
         }
 
         var missing = await Assert.ThrowsExactlyAsync<RecordingStepNotFoundException>(

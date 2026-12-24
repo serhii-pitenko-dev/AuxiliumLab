@@ -15,6 +15,10 @@ public sealed class OldSeriesTests
     /// <summary>With xmin (the transaction that wrote the row), so a rewritten row differs too.</summary>
     private const string Presets = "SELECT concat_ws(' ', to_jsonb(preset), preset.xmin) FROM simulation.presets preset ORDER BY 1";
 
+    /// <summary>What the presets had before the vision radius (feature 0009), which every one of them gets.</summary>
+    private const string EarlierPresets =
+        "SELECT (to_jsonb(preset) - 'vision_radius')::text FROM simulation.presets preset ORDER BY 1";
+
     private static PostgresServer server = null!;
 
     public required TestContext TestContext { get; init; }
@@ -37,9 +41,9 @@ public sealed class OldSeriesTests
     /// and 4 waits in the queue.
     /// </summary>
     [TestMethod]
-    [DataRow("0007", 3)]
-    [DataRow("0008", 2)]
-    [DataRow("0005", 1, DisplayName = "0005, the last one before the diagonal moves")]
+    [DataRow("0007", 4)]
+    [DataRow("0008", 3)]
+    [DataRow("0005", 2, DisplayName = "0005, the last one before the diagonal moves")]
     public async Task EarlierSeriesAreDeletedAndPresetsStay(string feature, int migrations)
     {
         var database = await server.CreateDatabaseAsync(TestContext.CancellationToken);
@@ -83,7 +87,7 @@ public sealed class OldSeriesTests
                     map_block_share_percent, map_height, map_width)
                 VALUES ('mine', 'MINE', 1, 5, 77, 33, 12, 34);
                 """);
-            presets = await QueryAsync(Presets);
+            presets = await QueryAsync(EarlierPresets);
             Assert.HasCount(2, presets);
         }
 
@@ -97,7 +101,9 @@ public sealed class OldSeriesTests
 
         if (presets is not null)
         {
-            Assert.AreSequenceEqual(presets, await QueryAsync(Presets));
+            Assert.AreSequenceEqual(presets, await QueryAsync(EarlierPresets));
+            Assert.AreSequenceEqual(
+                ["5"], await QueryAsync("SELECT DISTINCT vision_radius::text FROM simulation.presets"));
         }
 
         // Host works with it, and what it saves from now on is not touched by another run.

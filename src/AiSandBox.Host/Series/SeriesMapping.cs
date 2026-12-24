@@ -42,6 +42,7 @@ internal static class SeriesMapping
         Recordings = progress.Recordings,
         MaxTurns = progress.Settings.MaxTurns,
         ActorSpeed = progress.Settings.ActorSpeed,
+        VisionRadius = progress.Settings.VisionRadius,
         Brain = progress.Settings.ActorBrain.ToString(),
         Seed = progress.Seed,
         Threads = progress.Threads,
@@ -68,6 +69,7 @@ internal static class SeriesMapping
             Map = dto.StartFrom is not null || dto.Map is not null ? null : dto.ToMap(),
             MaxTurns = dto.MaxTurns ?? defaults.MaxTurns,
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
+            VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
             ActorBrain = dto.ToBrain() ?? defaults.ActorBrain,
         };
     }

@@ -218,9 +218,9 @@ public sealed class RecordingViewingTests
                         INSERT INTO simulation.recordings (series_id, number, format_version, saved, body)
                         SELECT {id}, number, 2, now(), '{walk.ToJson()}' FROM generate_series(2, 41) number;
                         INSERT INTO simulation.series (seed, state, queue_position, won, lost, failed, running_time,
-                            latest_run_episodes, latest_run_time, created, actor_brain, actor_speed, episodes, max_turns,
-                            map_block_share_percent, map_height, map_width)
-                        SELECT 1, 3, 5, 0, 0, 0, '0', 0, '0', now(), 1, 3, 1, 200, 20, 10, 10 FROM generate_series(1, 40);
+                            latest_run_episodes, latest_run_time, created, actor_brain, actor_speed, vision_radius,
+                            episodes, max_turns, map_block_share_percent, map_height, map_width)
+                        SELECT 1, 3, 5, 0, 0, 0, '0', 0, '0', now(), 1, 3, 5, 1, 200, 20, 10, 10 FROM generate_series(1, 40);
                         """);
                     await scenario.ExecuteAsync(
                         $"DELETE FROM simulation.recordings WHERE number > 1; DELETE FROM simulation.series WHERE id <> {id}");

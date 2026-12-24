@@ -38,6 +38,35 @@ public sealed class ViewedEpisodeTests
             page.Items.Select(Describe));
     }
 
+    /// <summary>At first the block hides the exit, which is seen from the lower row.</summary>
+    [TestMethod]
+    [DataRow(5, "0: 0-2; 1: 0-1", "0: 0-2; 1: 0-2", "0: 0-2; 1: 0-2")]
+    [DataRow(1, "0: 0-0; 1: 0-1", "0: 0-1; 1: 0-0", "0: 0-2; 1: 1-1")]
+    [DataRow(0, "1: 0-0", "0: 0-0", "0: 1-1")]
+    [DataRow(-1, null, null, null)]
+    public async Task StepsAndStatesHaveWhatTheActorSeesAfterThem(int radius, params string?[] expected)
+    {
+        var listener = new RecordingListener();
+        await Episodes.RunAsync(
+            new ScriptedDecisionService(ActorAction.Down, ActorAction.Down, ActorAction.Right, ActorAction.UpRight),
+            new EpisodeSetup { Seed = 1, InitialState = TextWorld.Parse("A#E/..."), VisionRadius = radius },
+            listener,
+            TestContext.CancellationToken);
+        var viewed = View(listener, radius);
+
+        // The second step is blocked: the actor sees the same after it.
+        string?[] afterEachStep = [expected[0], expected[1], expected[1], expected[2]];
+        for (var step = 0; step < afterEachStep.Length; step++)
+        {
+            Assert.AreEqual(afterEachStep[step], Describe(viewed.FindStateAfter(step)!.Visible), $"State {step}");
+        }
+
+        Assert.AreSequenceEqual(afterEachStep[1..], viewed.GetSteps(1, 3).Items.Select(step => Describe(step.Visible)));
+
+        static string? Describe(IReadOnlyList<CellRun>? visible) =>
+            visible is null ? null : string.Join("; ", visible.Select(run => $"{run.Y}: {run.From}-{run.To}"));
+    }
+
     [TestMethod]
     public async Task StateAfterAStepIsTheOneOfTheRecording()
     {
@@ -54,7 +83,7 @@ public sealed class ViewedEpisodeTests
         for (var step = 0; step <= listener.Steps.Count; step++)
         {
             Assert.AreEqual(
-                TextWorld.Describe(recorded.GetStateAfter(step)), TextWorld.Describe(viewed.FindStateAfter(step)!));
+                TextWorld.Describe(recorded.GetStateAfter(step)), TextWorld.Describe(viewed.FindStateAfter(step)!.State));
         }
 
         Assert.IsNull(viewed.FindStateAfter(listener.Steps.Count + 1));
@@ -83,7 +112,7 @@ public sealed class ViewedEpisodeTests
         var viewed = Walk(0);
 
         Assert.AreEqual((0, 0), (viewed.Total, viewed.GetSteps(1, 100).Items.Count));
-        Assert.AreEqual(TextWorld.Describe(viewed.InitialState), TextWorld.Describe(viewed.FindStateAfter(0)!));
+        Assert.AreEqual(TextWorld.Describe(viewed.InitialState), TextWorld.Describe(viewed.FindStateAfter(0)!.State));
         Assert.IsNull(viewed.FindStateAfter(1));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => viewed.GetSteps(0, 1));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => viewed.GetSteps(1, 0));
@@ -120,7 +149,7 @@ public sealed class ViewedEpisodeTests
                 }
 
                 Assert.IsGreaterThanOrEqualTo(seen, page.Total);
-                Assert.AreEqual(CellAfter(seen), viewed.FindStateAfter(seen)!.Objects[0].Position);
+                Assert.AreEqual(CellAfter(seen), viewed.FindStateAfter(seen)!.State.Objects[0].Position);
                 Assert.IsGreaterThanOrEqualTo(page.Total, viewed.Total);
             }
         })).ToArray();
@@ -134,9 +163,9 @@ public sealed class ViewedEpisodeTests
         await Task.WhenAll(readers).WaitAsync(StateWatch.HangLimit, TestContext.CancellationToken);
     }
 
-    private static ViewedEpisode View(RecordingListener listener)
+    private static ViewedEpisode View(RecordingListener listener, int visionRadius = 5)
     {
-        var viewed = new ViewedEpisode(listener.InitialStates.Single());
+        var viewed = new ViewedEpisode(listener.InitialStates.Single(), visionRadius);
         listener.Steps.ForEach(viewed.Append);
         return viewed;
     }
@@ -144,7 +173,7 @@ public sealed class ViewedEpisodeTests
     /// <summary>The actor goes to and fro between two cells.</summary>
     private static ViewedEpisode Walk(int steps)
     {
-        var viewed = new ViewedEpisode(TextWorld.Parse("A.E"));
+        var viewed = new ViewedEpisode(TextWorld.Parse("A.E"), visionRadius: 5);
         for (var number = 1; number <= steps; number++)
         {
             viewed.Append(Step(number));

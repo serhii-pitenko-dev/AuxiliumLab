@@ -97,9 +97,9 @@ public sealed class SeriesRequestKeyTests
             scenario.Database,
             $"""
             {Insert} (id, seed, state, queue_position, won, lost, failed, running_time, latest_run_episodes, latest_run_time,
-                created, actor_brain, actor_speed, episodes, max_turns, map_block_share_percent, map_height, map_width,
-                request_key)
-            VALUES (500, -42, 3, 50, 0, 0, 0, '0', 0, '0', now(), 1, 3, 1, 200, 20, 10, 10, '{key}')
+                created, actor_brain, actor_speed, vision_radius, episodes, max_turns, map_block_share_percent, map_height,
+                map_width, request_key)
+            VALUES (500, -42, 3, 50, 0, 0, 0, '0', 0, '0', now(), 1, 3, 5, 1, 200, 20, 10, 10, '{key}')
             """,
             TestContext.CancellationToken);
 

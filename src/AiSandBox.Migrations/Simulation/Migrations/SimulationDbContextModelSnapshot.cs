@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224104705_DeleteEarlierSeries";
+    public override string LastMigrationId => "20261224125707_Vision";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -65,6 +65,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                         b1.Property<int>("MaxTurns")
                             .HasColumnType("integer")
                             .HasColumnName("max_turns");
+
+                        b1.Property<int>("VisionRadius")
+                            .HasColumnType("integer")
+                            .HasColumnName("vision_radius");
 
                         b1.ComplexProperty(typeof(Dictionary<string, object>), "Map", "AiSandBox.Simulation.Domain.SavedPreset.Settings#PresetSettings.Map#MapSettings", b2 =>
                             {
@@ -299,6 +303,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                         b1.Property<int>("MaxTurns")
                             .HasColumnType("integer")
                             .HasColumnName("max_turns");
+
+                        b1.Property<int>("VisionRadius")
+                            .HasColumnType("integer")
+                            .HasColumnName("vision_radius");
 
                         b1.ComplexProperty(typeof(Dictionary<string, object>), "Map", "AiSandBox.Simulation.Domain.Series.Settings#SeriesSettings.Map#MapSettings", b2 =>
                             {

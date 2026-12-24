@@ -43,6 +43,8 @@ public sealed class PresetListTests
             (nameof(MapSettings.BlockSharePercent), new() { Map = new MapSettings { BlockSharePercent = 51 } }),
             (nameof(PresetSettings.MaxTurns), new() { MaxTurns = 0 }),
             (nameof(PresetSettings.ActorSpeed), new() { ActorSpeed = 11 }),
+            (nameof(PresetSettings.VisionRadius), new() { VisionRadius = -2 }),
+            (nameof(PresetSettings.VisionRadius), new() { VisionRadius = 101 }),
             (nameof(PresetSettings.ActorBrain), new() { ActorBrain = (BrainKind)99 }),
         ];
         foreach (var (setting, settings) in wrong)

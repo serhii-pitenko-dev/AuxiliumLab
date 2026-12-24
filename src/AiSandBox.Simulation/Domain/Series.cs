@@ -100,6 +100,7 @@ internal sealed class Series
             InitialState = readyMap?.State,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
+            VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
         });
         if (recording is not null)
