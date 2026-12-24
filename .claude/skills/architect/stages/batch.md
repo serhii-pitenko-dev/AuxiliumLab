@@ -20,6 +20,7 @@ The Git steps where a mistake would be costly are in `scripts/batch.ps1`. It che
 5. For each feature, sequentially, one at a time:
    - Its dependencies in `specs/queue.md` must be on the batch branch: their `state.md` there says `stage: done`. Otherwise it is `blocked by <id>`: do not start it. Nothing else is merged into a feature branch in batch mode.
    - On the batch branch: preflight (creates the feature branch from it, so the baseline is checked together with the features finished before) -> plan -> implement -> test -> review -> done. Set `mode: batch` and `from: batch/<...>` in its `state.md`.
+   - One-off UI checks (`Run by` Architect) are done in the run (user decision, 2026-12-24): start the Compose database and Host yourself, check in the built-in browser, and stop Host afterwards. Only when the browser or Host really does not work, it is an environment problem (`stages/test.md`, step 6).
    - After done: `pwsh -NoProfile -File .claude/skills/architect/scripts/batch.ps1 merge <feature>`. It also checks the committed specs and leaves the batch branch checked out.
    - Before the next feature the working tree must be clean; if it is not, end the run and leave the files as they are.
 6. Finish (below).
@@ -46,7 +47,6 @@ Only after the user's go-ahead, interactive session. **What is merged into `main
 ## Blocker in batch mode
 - Park the feature: `state.md` `status: parked`, reason, stage, what the user must decide. Commit on the feature branch only the files that belong to the feature (check `git status` first; no scratch or diagnostic files). It is not merged into the batch branch. Switch to the batch branch and continue with the next independent feature.
 - Features that depend on it, directly or transitively, are not started and their files are not changed: list them in the run summary as `blocked by <id>`. The next run derives this again from `specs/queue.md`.
-- One-off UI checks (`Run by` Architect) need a browser and a running Host, which an unattended run does not have yet: park a feature that needs them at the test stage. Decide this before the first UI feature runs in batch.
 - Red unit-test baseline: the batch branch itself is broken, so end the run with Finish, the remaining features as `not started`.
 
 ## Unparking
