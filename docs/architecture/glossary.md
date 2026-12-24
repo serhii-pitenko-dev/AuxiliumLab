@@ -40,9 +40,10 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Training | One model learns by playing episodes, in stages on growing maps. Waits in the same queue as the series. `Queued`, `Running`, `Completed`, `Failed`; never resumed: an interrupted one becomes `Failed`. The user can only cancel it. | Series |
 | Stage | The part of a training on one map size, with its own number of episodes and turn limit. The model goes on from stage to stage. | |
 | Rollout | All steps that the trainer has collected since the last learning. The model learns from it once, then it is dropped. | Journal; recording |
+| Found exits | The share of episodes that reached the exit among the last 1,000 ended ones of a stage. A stage has *reached* the threshold when this share is not below it. | Success rate (of all episodes of a series) |
 | Trained model | The result of a training, saved in the database under a name; a brain that can be chosen for live runs, series and presets. Host runs it itself, without the trainer. | Trainer |
 | Trainer | The Python program in a container in which a model learns. Host plays the games and calls it. | Trained model |
-| EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the actor ids, the brains and the seed (in code `DecisionSetup`), never the map. | |
+| EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the actor ids, the brains, the seed, the vision radius, the speed and the loaded model, if there is one (in code `DecisionSetup`), never the map. | |
 | Seed | The value that initializes the episode RNG; with it an episode can be replayed. | |
 | Step | One tick: observations -> decisions -> actions applied to the world. An actor moves at most one cell in a step. | Turn |
 | Turn | Up to *speed* steps of an actor; *stay* ends it early. The length of an episode is limited in turns. | Step |

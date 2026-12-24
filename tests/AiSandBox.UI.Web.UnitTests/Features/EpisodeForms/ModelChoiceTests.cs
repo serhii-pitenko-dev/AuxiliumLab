@@ -1,0 +1,148 @@
+using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Features.Sandbox.Run;
+using AiSandBox.UI.Web.Features.Series.Start;
+using AiSandBox.UI.Web.Shell;
+using AngleSharp.Dom;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AiSandBox.UI.Web.UnitTests.Features.EpisodeForms;
+
+/// <summary>AC-21 of spec 0013: the models in the forms of Run and Start series.</summary>
+[TestClass]
+public sealed class ModelChoiceTests
+{
+    private static readonly ModelDto Failed = new(2, "Half", VisionRadius: 3, TrainingFailed: true);
+
+    private static readonly string[] Choices = ["Random", "GoRight", TestData.Model.Name, "Half (training failed)"];
+
+    private readonly List<IEpisodeSettingsDto> sent = [];
+    private readonly List<PresetDto> presets = [TestData.DefaultPreset];
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ChosenModelLocksItsRadiusAndIsSent(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        var page = Render(context, isLiveRun);
+
+        Assert.AreSequenceEqual(Choices, UiTestContext.ChooseBrain(page, page, TestData.Model.Name));
+
+        page.WaitForAssertion(() => Assert.IsTrue(page.GetInput("Vision radius").IsDisabled()));
+        Assert.AreEqual("7", page.GetValue("Vision radius"));
+        Assert.IsFalse(page.GetInput("Width").IsDisabled());
+        page.Click("Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(("TrainedModel", 3L, 7), (sent[0].Brain, sent[0].ModelId, sent[0].VisionRadius));
+    }
+
+    [TestMethod]
+    public async Task OtherBrainUnlocksTheRadiusAndSendsNoModel()
+    {
+        await using var context = CreateContext();
+        var page = Render(context, isLiveRun: false);
+        UiTestContext.ChooseBrain(page, page, TestData.Model.Name);
+
+        UiTestContext.ChooseBrain(page, page, "GoRight");
+
+        page.WaitForAssertion(() => Assert.IsFalse(page.GetInput("Vision radius").IsDisabled()));
+        page.Click("Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(("GoRight", null), (sent[0].Brain, sent[0].ModelId));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ModelOfTheAddressIsChosenWithTheDefaultPreset(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        presets[0] = TestData.DefaultPreset with { Width = 44 };
+        // The models come first: the preset still fills the rest.
+        var late = new TaskCompletionSource<IReadOnlyList<PresetDto>>();
+        context.Api.Presets = _ => late.Task;
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo(
+            isLiveRun ? Routes.GetRun(3) : Routes.GetStartSeries(3));
+        var page = Render(context, isLiveRun);
+
+        await page.InvokeAsync(() => late.SetResult(presets));
+
+        page.WaitForAssertion(() => Assert.AreEqual(TestData.Model.Name, GetBrain(page)));
+        Assert.AreEqual("44", page.GetValue("Width"));
+        Assert.AreEqual("7", page.GetValue("Vision radius"));
+    }
+
+    [TestMethod]
+    public async Task ModelOfTheAddressThatIsGoneIsSaid()
+    {
+        await using var context = CreateContext();
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo(Routes.GetRun(99));
+
+        var page = Render(context, isLiveRun: true);
+
+        page.WaitForAssertion(() => Assert.HasCount(1, context.History.Entries));
+        Assert.AreEqual("Model 99 cannot be chosen, or no longer.", context.History.Entries.Single().Text);
+        Assert.AreEqual("Random", GetBrain(page));
+    }
+
+    [TestMethod]
+    public async Task PresetWithAModelNamesItWithoutTheListAndIsSent()
+    {
+        await using var context = CreateContext();
+        context.Api.Models = _ => throw TestData.NotReady();
+        presets[0] = TestData.DefaultPreset with
+        {
+            Brain = "TrainedModel", ModelId = 3, ModelName = TestData.Model.Name, VisionRadius = 7,
+        };
+
+        var page = Render(context, isLiveRun: false);
+
+        page.WaitForAssertion(() => Assert.AreEqual(TestData.Model.Name, GetBrain(page)));
+        Assert.IsTrue(page.GetInput("Vision radius").IsDisabled());
+        Assert.Contains("Trained models are not available", page.Markup);
+        page.Click("Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(3, sent[0].ModelId);
+    }
+
+    [TestMethod]
+    public async Task RefusedModelIsAnErrorOfTheBrain()
+    {
+        await using var context = CreateContext();
+        context.Api.StartLiveRun = (_, _) => throw TestData.Refused("modelId", "Not this model.");
+        var page = Render(context, isLiveRun: true);
+        UiTestContext.ChooseBrain(page, page, TestData.Model.Name);
+
+        page.Click("Run");
+
+        page.WaitForAssertion(() => Assert.Contains("Not this model.", page.Markup));
+        UiTestContext.ChooseBrain(page, page, "Random");
+        page.WaitForAssertion(() => Assert.DoesNotContain("Not this model.", page.Markup));
+    }
+
+    private UiTestContext CreateContext()
+    {
+        var context = new UiTestContext();
+        context.Api.Options = _ => Task.FromResult(TestData.Options);
+        context.Api.Presets = _ => Task.FromResult<IReadOnlyList<PresetDto>>([.. presets]);
+        context.Api.Models = _ => Task.FromResult<IReadOnlyList<ModelDto>>([TestData.Model, Failed]);
+        context.Api.StartSeries = (series, _, _) =>
+        {
+            sent.Add(series);
+            return Task.FromResult(new SeriesStartedDto(16, 5));
+        };
+        context.Api.StartLiveRun = (liveRun, _) =>
+        {
+            sent.Add(liveRun);
+            throw TestData.Refused("seed", "Enough for this test.");
+        };
+        return context;
+    }
+
+    private static IRenderedComponent<MainLayout> Render(UiTestContext context, bool isLiveRun) =>
+        isLiveRun ? context.RenderPage<RunPage>() : context.RenderPage<StartSeriesPage>();
+
+    private static string? GetBrain(IRenderedComponent<MainLayout> page) => page.GetValue("Brain");
+}

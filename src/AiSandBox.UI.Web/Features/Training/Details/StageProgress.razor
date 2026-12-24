@@ -1,0 +1,55 @@
+@* The stages of a training: which map the model learns on, how far it is and how well it does. *@
+<MudSimpleTable Class="mb-4 training-stages" Dense="true" Elevation="0" Outlined="true">
+    <thead>
+        <tr>
+            <th scope="col">Map</th>
+            <th scope="col" style="width: 40%">Episodes</th>
+            <th scope="col" style="text-align: right">Found exits</th>
+            <th scope="col" style="text-align: right">Average steps of won episodes</th>
+            <th scope="col" style="text-align: right">Running time</th>
+            <th scope="col">State</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var stage in Training.Stages)
+        {
+            var isBelow = stage.State == TrainingStageStates.NotReached;
+            <tr @key="stage.Number" class="@(stage == Current ? "training-stage-now" : null)"
+                aria-current="@(stage == Current ? "step" : null)">
+                <th scope="row">@TrainingTexts.GetMap(stage.Side)</th>
+                <td>
+                    <div>@TrainingTexts.GetEpisodes(stage)</div>
+                    <MudProgressLinear Value="TrainingTexts.GetDonePercent(stage)" Size="Size.Medium"
+                                       Color="@(isBelow ? Color.Warning : Color.Primary)"
+                                       aria-label="@($"Episodes on {TrainingTexts.GetMap(stage.Side)}")" />
+                </td>
+                <td style="text-align: right">@TrainingTexts.GetFoundExits(stage.FoundExitRate)</td>
+                <td style="text-align: right">
+                    @(stage.AverageWonSteps is { } steps ? Format.OneDecimal(steps) : Format.None)
+                </td>
+                <td style="text-align: right">@Format.Duration(stage.RunningSeconds)</td>
+                <td>
+                    <span class="d-inline-flex align-center gap-1">
+                        @TrainingTexts.GetStageState(Training, stage)
+                        @if (isBelow)
+                        {
+                            <MudTooltip Text="@BelowText">
+                                <MudIcon Icon="@Icons.Material.Outlined.Warning" Size="Size.Small"
+                                         Color="Color.Warning" aria-label="@BelowText" />
+                            </MudTooltip>
+                        }
+                    </span>
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@code {
+    [Parameter, EditorRequired]
+    public TrainingDto Training { get; set; } = null!;
+
+    private TrainingStageDto? Current => TrainingTexts.GetCurrentStage(Training);
+
+    private string BelowText => $"Below the threshold of {Training.ThresholdPercent}%";
+}

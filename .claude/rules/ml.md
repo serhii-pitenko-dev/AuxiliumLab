@@ -5,6 +5,12 @@ paths:
 # ML
 
 - "Policy" is not a project term: in .NET code the decision maker is `DecisionMaker` (see glossary); on the ML side say "trained model".
-- Training language and frameworks (Python, Stable-Baselines3 proposed): TBD (ADR).
-- Inference: in-process ONNX vs model service in Docker: TBD (ADR).
-- Each training run saves its config, seed and dependency versions next to its results.
+- The trainer: PPO of Stable-Baselines3 on PyTorch for the CPU, in Python, only in its container (ADR 0006). Nothing of Python is installed on Windows.
+- Host plays the games and makes inputs and rewards; the trainer only chooses actions and learns. No rule of the world, no map and no reward here.
+- The trainer keeps nothing: no volume, no file. Host saves settings, seed, learning parameters, versions, progress and models in the database.
+- The end of a stage is decided by Host, so `collect_rollouts` and `train` of the library are called one by one instead of `learn`. The library is fixed to one version; check these calls when it changes.
+- One training at a time. The work has its own thread; the call sends a sign of life every 10 seconds, also while the trainer learns. The trainer is busy until that thread has ended.
+- Actions are 1 to 9 in every message (`ActorAction`) and 0 to 8 in the model; only the trainer and `TrainedModelDecisionMaker` convert.
+- All versions are fixed in `requirements.txt` and `requirements-build.txt`; a new package only when the plan names it.
+- `docker compose up` does not rebuild an existing image: after a change here or in `contracts/` run `docker compose build trainer`, then `docker compose up -d --wait`.
+- Tests in `ml/tests` with the `unittest` of Python, in the image: `docker compose run --rm trainer python -m unittest discover -s tests`. Not part of `dotnet test`.

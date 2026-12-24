@@ -38,8 +38,9 @@
                     </MudTooltip>
                 }
             </span>
+            <QueuePlace Place="context.Series.Queue" />
         </MudTd>
-        <MudTd>@context.Series.Brain</MudTd>
+        <MudTd>@SeriesTexts.GetBrain(context.Series)</MudTd>
         <MudTd>
             <div>@Format.Count(context.Series.Done) of @Format.Count(context.Series.Episodes)</div>
             <MudProgressLinear Value="context.DonePercent" Color="Color.Primary" aria-label="Episodes done" />
@@ -223,7 +224,8 @@
         if (!await ConfirmDialog.AskAsync(
                 Dialogs,
                 "Stop all",
-                "Stop all running, interrupted and queued series? This includes series runs and live runs.",
+                "Stop all running, interrupted and queued series? This includes series runs and live runs. "
+                + "Trainings go on: a training can only be cancelled, on its page.",
                 "Stop all",
                 Color.Primary))
         {

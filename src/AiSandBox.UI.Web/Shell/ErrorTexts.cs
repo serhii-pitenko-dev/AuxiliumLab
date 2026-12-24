@@ -17,6 +17,28 @@ internal static class ErrorTexts
         "Could not confirm whether the series was created. "
         + "It is safe to press Try again in its row: that never makes a second series.";
 
+    /// <summary>The same for the start of a training.</summary>
+    public const string UnconfirmedTrainingStart =
+        "Could not confirm whether the training was created. "
+        + "It is safe to press Try again on the page: that never makes a second training.";
+
+    /// <summary>The text of the code, with the series and presets that the answer names.</summary>
+    public static string Get(ApiException exception)
+    {
+        string?[] users =
+        [
+            exception.SeriesIds.Count == 0 ? null : $"series {string.Join(", ", exception.SeriesIds)}",
+            exception.PresetNames.Count switch
+            {
+                0 => null,
+                1 => $"preset {exception.PresetNames[0]}",
+                _ => $"presets {string.Join(", ", exception.PresetNames)}",
+            },
+        ];
+        var named = string.Join("; ", users.OfType<string>());
+        return named is "" ? Get(exception.Code) : $"{Get(exception.Code)} Used by: {named}.";
+    }
+
     public static string Get(string code) => code switch
     {
         ErrorCodes.Unexpected => "Something unexpected went wrong. The details are in the log of Host.",

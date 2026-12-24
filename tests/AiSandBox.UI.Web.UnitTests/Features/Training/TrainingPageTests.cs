@@ -1,0 +1,304 @@
+using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
+using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.Training.Details;
+using AiSandBox.UI.Web.Shell;
+using AngleSharp.Dom;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AiSandBox.UI.Web.UnitTests.Features.Training;
+
+/// <summary>AC-21 of spec 0013, the page of a training.</summary>
+[TestClass]
+public sealed class TrainingPageTests
+{
+    private const string Stages = ".training-stages";
+    private const string Html = "<script>alert('x')</script><b id=\"evil\">bold</b>\nsecond line";
+
+    private TrainingDto? training;
+
+    [TestMethod]
+    public async Task RunningTrainingShowsWhereItIs()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Running,
+            TestData.CreateStage(1, TrainingStageStates.Reached, 10_412, 0.998),
+            TestData.CreateStage(2, TrainingStageStates.Running, 4_100, 0.71),
+            TestData.CreateStage(3)));
+
+        var page = Render(context);
+
+        Assert.Contains("the model learns on 20x20 now, stage 2 of 3", GetSummary(page));
+        var rows = page.GetRows(Stages);
+        Assert.AreSequenceEqual(["10x10", "10,412 / 10,000", "99.8%", "12.3", "1 min 0 s", "reached"], rows[0]);
+        Assert.AreSequenceEqual(["20x20", "4,100 / 10,000", "71.0%", "12.3", "1 min 0 s", "running"], rows[1]);
+        Assert.AreSequenceEqual(["30x30", "0 / 10,000", "—", "—", "1 min 0 s", "waiting"], rows[2]);
+        Assert.AreSequenceEqual(
+            ["100", "41", "0"], page.FindAll("[role=progressbar]").Select(bar => bar.GetAttribute("aria-valuenow")));
+        Assert.StartsWith("20x20", page.Find("[aria-current=step]").TextContent.Trim());
+        AssertButtons(page, hasModel: false);
+    }
+
+    [TestMethod]
+    public async Task QueuedTrainingShowsWhatItWaitsFor()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Queued) with
+        {
+            Queue = new QueuePlaceDto(2, new QueueHolderDto(QueueHolderDto.Series, 16, null, SeriesStates.Interrupted)),
+        });
+
+        var page = Render(context);
+
+        Assert.StartsWith("Queued", GetSummary(page));
+        Assert.Contains("Waiting for series 16: it is interrupted", page.Markup);
+        Assert.Contains("2 before it in the queue", page.Markup);
+        AssertButtons(page, hasModel: false);
+    }
+
+    [TestMethod]
+    [DataRow(false, "Completed: all stages are done.")]
+    [DataRow(true, "Completed early, threshold not reached")]
+    public async Task CompletedTrainingSaysHowItEndedAndIsNotReadAgain(bool isEarly, string expected)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Completed,
+            TestData.CreateStage(1, TrainingStageStates.NotReached, 10_000, 0.5),
+            TestData.CreateStage(2, TrainingStageStates.NotReached, 10_000, 0.4),
+            TestData.CreateStage(3)) with
+            {
+                ThresholdNotReached = isEarly,
+                HasUsableModel = true,
+            });
+
+        var page = Render(context);
+
+        Assert.StartsWith(expected, GetSummary(page));
+        Assert.HasCount(2, page.FindAll("[aria-label='Below the threshold of 80%']"));
+        Assert.AreEqual("not reached", page.GetRows(Stages)[0][^1]);
+        Assert.IsEmpty(page.FindAll("[aria-current=step]"));
+        AssertButtons(page, hasModel: true);
+        Assert.IsNotNull(page.Find("a[href='/run?model=3']"));
+        Assert.IsNotNull(page.Find("a[href='/series/start?model=3']"));
+        await context.AdvanceAsync(page, 30);
+        Assert.AreEqual(1, CountReads(context));
+    }
+
+    [TestMethod]
+    public async Task FailedTrainingShowsItsErrorAndTheTextOfTheTrainerAsText()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Failed,
+            TestData.CreateStage(1, TrainingStageStates.Reached, 10_412, 0.998),
+            TestData.CreateStage(2, TrainingStageStates.Running, 4_100, 0.71),
+            TestData.CreateStage(3)) with
+            {
+                Failure = new TrainingFailureDto(
+                    "TrainerFailed", TestData.Now, 2, 4_100, "0af7651916cd43dd8448eb211c80319c", Html),
+                HasUsableModel = true,
+            });
+
+        var page = Render(context);
+
+        Assert.AreEqual("Failed.", GetSummary(page));
+        Assert.AreEqual("failed", page.GetRows(Stages)[1][^1]);
+        Assert.Contains("The trainer reported an error", page.Markup);
+        Assert.Contains("2, 20x20", page.Markup);
+        Assert.Contains("0af7651916cd43dd8448eb211c80319c", page.Markup);
+        Assert.AreEqual(Html, page.Find(".trainer-text").TextContent);
+        Assert.IsEmpty(page.FindAll("#evil"));
+        Assert.IsEmpty(page.FindAll("script"));
+        Assert.IsEmpty(context.History.Entries);
+        Assert.IsEmpty(page.FindComponents<NotificationMessage>());
+        AssertButtons(page, hasModel: true);
+    }
+
+    [TestMethod]
+    [DataRow("TrainerNotAvailable", "docker compose up -d --wait")]
+    [DataRow("Interrupted", "Host or the database went down")]
+    [DataRow("EngineFailed", "Host failed while it played")]
+    public async Task EveryFailureIsSaidInWords(string code, string expected)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Failed) with
+        {
+            Failure = new TrainingFailureDto(code, TestData.Now, null, null, null, null),
+        });
+
+        var page = Render(context);
+
+        Assert.Contains(expected, page.Markup);
+        Assert.Contains("before the first one", page.Markup);
+        Assert.IsEmpty(page.FindAll(".trainer-text"));
+        AssertButtons(page, hasModel: false);
+    }
+
+    [TestMethod]
+    public async Task RunningTrainingIsReadUntilItHasEnded()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Running));
+        var page = Render(context);
+
+        await context.AdvanceAsync(page, 5);
+        page.WaitForAssertion(() => Assert.AreEqual(2, CountReads(context)));
+        training = TestData.CreateTraining(3, TrainingStates.Completed);
+        await context.AdvanceAsync(page, 5);
+        page.WaitForAssertion(() => Assert.StartsWith("Completed", GetSummary(page)));
+
+        await context.AdvanceAsync(page, 30);
+        Assert.AreEqual(3, CountReads(context));
+    }
+
+    [TestMethod]
+    public async Task LeavingThePageEndsItsReads()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Running));
+        var page = Render(context);
+
+        page.Render(parameters => parameters.Add(layout => layout.Body, _ => { }));
+        await context.AdvanceAsync(page, 30);
+
+        Assert.AreEqual(1, CountReads(context));
+    }
+
+    [TestMethod]
+    public async Task OtherAddressShowsTheOtherTrainingAndDropsTheAnswerOfTheFirst()
+    {
+        await using var context = CreateContext(null);
+        var first = new TaskCompletionSource<TrainingDto>();
+        context.Api.Training = (id, _) =>
+            id == 3 ? first.Task : Task.FromResult(TestData.CreateTraining(id, TrainingStates.Completed));
+        var page = Render(context);
+
+        page.Render(parameters => parameters.Add(layout => layout.Body, builder =>
+        {
+            builder.OpenComponent<TrainingPage>(0);
+            builder.AddComponentParameter(1, nameof(TrainingPage.Id), 4L);
+            builder.CloseComponent();
+        }));
+        await page.InvokeAsync(() => first.SetResult(TestData.CreateTraining(3, TrainingStates.Running)));
+
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r5 #4", page.Find("h1").TextContent));
+        Assert.StartsWith("Completed", GetSummary(page));
+    }
+
+    [TestMethod]
+    public async Task AnswerFromBeforeARenameIsDropped()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Running));
+        var page = Render(context);
+        var old = new TaskCompletionSource<TrainingDto>();
+        context.Api.Training = (_, _) => old.Task;
+        await context.AdvanceAsync(page, 5);
+        page.WaitForAssertion(() => Assert.AreEqual(2, CountReads(context)));
+
+        page.Click("Rename");
+        page.WaitForElement(".mud-dialog");
+        Assert.AreEqual("PPO 30x30 b20 r5 #3", page.Find(".mud-dialog input").GetAttribute("value"));
+        await page.Find(".mud-dialog input").ChangeAsync("New name");
+        context.Api.Training = (_, _) => Task.FromResult(
+            TestData.CreateTraining(3, TrainingStates.Running) with { Name = "New name" });
+        page.ClickDialog("Rename");
+        page.WaitForAssertion(() => Assert.Contains("rename training 3 New name", context.Api.Calls));
+        await page.InvokeAsync(() => old.SetResult(TestData.CreateTraining(3, TrainingStates.Queued)));
+
+        page.WaitForAssertion(() => Assert.AreEqual("New name", page.Find("h1").TextContent));
+        Assert.StartsWith("Running", GetSummary(page));
+    }
+
+    [TestMethod]
+    public async Task TakenNameIsShownInTheDialog()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Completed));
+        context.Api.TrainingCommand = _ => throw new ApiException(ErrorCodes.TrainingNameTaken, 409);
+        var page = Render(context);
+
+        page.Click("Rename");
+        page.WaitForElement(".mud-dialog");
+        page.ClickDialog("Rename");
+
+        page.WaitForAssertion(() => Assert.Contains(
+            ErrorTexts.Get(ErrorCodes.TrainingNameTaken), page.Find(".mud-dialog").TextContent));
+        Assert.IsEmpty(context.History.Entries);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task CancelIsSentOnlyAfterTheConfirmation(bool isConfirmed)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Running));
+        var page = Render(context);
+
+        page.Click("Cancel");
+        Assert.Contains("cannot be undone", page.WaitForElement(".mud-dialog").TextContent);
+        page.ClickDialog(isConfirmed ? "Cancel training" : "Back");
+
+        page.WaitForAssertion(() => Assert.IsEmpty(page.FindAll(".mud-dialog")));
+        page.WaitForAssertion(() => Assert.AreEqual(isConfirmed, context.Api.Calls.Contains("cancel training 3")));
+        page.WaitForAssertion(() => Assert.AreEqual(
+            isConfirmed, context.Services.GetRequiredService<NavigationManager>().Uri.EndsWith(
+                Routes.Trainings, StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public async Task RefusedCancelNamesWhatUsesTheModel()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Completed));
+        context.Api.TrainingCommand = _ => throw new ApiException(ErrorCodes.ModelInUse, 409)
+        {
+            SeriesIds = [16, 17],
+            PresetNames = ["Mine"],
+        };
+        var page = Render(context);
+
+        page.Click("Cancel");
+        page.WaitForElement(".mud-dialog");
+        page.ClickDialog("Cancel training");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, context.History.Entries));
+        Assert.EndsWith("Used by: series 16, 17; preset Mine.", context.History.Entries.Single().Text);
+        page.WaitForAssertion(() => Assert.IsFalse(page.GetButton("Cancel").IsDisabled()));
+    }
+
+    [TestMethod]
+    public async Task TrainingThatDoesNotExistIsSaidOnceAndNotReadAgain()
+    {
+        await using var context = CreateContext(null);
+
+        var page = Render(context);
+
+        page.WaitForAssertion(() => Assert.Contains("Training 3 does not exist", page.Markup));
+        await context.AdvanceAsync(page, 30);
+        Assert.AreEqual(1, CountReads(context));
+        Assert.IsEmpty(context.History.Entries);
+        Assert.IsFalse(page.HasButton("Cancel"));
+    }
+
+    private UiTestContext CreateContext(TrainingDto? shown)
+    {
+        training = shown;
+        var context = new UiTestContext();
+        context.Api.Training = (_, _) =>
+            training is null ? throw new ApiException(ErrorCodes.TrainingNotFound, 404) : Task.FromResult(training);
+        return context;
+    }
+
+    private static IRenderedComponent<MainLayout> Render(UiTestContext context) =>
+        context.RenderPage<TrainingPage>((nameof(TrainingPage.Id), 3L));
+
+    private static string GetSummary(IRenderedComponent<MainLayout> page) =>
+        page.Find(".training-summary").TextContent.Trim();
+
+    private static int CountReads(UiTestContext context) => context.Api.Calls.Count(call => call == "training 3");
+
+    private static void AssertButtons(IRenderedComponent<MainLayout> page, bool hasModel)
+    {
+        Assert.IsTrue(page.HasButton("Rename"));
+        Assert.IsTrue(page.HasButton("Cancel"));
+        Assert.HasCount(hasModel ? 2 : 0, page.FindAll("a[href*='?model=']"));
+    }
+}

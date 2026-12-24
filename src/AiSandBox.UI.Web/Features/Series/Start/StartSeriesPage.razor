@@ -23,7 +23,7 @@ else
     @foreach (var (index, row) in batch.Rows.Index())
     {
         <BatchRowCard @key="row" @ref="cards[row]" Row="row" Number="index + 1" HasSameSeed="batch.HasSameSeed"
-                      Presets="Presets" PresetsChanged="ReadPresetsAgain" Disabled="batch.IsSending"
+                      Presets="Presets" PresetsChanged="ReadPresetsAgain" Models="Models" Disabled="batch.IsSending"
                       TryAgain="@(() => batch.TryAgainAsync(row))" Duplicate="@(() => batch.Duplicate(row))"
                       Remove="@(() => Remove(row))" />
     }
@@ -49,6 +49,14 @@ else
         if (Presets.Default is { } preset)
         {
             batch.StartWith(preset);
+        }
+    }
+
+    private protected override void ChooseModel(BrainChoice model)
+    {
+        if (batch!.Rows.FirstOrDefault() is { IsOpen: true } row)
+        {
+            row.Form.Choose(model, Models);
         }
     }
 

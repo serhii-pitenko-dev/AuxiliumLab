@@ -85,8 +85,12 @@ public abstract class PollingComponent : ComponentBase, IDisposable
     /// </param>
     /// <param name="handle">Returns true when the page deals with a failure itself.</param>
     /// <param name="untilSuccess">Read again only after a failure and on <see cref="Poller.ReadNow"/>.</param>
+    /// <param name="isFinal">The same as soon as this is true after a success, for what ends at some time.</param>
     private protected Poller Poll(
-        Func<CancellationToken, Task<Action>> read, Func<ApiException, bool>? handle = null, bool untilSuccess = false)
+        Func<CancellationToken, Task<Action>> read,
+        Func<ApiException, bool>? handle = null,
+        bool untilSuccess = false,
+        Func<bool>? isFinal = null)
     {
         var poller = new Poller(
             async token =>
@@ -108,7 +112,8 @@ public abstract class PollingComponent : ComponentBase, IDisposable
                 StateHasChanged();
             },
             untilSuccess,
-            Time);
+            Time,
+            isFinal);
         pollers.Add(poller);
         _ = RunAsync(poller);
         return poller;

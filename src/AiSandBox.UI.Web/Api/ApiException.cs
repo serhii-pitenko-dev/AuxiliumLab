@@ -35,8 +35,18 @@ internal sealed class ApiException(
     public IReadOnlyDictionary<string, IReadOnlyList<string>> FieldErrors { get; } =
         fieldErrors ?? new Dictionary<string, IReadOnlyList<string>>();
 
-    /// <summary>The server or its database cannot be used now. The same request can succeed later.</summary>
-    public bool IsUnavailable => Code == NoAnswer || Status == ServiceUnavailable;
+    /// <summary>Only of <see cref="ErrorCodes.ModelInUse"/>: the series that use the model and have not ended.</summary>
+    public IReadOnlyList<long> SeriesIds { get; init; } = [];
+
+    /// <summary>Only of <see cref="ErrorCodes.ModelInUse"/>: the presets that use the model.</summary>
+    public IReadOnlyList<string> PresetNames { get; init; } = [];
+
+    /// <summary>
+    /// The server or its database cannot be used now. The same request can succeed later. Not when only the trainer is off:
+    /// then Host has refused the start, and trying again does not help until the user has started the trainer.
+    /// </summary>
+    public bool IsUnavailable =>
+        Code == NoAnswer || (Status == ServiceUnavailable && Code != ErrorCodes.TrainerNotAvailable);
 
     /// <summary>Whether a command with this end was carried out is unknown.</summary>
     public bool IsUnconfirmed => Code is NoAnswer or ErrorCodes.DatabaseLost;

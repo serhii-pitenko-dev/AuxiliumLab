@@ -1,0 +1,194 @@
+@attribute [Route(Routes.Training)]
+@using AiSandBox.SharedKernel
+@inherits PollingComponent
+@inject IDialogService Dialogs
+@inject NavigationManager Navigation
+
+<PageHeader Title="@(training?.Name ?? $"Training {Id}")">
+    @if (training is not null && !isGone)
+    {
+        <BusyButton Text="Rename" Disabled="IsCancelling" OnClick="RenameAsync" />
+        <BusyButton Text="Cancel" Color="Color.Error" Busy="IsCancelling" OnClick="CancelAsync" />
+        @if (training.HasUsableModel)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Href="@Routes.GetRun(Id)">
+                Run
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       Href="@Routes.GetStartSeries(Id)">
+                Start series
+            </MudButton>
+        }
+    }
+    <MudLink Href="@Routes.Trainings">Trainings</MudLink>
+</PageHeader>
+
+@if (isGone)
+{
+    <MudText>Training @Id does not exist, or no longer.</MudText>
+}
+else if (training is null)
+{
+    <MudText>Reading the training...</MudText>
+}
+else
+{
+    <div class="mb-4">
+        <MudText Class="training-summary" Typo="Typo.h6" HtmlTag="p">@TrainingTexts.GetSummary(training)</MudText>
+        <QueuePlace Place="training.Queue" />
+    </div>
+    <TrainingFailure Training="training" />
+    <StageProgress Training="training" />
+
+    <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
+        <MudText Class="mb-2" Typo="Typo.h6" HtmlTag="h2">Settings</MudText>
+        <LabeledValues Lines="TrainingTexts.GetSettings(training, Time.LocalTimeZone)" />
+        <MudSimpleTable Class="mt-4" Dense="true" Elevation="0">
+            <thead>
+                <tr>
+                    <th scope="col">Map</th>
+                    <th scope="col" style="text-align: right">Episodes</th>
+                    <th scope="col" style="text-align: right">Maximum turns</th>
+                    <th scope="col" style="text-align: right">Steps per game in a rollout</th>
+                    <th scope="col" style="text-align: right">Games at the same time</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var stage in training.Stages)
+                {
+                    <tr @key="stage.Number">
+                        <th scope="row">@TrainingTexts.GetMap(stage.Side)</th>
+                        <td style="text-align: right">@Format.Count(stage.EpisodesToPlay)</td>
+                        <td style="text-align: right">@Format.Count(stage.MaxTurns)</td>
+                        <td style="text-align: right">@Format.Count(stage.StepsPerGame)</td>
+                        <td style="text-align: right">@Format.Count(stage.Games)</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+
+    @if (training.LearningParameters is not null || training.Versions is not null)
+    {
+        <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
+            <MudText Class="mb-2" Typo="Typo.h6" HtmlTag="h2">Learning parameters</MudText>
+            <LabeledValues Lines="TrainingTexts.GetReported(training.LearningParameters)" />
+            <MudText Class="mt-4 mb-2" Typo="Typo.h6" HtmlTag="h2">Versions of the trainer</MudText>
+            <LabeledValues Lines="TrainingTexts.GetReported(training.Versions)" />
+        </MudPaper>
+    }
+}
+
+@code {
+    private Poller poller = null!;
+
+    /// <summary>The training that <see cref="training"/> and <see cref="isGone"/> belong to.</summary>
+    private long shownId;
+
+    /// <summary>As it was at the last read. Null before the first one.</summary>
+    private TrainingDto? training;
+
+    /// <summary>It does not exist. An id is never used again.</summary>
+    private bool isGone;
+
+    /// <summary>The training whose cancel waits for its answer.</summary>
+    private long? cancelling;
+
+    [Parameter]
+    public long Id { get; set; }
+
+    private bool IsCancelling => cancelling == Id;
+
+    protected override void OnInitialized()
+    {
+        shownId = Id;
+        poller = Poll(
+            ReadAsync,
+            isFinal: () => isGone || training is { State: TrainingStates.Completed or TrainingStates.Failed });
+    }
+
+    /// <summary>The page stays the same component when the address changes to another training.</summary>
+    protected override void OnParametersSet()
+    {
+        if (shownId != Id)
+        {
+            shownId = Id;
+            training = null;
+            isGone = false;
+            poller.ReadNow();
+        }
+    }
+
+    private async Task<Action> ReadAsync(CancellationToken cancellationToken)
+    {
+        var id = Id;
+        try
+        {
+            var answer = await Reader.ReadAsync(token => Api.GetTrainingAsync(id, token), cancellationToken);
+            return () => training = answer;
+        }
+        catch (ApiException exception) when (exception.Code == ErrorCodes.TrainingNotFound)
+        {
+            return () => isGone = true;
+        }
+    }
+
+    private Task RenameAsync()
+    {
+        var id = Id;
+        return NameDialog.OpenAsync(Dialogs, "Rename training", "Rename", name => SendNameAsync(id, name), training!.Name);
+    }
+
+    /// <returns>What is wrong with the name, null when the dialog is done.</returns>
+    private async Task<string?> SendNameAsync(long id, string? name)
+    {
+        string? nameError = null;
+        try
+        {
+            await Commands.SendAsync(token => Api.RenameTrainingAsync(id, name, token));
+            Notifications.Success($"The training is renamed to {name}.");
+        }
+        catch (ApiException exception)
+        {
+            nameError = exception.GetFieldError("name")
+                ?? (exception.Code == ErrorCodes.TrainingNameTaken ? ErrorTexts.Get(exception.Code) : null);
+            if (nameError is null)
+            {
+                Notifications.Error(exception, "Rename training");
+            }
+        }
+
+        poller.ReadNow();
+        return nameError;
+    }
+
+    private async Task CancelAsync()
+    {
+        var (id, name) = (Id, training!.Name);
+        var question =
+            $"Cancel training {name}? It will be deleted with all its data and its model. This cannot be undone.";
+        if (!await ConfirmDialog.AskAsync(Dialogs, "Cancel training", question, "Cancel training"))
+        {
+            return;
+        }
+
+        var closing = Closing;
+        cancelling = id;
+        try
+        {
+            await Commands.SendAsync(token => Api.CancelTrainingAsync(id, token));
+            Notifications.Success($"Training {name} is cancelled.");
+            if (!closing.IsCancellationRequested && Id == id)
+            {
+                Navigation.NavigateTo(Routes.Trainings);
+            }
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, $"Training {name}");
+        }
+
+        cancelling = null;
+        poller.ReadNow();
+    }
+}

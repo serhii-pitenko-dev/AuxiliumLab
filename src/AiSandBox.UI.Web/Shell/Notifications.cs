@@ -22,7 +22,7 @@ internal sealed class Notifications(ISnackbar snackbar, NotificationHistory hist
     /// <param name="text">Only when another text than that of the code is right.</param>
     public void Error(ApiException exception, string? subject = null, string? text = null)
     {
-        text ??= ErrorTexts.Get(exception.Code);
+        text ??= ErrorTexts.Get(exception);
         if (subject is not null)
         {
             text = $"{subject}: {text}";

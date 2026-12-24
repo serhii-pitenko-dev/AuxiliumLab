@@ -1,19 +1,19 @@
 # State: 0013-model-training
 
-stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test       # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch            # interactive | batch
 branch: feature/0013-model-training
 from: batch/2026-12-24-1139
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 08aa81a39396bef034ee4d458b55f68fed7f8dfc
-test round: 0          # max 6
+test round: 1          # max 6
 review round: 0        # max 6
 baseline: 1864 passed, all green (5 unit test projects)
 updated: 2026-12-24
 
 ## Next step
-- Implementer: round E (T-8, T-9), then test round 1.
+- Test round 1 (tester TT-1 to TT-6, OC-2; Architect OC-1, OC-3; measurements OC-4, OC-5 last).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -38,3 +38,4 @@ updated: 2026-12-24
 - 2026-12-24: round C (T-4, T-5) interrupted by the usage limit and a shutdown of the computer; its files are in the working copy, the rename of D-9 is green; the same implementer goes on
 - 2026-12-24: round C done (`reports/implement-3.md`): domain, migration `Training`, one queue, run of a training; 2,019 unit tests green (checked by the Architect), 136 integration tests green (run by the implementer). Unexplained: `SeriesRestartTests` failed once at the start of the class (all 6 at 0 ms), then passed five times; the test round watches for it. The migration is not applied to the Compose database yet
 - 2026-12-24: round D done (`reports/implement-4.md`): models in series, live runs and presets, API; 2,090 unit tests green (checked by the Architect), 142 integration tests green (output of the implementer's run read). New error code `ModelDeleted` (409)
+- 2026-12-24: round E done (`reports/implement-5.md`): UI, ADR 0006, docs, rules; 2,166 unit tests green (checked by the Architect). Implementation complete, test round 1 started

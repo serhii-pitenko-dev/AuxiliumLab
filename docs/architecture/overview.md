@@ -3,7 +3,7 @@
 The entry point to the architecture: keep it under 300 lines; details go to ADRs. Terms: `glossary.md`.
 
 ## Purpose
-The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`). AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brain (Random, GoRight, later A*, Scripted, AI). Series of episodes are run to compare brains by statistics. Long-term direction: `docs/product-vision.md`.
+The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`). AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brain (Random, GoRight, a trained model, later A* and Scripted). Series of episodes are run to compare brains by statistics, and trainings make new models. Long-term direction: `docs/product-vision.md`.
 
 ## Principles
 - Backend is a modular monolith. Each bounded context is one project with its own onion as folders: `Contracts/` (public), `Domain/`, `Application/`, `Infrastructure/` (internal), plus one public DI module class that Host and the migration runner call (ADR 0003).
@@ -13,24 +13,25 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 - `AiSandBox.Host` is the only external door. The UI talks only to the Host API.
 - UI and integrations have a simplified structure, no onion.
 - Episodes of a series run in parallel and independently, with a configurable degree of parallelism (ADR 0002).
-- A series runs in a background worker hosted by Host, never inside an HTTP request; it can be stopped, resumed and cancelled (ADR 0002, 0003).
+- Series and trainings run in one background worker hosted by Host, never inside an HTTP request. They wait in one queue, one runs at a time. A series can be stopped, resumed and cancelled, a training only cancelled (ADR 0002, 0003, 0006).
 - Each context that stores data owns its PostgreSQL schema and its `DbContext`; it never reads or writes another context's schema. No business logic in the database (ADR 0003).
 - Errors are typed exceptions handled at one point each in Host and in the worker; expected game outcomes are results, never exceptions (ADR 0003).
 
 ## Projects
 | Project | Responsibility | Contents |
 |---|---|---|
-| `src/AiSandBox.Simulation` | World, episode loop, series | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of a series, `ISeriesWorker`, the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, what an actor sees within its vision radius, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded or watched episode and its state after any step, presets. `Application/`: the episode loop with cancellation and `Debug` messages; the worker that runs series and records episodes, the commands and queries, the format of recordings and ready maps; the live run and the one recording that is being viewed, both in memory. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results`, `recordings` and `presets`; the totals that Statistics asks for. Later: enemies. |
-| `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: internal `IDecisionMaker`, `RandomDecisionMaker`, `GoRightDecisionMaker` (every actor has its own memory of the seen cells; own path search). `Application/`: the service and its session, which calls each brain once per step with the observations of its actors. Later: A*, Scripted, AI. |
+| `src/AiSandBox.Simulation` | World, episode loop, series, trainings | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of series, trainings and models, `IQueueWorker`, `ITrainer` (implemented by Integrations.AI), `IModelInputs` and `ITrainedModelLoader` (implemented by Decision), the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, what an actor sees within its vision radius, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded or watched episode and its state after any step, presets; a training with its stages, reward and size of a rollout. `Application/`: the episode loop with cancellation and `Debug` messages; `QueueCoordinator` and `QueueWorker`, which run the series and trainings of the one queue; the run of a series, which records episodes, and the run of a training, which plays its games in step with the trainer; the commands and queries, the format of recordings and ready maps; the live run and the one recording that is being viewed, both in memory. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results`, `recordings`, `presets`, `trainings`, `training_stages` and `trained_models`; the totals that Statistics asks for. Later: enemies. |
+| `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Contracts/`: `IModelEvaluatorFactory` and `IModelEvaluator` (implemented by Integrations.AI). `Domain/`: internal `IDecisionMaker`, `RandomDecisionMaker`, `GoRightDecisionMaker` (every actor has its own memory of the seen cells; own path search), `TrainedModelDecisionMaker`; the input of a model with its memory, the drawing of the action. `Application/`: the service and its session, which calls each brain once per step with the observations of its actors; the loader that checks a model file. Later: A*, Scripted. |
 | `src/AiSandBox.Statistics` | Results and comparison | `Contracts/`: `ICompareSeries`, the figures of 1 to 10 series side by side and whether they have the *same conditions*; `IListSeriesFigures`, the completed series in pages with their figures. `Application/`: these queries; they ask Simulation (`IListSeries`, `IGetSeriesResults`) and calculate rates and averages. Stores nothing: its schema is empty. |
 | `src/AiSandBox.Integrations.AI` | gRPC and ONNX, nowhere else | `Training/`: the client of the trainer (`contracts/trainer.proto`), implements `ITrainer` of Simulation. `Models/`: evaluates a trained model in Host with ONNX, implements `IModelEvaluatorFactory` of Decision. |
 | `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, basic value objects such as `Position`, the random number generator `Pcg32`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Dtos and Host (ADR 0003). |
 | `src/AiSandBox.Api.Dtos` | Data exchanged with the UI | DTOs (for example `PositionDto`); domain value objects are never exposed to the UI. Referenced by Host and Web. |
-| `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, DI composition (calls each context's module), Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails, the hosted service that runs `ISeriesWorker`, the one that ends a live run at the shutdown. Later: the in-process event bus (with its first user). References Web only to serve its static files. |
+| `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, DI composition (calls each context's module), Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails, the hosted service that runs `IQueueWorker`, the one that ends a live run at the shutdown. Later: the in-process event bus (with its first user). References Web only to serve its static files. |
 | `src/AiSandBox.UI.Web` | UI | Blazor WebAssembly with MudBlazor. `Features/<Area>/` (page, components and logic together), `Api/` (one typed client, retries, `ApiException`), `Shell/` (layout, notifications, polling, error texts). Progress by polling (ADR 0005). |
 | `src/AiSandBox.Migrations` | Database schema | EF Core migrations of all contexts (`MigrationsAssembly`), console runner, SQL scripts, seeds, statistics views. |
 | `tests/AiSandBox.IntegrationTests` | Tests that need PostgreSQL | MSTest, Testcontainers: the runner as a process, Host through the in-memory test host. |
 | `contracts/` | Cross-process contracts | `trainer.proto`: Host and the trainer. |
+| `ml/` | The trainer | Python with Stable-Baselines3, runs in a container (service `trainer` of `compose.yaml`); its tests in `ml/tests` run in its image. |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |
 | `tests/AiSandBox.Integrations.AI.UnitTests` | Unit tests of Integrations.AI | MSTest; the client with a scripted trainer (a gRPC server on Kestrel, `tests/Shared`), ONNX with model files of the real trainer. |
 | `tests/AiSandBox.Host.UnitTests` | In-process tests of Host | MSTest, HTTP tests through the in-memory test host. |
@@ -71,6 +72,13 @@ PostgreSQL runs in Docker Compose (`compose.yaml`, container `aisandbox-postgres
 3. `dotnet run --project src/AiSandBox.Migrations`: applies the pending migrations. Host never changes the schema.
 
 Host starts without a database; `GET /api/health/database` tells whether it is reachable. The series API answers 503 until the database is reachable and migrated; no restart is needed then. An environment variable `ConnectionStrings__AiSandBox` overrides the user secrets.
+
+## The trainer
+Only needed to train a model; everything else, also playing with a trained model, works without it. It is the service `trainer` of `compose.yaml` (container `aisandbox-trainer`, `127.0.0.1:15451`; Host: setting `Trainer:Address`). `docker compose up -d --wait` starts it and builds its image only when there is none, which takes some minutes. **It does not rebuild an existing image.** After a change in `ml/` or `contracts/`:
+1. `docker compose build trainer`
+2. `docker compose up -d --wait`: replaces the container; a running training becomes `Failed`.
+
+Its tests, in the image: `docker compose run --rm trainer python -m unittest discover -s tests`. `GET /api/health/trainer` tells whether Host reaches it. Its log is the output of the container.
 
 ## Logs
 Host logs to the console and to `logs/host-<date>.log` in its working directory (`src/AiSandBox.Host/logs/` with `dotnet run`; git-ignored, at most 10 files of 100 MB). Our `Debug` messages go only to the file. They are switched on without a restart: `Serilog:MinimumLevel:Override:AiSandBox` in `src/AiSandBox.Host/appsettings.json`; the committed value stays `Information`. The skill `debug-logs` describes how the agent uses it; what is logged at which level: `.claude/rules/shared.md`.
@@ -147,7 +155,42 @@ stateDiagram-v2
     Interrupted --> Stopped: stop
 ```
 
-Cancel is possible in every state and deletes the series with its results and recordings. The recordings alone can be deleted unless the series is running. An `Interrupted` series holds the queue until the user decides. Commands and the worker's choice of the next series take effect one after another. While the database is lost, commands get 503 and the worker tries again every 5 seconds. Decisions and reasons: ADR 0003, "Background worker and recovery"; details: `specs/0007-series/spec.md`.
+Cancel is possible in every state and deletes the series with its results and recordings. The recordings alone can be deleted unless the series is running. An `Interrupted` series holds the queue, also for the trainings behind it, until the user decides. Commands and the worker's choice of the next series or training take effect one after another. While the database is lost, commands get 503 and the worker tries again every 5 seconds. Decisions and reasons: ADR 0003, "Background worker and recovery"; details: `specs/0007-series/spec.md`.
+
+## Flow: train a model
+Exists since feature 0013. Decisions and reasons: ADR 0006; details: `specs/0013-model-training/spec.md`.
+
+One model learns with PPO in stages: maps of 10x10, 20x20 and so on up to the largest one. A stage has several games at the same time. They play until the trainer has collected a rollout, then wait while it learns from it. A training ends early after two stages one after another that have not reached the threshold of found exits.
+
+```mermaid
+sequenceDiagram
+    participant H as Host API
+    participant S as Simulation (worker, run of the training)
+    participant E as IEpisodeRunner, one per game
+    participant T as Trainer (container)
+    participant DB as PostgreSQL (schema simulation)
+    H->>S: IStartTraining (503 when the trainer is off)
+    S->>DB: save as Queued, in the queue of the series
+    S->>DB: its turn: Running
+    S->>T: open the stream (gRPC): seed, size of the input
+    loop each stage
+        S->>T: number of games, their first inputs
+        loop until the stage has its episodes
+            loop each step of a rollout
+                T-->>S: one action per game
+                S->>E: one step in every game
+                S->>T: inputs, rewards, ended episodes
+            end
+            T->>T: learn from the rollout
+            S->>DB: progress
+        end
+        T-->>S: model of the stage (ONNX)
+        S->>DB: result and model, one transaction
+    end
+    S->>DB: Completed or Failed
+```
+
+The input of the model is made by Decision (`IModelInputs`), the same code as in play. The model can then be chosen as a brain: a series or a live run loads it once at its start, and Host evaluates it itself. A training is never resumed; one that was `Running` when Host or the database went down becomes `Failed` and keeps the model of its last finished stage.
 
 ## Flow: watch an episode
 Exists since feature 0005. Decisions and reasons: ADR 0005; details: `specs/0005-ui/spec.md`.
@@ -178,7 +221,7 @@ sequenceDiagram
 
 The UI builds the map after every step itself from a map and the changes of the steps, and keeps only what is near the shown step. What the actor sees comes from Host with the map and with every step, and the UI only draws it. It is not stored: Simulation calculates it for each answer from the state and the vision radius of the live run or the series, with the same code as for the brain. The endpoints of a recording are `GET /api/series/{id}/recordings/{number}/steps` and `.../state`.
 
-The forms read `GET /api/options` (limits, defaults and brains, from the code that validates; works without a database) and `/api/presets` (list, save, delete).
+The forms read `GET /api/options` (limits, defaults and brains, from the code that validates; works without a database), `/api/presets` (list, save, delete) and `GET /api/models` (the trained models that can be chosen).
 
 ## Flow: read the figures
 Exists since feature 0008. Decisions and reasons: ADR 0003, "Results, statistics and recordings".
@@ -214,7 +257,7 @@ This request serves the comparison. The table of the UI reads `GET /api/statisti
 Grid, one actor with the Random brain looking for the exit; a series of N episodes; statistics: success rate and steps. No AI. Feature order: `specs/queue.md`.
 
 ## Open decisions
-The single list is "Still open" in ADR 0003 (ML inference and training stack, Integrations.AI plug-in, integration protocol policy, e2e test setup, the event bus). The worker mechanism and the cleanup are implementation details, not ADRs.
+The single list is "Still open" in ADR 0003 (e2e test setup, the event bus). The worker mechanism and the cleanup are implementation details, not ADRs.
 
 ## ADR index
 Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its own file and removed from this list.
@@ -226,3 +269,4 @@ Active decisions only. A superseded ADR is marked `Superseded by NNNN` in its ow
 | [0003](../adr/0003-stack-and-runtime.md) | .NET 11, Blazor WebAssembly, MVC controllers, plain handlers, FluentValidation, typed errors, Serilog + OpenTelemetry, episode-level recovery, statistics on request without a copy, recordings in `jsonb` with a format version, PostgreSQL with a schema per context. |
 | [0004](../adr/0004-lightweight-cqrs.md) | Lightweight CQRS: application use cases are commands (through the domain) or queries (read ports straight to DTOs, bypassing the domain); same database, no read store. |
 | [0005](../adr/0005-ui-architecture.md) | UI: MudBlazor, folders by feature, one typed API client, polling instead of SignalR; the live run in the memory of Host, steps read in pieces; presets in the database, limits in code. |
+| [0006](../adr/0006-training-and-trained-models.md) | Training with PPO of Stable-Baselines3 in a container, gRPC with one stream opened by Host; trained models run in Host with ONNX; trainings, their queue and the models belong to Simulation; the text of an error of the trainer is saved. |

@@ -1,0 +1,29 @@
+@* Why a training has failed. The text of the trainer is written by a program: only ever plain text. *@
+@using AiSandBox.SharedKernel
+@inject TimeProvider Time
+
+@if (Training.Failure is { } failure)
+{
+    <MudAlert Class="mb-4" Severity="Severity.Error" Icon="@Icons.Material.Outlined.ErrorOutline">
+        <MudText Class="mb-2">@TrainingTexts.GetFailure(failure.Code)</MudText>
+        @if (failure.Code == ErrorCodes.TrainerNotAvailable)
+        {
+            <TrainerCommand />
+        }
+        <LabeledValues Lines="TrainingTexts.GetFailureLines(Training, Time.LocalTimeZone)" />
+        @if (failure.TraceId is { } traceId)
+        {
+            <div><TraceIdText TraceId="@traceId" /></div>
+        }
+        @if (failure.TrainerText is { } text)
+        {
+            <MudText Class="mt-2" Typo="Typo.caption">The end of what the trainer reported</MudText>
+            <pre class="trainer-text">@text</pre>
+        }
+    </MudAlert>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public TrainingDto Training { get; set; } = null!;
+}

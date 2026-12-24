@@ -19,6 +19,9 @@ public sealed record EpisodeSettings
 
     public string? Brain { get; set; }
 
+    /// <summary>Only with the brain <see cref="Api.Brains.TrainedModel"/>.</summary>
+    public long? ModelId { get; set; }
+
     /// <summary>The defaults of Host.</summary>
     internal static EpisodeSettings From(OptionsDto options) => new()
     {
@@ -40,5 +43,6 @@ public sealed record EpisodeSettings
         ActorSpeed = preset.ActorSpeed,
         VisionRadius = preset.VisionRadius,
         Brain = preset.Brain,
+        ModelId = preset.ModelId,
     };
 }

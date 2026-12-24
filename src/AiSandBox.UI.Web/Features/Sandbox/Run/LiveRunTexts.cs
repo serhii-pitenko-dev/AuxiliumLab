@@ -29,6 +29,6 @@ internal static class LiveRunTexts
         $"at most {JournalTexts.GetCount(liveRun.MaxTurns, "turn")}",
         $"speed {liveRun.ActorSpeed}",
         $"vision {SeriesTexts.GetVision(liveRun.VisionRadius)}",
-        liveRun.Brain,
+        SeriesTexts.GetBrain(liveRun.Brain, liveRun.ModelName, liveRun.ModelDeleted),
         $"seed {liveRun.Seed.ToString(Format.Culture)}");
 }

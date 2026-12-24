@@ -23,7 +23,7 @@
     {
         <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
             <EpisodeSettingsFields @ref="fields" Form="form" Presets="Presets" PresetsChanged="ReadPresetsAgain"
-                                   Disabled="isStarting" />
+                                   Models="Models" Disabled="isStarting" />
             <MudForm @ref="seedForm" Class="mt-2" Disabled="isStarting">
                 <div style="max-width: 24rem">
                     <SeedField Label="Seed" @bind-Value="seed" />
@@ -52,6 +52,12 @@
                 <MudLink Href="@Routes.GetRecordings(seriesId)">Saved as series @seriesId</MudLink>
             }
             <MudText Typo="Typo.body2">@LiveRunTexts.GetSettings(live.State)</MudText>
+            @if (live.IsSaveLostWithModel)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Warning">
+                    It cannot be saved: its model is deleted.
+                </MudText>
+            }
         </div>
     </EpisodePlayerView>
 }
@@ -89,6 +95,8 @@ else if (!isLooking)
     protected override void OnInitialized()
     {
         base.OnInitialized();
+        // Opened to start one with this model: the form is not hidden behind a live run that is still kept.
+        areSettingsChosen = Model is not null;
         state = Poll(ReadStateAsync);
     }
 
@@ -108,6 +116,14 @@ else if (!isLooking)
         if (Presets.Default is { } preset && !isStarting)
         {
             form.StartWith(preset);
+        }
+    }
+
+    private protected override void ChooseModel(BrainChoice model)
+    {
+        if (!isStarting)
+        {
+            form!.Choose(model, Models);
         }
     }
 
@@ -229,8 +245,10 @@ else if (!isLooking)
             ActorSpeed = form.Settings.ActorSpeed,
             VisionRadius = form.Settings.VisionRadius,
             Brain = form.Settings.Brain,
+            ModelId = form.Settings.ModelId,
             Seed = seed,
         };
+        var modelName = Models.Find(start.ModelId)?.Name;
         isStarting = true;
         areSettingsChosen = false;
         try
@@ -238,7 +256,7 @@ else if (!isLooking)
             var started = await Commands.SendAsync(token => Api.StartLiveRunAsync(start, token));
             if (!closing.IsCancellationRequested)
             {
-                Show(ShownLiveRun.CreateState(start, started));
+                Show(ShownLiveRun.CreateState(start, started, modelName));
                 live!.Player.Play();
                 areSettingsOpen = areSettingsChosen && areSettingsOpen;
             }
