@@ -26,9 +26,9 @@ public sealed class EpisodeRulesTests
     public async Task ActionInFreeAreaChangesThePosition(ActorAction action, StepResult result, int x, int y)
     {
         // The actor is in (2, 2).
-        var decisions = new ScriptedDecisionService(action, ActorAction.Stay);
+        var decisions = new ScriptedDecisionService(action, ActorAction.Stay, ActorAction.Stay);
 
-        await RunAsync("....E/...../..A../...../.....", decisions, speed: 1, maxTurns: 2);
+        await RunAsync("....E/...../..A../...../.....", decisions, speed: 3, maxTurns: 2);
 
         var step = listener.Steps[0];
         Assert.AreEqual(action, step.Action);
@@ -36,6 +36,11 @@ public sealed class EpisodeRulesTests
         ObjectMove[] changes = action == ActorAction.Stay ? [] : [new(1, new Position(x, y))];
         CollectionAssert.AreEqual(changes, step.Changes.ToArray());
         Assert.AreEqual(new Position(x, y), decisions.Observations[1].Position);
+
+        // A move uses one step of the turn, a stay ends it.
+        Assert.AreEqual(
+            action == ActorAction.Stay ? (2, 3) : (1, 2),
+            (listener.Steps[1].Turn, decisions.Observations[1].StepsLeftInTurn));
     }
 
     [TestMethod]
@@ -51,6 +56,18 @@ public sealed class EpisodeRulesTests
     [DataRow(ActorAction.Down, "..E/.../.A.", DisplayName = "Down over the edge")]
     [DataRow(ActorAction.Left, "..E/A../...", DisplayName = "Left over the edge")]
     [DataRow(ActorAction.Right, "E../..A/...", DisplayName = "Right over the edge")]
+    [DataRow(ActorAction.UpLeft, ".A./.../..E", DisplayName = "Up-left over the upper edge")]
+    [DataRow(ActorAction.UpLeft, "..E/A../...", DisplayName = "Up-left over the left edge")]
+    [DataRow(ActorAction.UpLeft, "A../.../..E", DisplayName = "Up-left in the corner")]
+    [DataRow(ActorAction.UpRight, ".A./.../..E", DisplayName = "Up-right over the upper edge")]
+    [DataRow(ActorAction.UpRight, "E../..A/...", DisplayName = "Up-right over the right edge")]
+    [DataRow(ActorAction.UpRight, "..A/.../E..", DisplayName = "Up-right in the corner")]
+    [DataRow(ActorAction.DownLeft, "..E/.../.A.", DisplayName = "Down-left over the lower edge")]
+    [DataRow(ActorAction.DownLeft, "..E/A../...", DisplayName = "Down-left over the left edge")]
+    [DataRow(ActorAction.DownLeft, "..E/.../A..", DisplayName = "Down-left in the corner")]
+    [DataRow(ActorAction.DownRight, "E../.../.A.", DisplayName = "Down-right over the lower edge")]
+    [DataRow(ActorAction.DownRight, "E../..A/...", DisplayName = "Down-right over the right edge")]
+    [DataRow(ActorAction.DownRight, "E../.../..A", DisplayName = "Down-right in the corner")]
     public async Task MoveIntoBlockOrEdgeLeavesTheActorAndUsesAStep(ActorAction action, string world)
     {
         var decisions = new ScriptedDecisionService(action, ActorAction.Stay);
@@ -65,6 +82,39 @@ public sealed class EpisodeRulesTests
         Assert.AreEqual(world, TextWorld.Draw(after));
         Assert.AreEqual((3, 2), (before.StepsLeftInTurn, after.StepsLeftInTurn));
         Assert.AreEqual(StepResult.Blocked, after.PreviousResult);
+    }
+
+    /// <summary>Only the target cell decides: none, each one and both of the cells beside the diagonal are taken.</summary>
+    [TestMethod]
+    [DataRow(ActorAction.UpLeft, -1, 1)]
+    [DataRow(ActorAction.UpRight, 1, 1)]
+    [DataRow(ActorAction.DownLeft, -1, -1)]
+    [DataRow(ActorAction.DownRight, 1, -1)]
+    public async Task DiagonalMoveDoesNotLookAtTheCellsBesideIt(ActorAction action, int x, int y)
+    {
+        // The actor is in (2, 2).
+        var free = TextWorld.Parse("..E../...../..A../...../.....");
+        var (first, second) = (new Position(2 + x, 2), new Position(2, 2 + y));
+        foreach (var taken in new Position[][] { [], [first], [second], [first, second] })
+        {
+            var blocks = taken.Select((cell, index) => new GridObjectState(GridObjectKind.Block, 3 + index, cell));
+            var decisions = new ScriptedDecisionService(action, ActorAction.Stay);
+            var steps = new RecordingListener();
+
+            await Episodes.RunAsync(
+                decisions,
+                new EpisodeSetup
+                {
+                    Seed = Seed, InitialState = free with { Objects = [.. free.Objects, .. blocks] }, ActorSpeed = 3, MaxTurns = 1,
+                },
+                steps,
+                TestContext.CancellationToken);
+
+            var name = $"Taken: {string.Join(", ", taken)}";
+            Assert.AreEqual($"1 1 actor 1 {action} Moved 1 to ({2 + x}, {2 + y})", TextWorld.Describe(steps.Steps[0]), name);
+            Assert.AreEqual(
+                (new Position(2 + x, 2 + y), 2), (decisions.Observations[1].Position, decisions.Observations[1].StepsLeftInTurn), name);
+        }
     }
 
     [TestMethod]
@@ -128,6 +178,24 @@ public sealed class EpisodeRulesTests
 
         Assert.AreEqual(new EpisodeResult(EpisodeOutcome.ExitReached, 1, 2, 0, Seed, 2), result);
         AssertSteps(["1 1 actor 1 Right Moved 1 to (1, 0)", "2 1 actor 1 Right Moved 1 to (2, 0)"]);
+    }
+
+    [TestMethod]
+    [DataRow("..E/A..", ActorAction.DownLeft, DisplayName = "First blocked by the edge")]
+    [DataRow(".#E/A..", ActorAction.UpRight, DisplayName = "First blocked by a block")]
+    public async Task DiagonalMoveIntoTheExitEndsTheEpisodeAtOnce(string world, ActorAction blocked)
+    {
+        // The fourth decision is never asked for.
+        var decisions = new ScriptedDecisionService(blocked, ActorAction.Right, ActorAction.UpRight, ActorAction.Stay);
+
+        var result = await RunAsync(world, decisions, speed: 2, maxTurns: 200);
+
+        Assert.AreEqual(new EpisodeResult(EpisodeOutcome.ExitReached, 2, 3, 1, Seed, 2), result);
+        AssertSteps(
+        [
+            $"1 1 actor 1 {blocked} Blocked", "2 1 actor 1 Right Moved 1 to (1, 0)", "3 2 actor 1 UpRight Moved 1 to (2, 1)",
+        ]);
+        Assert.HasCount(3, decisions.Observations);
     }
 
     private Task<EpisodeResult> RunAsync(string world, IDecisionService decisions, int speed, int maxTurns) =>

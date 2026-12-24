@@ -43,7 +43,7 @@ public sealed class ViewedEpisodeTests
     {
         var listener = new RecordingListener();
         var random = new Random(5);
-        var actions = Enumerable.Range(0, 300).Select(_ => (ActorAction)random.Next(1, 6)).ToArray();
+        var actions = Enumerable.Range(0, 300).Select(_ => (ActorAction)random.Next(1, 10)).ToArray();
         var setup = new EpisodeSetup { Seed = 3, Map = new MapSettings { Width = 30, Height = 30 }, MaxTurns = 30, ActorSpeed = 10 };
         await Episodes.RunAsync(
             new ScriptedDecisionService(actions), setup, listener, TestContext.CancellationToken);

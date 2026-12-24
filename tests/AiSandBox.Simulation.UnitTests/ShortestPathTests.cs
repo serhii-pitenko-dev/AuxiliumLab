@@ -24,6 +24,8 @@ public sealed class ShortestPathTests
     [DataRow("A#E/.#./...", 4, DisplayName = "Detour around blocks")]
     [DataRow("E#.../.#.#./...#A", 6, DisplayName = "Only way, with turns back")]
     [DataRow("#E/A#", 1, DisplayName = "Only a diagonal way between two blocks")]
+    [DataRow("..#.E/A.#../.#.../#....", 4, DisplayName = "Only a diagonal way, through a wall of corners")]
+    [DataRow("A#../.#.E/....", 4, DisplayName = "The diagonal way is shorter than the straight one of 6")]
     public async Task ResultHasTheKnownShortestPath(string world, int expected)
     {
         var setup = new EpisodeSetup { Seed = 1, InitialState = TextWorld.Parse(world), MaxTurns = 1 };

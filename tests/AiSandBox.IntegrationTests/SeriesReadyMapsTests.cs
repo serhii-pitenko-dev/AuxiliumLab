@@ -400,7 +400,7 @@ public sealed class SeriesReadyMapsTests
             var played = await scenario.ReadAsync<JsonElement>($"/series/{id}/recordings/{number}");
             Assert.IsTrue(JsonElement.DeepEquals(
                 JsonElement.Parse(fixture), played.GetProperty("body").GetProperty("initialState")));
-            Assert.AreEqual(5, played.GetProperty("summary").GetProperty("shortestPath").GetInt32());
+            Assert.AreEqual(3, played.GetProperty("summary").GetProperty("shortestPath").GetInt32());
         }
 
         foreach (var item in damaged)

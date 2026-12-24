@@ -63,7 +63,7 @@ public sealed class SeriesResultsTests
             direct.InitialState.Objects.Select(item => (item.Id, ToText(item.Kind), item.Position)),
             body.InitialState.Objects!.Select(item => (item!.Id!.Value, item.Kind!, new Position(item.X!.Value, item.Y!.Value))));
         Assert.AreSequenceEqual(
-            direct.Steps.Select(step => (step.Number, step.Turn, step.ActorId.Value, ToText(step.Action), ToText(step.Result))),
+            direct.Steps.Select(step => (step.Number, step.Turn, step.ActorId.Value, EveryMove.GetName(step.Action), ToText(step.Result))),
             body.Steps.Select(step => (step.Number, step.Turn, step.Actor, step.Action, step.Result)));
         Assert.AreSequenceEqual(
             direct.Steps.SelectMany(step => step.Changes, (step, change) => (step.Number, change)),

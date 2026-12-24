@@ -299,6 +299,39 @@ public sealed class LiveRunsApiTests
     }
 
     [TestMethod]
+    public async Task EveryActionHasItsNameInTheSteps()
+    {
+        var actions = new Queue<ActorAction>(EveryMove.Steps.Select(step => step.Action));
+        var brain = new Brain(_ => Task.FromResult(actions.Dequeue()));
+        await using var host = new SeriesApi(brain.Register);
+
+        // With this seed the actor and the exit are where the script needs them.
+        using var response = await SendAsync(
+            host,
+            HttpMethod.Post,
+            "/api/live-runs",
+            $$"""{"width":{{EveryMove.Width}},"height":{{EveryMove.Height}},"blockSharePercent":0,"seed":2}""");
+        var id = (await ReadAsync<LiveRunStartedDto>(response)).Id;
+        var ended = await WaitForEndAsync(host, id);
+        var map = await GetAsync<MapDto>(host, $"/api/live-runs/{id}/state?step=0");
+        Assert.AreSequenceEqual(
+            ["actor 0 0", "exit 3 1"], map.Objects!.Select(item => $"{item!.Kind} {item.X} {item.Y}").Order());
+
+        var steps = await GetAsync<PagedListDto<ViewedStepDto>>(host, $"/api/live-runs/{id}/steps");
+
+        Assert.AreEqual(("Completed", "ExitReached", EveryMove.Steps.Length), (ended.State, ended.Outcome, steps.Total));
+        var cell = new PositionDto(0, 0);
+        foreach (var (expected, step) in EveryMove.Steps.Zip(steps.Items))
+        {
+            Assert.AreEqual((expected.Name, expected.Result, cell), (step.Action, step.Result, step.ActorPosition), $"{step.Number}");
+            var next = new PositionDto(expected.X, expected.Y);
+            Assert.AreSequenceEqual(
+                expected.Result == "moved" ? [(cell, next)] : [], step.Changes.Select(change => (change.From, change.To)));
+            cell = next;
+        }
+    }
+
+    [TestMethod]
     public async Task BrainThatFailsAtTheSetUpLeavesNoMap()
     {
         const string secret = "a detail for the log";
