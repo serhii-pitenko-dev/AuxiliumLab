@@ -1,11 +1,11 @@
 # State: 0012-go-right-brain
 
-stage: review          # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: done            # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch            # interactive | batch
 branch: feature/0012-go-right-brain
 from: batch/2026-12-24-1139
-reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: 5e1b47df88e8072612a86b29c54210d651c48356      # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 6f92b346a51d505d58e12fd6a6db2d02ab82cf05
 test round: 1          # max 6
 review round: 1        # max 6
@@ -13,11 +13,13 @@ baseline: 1839 passed, all green (5 unit test projects)
 updated: 2026-12-24
 
 ## Next step
-- Reviewer: round 1, whole feature from the base commit.
+- User: manual check AC-12.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| RV-1 | 1 | minor | No test saves a live run with a brain other than the default | minor-left |
+| RV-2 | 1 | minor | `rules/tests.md` and `overview.md` say that all integration tests need PostgreSQL; the slow test of AC-13 does not | minor-left |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -36,3 +38,4 @@ updated: 2026-12-24
 - 2026-12-24: batch run; preflight OK (WARN: no ports, no Playwright project); plan written
 - 2026-12-24: T-1 to T-3 done (`reports/implement-1.md`), 1,845 unit tests green; test round 1 started
 - 2026-12-24: test round 1 passed; the slow test of AC-13 moved to the integration tests; OC-1 (AC-11) passed: GoRight 10,000 of 10,000 won, path figure 1.149; review round 1 started
+- 2026-12-24: review round 1: approve, two minor (`reports/review-1.md`); done, AC-12 pending
