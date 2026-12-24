@@ -20,7 +20,7 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 ## Projects
 | Project | Responsibility | Contents |
 |---|---|---|
-| `src/AiSandBox.Simulation` | World, episode loop, series | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of a series, `ISeriesWorker`, the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded or watched episode and its state after any step, presets. `Application/`: the episode loop with cancellation and `Debug` messages; the worker that runs series and records episodes, the commands and queries, the format of recordings and ready maps; the live run and the one recording that is being viewed, both in memory. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results`, `recordings` and `presets`; the totals that Statistics asks for. Later: enemies. |
+| `src/AiSandBox.Simulation` | World, episode loop, series | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of a series, `ISeriesWorker`, the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, what an actor sees within its vision radius, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded or watched episode and its state after any step, presets. `Application/`: the episode loop with cancellation and `Debug` messages; the worker that runs series and records episodes, the commands and queries, the format of recordings and ready maps; the live run and the one recording that is being viewed, both in memory. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results`, `recordings` and `presets`; the totals that Statistics asks for. Later: enemies. |
 | `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: internal `IDecisionMaker`, `RandomDecisionMaker`. `Application/`: the service and its session. Later: A*, Scripted; the session groups actors per brain and batches AI calls. |
 | `src/AiSandBox.Statistics` | Results and comparison | `Contracts/`: `ICompareSeries`, the figures of 1 to 10 series side by side and whether they have the *same conditions*; `IListSeriesFigures`, the completed series in pages with their figures. `Application/`: these queries; they ask Simulation (`IListSeries`, `IGetSeriesResults`) and calculate rates and averages. Stores nothing: its schema is empty. |
 | `src/AiSandBox.Integrations.AI` | AI brain (provisional) | Calls a trained model (gRPC to a model service proposed; in-process ONNX also open). How it plugs into Decision is TBD (ADR): `IDecisionMaker` is internal to Decision, so the project cannot implement it as described today. |
@@ -96,6 +96,8 @@ sequenceDiagram
     S-->>C: EpisodeResult
 ```
 
+An observation has only the cells that the actor sees: those within its vision radius that no block hides, or the whole map with radius -1. They are calculated when the brain reads them, so a brain that does not look costs nothing.
+
 The initial state plus the changes of the steps gives the state after every step. The same setup, seed and code version give the same episode when the brain is deterministic (ADR 0003, Randomness and reruns).
 
 ## Flow: run a series
@@ -165,15 +167,15 @@ sequenceDiagram
     loop every 5 seconds, until the end
         U->>H: GET /api/live-runs/{id}: state, steps played
     end
-    U->>H: GET .../state?step=n: map after a step
-    U->>H: GET .../steps?from=n: at most 100 steps
+    U->>H: GET .../state?step=n: map after a step, visible cells
+    U->>H: GET .../steps?from=n: at most 100 steps, visible cells after each
     opt save, when it is completed
         U->>H: POST /api/live-runs/{id}/save
         H->>S: a series of one episode with the same seed (one series, however often it is sent)
     end
 ```
 
-The UI builds the map after every step itself from a map and the changes of the steps, and keeps only what is near the shown step. The endpoints of a recording are `GET /api/series/{id}/recordings/{number}/steps` and `.../state`.
+The UI builds the map after every step itself from a map and the changes of the steps, and keeps only what is near the shown step. What the actor sees comes from Host with the map and with every step, and the UI only draws it. It is not stored: Simulation calculates it for each answer from the state and the vision radius of the live run or the series, with the same code as for the brain. The endpoints of a recording are `GET /api/series/{id}/recordings/{number}/steps` and `.../state`.
 
 The forms read `GET /api/options` (limits, defaults and brains, from the code that validates; works without a database) and `/api/presets` (list, save, delete).
 

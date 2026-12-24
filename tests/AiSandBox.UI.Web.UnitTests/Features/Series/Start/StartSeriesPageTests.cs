@@ -382,6 +382,7 @@ public sealed class StartSeriesPageTests
                 BlockSharePercent = 20,
                 MaxTurns = 100,
                 ActorSpeed = 3,
+                VisionRadius = 5,
                 Brain = "Random",
             },
             saved[^1]);

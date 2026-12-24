@@ -110,6 +110,7 @@ button.journal-line:hover {
 }
 
 .map {
+    --map-actor-color: #1565c0;
     position: relative;
 }
 
@@ -143,8 +144,14 @@ button.journal-line:hover {
     fill: #43a047;
 }
 
+/* What the actor sees is tinted in the actor's own color. */
+.map-vision {
+    fill: var(--map-actor-color);
+    fill-opacity: 0.22;
+}
+
 .map-actor {
-    fill: #1565c0;
+    fill: var(--map-actor-color);
 }
 
 .map-actor-id {

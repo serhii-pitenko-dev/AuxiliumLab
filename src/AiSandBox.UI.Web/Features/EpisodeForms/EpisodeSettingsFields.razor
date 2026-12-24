@@ -48,6 +48,12 @@
                                 Check="@(value => Form.GetRefusal("actorSpeed", sent => sent.ActorSpeed, value))" />
         </MudItem>
         <MudItem xs="6" sm="4" md="2">
+            <LimitedNumberField Label="Vision radius" Limits="Form.Options.VisionRadius" Required="true"
+                                Hint="@($"{LimitTexts.GetHint(Form.Options.VisionRadius)}, -1: the whole map")"
+                                @bind-Value="Form.Settings.VisionRadius"
+                                Check="@(value => Form.GetRefusal("visionRadius", sent => sent.VisionRadius, value))" />
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
             <MudSelect T="string" Label="Brain" @bind-Value="Form.Settings.Brain"
                        Validation="@(new Func<string?, string?>(Form.GetBrainError))">
                 @foreach (var brain in Form.Options.Brains)

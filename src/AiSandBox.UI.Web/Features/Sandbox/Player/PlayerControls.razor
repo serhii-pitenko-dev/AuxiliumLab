@@ -1,4 +1,4 @@
-@* The buttons of the player, its speed, the pause between turns and Go to step. *@
+@* The buttons of the player, its speed, the pause between turns, Go to step and what the map shows. *@
 @inherits PlayerPart
 
 <div class="d-flex flex-wrap align-center gap-2 mb-2">
@@ -40,6 +40,8 @@
             Go
         </MudButton>
     </form>
+    <MudSwitch T="bool" Class="ms-4" Label="Show vision" Color="Color.Primary" Size="Size.Small"
+               Value="View.IsVisionShown" ValueChanged="SwitchVisionAsync" Disabled="SeesWholeMap" />
 </div>
 
 @code {
@@ -58,10 +60,21 @@
     [Parameter, EditorRequired]
     public PlayerPace Pace { get; set; } = null!;
 
+    /// <inheritdoc cref="Pace"/>
+    [Parameter, EditorRequired]
+    public PlayerView View { get; set; } = null!;
+
+    /// <summary>The map is another component, which has to be drawn again.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback VisionSwitched { get; set; }
+
+    /// <summary>The actor sees everything, so nothing is tinted.</summary>
+    private bool SeesWholeMap => Player.Map is { Visible: null };
+
     private bool CanPlay => !Player.IsAtEnd && !Player.HasNoMap;
 
     protected override object GetShown() =>
-        (Player.IsPlaying, CanPlay, Player.CanStepBack, Player.CanStepForward, Player.Progress.Steps);
+        (Player.IsPlaying, CanPlay, Player.CanStepBack, Player.CanStepForward, Player.Progress.Steps, SeesWholeMap);
 
     protected override void OnInitialized()
     {
@@ -90,6 +103,12 @@
     {
         Pace.IsFastest = value;
         Pace.ApplyTo(Player);
+    }
+
+    private Task SwitchVisionAsync(bool value)
+    {
+        View.IsVisionShown = value;
+        return VisionSwitched.InvokeAsync();
     }
 
     private void SetPause(decimal? value)

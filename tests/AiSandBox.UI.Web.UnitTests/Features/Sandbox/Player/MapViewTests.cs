@@ -46,7 +46,7 @@ public sealed class MapViewTests
         var (thingsBefore, actorsBefore) = (things.RenderCount, actors.RenderCount);
 
         map.Render(parameters => parameters
-            .Add(view => view.Map, state.Move(1, new(0, 1)))
+            .Add(view => view.Map, state.Move([(1, new(0, 1))], visible: null))
             .Add(view => view.Trail, Trail.Empty));
 
         Assert.AreEqual("1.5", map.Find(".map-actor").GetAttribute("cy"));
@@ -85,13 +85,51 @@ public sealed class MapViewTests
             .TriggerEventAsync("onpointermove", new PointerEventArgs { OffsetX = x, OffsetY = y });
     }
 
+    [TestMethod]
+    public async Task EveryRunOfVisibleCellsIsOneRectangle()
+    {
+        await using var context = new UiTestContext();
+        var map = Render(context, CreateMap(new(0, 0), [new(0, 0, 2), new(2, 1, 1), new(2, 3, 3)]), Trail.Empty);
+
+        Assert.AreEqual("M0 2h3v1h-3zM1 0h1v1h-1zM3 0h1v1h-1z", map.Find(".map-vision").GetAttribute("d"));
+
+        // Nothing of it stays at the next step.
+        map.Render(parameters => parameters.Add(view => view.Map, CreateMap(new(0, 1), [new(1, 0, 1)])));
+        Assert.AreEqual("M0 1h2v1h-2z", map.FindAll(".map-vision").Single().GetAttribute("d"));
+
+        map.Render(parameters => parameters.Add(view => view.Map, CreateMap(new(0, 1), visible: null)));
+        Assert.IsEmpty(map.FindAll(".map-vision"));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task TooltipNamesACellThatIsNotVisible(bool isVisionShown)
+    {
+        await using var context = new UiTestContext();
+        context.Services.AddScoped<IResizeObserverFactory, FixedSizeObserverFactory>();
+        var map = Render(context, CreateMap(new(0, 0), [new(0, 0, 2)]), Trail.Empty);
+        map.Render(parameters => parameters.Add(view => view.IsVisionShown, isVisionShown));
+        Assert.HasCount(isVisionShown ? 1 : 0, map.FindAll(".map-vision"));
+
+        await MoveAsync(x: 350, y: 50);
+        Assert.AreEqual("(3,2) exit, not visible", map.Find(".map-tooltip").TextContent);
+        await MoveAsync(x: 350, y: 250);
+        Assert.AreEqual("(3,0) empty, not visible", map.Find(".map-tooltip").TextContent);
+        await MoveAsync(x: 250, y: 250);
+        Assert.AreEqual("(2,0) empty", map.Find(".map-tooltip").TextContent);
+
+        Task MoveAsync(double x, double y) => map.Find(".map-pointer")
+            .TriggerEventAsync("onpointermove", new PointerEventArgs { OffsetX = x, OffsetY = y });
+    }
+
     /// <summary>What comes later in the drawing is over what came before.</summary>
     [TestMethod]
     public async Task LayersAreInTheOrderOfTheSpec()
     {
         await using var context = new UiTestContext();
         context.Services.AddScoped<IResizeObserverFactory, FixedSizeObserverFactory>();
-        var map = Render(context, CreateMap(Exit), OneMove);
+        var map = Render(context, CreateMap(Exit, [new(0, 0, 3)]), OneMove);
         await map.Find(".map-pointer").TriggerEventAsync("onpointermove", new PointerEventArgs { OffsetX = 350, OffsetY = 50 });
 
         // The actor is on the exit, and over it.
@@ -101,7 +139,8 @@ public sealed class MapViewTests
         var all = map.FindAll("*").ToList();
         (int First, int Last)[] layers =
         [
-            GetPlaces(".map-floor", ".map-border"), GetPlaces(".map-block", ".map-exit"), GetPlaces(".map-actor", ".map-actor-id"),
+            GetPlaces(".map-floor", ".map-border"), GetPlaces(".map-block", ".map-exit"),
+            GetPlaces(".map-vision", ".map-vision"), GetPlaces(".map-actor", ".map-actor-id"),
             GetPlaces(".map-trail", ".map-stay"), GetPlaces(".map-label", ".map-label"), GetPlaces(".map-tooltip", ".map-tooltip"),
         ];
         var places = layers.SelectMany(layer => new[] { layer.First, layer.Last }).ToList();
@@ -115,17 +154,15 @@ public sealed class MapViewTests
     private static IRenderedComponent<MapView> Render(UiTestContext context, EpisodeMap map, Trail trail) =>
         context.Render<MapView>(parameters => parameters.Add(view => view.Map, map).Add(view => view.Trail, trail));
 
-    private static EpisodeMap CreateMap(PositionDto actor) => EpisodeMap.From(new MapDto
-    {
-        Width = 4,
-        Height = 3,
-        Objects =
+    private static EpisodeMap CreateMap(PositionDto actor, IReadOnlyList<CellRunDto>? visible = null) => EpisodeMap.From(new(
+        4,
+        3,
         [
             new MapObjectDto { Id = 1, Kind = "actor", X = actor.X, Y = actor.Y },
             new MapObjectDto { Id = 2, Kind = "exit", X = Exit.X, Y = Exit.Y },
             new MapObjectDto { Id = 3, Kind = "block", X = 1, Y = 1 },
         ],
-    });
+        visible));
 
     /// <summary>Every element is 400 x 300 pixels.</summary>
     private sealed class FixedSizeObserverFactory : IResizeObserverFactory

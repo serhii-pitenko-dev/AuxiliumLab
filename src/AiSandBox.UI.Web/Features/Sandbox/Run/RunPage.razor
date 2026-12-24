@@ -35,7 +35,7 @@
 
 @if (live is not null)
 {
-    <EpisodePlayerView Player="live.Player" Pace="pace">
+    <EpisodePlayerView Player="live.Player" Pace="pace" View="view">
         <div class="d-flex flex-wrap align-center gap-4 mb-2">
             <LiveRunProgress Player="live.Player" />
             @if (live.IsRunning)
@@ -64,6 +64,7 @@ else if (!isLooking)
     private const string SettingsId = "run-settings";
 
     private readonly PlayerPace pace = new();
+    private readonly PlayerView view = new();
     private EpisodeForm? form;
     private EpisodeSettingsFields fields = null!;
     private MudForm seedForm = null!;
@@ -226,7 +227,7 @@ else if (!isLooking)
             BlockSharePercent = form.Settings.BlockSharePercent,
             MaxTurns = form.Settings.MaxTurns,
             ActorSpeed = form.Settings.ActorSpeed,
-            VisionRadius = form.Options.VisionRadius.Default,
+            VisionRadius = form.Settings.VisionRadius,
             Brain = form.Settings.Brain,
             Seed = seed,
         };

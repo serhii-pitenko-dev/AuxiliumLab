@@ -90,6 +90,7 @@ public sealed class EpisodePlayerTests
         {
             await player.StepBackAsync();
             Assert.AreEqual(episode.GetCellAfter(player.Shown), player.Map!.Actors.Single().Cell);
+            Assert.AreSequenceEqual(TestEpisode.GetVisible(player.Shown), player.Map.Visible!);
         }
 
         Assert.HasCount(1, source.Calls.Where(call => call.StartsWith("map", StringComparison.Ordinal)).ToList());
@@ -364,6 +365,60 @@ public sealed class EpisodePlayerTests
         Assert.IsNull(player.Target);
     }
 
+    /// <summary>The steps from 1 are kept then, but none of them has what the actor sees in the initial state.</summary>
+    [TestMethod]
+    public async Task InitialStateIsReadWhenAJumpHasOvertakenItsFirstRead()
+    {
+        var episode = new TestEpisode(500);
+        var source = new FakeEpisodeSource(episode) { HoldsBack = true };
+        using var player = Create(source);
+        var opening = player.OpenAsync();
+        var jump = player.GoToAsync(2);
+        // Both have asked for the same steps.
+        source.Answer("map 2", "steps 1 100", "steps 1 100");
+        await jump;
+        source.Answer("map 0");
+        await opening;
+        AssertShows(player, episode, 2);
+        await player.StepBackAsync();
+        AssertShows(player, episode, 1);
+
+        var back = player.StepBackAsync();
+        AssertShows(player, episode, 1);
+        Assert.AreEqual(0, player.Target);
+        source.Answer("map 0", "steps 1 100");
+        await back;
+        AssertShows(player, episode, 0);
+
+        // From now on it is known.
+        source.Calls.Clear();
+        await player.StepForwardAsync();
+        AssertShows(player, episode, 1);
+        await player.StepBackAsync();
+        AssertShows(player, episode, 0);
+        Assert.IsEmpty(source.Calls);
+    }
+
+    [TestMethod]
+    public async Task WholeMapIsVisibleAtEveryStepWhenHostSaysSo()
+    {
+        var episode = new TestEpisode(40);
+        var source = new FakeEpisodeSource(episode) { Map = step => episode.GetMap(step) with { Visible = null } };
+        for (var index = 0; index < episode.Steps.Count; index++)
+        {
+            episode.Steps[index] = episode.Steps[index] with { Visible = null };
+        }
+
+        using var player = Create(source);
+        await player.OpenAsync();
+        foreach (var step in new[] { 0, 1, 40, 0 })
+        {
+            await player.GoToAsync(step);
+            Assert.AreEqual(step, player.Shown);
+            Assert.IsNull(player.Map!.Visible);
+        }
+    }
+
     [TestMethod]
     public async Task ButtonsPressedDuringAJumpCountFromItsTarget()
     {
@@ -592,14 +647,15 @@ public sealed class EpisodePlayerTests
         }
     }
 
-    /// <summary>Map, trail and position, compared with what the episode itself says.</summary>
+    /// <summary>Map with vision, trail and position, compared with what the episode itself says.</summary>
     private static void AssertShows(EpisodePlayer player, TestEpisode episode, int step)
     {
         Assert.AreEqual(step, player.Shown);
-        var expected = episode.GetMap(step).Objects!.Select(item => (item!.Id!.Value, item.Kind!, item.X!.Value, item.Y!.Value));
+        var expected = episode.GetMap(step).Objects.Select(item => (item.Id!.Value, item.Kind!, item.X!.Value, item.Y!.Value));
         var shown = player.Map!.Things.Concat(player.Map.Actors)
             .Select(item => (item.Id, item.Kind, item.Cell.X, item.Cell.Y));
         CollectionAssert.AreEquivalent(expected.ToList(), shown.ToList());
+        Assert.AreSequenceEqual(TestEpisode.GetVisible(step), player.Map.Visible!);
 
         var turn = step == 0 ? 0 : episode.Steps[step - 1].Turn;
         var ofTurn = episode.Steps.Take(step).Where(item => item.Turn == turn).ToList();

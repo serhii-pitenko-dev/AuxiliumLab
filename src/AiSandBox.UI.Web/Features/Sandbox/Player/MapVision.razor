@@ -1,0 +1,20 @@
+@* The cells that the actor sees, all in one element: a rectangle for each run. *@
+@inherits MapLayer<IReadOnlyList<CellRunDto>>
+
+<path class="map-vision" d="@GetRuns()" />
+
+@code {
+    private string GetRuns()
+    {
+        var path = new System.Text.StringBuilder();
+        foreach (var run in Shown)
+        {
+            var first = new PositionDto(run.From, run.Y);
+            var length = run.To - run.From + 1;
+            path.Append(System.Globalization.CultureInfo.InvariantCulture,
+                $"M{MapGeometry.GetColumn(first)} {Geometry.GetRow(first)}h{length}v1h-{length}z");
+        }
+
+        return path.ToString();
+    }
+}

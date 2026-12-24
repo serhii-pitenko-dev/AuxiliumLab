@@ -15,6 +15,8 @@ public sealed record EpisodeSettings
 
     public int? ActorSpeed { get; set; }
 
+    public int? VisionRadius { get; set; }
+
     public string? Brain { get; set; }
 
     /// <summary>The defaults of Host.</summary>
@@ -25,6 +27,7 @@ public sealed record EpisodeSettings
         BlockSharePercent = options.BlockSharePercent.Default,
         MaxTurns = options.MaxTurns.Default,
         ActorSpeed = options.ActorSpeed.Default,
+        VisionRadius = options.VisionRadius.Default,
         Brain = options.DefaultBrain,
     };
 
@@ -35,6 +38,7 @@ public sealed record EpisodeSettings
         BlockSharePercent = preset.BlockSharePercent,
         MaxTurns = preset.MaxTurns,
         ActorSpeed = preset.ActorSpeed,
+        VisionRadius = preset.VisionRadius,
         Brain = preset.Brain,
     };
 }

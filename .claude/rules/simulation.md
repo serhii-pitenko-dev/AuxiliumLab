@@ -9,6 +9,8 @@ paths:
 - `Domain/` is one model (grid objects, grid, map generation, rules, episode, end conditions). Do not split it into separate world and episode models.
 - A step is one decision and its action; a turn is up to *speed* steps of the actor, and *stay* ends it. The length of an episode is limited in turns. The brain gets a new observation before every step.
 - An observation must not copy the grid: a step costs the same on every grid size.
+- The visible cells are calculated only when somebody reads them: a brain its observation, or a request for viewing, and then only for the steps of its answer. Never in a step, never for a whole episode.
+- What an actor sees is decided in one place, `Domain/FieldOfView.cs`, for the brain and for viewing alike. Not in Host, not in the UI.
 - The order of random draws (map generation, a brain) is part of what a seed means: do not change it without a reason.
 - Actors only execute actions. Decisions come only from `IDecisionService`: `StartEpisode(setup)` returns an `IEpisodeDecisions` session; per step call `DecideAsync(observations)` on that session for all actors at once.
 - A series runs its episodes in parallel with a configurable degree of parallelism; each episode owns its world, seeded RNG and decision session.

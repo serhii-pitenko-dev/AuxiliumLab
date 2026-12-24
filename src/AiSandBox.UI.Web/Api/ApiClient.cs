@@ -41,8 +41,8 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         Guid id, int from, int take, CancellationToken cancellationToken) =>
         GetAsync<PagedListDto<ViewedStepDto>>($"api/live-runs/{id}/steps?from={from}&take={take}", cancellationToken);
 
-    public Task<MapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
-        GetAsync<MapDto>($"api/live-runs/{id}/state?step={step}", cancellationToken);
+    public Task<ViewedMapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
+        GetAsync<ViewedMapDto>($"api/live-runs/{id}/state?step={step}", cancellationToken);
 
     public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Post, $"api/live-runs/{id}/stop", body: null, cancellationToken);
@@ -96,9 +96,9 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         GetAsync<PagedListDto<ViewedStepDto>>(
             $"api/series/{seriesId}/recordings/{episode}/steps?from={from}&take={take}", cancellationToken);
 
-    public Task<MapDto> GetRecordingStateAsync(
+    public Task<ViewedMapDto> GetRecordingStateAsync(
         long seriesId, int episode, int step, CancellationToken cancellationToken) =>
-        GetAsync<MapDto>($"api/series/{seriesId}/recordings/{episode}/state?step={step}", cancellationToken);
+        GetAsync<ViewedMapDto>($"api/series/{seriesId}/recordings/{episode}/state?step={step}", cancellationToken);
 
     public Task DeleteRecordingsAsync(long seriesId, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Delete, $"api/series/{seriesId}/recordings", body: null, cancellationToken);

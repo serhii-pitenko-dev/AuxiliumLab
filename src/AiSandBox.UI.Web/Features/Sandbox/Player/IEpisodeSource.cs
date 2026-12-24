@@ -15,8 +15,8 @@ internal interface IEpisodeSource
     /// <param name="cancellationToken">Ends the read.</param>
     Task<PagedListDto<ViewedStepDto>> ReadStepsAsync(int from, int take, CancellationToken cancellationToken);
 
-    /// <summary>The map after a step, 0 for the initial state.</summary>
-    Task<MapDto> ReadMapAsync(int step, CancellationToken cancellationToken);
+    /// <summary>The map after a step with what the actor sees then, 0 for the initial state.</summary>
+    Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken);
 
     /// <summary>Is asked only while the episode has not ended.</summary>
     Task<EpisodeProgress> ReadProgressAsync(CancellationToken cancellationToken);

@@ -123,7 +123,8 @@ public sealed class PlayerControlsTests
         UiTestContext context, EpisodePlayer player, PlayerPace? pace = null) =>
         context.Render<PlayerControls>(parameters => parameters
             .Add(part => part.Player, player)
-            .Add(part => part.Pace, pace ?? new PlayerPace()));
+            .Add(part => part.Pace, pace ?? new PlayerPace())
+            .Add(part => part.View, new PlayerView()));
 
     private static IElement GetInput(IRenderedComponent<PlayerControls> controls, string label) =>
         controls.Find($"#{controls.FindAll("label").First(item => item.TextContent.Trim() == label).GetAttribute("for")}");

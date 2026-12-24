@@ -63,6 +63,7 @@ public sealed class BatchRow
         BlockSharePercent = Form.Settings.BlockSharePercent,
         MaxTurns = Form.Settings.MaxTurns,
         ActorSpeed = Form.Settings.ActorSpeed,
+        VisionRadius = Form.Settings.VisionRadius,
         Brain = Form.Settings.Brain,
         Seed = seed,
         Threads = Threads,

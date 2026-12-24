@@ -30,6 +30,19 @@ public sealed class SeriesTextsTests
     }
 
     [TestMethod]
+    [DataRow(-1, "whole map")]
+    [DataRow(0, "own cell only")]
+    [DataRow(1, "1 cell")]
+    [DataRow(5, "5 cells")]
+    [DataRow(100, "100 cells")]
+    public void VisionRadiusIsInWords(int radius, string expected)
+    {
+        var lines = SeriesTexts.GetSettings(TestData.CreateSeries(16, SeriesStates.Queued) with { VisionRadius = radius });
+
+        Assert.AreEqual(expected, lines.Single(line => line.Label == "Vision radius").Value);
+    }
+
+    [TestMethod]
     public void MapSourceNamesTheStepOfARecording() =>
         Assert.AreEqual(
             "Series 5, episode 3, step 12 of its recording",

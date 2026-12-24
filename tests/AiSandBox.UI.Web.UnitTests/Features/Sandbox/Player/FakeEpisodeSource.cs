@@ -19,7 +19,7 @@ internal sealed class FakeEpisodeSource(TestEpisode episode) : IEpisodeSource
     public EpisodeEnd? End { get; set; } = new(1, "ExitReached");
 
     /// <summary>Null: the map after the step.</summary>
-    public Func<int, MapDto>? Map { get; set; }
+    public Func<int, ViewedMapDto>? Map { get; set; }
 
     public bool HoldsBack { get; set; }
 
@@ -29,7 +29,7 @@ internal sealed class FakeEpisodeSource(TestEpisode episode) : IEpisodeSource
     public Task<PagedListDto<ViewedStepDto>> ReadStepsAsync(int from, int take, CancellationToken cancellationToken) =>
         AnswerAsync($"steps {from} {take}", () => StepsRefusal is null ? episode.GetSteps(from, take, Played) : throw StepsRefusal);
 
-    public Task<MapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
+    public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
         AnswerAsync($"map {step}", () => Map is null ? episode.GetMap(step) : Map(step));
 
     public Task<EpisodeProgress> ReadProgressAsync(CancellationToken cancellationToken) =>

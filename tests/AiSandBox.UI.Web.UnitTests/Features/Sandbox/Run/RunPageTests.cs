@@ -251,6 +251,62 @@ public sealed class RunPageTests
     }
 
     [TestMethod]
+    [DataRow("-1", -1, "vision whole map")]
+    [DataRow("0", 0, "vision own cell only")]
+    [DataRow("7", 7, "vision 7 cells")]
+    public async Task VisionRadiusOfTheFormIsSentAndShown(string text, int radius, string shown)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        Assert.Contains("-1 to 100, -1: the whole map", page.Markup);
+        Assert.AreEqual("5", GetInput(page, "Vision radius").GetAttribute("value"));
+
+        await GetInput(page, "Vision radius").ChangeAsync(text);
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.Contains(shown, page.Markup));
+        Assert.AreEqual(radius, starts.Single().VisionRadius);
+    }
+
+    [TestMethod]
+    public async Task SwitchTakesTheTintAwayAlsoForTheNextLiveRun()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, page.FindAll(".map-vision")));
+
+        await GetSwitch(page).ChangeAsync(false);
+        Assert.IsEmpty(page.FindAll(".map-vision"));
+        Assert.HasCount(1, page.FindAll(".map-actor"));
+        await AdvanceAsync(context, page, 1);
+        Assert.IsEmpty(page.FindAll(".map-vision"));
+        kept = null;
+        Click(page, "Cancel");
+        page.WaitForAssertion(() => AssertHasNoLiveRun(page));
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, page.FindAll(".map-actor")));
+        Assert.IsEmpty(page.FindAll(".map-vision"));
+
+        await GetSwitch(page).ChangeAsync(true);
+        Assert.HasCount(1, page.FindAll(".map-vision"));
+        Assert.IsFalse(GetSwitch(page).IsDisabled());
+    }
+
+    [TestMethod]
+    public async Task SwitchIsDisabledWhenTheActorSeesTheWholeMap()
+    {
+        await using var context = CreateContext();
+        context.Api.Map = (step, _) => Task.FromResult(episode.GetMap(step) with { Visible = null });
+        kept = Create(FirstId, LiveRunStates.Completed);
+
+        var page = context.RenderPage<RunPage>();
+
+        page.WaitForAssertion(() => Assert.IsTrue(GetSwitch(page).IsDisabled()));
+        Assert.IsEmpty(page.FindAll(".map-vision"));
+    }
+
+    [TestMethod]
     public async Task CancelOfOneThatIsGoneSendsNothing()
     {
         await using var context = CreateContext();
@@ -686,7 +742,7 @@ public sealed class RunPageTests
         context.Api.StartLiveRun = (start, _) =>
         {
             starts.Add(start);
-            kept = Create(SecondId, LiveRunStates.Running);
+            kept = Create(SecondId, LiveRunStates.Running) with { VisionRadius = start.VisionRadius!.Value };
             return Task.FromResult(new LiveRunStartedDto(SecondId, 77));
         };
         context.Api.Steps = (from, take, _) =>
@@ -752,6 +808,9 @@ public sealed class RunPageTests
 
     private static IElement GetInput(IRenderedComponent<MainLayout> page, string label) =>
         page.Find($"#{page.FindAll("label").First(item => item.TextContent.Trim() == label).GetAttribute("for")}");
+
+    private static IElement GetSwitch(IRenderedComponent<MainLayout> page) =>
+        page.FindAll("label").Single(label => label.TextContent.Trim() == "Show vision").QuerySelector("input")!;
 
     private static int CountCalls(UiTestContext context, string call) => context.Api.Calls.Count(made => made == call);
 

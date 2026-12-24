@@ -45,6 +45,12 @@ public sealed class EpisodePlayer : IDisposable
     /// <summary>Null while the player does not play.</summary>
     private CancellationTokenSource? playing;
 
+    /// <summary>
+    /// The initial state. No step has what the actor sees in it, so it is kept once it was read. Null until then: a jump can
+    /// have overtaken the first read.
+    /// </summary>
+    private EpisodeMap? initial;
+
     private bool isClosed;
     private bool isReadingNext;
     private bool isReadingPrevious;
@@ -246,7 +252,7 @@ public sealed class EpisodePlayer : IDisposable
     /// <summary>Moves over the kept steps, or reads the map and the steps around it.</summary>
     private Task ShowAsync(int step)
     {
-        if (Map is not null && window.HasTurnUpTo(step))
+        if (Map is not null && window.HasTurnUpTo(step) && (step > 0 || initial is not null))
         {
             if (Target is not null)
             {
@@ -300,6 +306,11 @@ public sealed class EpisodePlayer : IDisposable
         if (map is not null)
         {
             Map = EpisodeMap.From(map);
+            if (step == 0)
+            {
+                initial = Map;
+            }
+
             Shown = step;
             window.Replace(first, steps.Items);
             Trail = Trail.From(window.GetTurnUpTo(step));
@@ -318,7 +329,7 @@ public sealed class EpisodePlayer : IDisposable
     /// <summary>
     /// Waits for the initial state while Host is still making it. Null when the live run ended without one.
     /// </summary>
-    private async Task<MapDto?> ReadMapAsync(int step, CancellationToken token)
+    private async Task<ViewedMapDto?> ReadMapAsync(int step, CancellationToken token)
     {
         while (true)
         {
@@ -343,20 +354,20 @@ public sealed class EpisodePlayer : IDisposable
 
     private void MoveTo(int step)
     {
-        var map = Map!;
+        var moves = new List<(int Id, PositionDto To)>();
         while (Shown < step)
         {
             Shown++;
-            map = window[Shown].Changes.Aggregate(map, (state, change) => state.Move(change.Id, change.To));
+            moves.AddRange(window[Shown].Changes.Select(change => (change.Id, change.To)));
         }
 
         while (Shown > step)
         {
-            map = window[Shown].Changes.Aggregate(map, (state, change) => state.Move(change.Id, change.From));
+            moves.AddRange(window[Shown].Changes.Select(change => (change.Id, change.From)));
             Shown--;
         }
 
-        Map = map;
+        Map = step == 0 ? initial! : Map!.Move(moves, window[step].Visible);
         Trail = Trail.From(window.GetTurnUpTo(step));
         if (IsAtEnd)
         {
