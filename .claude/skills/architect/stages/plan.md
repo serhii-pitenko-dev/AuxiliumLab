@@ -10,7 +10,7 @@ Goal: what to implement, test and review, so subagents do not guess.
    - every measurement of speed or memory by the section Measurements below;
    - review focus: risky areas, ADRs that apply;
    - every new package, project reference or migration, named explicitly;
-   - every integration with its protocol and contract, chosen per the integration policy ADR. That ADR does not exist yet (see "Still open" in ADR 0003). Until it does, and for any case it does not cover: interactive mode, ask the user; batch mode, blocker.
+   - every integration with its protocol and contract, chosen per the integration policy ADR. That ADR does not exist yet (see "Still open" in ADR 0003). A protocol that the approved spec names is decided (user decision, 2026-12-24): take it over, do not ask and do not stop. Until the ADR exists, and for any case that neither it nor the spec covers: interactive mode, ask the user; batch mode, blocker.
      An integration is a call across a process boundary to a system this repository does not build: a model service, an external API, a message broker. Not integrations: Web -> Host (our own API, defined by `AiSandBox.Api.Dtos`), a context's own database (ADR 0003), and log or telemetry export configured through standard Serilog or OpenTelemetry settings.
 4. Interactive mode: review the plan with the user. When the plan has a measurement, say so in the same message, before the implementation starts: what will be measured, at which point (end of the test round, again after a fix that affects it), about how many minutes, and that the computer must be quiet then. Batch mode: no approval, but nothing outside the spec.
 5. Set `state.md` to `implement`, then commit.
