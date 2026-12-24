@@ -1,0 +1,133 @@
+// The contract between Host and the trainer (the Python program in ml/, a container of compose.yaml).
+// It is the only source of the messages for both sides.
+//
+// Host plays the games of a training, the model in the trainer chooses every action. Everything about one training
+// goes through one call of Train, which Host opens:
+//
+//   Host                                    Trainer
+//   StartTraining                     ->
+//                                     <-    Started
+//   StartStage (first inputs)         ->
+//                                     <-    Actions            one action for each game
+//   Step                              ->
+//                                     <-    Actions            the trainer learns first when a rollout is full
+//   ...                                     ...
+//   Step (finish_stage)               ->
+//                                     <-    StageModel         after the learning from the last rollout
+//   StartStage of the next stage, or Host closes its side of the stream: the training is over
+//
+// In every other case (cancel, error, shutdown) Host cancels the call. The trainer then ends its work at the next
+// message; it does not interrupt a learning that is running, and it is busy until that is done.
+//
+// Games are numbered by their place: the first number, reward or flag of a list belongs to the first game.
+syntax = "proto3";
+
+package aisandbox.training.v1;
+
+service Trainer {
+  // Whether the trainer is working on a training. Answers at once, also while a training runs.
+  rpc GetStatus(StatusRequest) returns (StatusReply);
+
+  // One training. There is only one at a time: a second call ends with the status RESOURCE_EXHAUSTED.
+  rpc Train(stream HostMessage) returns (stream TrainerMessage);
+}
+
+message StatusRequest {}
+
+message StatusReply {
+  // True until the work of the last training has really ended, also when its call is already over.
+  bool busy = 1;
+}
+
+message HostMessage {
+  oneof message {
+    StartTraining start_training = 1;
+    StartStage start_stage = 2;
+    Step step = 3;
+  }
+}
+
+// The first message of a call.
+message StartTraining {
+  // For the random numbers of the trainer: the first weights, the drawing of the actions, the order in the learning.
+  sint64 seed = 1;
+
+  // Which version of the input Host makes. The trainer does not interpret an input, it only logs the version.
+  int32 input_version = 2;
+
+  // How many numbers one input has. The same for all stages.
+  int32 input_size = 3;
+}
+
+// A new stage. The model goes on with its weights and the state of its optimizer; the games are new.
+message StartStage {
+  int32 games = 1;
+
+  // The size of a rollout is games x steps_per_game; at least 2.
+  int32 steps_per_game = 2;
+
+  // The first input of every game, game after game: games x input_size numbers.
+  repeated float inputs = 3;
+}
+
+// What the last actions did: one step of every game.
+message Step {
+  // The input for the next action of every game: games x input_size numbers.
+  // Of a game whose episode has ended: the first input of its next episode.
+  repeated float inputs = 1;
+
+  // One number for each game.
+  repeated float rewards = 2;
+
+  // For each game, whether this step ended its episode, by the exit or by the turn limit. Both are real ends: the
+  // trainer expects no reward after them. An episode that goes on after the end of a rollout has not ended.
+  repeated bool ended = 3;
+
+  // The last input of every episode that has ended with this step, only of these games, in their order:
+  // (number of ended games) x input_size numbers.
+  repeated float last_inputs = 4;
+
+  // Learn from this rollout, then send the model of the stage. Allowed only with the last step of a rollout.
+  bool finish_stage = 5;
+}
+
+message TrainerMessage {
+  oneof message {
+    Started started = 1;
+    Actions actions = 2;
+    StageModel stage_model = 3;
+    Failure failure = 4;
+    Alive alive = 5;
+  }
+}
+
+// The answer to StartTraining.
+message Started {
+  // The learning parameters that are really used, by the names of the library. Without the size of the rollouts,
+  // which Host knows.
+  map<string, string> learning_parameters = 1;
+
+  // The versions of Python and of the libraries, by the names of their packages.
+  map<string, string> versions = 2;
+}
+
+message Actions {
+  // One for each game, as the number of ActorAction: 1 to 9.
+  repeated int32 actions = 1;
+}
+
+// The model of a finished stage.
+message StageModel {
+  // An ONNX file with the input "input" [batch, input_size] and the output "logits" [batch, 9], both float32.
+  // Output 0 to 8 is for the action 1 to 9; the softmax of the nine numbers is the probability of each.
+  bytes onnx = 1;
+}
+
+// The training has failed in the trainer. The last message of the call.
+message Failure {
+  // At most 4,000 characters: what was wrong with a message, or the end of the traceback.
+  string text = 1;
+}
+
+// A sign of life. Sent when there was no other message for 10 seconds, also while the trainer learns.
+message Alive {}

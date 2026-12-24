@@ -1,0 +1,5 @@
+# The build context is the repository root, because the trainer needs contracts/ and ml/. Nothing else is sent.
+*
+!contracts/
+!ml/
+**/__pycache__/

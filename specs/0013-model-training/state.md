@@ -13,7 +13,7 @@ baseline: 1864 passed, all green (5 unit test projects)
 updated: 2026-12-24
 
 ## Next step
-- Implementer: round A (T-1), then B (T-2, T-3), C (T-4, T-5), D (T-6, T-7), E (T-8, T-9).
+- Implementer: round B (T-2, T-3), then C (T-4, T-5), D (T-6, T-7), E (T-8, T-9).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -33,3 +33,4 @@ updated: 2026-12-24
 - 2026-12-24: external review, 15 findings: 11 accepted, 4 accepted partly, none rejected; the spec is changed, details in `reports/spec-review.md`
 - 2026-12-24: approved by the user; the trial program and its image are deleted
 - 2026-12-24: batch run; preflight OK (WARN: no ports, no Playwright project); F1 and F2 confirmed by experiments; plan written
+- 2026-12-24: round A done (`reports/implement-1.md`): contract, trainer and container, 19 Python tests green

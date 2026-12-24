@@ -1,0 +1,6 @@
+# Only for the build stage that makes the Python files of contracts/trainer.proto. Same versions as in requirements.txt.
+grpcio-tools==1.86.1
+grpcio==1.86.1
+protobuf==7.37.1
+setuptools==84.2.1
+typing_extensions==4.16.0
