@@ -26,12 +26,16 @@ internal sealed class TestEpisode
         for (var number = 1; number <= steps; number++)
         {
             var from = cells[^1];
-            var (action, dx, dy) = random.Next(5) switch
+            var (action, dx, dy) = random.Next(9) switch
             {
                 0 => ("up", 0, 1),
                 1 => ("down", 0, -1),
                 2 => ("left", -1, 0),
                 3 => ("right", 1, 0),
+                4 => ("up-left", -1, 1),
+                5 => ("up-right", 1, 1),
+                6 => ("down-left", -1, -1),
+                7 => ("down-right", 1, -1),
                 _ => ("stay", 0, 0),
             };
             var to = new PositionDto(from.X + dx, from.Y + dy);

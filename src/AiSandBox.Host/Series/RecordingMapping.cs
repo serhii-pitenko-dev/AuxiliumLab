@@ -91,9 +91,24 @@ internal static class RecordingMapping
         step.Number,
         step.Turn,
         step.ActorId.Value,
-        ToLowerCase(step.Action),
+        ToName(step.Action),
         ToLowerCase(step.Result),
         [.. step.Changes.Select(change => new ObjectChangeDto(change.ObjectId, change.Position.X, change.Position.Y))]);
+
+    /// <summary>The name of an action in the API.</summary>
+    public static string ToName(ActorAction action) => action switch
+    {
+        ActorAction.Up => "up",
+        ActorAction.Down => "down",
+        ActorAction.Left => "left",
+        ActorAction.Right => "right",
+        ActorAction.Stay => "stay",
+        ActorAction.UpLeft => "up-left",
+        ActorAction.UpRight => "up-right",
+        ActorAction.DownLeft => "down-left",
+        ActorAction.DownRight => "down-right",
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "The action has no name."),
+    };
 
     public static string ToLowerCase<T>(T value)
         where T : struct, Enum => value.ToString().ToLowerInvariant();

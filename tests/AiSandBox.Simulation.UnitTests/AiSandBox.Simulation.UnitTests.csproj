@@ -17,11 +17,17 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\EveryMove.cs" Link="Shared\EveryMove.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="AiSandBox.Tests.Shared" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\Shared\Fixtures\*.json" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Shared\Fixtures\*.txt" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -8,7 +8,10 @@ internal sealed class RandomDecisionMaker(long seed, IEnumerable<ActorId> actors
 {
     // The order is part of what a seed means: changing it gives other episodes for the same seeds.
     private static readonly ActorAction[] Actions =
-        [ActorAction.Up, ActorAction.Down, ActorAction.Left, ActorAction.Right, ActorAction.Stay];
+    [
+        ActorAction.Up, ActorAction.Down, ActorAction.Left, ActorAction.Right, ActorAction.Stay,
+        ActorAction.UpLeft, ActorAction.UpRight, ActorAction.DownLeft, ActorAction.DownRight,
+    ];
 
     // Every actor has its own sequence, so its actions do not depend on the other actors.
     private readonly Dictionary<ActorId, Pcg32> generators = actors.ToDictionary(

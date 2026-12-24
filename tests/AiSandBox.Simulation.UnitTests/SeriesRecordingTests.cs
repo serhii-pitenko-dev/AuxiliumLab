@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Recordings;
 using AiSandBox.Simulation.Contracts;
@@ -55,6 +56,44 @@ public sealed class SeriesRecordingTests
         await Assert.ThrowsExactlyAsync<SeriesNotFoundException>(() => host.GetRecordingAsync(99, 1));
         await Assert.ThrowsExactlyAsync<SeriesNotFoundException>(() => host.ListRecordingsAsync(99, 0, 1));
         await Assert.ThrowsExactlyAsync<SeriesNotFoundException>(() => host.GetResultsAsync(99));
+    }
+
+    /// <summary>The second episode has no diagonal step.</summary>
+    [TestMethod]
+    public async Task EveryActionIsSavedInVersion2AndReadAgain()
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        host.Brain.Plays = (key, step) => key.Number == 1
+            ? EveryMove.Steps[step - 1].Action
+            : step == 4 ? ActorAction.Up : ActorAction.Right;
+
+        var id = await host.StartAsync(new StartSeriesCommand(
+            new SeriesSettings { Episodes = 2, Map = null, MaxTurns = 100, ActorSpeed = 3 },
+            Seed,
+            Threads: 1,
+            new RecordingSettings(),
+            Map: TextWorld.Parse("...E/A...")));
+        await host.Store.UntilStateAsync(id, SeriesState.Completed);
+
+        var saved = host.Store.GetRecordings(id);
+        Assert.AreSequenceEqual([2, 2], saved.Select(recording => recording.FormatVersion));
+        using var body = JsonDocument.Parse(saved[0].Body);
+        Assert.AreSequenceEqual(
+            EveryMove.Steps.Select(step => step.Name),
+            body.RootElement.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("action").GetString()));
+        var read = await host.GetRecordingAsync(id, 1);
+        Assert.AreEqual(
+            (EpisodeOutcome.ExitReached, EveryMove.Steps.Length, EveryMove.Blocked),
+            (read.Summary.Outcome, read.Summary.Steps, read.Summary.BlockedSteps));
+        Assert.AreSequenceEqual(
+            EveryMove.Steps.Select(step =>
+                $"{step.Action} {step.Result}{(step.Result == "moved" ? $" ({step.X}, {step.Y})" : "")}"),
+            read.Steps.Select(step => $"{step.Action} {step.Result.ToString().ToLowerInvariant()}"
+                + string.Concat(step.Changes.Select(change => $" ({change.Position.X}, {change.Position.Y})"))));
+        Assert.AreSequenceEqual(
+            [ActorAction.Right, ActorAction.Right, ActorAction.Right, ActorAction.Up],
+            (await host.GetRecordingAsync(id, 2)).Steps.Select(step => step.Action));
     }
 
     [TestMethod]

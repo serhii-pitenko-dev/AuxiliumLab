@@ -36,7 +36,7 @@ internal sealed class World
         }
 
         // The path has both of its ends.
-        ShortestPath = PathSearch.FindPath(size, closed, actor.Position, exit.Position)!.Count - 1;
+        ShortestPath = PathSearch.FindPath(size, closed, actor.Position, exit.Position, Movement.All)!.Count - 1;
     }
 
     public ActorId ActorId => new(actor.Id);

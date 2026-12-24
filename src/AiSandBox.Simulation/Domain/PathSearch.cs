@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 
@@ -5,14 +6,12 @@ namespace AiSandBox.Simulation.Domain;
 
 internal static class PathSearch
 {
-    private static readonly ActorAction[] Moves =
-        [ActorAction.Up, ActorAction.Down, ActorAction.Left, ActorAction.Right];
-
     /// <summary>
-    /// Finds a shortest path in the four move directions. Returns the indexes of its cells with both ends, or null when
-    /// there is no path. <paramref name="closed"/> tells for each cell whether it cannot be entered.
+    /// Finds a shortest path with these moves. Returns the indexes of its cells with both ends, or null when there is no
+    /// path. <paramref name="closed"/> tells for each cell whether it cannot be entered.
     /// </summary>
-    public static HashSet<int>? FindPath(GridSize size, bool[] closed, Position start, Position goal)
+    public static HashSet<int>? FindPath(
+        GridSize size, bool[] closed, Position start, Position goal, ImmutableArray<ActorAction> moves)
     {
         var startCell = size.IndexOf(start);
         var goalCell = size.IndexOf(goal);
@@ -27,7 +26,7 @@ internal static class PathSearch
                 return CollectPath(previous, startCell, goalCell);
             }
 
-            foreach (var move in Moves)
+            foreach (var move in moves)
             {
                 var target = Movement.Target(size.PositionAt(cell), move);
                 if (!size.Contains(target))

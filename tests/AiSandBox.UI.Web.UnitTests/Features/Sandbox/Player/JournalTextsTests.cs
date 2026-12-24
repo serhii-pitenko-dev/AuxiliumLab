@@ -26,6 +26,26 @@ public sealed class JournalTextsTests
     }
 
     [TestMethod]
+    [DataRow("up-left", 1, 4)]
+    [DataRow("up-right", 3, 4)]
+    [DataRow("down-left", 1, 2)]
+    [DataRow("down-right", 3, 2)]
+    public void DiagonalStepHasItsName(string action, int x, int y)
+    {
+        Assert.AreEqual(
+            $"Step 12 · Turn 4 · Actor 1: {action} (2,3) → ({x},{y})",
+            GetLine(new ViewedStepDto(12, 4, 1, new(2, 3), action, "moved", [new(1, new(2, 3), new(x, y))])));
+
+        // The cell where the actor is and stays, not the target.
+        Assert.AreEqual(
+            $"Step 13 · Turn 4 · Actor 1: {action}, blocked at (3,3)",
+            GetLine(new ViewedStepDto(13, 4, 1, new(3, 3), action, "blocked", [])));
+        Assert.AreEqual(
+            $"Step 14 · Turn 5 · Actor 1: {action} (8,4) → (9,5), exit reached",
+            GetLine(new ViewedStepDto(14, 5, 1, new(8, 4), action, "moved", [new(1, new(8, 4), Exit)])));
+    }
+
+    [TestMethod]
     public void EndSaysHowItWas()
     {
         Assert.AreEqual("Exit reached in 5 turns, 15 steps", JournalTexts.GetEnd(new(5, "ExitReached"), 15));

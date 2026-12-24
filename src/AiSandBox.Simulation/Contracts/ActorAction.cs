@@ -10,4 +10,9 @@ public enum ActorAction
 
     /// <summary>Uses one step and ends the turn.</summary>
     Stay = 5,
+
+    UpLeft = 6,
+    UpRight = 7,
+    DownLeft = 8,
+    DownRight = 9,
 }

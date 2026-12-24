@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\EveryMove.cs" Link="Shared\EveryMove.cs" />
     <Compile Include="..\Shared\HealthTestHost.cs" Link="Shared\HealthTestHost.cs" />
     <Compile Include="..\Shared\HostFactory.cs" Link="Shared\HostFactory.cs" />
   </ItemGroup>

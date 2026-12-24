@@ -8,7 +8,7 @@ namespace AiSandBox.Api.Dtos;
 /// <param name="Turn">From 1.</param>
 /// <param name="Actor">The id of the actor.</param>
 /// <param name="ActorPosition">The cell of the actor before the step.</param>
-/// <param name="Action">up, down, left, right or stay.</param>
+/// <param name="Action">up, down, left, right, up-left, up-right, down-left, down-right or stay.</param>
 /// <param name="Result">moved, blocked or stayed.</param>
 /// <param name="Changes">Empty when nothing has moved.</param>
 public sealed record ViewedStepDto(

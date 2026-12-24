@@ -8,7 +8,9 @@ internal static class MapGenerator
     // The other sequences belong to the brains: the ids of the actors, which start from 1.
     private const ulong MapSequence = 0;
 
-    /// <summary>Generates the world of a seed. There is always a path from the actor to the exit.</summary>
+    /// <summary>
+    /// Generates the world of a seed. There is always a path from the actor to the exit, also without diagonal moves.
+    /// </summary>
     /// <remarks>
     /// The order of the random draws is part of what a seed means: the actor's row, the exit's row, the shuffle of the
     /// other cells. Changing it gives other maps for the same seeds.
@@ -48,11 +50,11 @@ internal static class MapGenerator
         }
     }
 
-    /// <summary>Tries each cell once and returns those that can take a block without closing the last path.</summary>
+    /// <summary>Tries each cell once and returns those that can take a block without closing the last straight path.</summary>
     private static IEnumerable<int> ChooseBlocks(GridSize size, Position actor, Position exit, int[] cells)
     {
         var closed = new bool[size.CellCount];
-        var path = PathSearch.FindPath(size, closed, actor, exit)!;
+        var path = PathSearch.FindPath(size, closed, actor, exit, Movement.Straight)!;
         foreach (var cell in cells)
         {
             closed[cell] = true;
@@ -60,7 +62,7 @@ internal static class MapGenerator
             // A block outside the known path leaves that path open, so only a cell on it needs a new search.
             if (path.Contains(cell))
             {
-                var otherPath = PathSearch.FindPath(size, closed, actor, exit);
+                var otherPath = PathSearch.FindPath(size, closed, actor, exit, Movement.Straight);
                 if (otherPath is null)
                 {
                     closed[cell] = false;

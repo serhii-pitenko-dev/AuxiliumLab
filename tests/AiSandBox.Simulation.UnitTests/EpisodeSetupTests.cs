@@ -46,7 +46,7 @@ public sealed class EpisodeSetupTests
             yield return Case("Block on the exit", new(3, 2, [actor, exit, block with { Position = new(2, 1) }]));
             yield return Case("Actor on the exit", TextWorld.Parse("..X/.#."));
             yield return Case("Wall before the exit", TextWorld.Parse(".#E/A#."));
-            yield return Case("Only a diagonal way to the exit", TextWorld.Parse("#E/A#"));
+            yield return Case("Wall before the exit, also for a diagonal way", TextWorld.Parse(".#E/.#./A#."));
 
             static TestDataRow<WorldState> Case(string name, WorldState state) => new(state) { DisplayName = name };
         }
@@ -132,6 +132,7 @@ public sealed class EpisodeSetupTests
     [DataRow("AE", DisplayName = "Smallest size")]
     [DataRow(".#.../.E.A./#..#.", DisplayName = "Actor right of the exit, both in middle columns")]
     [DataRow("..#../..A../..E..", DisplayName = "Actor and exit in one column")]
+    [DataRow("#E/A#", DisplayName = "Only a diagonal way to the exit")]
     public async Task ValidReadyStateIsPlayedWithItsLayout(string world)
     {
         var state = TextWorld.Parse(world);
