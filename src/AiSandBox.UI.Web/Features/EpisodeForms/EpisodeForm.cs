@@ -52,6 +52,7 @@ public sealed class EpisodeForm
         BlockSharePercent = Settings.BlockSharePercent,
         MaxTurns = Settings.MaxTurns,
         ActorSpeed = Settings.ActorSpeed,
+        VisionRadius = Settings.VisionRadius,
         Brain = Settings.Brain,
     };
 

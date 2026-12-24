@@ -37,7 +37,7 @@ internal interface IApiClient
         Guid id, int from, int take, CancellationToken cancellationToken);
 
     /// <summary>The map after a step, 0 for the initial state.</summary>
-    Task<MapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken);
+    Task<ViewedMapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken);
 
     Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken);
 
@@ -85,7 +85,7 @@ internal interface IApiClient
         long seriesId, int episode, int from, int take, CancellationToken cancellationToken);
 
     /// <inheritdoc cref="GetLiveRunStateAsync"/>
-    Task<MapDto> GetRecordingStateAsync(long seriesId, int episode, int step, CancellationToken cancellationToken);
+    Task<ViewedMapDto> GetRecordingStateAsync(long seriesId, int episode, int step, CancellationToken cancellationToken);
 
     /// <summary>All of the series.</summary>
     Task DeleteRecordingsAsync(long seriesId, CancellationToken cancellationToken);

@@ -32,6 +32,7 @@ internal sealed class SavedPresetMapping : IEntityTypeConfiguration<SavedPreset>
             });
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
             settings.Property(item => item.ActorSpeed).HasColumnName("actor_speed");
+            settings.Property(item => item.VisionRadius).HasColumnName("vision_radius");
             settings.Property(item => item.ActorBrain).HasColumnName("actor_brain");
         });
     }

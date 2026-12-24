@@ -43,8 +43,8 @@ public sealed class SeriesTests
 
         Assert.AreEqual(new MapSettings(), series.Map);
         Assert.AreEqual(
-            (episode.MaxTurns, episode.ActorSpeed, episode.ActorBrain),
-            (series.MaxTurns, series.ActorSpeed, series.ActorBrain));
+            (episode.MaxTurns, episode.ActorSpeed, episode.VisionRadius, episode.ActorBrain),
+            (series.MaxTurns, series.ActorSpeed, series.VisionRadius, series.ActorBrain));
     }
 
     [TestMethod]
@@ -55,6 +55,8 @@ public sealed class SeriesTests
     [DataRow("Width", 101)]
     [DataRow("MaxTurns", 0)]
     [DataRow("ActorSpeed", 11)]
+    [DataRow("VisionRadius", -2)]
+    [DataRow("VisionRadius", 101)]
     [DataRow("ActorBrain", 99)]
     public void SettingOutsideItsLimitsIsRejected(string setting, int value)
     {
@@ -76,6 +78,9 @@ public sealed class SeriesTests
                 break;
             case "ActorSpeed":
                 settings = settings with { ActorSpeed = value };
+                break;
+            case "VisionRadius":
+                settings = settings with { VisionRadius = value };
                 break;
             default:
                 settings = settings with { ActorBrain = (BrainKind)value };

@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json;
 using AiSandBox.Api.Dtos;
 
 namespace AiSandBox.IntegrationTests;
@@ -8,12 +10,21 @@ namespace AiSandBox.IntegrationTests;
 public sealed class OldSeriesTests
 {
     private const string Series = "SELECT to_jsonb(series)::text FROM (SELECT * FROM simulation.series) series";
+
+    /// <summary>What the series had before the vision radius.</summary>
+    private const string EarlierSeries =
+        "SELECT (to_jsonb(series) - 'vision_radius')::text FROM simulation.series series ORDER BY series.id";
+
     private const string Results = "SELECT to_jsonb(result)::text FROM simulation.episode_results result";
     private const string ReadyMaps = "SELECT to_jsonb(map)::text FROM simulation.ready_maps map";
     private const string Recordings = "SELECT to_jsonb(recording)::text FROM simulation.recordings recording";
 
     /// <summary>With xmin (the transaction that wrote the row), so a rewritten row differs too.</summary>
     private const string Presets = "SELECT concat_ws(' ', to_jsonb(preset), preset.xmin) FROM simulation.presets preset ORDER BY 1";
+
+    /// <summary>What the presets had before the vision radius (feature 0009), which every one of them gets.</summary>
+    private const string EarlierPresets =
+        "SELECT (to_jsonb(preset) - 'vision_radius')::text FROM simulation.presets preset ORDER BY 1";
 
     private static PostgresServer server = null!;
 
@@ -33,13 +44,120 @@ public sealed class OldSeriesTests
     }
 
     /// <summary>
+    /// The actors of the series before the vision radius saw the whole map (spec 0009, requirement 8). The user has deleted
+    /// the preset Default. Series 1 is completed and has a recording, 2 is stopped.
+    /// </summary>
+    [TestMethod]
+    public async Task SeriesBeforeTheVisionRadiusSawTheWholeMapAndPresetsGetTheDefault()
+    {
+        var database = await server.CreateDatabaseAsync(TestContext.CancellationToken);
+        await ExecuteAsync(SavedRows.ReadFixture("schema-0011.sql"));
+        await ExecuteAsync(
+            $"""
+            INSERT INTO simulation.series (id, seed, used_threads, state, queue_position, won, lost, failed, running_time,
+                latest_run_episodes, latest_run_time, created, first_started, ended, actor_brain, actor_speed, episodes,
+                max_turns, map_block_share_percent, map_height, map_width, recording_maximum)
+            VALUES
+                (1, -7, 1, 5, 1, 1, 0, 0, '1 s', 1, '1 s', now(), now(), now(), 1, 3, 1, 50, 10, 3, 4, 100),
+                (2, 11, 1, 3, 2, 1, 0, 0, '1 s', 1, '1 s', now(), now(), NULL, 1, 3, 3, 50, 10, 3, 4, NULL);
+            INSERT INTO simulation.episode_results (series_id, number, outcome, turns, steps, blocked_steps, shortest_path)
+            VALUES (1, 1, 1, 4, 11, 1, 3), (2, 1, 1, 4, 11, 1, 3);
+            INSERT INTO simulation.recordings (series_id, number, format_version, saved, body)
+            VALUES (1, 1, 2, now(), '{SavedRows.ReadFixture("recording-v2.json")}');
+            SELECT setval(pg_get_serial_sequence('simulation.series', 'id'), 2);
+            DELETE FROM simulation.presets;
+            INSERT INTO simulation.presets (name, normalized_name, actor_brain, actor_speed, max_turns,
+                map_block_share_percent, map_height, map_width)
+            VALUES ('mine', 'MINE', 1, 5, 77, 33, 12, 34), ('other', 'OTHER', 1, 1, 7, 0, 2, 3);
+            """);
+        var presets = await QueryAsync(EarlierPresets);
+        var series = await QueryAsync(EarlierSeries);
+        string[] others = [Results, Recordings];
+        var before = new List<string[]>();
+        foreach (var rows in others)
+        {
+            before.Add(await QueryAsync(rows));
+        }
+
+        var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
+
+        Assert.AreEqual((0, 1), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreSequenceEqual(presets, await QueryAsync(EarlierPresets));
+        Assert.AreSequenceEqual(series, await QueryAsync(EarlierSeries));
+        foreach (var (rows, expected) in others.Zip(before))
+        {
+            Assert.AreSequenceEqual(expected, await QueryAsync(rows));
+        }
+
+        // The database has no value of its own that could take the place of one of the program.
+        Assert.AreSequenceEqual(
+            ["presets NO -", "series NO -"],
+            await QueryAsync(
+                """
+                SELECT concat_ws(' ', table_name, is_nullable, coalesce(column_default, '-')) FROM information_schema.columns
+                WHERE table_schema = 'simulation' AND column_name = 'vision_radius' ORDER BY 1
+                """));
+
+        await using (var scenario = SeriesScenario.StartWithoutWaiting(database, TestContext.CancellationToken))
+        {
+            await scenario.Host.WaitUntilReadyAsync(TestContext.CancellationToken);
+            Assert.AreSequenceEqual(
+                [("mine", 5), ("other", 5)],
+                (await scenario.ReadAsync<PresetDto[]>("/presets")).Select(preset => (preset.Name, preset.VisionRadius)));
+            Assert.AreEqual(("Completed", -1), await GetAsync(1));
+            Assert.AreEqual(("Stopped", -1), await GetAsync(2));
+
+            const string recording = "/series/1/recordings/1";
+            var steps = (await scenario.ReadAsync<JsonElement>($"{recording}/steps")).GetProperty("items").EnumerateArray().ToArray();
+            Assert.IsNotEmpty(steps);
+            Assert.IsTrue(steps.All(step => step.GetProperty("visible").ValueKind == JsonValueKind.Null));
+            foreach (var step in new[] { 0, steps.Length })
+            {
+                var state = await scenario.ReadAsync<JsonElement>($"{recording}/state?step={step}");
+                Assert.AreEqual(JsonValueKind.Null, state.GetProperty("visible").ValueKind);
+            }
+
+            // It goes on with what its first episode had.
+            scenario.Brain.Know(11, 3);
+            Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Post, "/2/resume"));
+            Assert.AreEqual(-1, (await scenario.WaitForStateAsync(2, "Completed")).VisionRadius);
+            Assert.AreEqual(5, (await scenario.RunSeriesAsync(new StartSeriesDto { Episodes = 1, Seed = 1 })).VisionRadius);
+
+            async Task<(string State, int VisionRadius)> GetAsync(long id)
+            {
+                var found = await scenario.GetAsync(id);
+                return (found.State, found.VisionRadius);
+            }
+        }
+
+        string[] all = [Series, Results, Recordings, Presets];
+        var after = new List<string[]>();
+        foreach (var rows in all)
+        {
+            after.Add(await QueryAsync(rows));
+        }
+
+        run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
+
+        Assert.AreEqual((0, 0), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        foreach (var (rows, expected) in all.Zip(after))
+        {
+            Assert.AreSequenceEqual(expected.Order(), (await QueryAsync(rows)).Order(), rows);
+        }
+
+        Task ExecuteAsync(string sql) => PostgresServer.ExecuteAsync(database, sql, TestContext.CancellationToken);
+
+        Task<string[]> QueryAsync(string sql) => PostgresServer.QueryAsync(database, sql, TestContext.CancellationToken);
+    }
+
+    /// <summary>
     /// They were played without diagonal moves (spec 0011, requirement 9). Series 1 is completed, 2 stopped, 3 interrupted
     /// and 4 waits in the queue.
     /// </summary>
     [TestMethod]
-    [DataRow("0007", 3)]
-    [DataRow("0008", 2)]
-    [DataRow("0005", 1, DisplayName = "0005, the last one before the diagonal moves")]
+    [DataRow("0007", 4)]
+    [DataRow("0008", 3)]
+    [DataRow("0005", 2, DisplayName = "0005, the last one before the diagonal moves")]
     public async Task EarlierSeriesAreDeletedAndPresetsStay(string feature, int migrations)
     {
         var database = await server.CreateDatabaseAsync(TestContext.CancellationToken);
@@ -83,7 +201,7 @@ public sealed class OldSeriesTests
                     map_block_share_percent, map_height, map_width)
                 VALUES ('mine', 'MINE', 1, 5, 77, 33, 12, 34);
                 """);
-            presets = await QueryAsync(Presets);
+            presets = await QueryAsync(EarlierPresets);
             Assert.HasCount(2, presets);
         }
 
@@ -97,7 +215,9 @@ public sealed class OldSeriesTests
 
         if (presets is not null)
         {
-            Assert.AreSequenceEqual(presets, await QueryAsync(Presets));
+            Assert.AreSequenceEqual(presets, await QueryAsync(EarlierPresets));
+            Assert.AreSequenceEqual(
+                ["5"], await QueryAsync("SELECT DISTINCT vision_radius::text FROM simulation.presets"));
         }
 
         // Host works with it, and what it saves from now on is not touched by another run.

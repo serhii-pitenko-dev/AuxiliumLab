@@ -4,11 +4,14 @@
 <div class="player-map-space">
     @if (Player.Map is { } map)
     {
-        <MapView Map="map" Trail="Player.Trail" />
+        <MapView Map="map" Trail="Player.Trail" IsVisionShown="View.IsVisionShown" />
     }
 </div>
 
 @code {
+    [Parameter, EditorRequired]
+    public PlayerView View { get; set; } = null!;
+
     /// <summary>Both are other objects after every step.</summary>
     protected override object GetShown() => (Player.Map, Player.Trail);
 }

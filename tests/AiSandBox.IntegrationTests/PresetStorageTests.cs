@@ -26,6 +26,7 @@ public sealed class PresetStorageTests
         BlockSharePercent = 20,
         MaxTurns = 200,
         ActorSpeed = 3,
+        VisionRadius = 5,
         Brain = "Random",
     };
 
@@ -59,6 +60,7 @@ public sealed class PresetStorageTests
             BlockSharePercent = 50,
             MaxTurns = 10_000,
             ActorSpeed = 10,
+            VisionRadius = 100,
             Brain = "random",
         };
 
@@ -76,6 +78,7 @@ public sealed class PresetStorageTests
                 BlockSharePercent = 50,
                 MaxTurns = 10_000,
                 ActorSpeed = 10,
+                VisionRadius = 100,
                 Brain = "Random",
             },
             zebra);
@@ -259,9 +262,9 @@ public sealed class PresetStorageTests
 
     private static string GetInsert(string names, string from = "(SELECT 1)") =>
         $"""
-        INSERT INTO simulation.presets (name, normalized_name, actor_brain, actor_speed, max_turns, map_block_share_percent,
-            map_height, map_width)
-        SELECT {names}, 1, 3, 200, 20, 10, 10 FROM {from}
+        INSERT INTO simulation.presets (name, normalized_name, actor_brain, actor_speed, vision_radius, max_turns,
+            map_block_share_percent, map_height, map_width)
+        SELECT {names}, 1, 3, 5, 200, 20, 10, 10 FROM {from}
         """;
 
     private static async Task<PresetDto> SaveAsync(SeriesScenario scenario, SavePresetDto preset)

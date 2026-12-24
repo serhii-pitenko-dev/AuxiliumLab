@@ -13,4 +13,11 @@ public static class EpisodeLimits
     public const int MaxTurns = 10_000;
     public const int MinActorSpeed = 1;
     public const int MaxActorSpeed = 10;
+    public const int MinVisionRadius = WholeMapVision;
+    public const int MaxVisionRadius = 100;
+
+    /// <summary>
+    /// The only negative vision radius: the actor sees every cell, also behind blocks. 0 is a radius: only its own cell.
+    /// </summary>
+    public const int WholeMapVision = -1;
 }

@@ -41,7 +41,7 @@ internal static class TextWorld
         return new WorldState(rows[0].Length, rows.Length, objects.AsReadOnly());
     }
 
-    /// <summary>What a brain sees. Fails when a cell is not listed exactly once.</summary>
+    /// <summary>What a brain that sees the whole map sees. Fails when a cell is not listed exactly once.</summary>
     public static string Draw(Observation observation)
     {
         var cells = observation.VisibleCells.ToDictionary(cell => cell.Position, cell => cell.Objects);

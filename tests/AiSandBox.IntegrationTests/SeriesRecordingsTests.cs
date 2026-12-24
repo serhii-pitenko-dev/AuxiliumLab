@@ -43,7 +43,7 @@ public sealed class SeriesRecordingsTests
             observation.VisibleCells.SelectMany(
                 cell => cell.Objects, (cell, item) => (item.Kind.ToString(), cell.Position.X, cell.Position.Y))));
         var series = await scenario.RunSeriesAsync(
-            new StartSeriesDto { Episodes = episodes, Seed = 99, Recording = Everything });
+            new StartSeriesDto { Episodes = episodes, Seed = 99, VisionRadius = -1, Recording = Everything });
         scenario.Brain.Observes = (_, _) => { };
 
         var runner = scenario.Host.Services.GetService(typeof(IEpisodeRunner)) as IEpisodeRunner;

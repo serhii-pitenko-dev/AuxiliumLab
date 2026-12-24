@@ -33,6 +33,25 @@ public sealed class EpisodeTests
         CollectionAssert.AreEqual(expected.Concat(expected).ToArray(), parallel);
     }
 
+    /// <summary>The Random brain does not read what the actor sees, so the vision changes nothing (spec 0009).</summary>
+    [TestMethod]
+    public async Task EpisodeIsTheSameWithEveryVisionRadius()
+    {
+        await using var factory = new HostFactory();
+        var runner = factory.Services.GetRequiredService<IEpisodeRunner>();
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var setup = new EpisodeSetup { Seed = seed * 7919L, Map = new MapSettings() };
+            var episodes = new HashSet<string>();
+            foreach (var radius in new[] { -1, 0, 1, 5, 100 })
+            {
+                episodes.Add((await RunAsync(runner, setup with { VisionRadius = radius })).Text);
+            }
+
+            Assert.HasCount(1, episodes, $"Seed {setup.Seed}");
+        }
+    }
+
     [TestMethod]
     public async Task DifferentSeedsGiveDifferentActions()
     {

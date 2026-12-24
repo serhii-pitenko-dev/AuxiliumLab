@@ -62,6 +62,7 @@ public sealed class ShownLiveRun : IDisposable
         BlockSharePercent = start.BlockSharePercent!.Value,
         MaxTurns = start.MaxTurns!.Value,
         ActorSpeed = start.ActorSpeed!.Value,
+        VisionRadius = start.VisionRadius!.Value,
         Brain = start.Brain!,
         Seed = started.Seed,
         Steps = 0,

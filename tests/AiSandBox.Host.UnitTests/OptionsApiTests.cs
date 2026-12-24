@@ -9,7 +9,7 @@ public sealed class OptionsApiTests
     public required TestContext TestContext { get; init; }
 
     /// <summary>
-    /// Written out on purpose: these are the numbers of the specs 0004, 0007 and 0008. That the validators use the same ones
+    /// Written out on purpose: these are the numbers of the specs 0004, 0007, 0008 and 0009. That the validators use the same ones
     /// is checked by the tests of the requests, which try both sides of every limit.
     /// </summary>
     [TestMethod]
@@ -29,6 +29,7 @@ public sealed class OptionsApiTests
             "blockSharePercent":{"min":0,"max":50,"default":20},
             "maxTurns":{"min":1,"max":10000,"default":200},
             "actorSpeed":{"min":1,"max":10,"default":3},
+            "visionRadius":{"min":-1,"max":100,"default":5},
             "threads":{"min":1,"max":{{{processors}}},"default":{{{threads}}}},
             "recording":{"outcomes":["ExitReached","TurnLimitReached"],
             "steps":{"min":1,"max":100000,"default":null},

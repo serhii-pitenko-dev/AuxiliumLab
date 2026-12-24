@@ -96,11 +96,11 @@ internal sealed class SeriesReader(
         ReadSnapshotAsync(
             async context =>
             {
-                var seed = await context.Series
+                var played = await context.Series
                     .Where(series => series.Id == seriesId)
-                    .Select(series => (long?)series.Seed)
+                    .Select(series => new { series.Seed, series.Settings.VisionRadius })
                     .SingleOrDefaultAsync(cancellationToken);
-                if (seed is null)
+                if (played is null)
                 {
                     return null;
                 }
@@ -110,7 +110,8 @@ internal sealed class SeriesReader(
                 return new RecordingLookup(found is null
                     ? null
                     : new FoundRecording(
-                        ToSummary(found.Result, seed.Value, found.Recording.Saved),
+                        ToSummary(found.Result, played.Seed, found.Recording.Saved),
+                        played.VisionRadius,
                         new SavedBody(found.Recording.FormatVersion, found.Recording.Body)));
             },
             cancellationToken);

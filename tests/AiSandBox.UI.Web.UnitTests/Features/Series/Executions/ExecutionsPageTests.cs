@@ -205,6 +205,21 @@ public sealed class ExecutionsPageTests
     }
 
     [TestMethod]
+    [DataRow(5, "5 cells")]
+    [DataRow(0, "own cell only")]
+    [DataRow(-1, "whole map")]
+    public async Task CardHasTheVisionRadiusInWords(int radius, string text)
+    {
+        await using var context = CreateContext(
+            TestData.CreateSeries(16, SeriesStates.Completed) with { VisionRadius = radius });
+        var page = context.RenderPage<ExecutionsPage>();
+
+        await GetRow(page, 16).ClickAsync();
+
+        Assert.Contains(text, page.FindComponent<SeriesCard>().Markup);
+    }
+
+    [TestMethod]
     [DataRow(SeriesStates.Queued)]
     [DataRow(SeriesStates.Running)]
     [DataRow(SeriesStates.Stopped)]

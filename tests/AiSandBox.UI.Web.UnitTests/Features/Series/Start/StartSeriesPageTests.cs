@@ -382,11 +382,73 @@ public sealed class StartSeriesPageTests
                 BlockSharePercent = 20,
                 MaxTurns = 100,
                 ActorSpeed = 3,
+                VisionRadius = 5,
                 Brain = "Random",
             },
             saved[^1]);
         Assert.AreEqual("Larger", GetValue(GetRow(page, 0), "Preset"));
         Assert.IsGreaterThan(1, context.Api.Calls.Count(call => call == "presets"));
+    }
+
+    [TestMethod]
+    [DataRow("-1", -1)]
+    [DataRow("0", 0)]
+    [DataRow("100", 100)]
+    public async Task VisionRadiusOfTheRowIsSent(string text, int radius)
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartSeriesPage>();
+        Assert.Contains("-1 to 100, -1: the whole map", GetRow(page, 0).Markup);
+        Click(page, "Add a row");
+        await SetAsync(GetRow(page, 1), "Vision radius", text);
+
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.HasCount(2, sent));
+        Assert.AreSequenceEqual([5, radius], sent.Select(start => start.Series.VisionRadius));
+    }
+
+    /// <summary>The limits are those that Host has given, not numbers of the UI.</summary>
+    [TestMethod]
+    [DataRow("-2", "Must be -1 to 9.")]
+    [DataRow("10", "Must be -1 to 9.")]
+    [DataRow("", "Must be -1 to 9.")]
+    public async Task VisionRadiusIsCheckedAgainstTheOptions(string text, string error)
+    {
+        await using var context = CreateContext();
+        context.Api.Options = _ => Task.FromResult(TestData.Options with { VisionRadius = new LimitsDto(-1, 9, 5) });
+        StartAll(context);
+        var page = context.RenderPage<StartSeriesPage>();
+
+        await SetAsync(GetRow(page, 0), "Vision radius", text);
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.Contains(error, GetRow(page, 0).Markup));
+        Assert.IsEmpty(sent);
+        await SetAsync(GetRow(page, 0), "Vision radius", "9");
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+    }
+
+    [TestMethod]
+    [DataRow(-1)]
+    [DataRow(0)]
+    [DataRow(8)]
+    public async Task VisionRadiusOfThePresetFillsItsField(int radius)
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var preset = Large with { VisionRadius = radius };
+        context.Api.Presets = _ => Presets(TestData.DefaultPreset, preset);
+        var page = context.RenderPage<StartSeriesPage>();
+
+        await ChooseAsync(page, 0, preset);
+
+        Assert.AreEqual($"{radius}", GetValue(GetRow(page, 0), "Vision radius"));
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(radius, sent[0].Series.VisionRadius);
     }
 
     [TestMethod]

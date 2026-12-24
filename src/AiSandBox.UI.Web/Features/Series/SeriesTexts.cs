@@ -15,11 +15,21 @@ internal static class SeriesTexts
         ("Map source", GetMapSource(series.MapSource)),
         ("Maximum turns", Format.Count(series.MaxTurns)),
         ("Actor speed", $"{series.ActorSpeed} steps per turn"),
+        ("Vision radius", GetVision(series.VisionRadius)),
         ("Brain", series.Brain),
         ("Seed", series.Seed.ToString(Format.Culture)),
         ("Threads", series.Threads?.ToString(Format.Culture) ?? "as in appsettings.json"),
         ("Recording", GetRecording(series.Recording)),
     ];
+
+    /// <summary>A vision radius: 5 cells, own cell only, whole map.</summary>
+    public static string GetVision(int radius) => radius switch
+    {
+        -1 => "whole map",
+        0 => "own cell only",
+        1 => "1 cell",
+        _ => $"{Format.Count(radius)} cells",
+    };
 
     public static string GetFailureReason(string reason) => reason switch
     {

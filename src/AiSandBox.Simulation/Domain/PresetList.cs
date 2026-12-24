@@ -23,6 +23,7 @@ internal sealed class PresetList(IEnumerable<SavedPreset> saved)
             Map = settings.Map,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
+            VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
         });
 

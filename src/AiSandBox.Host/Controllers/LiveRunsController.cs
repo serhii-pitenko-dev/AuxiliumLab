@@ -50,7 +50,7 @@ public sealed class LiveRunsController : ControllerBase
     }
 
     [HttpGet("{id}/state")]
-    public ActionResult<MapDto> GetState(
+    public ActionResult<ViewedMapDto> GetState(
         Guid id,
         [FromQuery] MapAfterStepDto query,
         [FromServices] IValidator<MapAfterStepDto> validator,

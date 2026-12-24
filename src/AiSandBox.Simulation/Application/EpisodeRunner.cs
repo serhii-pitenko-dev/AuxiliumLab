@@ -45,7 +45,7 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
     {
         cancellationToken.ThrowIfCancellationRequested();
         var initialState = setup.InitialState ?? MapGenerator.Generate(setup.Map!, setup.Seed);
-        var episode = new Episode(new World(initialState), setup);
+        var episode = new Episode(new World(initialState, setup.VisionRadius), setup);
         var session = decisionService.StartEpisode(
             new DecisionSetup(setup.Seed, [new ActorSetup(episode.ActorId, setup.ActorBrain)]));
         await listener.OnStartedAsync(initialState);
@@ -120,6 +120,7 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
                 map.BlockSharePercent,
                 setup.MaxTurns,
                 setup.ActorSpeed,
+                setup.VisionRadius,
                 setup.ActorBrain);
         }
         else
@@ -130,6 +131,7 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
                 setup.InitialState.Height,
                 setup.MaxTurns,
                 setup.ActorSpeed,
+                setup.VisionRadius,
                 setup.ActorBrain);
         }
     }
@@ -137,16 +139,18 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
     [LoggerMessage(
         LogLevel.Debug,
         "Episode started: seed {Seed}, generated map {Width}x{Height} with {BlockSharePercent}% blocks, "
-        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, brain {ActorBrain}")]
+        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, vision radius {VisionRadius}, brain {ActorBrain}")]
     private partial void LogStartedOnGeneratedMap(
-        long seed, int width, int height, int blockSharePercent, int maxTurns, int actorSpeed, BrainKind actorBrain);
+        long seed, int width, int height, int blockSharePercent, int maxTurns, int actorSpeed, int visionRadius,
+        BrainKind actorBrain);
 
     [LoggerMessage(
         LogLevel.Debug,
         "Episode started: seed {Seed}, ready state {Width}x{Height}, "
-        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, brain {ActorBrain}")]
+        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, vision radius {VisionRadius}, brain {ActorBrain}")]
     private partial void LogStartedFromReadyState(
-        long seed, int width, int height, int maxTurns, int actorSpeed, BrainKind actorBrain);
+        long seed, int width, int height, int maxTurns, int actorSpeed, int visionRadius,
+        BrainKind actorBrain);
 
     [LoggerMessage(
         LogLevel.Debug,

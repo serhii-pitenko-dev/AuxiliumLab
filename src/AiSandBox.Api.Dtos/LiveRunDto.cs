@@ -18,6 +18,9 @@ public sealed record LiveRunDto
 
     public required int ActorSpeed { get; init; }
 
+    /// <summary>In cells. -1: the whole map.</summary>
+    public required int VisionRadius { get; init; }
+
     public required string Brain { get; init; }
 
     /// <summary>The given or the random one, as in <see cref="LiveRunStartedDto"/>.</summary>

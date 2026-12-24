@@ -71,21 +71,23 @@ internal static class RecordingMapping
         Saved = summary.Saved,
     };
 
-    public static MapDto ToDto(this WorldState state) => new()
+    private static MapDto ToDto(this WorldState state) => new()
     {
         Width = state.Width,
         Height = state.Height,
-        Objects =
-        [
-            .. state.Objects.Select(item => new MapObjectDto
-            {
-                Id = item.Id,
-                Kind = ToLowerCase(item.Kind),
-                X = item.Position.X,
-                Y = item.Position.Y,
-            }),
-        ],
+        Objects = state.Objects.ToDto(),
     };
+
+    public static MapObjectDto[] ToDto(this IReadOnlyList<GridObjectState> objects) =>
+    [
+        .. objects.Select(item => new MapObjectDto
+        {
+            Id = item.Id,
+            Kind = ToLowerCase(item.Kind),
+            X = item.Position.X,
+            Y = item.Position.Y,
+        }),
+    ];
 
     private static RecordedStepDto ToDto(EpisodeStep step) => new(
         step.Number,

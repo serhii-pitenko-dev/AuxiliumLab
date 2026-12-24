@@ -19,6 +19,7 @@ internal static class TestData
         BlockSharePercent = new LimitsDto(0, 90, 20),
         MaxTurns = new LimitsDto(1, 10_000, 100),
         ActorSpeed = new LimitsDto(1, 10, 3),
+        VisionRadius = new LimitsDto(-1, 100, 5),
         Threads = new LimitsDto(1, 24, 12),
         Recording = new RecordingOptionsDto
         {
@@ -43,6 +44,7 @@ internal static class TestData
         Recordings = 12,
         MaxTurns = 5000,
         ActorSpeed = 3,
+        VisionRadius = 5,
         Brain = "Random",
         Seed = long.MinValue,
         Threads = null,
@@ -70,6 +72,7 @@ internal static class TestData
         BlockSharePercent = 20,
         MaxTurns = 100,
         ActorSpeed = 3,
+        VisionRadius = 5,
         Brain = "Random",
     };
 

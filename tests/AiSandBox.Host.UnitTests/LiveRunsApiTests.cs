@@ -51,6 +51,7 @@ public sealed class LiveRunsApiTests
                 BlockSharePercent = 40,
                 MaxTurns = 10_000,
                 ActorSpeed = 3,
+                VisionRadius = 5,
                 Brain = "Random",
                 Seed = long.MinValue,
                 Steps = ended.Steps,
@@ -79,7 +80,9 @@ public sealed class LiveRunsApiTests
         using var second = await SendAsync(host, HttpMethod.Post, "/api/live-runs");
         Assert.AreEqual(HttpStatusCode.Created, second.StatusCode);
         var other = await WaitForEndAsync(host, (await ReadAsync<LiveRunStartedDto>(second)).Id);
-        Assert.AreEqual((10, 10, 20, 200, 3), (other.Width, other.Height, other.BlockSharePercent, other.MaxTurns, other.ActorSpeed));
+        Assert.AreEqual(
+            (10, 10, 20, 200, 3, 5),
+            (other.Width, other.Height, other.BlockSharePercent, other.MaxTurns, other.ActorSpeed, other.VisionRadius));
         await AssertFailedAsync(host, HttpMethod.Get, path, HttpStatusCode.NotFound, "LiveRunNotFound");
     }
 
@@ -112,10 +115,10 @@ public sealed class LiveRunsApiTests
     [DataRow("GET", Unknown + "/state", null, "step")]
     [DataRow("GET", Unknown + "/state?step=-1", null, "step")]
     [DataRow("GET", Unknown + "/state?step=2147483648", null, "step")]
-    [DataRow("POST", "/api/live-runs", """{"width":1,"height":0,"blockSharePercent":51,"maxTurns":0,"actorSpeed":0}""",
-        "actorSpeed", "blockSharePercent", "height", "maxTurns", "width")]
-    [DataRow("POST", "/api/live-runs", """{"width":101,"height":101,"blockSharePercent":-1,"maxTurns":10001,"actorSpeed":11}""",
-        "actorSpeed", "blockSharePercent", "height", "maxTurns", "width")]
+    [DataRow("POST", "/api/live-runs", """{"width":1,"height":0,"blockSharePercent":51,"maxTurns":0,"actorSpeed":0,"visionRadius":-2}""",
+        "actorSpeed", "blockSharePercent", "height", "maxTurns", "visionRadius", "width")]
+    [DataRow("POST", "/api/live-runs", """{"width":101,"height":101,"blockSharePercent":-1,"maxTurns":10001,"actorSpeed":11,"visionRadius":101}""",
+        "actorSpeed", "blockSharePercent", "height", "maxTurns", "visionRadius", "width")]
     [DataRow("POST", "/api/live-runs", """{"brain":"Clever"}""", "brain")]
     [DataRow("POST", "/api/live-runs", """{"seed":9223372036854775808}""", "seed")]
     [DataRow("POST", "/api/live-runs", "nonsense", "")]

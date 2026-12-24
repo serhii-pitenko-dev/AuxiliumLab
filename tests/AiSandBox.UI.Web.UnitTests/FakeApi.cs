@@ -63,7 +63,7 @@ internal sealed class FakeApi : IApiClient
     public Func<int, int, CancellationToken, Task<PagedListDto<ViewedStepDto>>>? Steps { get; set; }
 
     /// <summary>Of a live run or a recording, after a step.</summary>
-    public Func<int, CancellationToken, Task<MapDto>>? Map { get; set; }
+    public Func<int, CancellationToken, Task<ViewedMapDto>>? Map { get; set; }
 
     public Task<OptionsDto> GetOptionsAsync(CancellationToken cancellationToken) =>
         Record("options", Options)(cancellationToken);
@@ -114,7 +114,7 @@ internal sealed class FakeApi : IApiClient
         Guid id, int from, int take, CancellationToken cancellationToken) =>
         Record($"steps {from} {take}", Steps)(from, take, cancellationToken);
 
-    public Task<MapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
+    public Task<ViewedMapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
         Record($"map {step}", Map)(step, cancellationToken);
 
     public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
@@ -137,7 +137,7 @@ internal sealed class FakeApi : IApiClient
         long seriesId, int episode, int from, int take, CancellationToken cancellationToken) =>
         Record($"steps {from} {take}", Steps)(from, take, cancellationToken);
 
-    public Task<MapDto> GetRecordingStateAsync(
+    public Task<ViewedMapDto> GetRecordingStateAsync(
         long seriesId, int episode, int step, CancellationToken cancellationToken) =>
         Record($"map {step}", Map)(step, cancellationToken);
 

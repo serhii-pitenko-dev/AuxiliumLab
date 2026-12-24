@@ -3,9 +3,12 @@
     <svg viewBox="@geometry.ViewBox" preserveAspectRatio="none" role="img" aria-label="The map after the shown step">
         <MapFloor Width="Map.Width" Height="Map.Height" />
         <MapThings Shown="Map.Things" Geometry="geometry" />
+        @if (IsVisionShown && Map.Visible is { } visible)
+        {
+            <MapVision Shown="visible" Geometry="geometry" />
+        }
         <MapActors Shown="Map.Actors" Geometry="geometry" />
         <MapTrail Shown="Trail" Geometry="geometry" />
-        @* The vision of the actor comes here (0009). *@
         <MapLabels Width="Map.Width" Height="Map.Height" />
     </svg>
     <MapPointer Map="Map" Geometry="geometry" />
@@ -19,6 +22,10 @@
 
     [Parameter, EditorRequired]
     public Trail Trail { get; set; } = Trail.Empty;
+
+    /// <summary>The cells that the actor sees are tinted.</summary>
+    [Parameter]
+    public bool IsVisionShown { get; set; } = true;
 
     /// <summary>Another object only when the size has changed, so the layers can compare it.</summary>
     protected override void OnParametersSet()

@@ -37,6 +37,7 @@ internal sealed class LiveRunKeeper(
             Map = settings.Map,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
+            VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
         });
         lock (gate)
@@ -392,7 +393,7 @@ internal sealed class LiveRunKeeper(
 
         public ValueTask OnStartedAsync(WorldState initialState)
         {
-            var episode = new ViewedEpisode(initialState);
+            var episode = new ViewedEpisode(initialState, settings.VisionRadius);
             lock (gate)
             {
                 Episode = episode;

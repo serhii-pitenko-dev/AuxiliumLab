@@ -43,7 +43,7 @@ internal sealed class TestEpisode
             var result = action == "stay" ? "stayed" : isFree ? "moved" : "blocked";
             IReadOnlyList<ObjectShiftDto> changes = result == "moved" ? [new ObjectShiftDto(1, from, to)] : [];
             cells.Add(result == "moved" ? to : from);
-            Steps.Add(new ViewedStepDto(number, turn, 1, from, action, result, changes));
+            Steps.Add(new ViewedStepDto(number, turn, 1, from, action, result, changes, GetVisible(number)));
             if (++inTurn == speed || action == "stay")
             {
                 turn++;
@@ -56,17 +56,21 @@ internal sealed class TestEpisode
 
     public PositionDto GetCellAfter(int step) => cells[step];
 
-    public MapDto GetMap(int step) => new()
+    /// <summary>
+    /// What the actor sees after a step. Not a real field of view: it is another cell after each step, also after a blocked
+    /// one, so that the cells of a wrong step are always noticed.
+    /// </summary>
+    public static IReadOnlyList<CellRunDto> GetVisible(int step)
     {
-        Width = Width,
-        Height = Height,
-        Objects =
-        [
-            Create(3, "block", Block),
-            Create(2, "exit", Exit),
-            Create(1, "actor", cells[step]),
-        ],
-    };
+        var (y, x) = Math.DivRem(step % (Width * Height), Width);
+        return [new CellRunDto(y, x, x)];
+    }
+
+    public ViewedMapDto GetMap(int step) => new(
+        Width,
+        Height,
+        [Create(3, "block", Block), Create(2, "exit", Exit), Create(1, "actor", cells[step])],
+        GetVisible(step));
 
     /// <param name="from">The first step.</param>
     /// <param name="take">The most steps.</param>

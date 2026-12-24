@@ -18,5 +18,8 @@ public interface IEpisodeSettingsDto
     /// <summary>The number of steps in a turn.</summary>
     int? ActorSpeed { get; }
 
+    /// <summary>How far the actor sees, in cells. -1: the whole map.</summary>
+    int? VisionRadius { get; }
+
     string? Brain { get; }
 }
