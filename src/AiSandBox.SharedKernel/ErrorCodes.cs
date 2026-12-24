@@ -50,6 +50,15 @@ public static class ErrorCodes
     /// <summary>The live run has not played the given step, or not yet.</summary>
     public const string StepNotPlayed = "StepNotPlayed";
 
+    /// <summary>The trainer cannot be reached or is busy with another training.</summary>
+    public const string TrainerNotAvailable = "TrainerNotAvailable";
+
+    /// <summary>The trainer has reported an error, or the exchange with it has failed.</summary>
+    public const string TrainerFailed = "TrainerFailed";
+
+    /// <summary>The file of a trained model is damaged or does not fit.</summary>
+    public const string ModelUnreadable = "ModelUnreadable";
+
     /// <summary>The database cannot be used now; nothing was changed.</summary>
     public const string DatabaseNotReady = "DatabaseNotReady";
 

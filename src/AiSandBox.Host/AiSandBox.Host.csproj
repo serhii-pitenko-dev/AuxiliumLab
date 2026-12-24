@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AiSandBox.Api.Dtos\AiSandBox.Api.Dtos.csproj" />
     <ProjectReference Include="..\AiSandBox.Decision\AiSandBox.Decision.csproj" />
+    <ProjectReference Include="..\AiSandBox.Integrations.AI\AiSandBox.Integrations.AI.csproj" />
     <ProjectReference Include="..\AiSandBox.SharedKernel\AiSandBox.SharedKernel.csproj" />
     <ProjectReference Include="..\AiSandBox.Simulation\AiSandBox.Simulation.csproj" />
     <ProjectReference Include="..\AiSandBox.Statistics\AiSandBox.Statistics.csproj" />

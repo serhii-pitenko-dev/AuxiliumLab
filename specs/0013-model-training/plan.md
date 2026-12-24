@@ -15,6 +15,7 @@ Spec: `spec.md` (approved 2026-12-24). Branch: `feature/0013-model-training` fro
 
 **Playing in a training**
 - D-6 There is one episode loop, `EpisodeRunner` (F2). `TrainingRun` creates its own `EpisodeRunner` with an internal `IDecisionService` whose session hands the observation out and waits for the action. A game is one task that plays one episode after another. The run goes through the games strictly in their order: give the action, wait until the game asks for the next one or its episode has ended, start the next episode there. So numbers, maps and messages do not depend on threads.
+- D-19 The last input of an ended episode (AC-6): `EpisodeRunner` asks for no decision after the last step, so its listener gets the last observation when it implements an internal interface of `Application/` for it (one call after the loop has its result). Nothing is added to `Contracts/`, and for every other listener nothing is calculated.
 - D-7 `Domain/TrainingReward`: exit reward for the exit step, penalty / (turns x speed) for each step of the turn used up; *stay* uses `StepsLeftInTurn` of the observation before it. `Domain/RolloutSize`: requirement 5. `Domain/Training` and `TrainingStage`: states, progress, the rule of the two stages, errors. The last 1,000 outcomes are kept in the run; saved are their number, the won ones and the sum of the steps of the won ones.
 - D-8 Seeds: `EpisodeSeed.Derive(seed XOR 0x547261696E696E67, number)`.
 

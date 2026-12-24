@@ -23,19 +23,20 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 | `src/AiSandBox.Simulation` | World, episode loop, series | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of a series, `ISeriesWorker`, the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, what an actor sees within its vision radius, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded or watched episode and its state after any step, presets. `Application/`: the episode loop with cancellation and `Debug` messages; the worker that runs series and records episodes, the commands and queries, the format of recordings and ready maps; the live run and the one recording that is being viewed, both in memory. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results`, `recordings` and `presets`; the totals that Statistics asks for. Later: enemies. |
 | `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Domain/`: internal `IDecisionMaker`, `RandomDecisionMaker`, `GoRightDecisionMaker` (every actor has its own memory of the seen cells; own path search). `Application/`: the service and its session, which calls each brain once per step with the observations of its actors. Later: A*, Scripted, AI. |
 | `src/AiSandBox.Statistics` | Results and comparison | `Contracts/`: `ICompareSeries`, the figures of 1 to 10 series side by side and whether they have the *same conditions*; `IListSeriesFigures`, the completed series in pages with their figures. `Application/`: these queries; they ask Simulation (`IListSeries`, `IGetSeriesResults`) and calculate rates and averages. Stores nothing: its schema is empty. |
-| `src/AiSandBox.Integrations.AI` | AI brain (provisional) | Calls a trained model (gRPC to a model service proposed; in-process ONNX also open). How it plugs into Decision is TBD (ADR): `IDecisionMaker` is internal to Decision, so the project cannot implement it as described today. |
+| `src/AiSandBox.Integrations.AI` | gRPC and ONNX, nowhere else | `Training/`: the client of the trainer (`contracts/trainer.proto`), implements `ITrainer` of Simulation. `Models/`: evaluates a trained model in Host with ONNX, implements `IModelEvaluatorFactory` of Decision. |
 | `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, basic value objects such as `Position`, the random number generator `Pcg32`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Dtos and Host (ADR 0003). |
 | `src/AiSandBox.Api.Dtos` | Data exchanged with the UI | DTOs (for example `PositionDto`); domain value objects are never exposed to the UI. Referenced by Host and Web. |
 | `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, DI composition (calls each context's module), Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails, the hosted service that runs `ISeriesWorker`, the one that ends a live run at the shutdown. Later: the in-process event bus (with its first user). References Web only to serve its static files. |
 | `src/AiSandBox.UI.Web` | UI | Blazor WebAssembly with MudBlazor. `Features/<Area>/` (page, components and logic together), `Api/` (one typed client, retries, `ApiException`), `Shell/` (layout, notifications, polling, error texts). Progress by polling (ADR 0005). |
 | `src/AiSandBox.Migrations` | Database schema | EF Core migrations of all contexts (`MigrationsAssembly`), console runner, SQL scripts, seeds, statistics views. |
 | `tests/AiSandBox.IntegrationTests` | Tests that need PostgreSQL | MSTest, Testcontainers: the runner as a process, Host through the in-memory test host. |
-| `contracts/` | Cross-process contracts | `.proto` files (later). |
+| `contracts/` | Cross-process contracts | `trainer.proto`: Host and the trainer. |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |
+| `tests/AiSandBox.Integrations.AI.UnitTests` | Unit tests of Integrations.AI | MSTest; the client with a scripted trainer (a gRPC server on Kestrel, `tests/Shared`), ONNX with model files of the real trainer. |
 | `tests/AiSandBox.Host.UnitTests` | In-process tests of Host | MSTest, HTTP tests through the in-memory test host. |
 | `tests/AiSandBox.UI.Web.UnitTests` | Unit tests of the UI | MSTest; the logic with a fake clock and a fake API, the behavior of components with bUnit. No browser. |
 
-Non-AI brains (random, pathfinding, scripted, any algorithm written in C#) live in `Decision/Domain`. AI brains that call an external model are planned in `Integrations.AI`; how they plug into Decision is open ("Still open" in ADR 0003), because `IDecisionMaker` is internal to Decision.
+All brains live in `Decision/Domain`, also the one that plays with a trained model: Decision makes the input of the model and draws the action, `Integrations.AI` only evaluates the model.
 
 ## Dependencies
 ```mermaid
@@ -51,7 +52,7 @@ flowchart LR
     Dec -- "Contracts only" --> Sim
     Stat -- "Contracts only" --> Sim
     AI -- "Contracts only" --> Sim
-    AI -. "plug-in TBD" .-> Dec
+    AI -- "Contracts only" --> Dec
     Sim --> SK["AiSandBox.SharedKernel"]
     Host --> SK
     Dec --> SK

@@ -15,6 +15,8 @@ internal sealed class DecisionService : IDecisionService
             {
                 BrainKind.Random => new RandomDecisionMaker(setup.Seed, group),
                 BrainKind.GoRight => new GoRightDecisionMaker(setup.Seed, group),
+                BrainKind.TrainedModel => new TrainedModelDecisionMaker(
+                    setup.Seed, group, GetModel(setup), setup.VisionRadius, setup.ActorSpeed),
                 _ => throw new ArgumentOutOfRangeException(nameof(setup), group.Key, "Unknown brain."),
             };
             foreach (var actor in group)
@@ -25,4 +27,8 @@ internal sealed class DecisionService : IDecisionService
 
         return new EpisodeDecisions(decisionMakers);
     }
+
+    /// <summary>Every model comes from <see cref="TrainedModelLoader"/>; Simulation only passes it on.</summary>
+    private static TrainedModel GetModel(DecisionSetup setup) => setup.Model as TrainedModel
+        ?? throw new ArgumentException("The brain TrainedModel needs a model of the loader.", nameof(setup));
 }

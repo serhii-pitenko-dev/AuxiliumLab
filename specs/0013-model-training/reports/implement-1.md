@@ -2,7 +2,7 @@
 
 Result: T-1 done. The 19 Python tests are green in the image (25 to 40 seconds). The solution builds with 0 warnings, all 1864 unit tests are green, `check-references.ps1` passes. No .NET file was changed. Nothing is committed. The container `aisandbox-trainer` runs and is healthy.
 
-**One thing to clean up:** the container `aisandbox-trainer-run-b3c25ed818c6` still runs. It is a hanging test run of mine (see Notes). Stopping it needs a Docker command outside the allowed list, so I left it. `docker rm -f aisandbox-trainer-run-b3c25ed818c6` removes it. Do this before OC-4 and OC-5, because it can use processor time.
+Nothing to clean up: a hanging test run of mine (see Notes) has ended and its container is gone.
 
 ## Done
 - `contracts/trainer.proto`: the messages and numbers of the plan, with comments. No `csharp_namespace`, because the plan does not have it.
@@ -26,8 +26,8 @@ Result: T-1 done. The 19 Python tests are green in the image (25 to 40 seconds).
 - **`up` does not rebuild an existing image.** After a change in `ml/` or `contracts/`: `docker compose build trainer`. I tried `pull_policy: build`: every `up` then replaced the container although nothing had changed, which would end a running training. `provenance: false` did not help with Compose 5.1. T-9 should put this into the docs.
 - According to its documentation Compose first tries to pull an image that is missing, then builds it. I could not try `up` without an image, because I may not delete one; OC-1 covers it.
 - `_setup_learn`, `collect_rollouts` and `train` are called one by one instead of `learn`, as the plan says; checked against the source of 2.9.2 in the image.
-- The first version of the tests had no time limit, and one deliberate fault made a test wait for ever: this is the container above. Every call in the tests now has a limit of 60 seconds. The trainer now also ends the call if its thread dies unexpectedly.
-- Besides the allowed Docker commands I used a few that only read: `docker ps`, `images`, `image inspect`, `version`. I also sent an interrupt to my own hanging `docker compose run` process; it had no effect. No command was denied.
+- The first version of the tests had no time limit, and one deliberate fault made a test wait for ever: its container hung for 23 minutes, then it ended and was removed. Every call in the tests now has a limit of 60 seconds. The trainer now also ends the call if its thread dies unexpectedly.
+- Besides the allowed Docker commands I used a few that only read: `docker ps`, `images`, `image inspect`, `version`. I also sent an interrupt to my own hanging `docker compose run` process; it ended only about 15 minutes later, and I do not know whether because of it. No command was denied.
 
 ## For the tester
 - `docker compose run --rm trainer python -m unittest discover -s tests`. The line `Got goaway` in the output is the test client noticing the stop of the server; it is no error.

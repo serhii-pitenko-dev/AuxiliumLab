@@ -18,6 +18,9 @@ internal abstract class EpisodeSettingsValidator<T> : AbstractValidator<T>
         RuleFor(dto => dto.MaxTurns).InclusiveBetween(EpisodeLimits.MinTurns, EpisodeLimits.MaxTurns);
         RuleFor(dto => dto.ActorSpeed).InclusiveBetween(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed);
         RuleFor(dto => dto.VisionRadius).InclusiveBetween(EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius);
-        RuleFor(dto => dto.Brain).IsEnumName(typeof(BrainKind), caseSensitive: false);
+        RuleFor(dto => dto.Brain)
+            .IsEnumName(typeof(BrainKind), caseSensitive: false)
+            // A request cannot name a model yet (spec 0013, plan task T-7).
+            .NotEqual(nameof(BrainKind.TrainedModel), StringComparer.OrdinalIgnoreCase);
     }
 }

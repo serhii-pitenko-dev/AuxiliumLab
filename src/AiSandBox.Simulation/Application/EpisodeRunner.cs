@@ -16,6 +16,7 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
         ArgumentNullException.ThrowIfNull(setup);
         ArgumentNullException.ThrowIfNull(listener);
         var validSetup = EpisodeSetupValidator.Validate(setup);
+        EpisodeSetupValidator.CheckModel(validSetup);
 
         LogStart(validSetup);
         EpisodeResult result;
@@ -47,7 +48,12 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
         var initialState = setup.InitialState ?? MapGenerator.Generate(setup.Map!, setup.Seed);
         var episode = new Episode(new World(initialState, setup.VisionRadius), setup);
         var session = decisionService.StartEpisode(
-            new DecisionSetup(setup.Seed, [new ActorSetup(episode.ActorId, setup.ActorBrain)]));
+            new DecisionSetup(setup.Seed, [new ActorSetup(episode.ActorId, setup.ActorBrain)])
+            {
+                VisionRadius = setup.VisionRadius,
+                ActorSpeed = setup.ActorSpeed,
+                Model = setup.Model,
+            });
         await listener.OnStartedAsync(initialState);
 
         while (true)

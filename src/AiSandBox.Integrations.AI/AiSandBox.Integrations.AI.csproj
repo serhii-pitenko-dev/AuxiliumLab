@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AiSandBox.Host.UnitTests" />
+    <InternalsVisibleTo Include="AiSandBox.Integrations.AI.UnitTests" />
+    <InternalsVisibleTo Include="AiSandBox.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Net.Client" />
+    <PackageReference Include="Grpc.Tools" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AiSandBox.Decision\AiSandBox.Decision.csproj" />
+    <ProjectReference Include="..\AiSandBox.SharedKernel\AiSandBox.SharedKernel.csproj" />
+    <ProjectReference Include="..\AiSandBox.Simulation\AiSandBox.Simulation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Protobuf Include="..\..\contracts\trainer.proto" ProtoRoot="..\..\contracts" GrpcServices="Client" Access="Internal" Link="trainer.proto" />
+  </ItemGroup>
+
+</Project>

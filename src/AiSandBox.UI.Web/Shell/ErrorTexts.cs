@@ -36,6 +36,9 @@ internal static class ErrorTexts
             "The live run is gone: it was cancelled, replaced, not read for a while, or Host was restarted.",
         ErrorCodes.LiveRunStateConflict => "The state of the live run does not allow this, or another one is running.",
         ErrorCodes.StepNotPlayed => "The live run has not played this step.",
+        ErrorCodes.TrainerNotAvailable => "The trainer cannot be reached, or it is busy.",
+        ErrorCodes.TrainerFailed => "The trainer has failed.",
+        ErrorCodes.ModelUnreadable => "The model is damaged or does not fit.",
         ErrorCodes.DatabaseNotReady => "The database cannot be used now. Nothing changed.",
         ErrorCodes.DatabaseLost =>
             "Could not confirm whether it was done: the database was lost meanwhile. Check before you try again.",

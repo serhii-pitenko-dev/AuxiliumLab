@@ -179,7 +179,7 @@ public sealed class EpisodeStateTests
     }
 
     [TestMethod]
-    public async Task SessionGetsOnlyActorsBrainsAndSeed()
+    public async Task SessionGetsActorsBrainsSeedRadiusAndSpeedButNotTheMap()
     {
         // Ids that generation would not give, in another order.
         var state = new WorldState(3, 2,
@@ -193,11 +193,13 @@ public sealed class EpisodeStateTests
 
         await Episodes.RunAsync(
             decisions,
-            new EpisodeSetup { Seed = Seed, InitialState = state, MaxTurns = 1 },
+            new EpisodeSetup { Seed = Seed, InitialState = state, MaxTurns = 1, VisionRadius = 4, ActorSpeed = 2 },
             listener,
             TestContext.CancellationToken);
 
-        Assert.AreEqual("""{"Seed":5,"Actors":[{"Id":{"Value":7},"Brain":1}]}""", Serialize(decisions.Setups.Single()));
+        Assert.AreEqual(
+            """{"Seed":5,"Actors":[{"Id":{"Value":7},"Brain":1}],"VisionRadius":4,"ActorSpeed":2}""",
+            Serialize(decisions.Setups.Single()));
         Assert.AreEqual("1 1 actor 7 Up Moved 7 to (0, 1)", TextWorld.Describe(listener.Steps[0]));
         Assert.AreEqual(new ActorId(7), decisions.Observations[0].ActorId);
     }

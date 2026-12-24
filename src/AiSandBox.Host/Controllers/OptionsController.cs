@@ -18,7 +18,8 @@ public sealed class OptionsController : ControllerBase
         return new OptionsDto
         {
             Processors = processors.Value,
-            Brains = Enum.GetNames<BrainKind>(),
+            // A request cannot name a model yet, so this brain cannot be chosen (spec 0013, plan task T-7).
+            Brains = [.. Enum.GetNames<BrainKind>().Where(brain => brain != nameof(BrainKind.TrainedModel))],
             DefaultBrain = defaults.ActorBrain.ToString(),
             Episodes = new LimitsDto(SeriesLimits.MinEpisodes, SeriesLimits.MaxEpisodes, Default: null),
             Width = new LimitsDto(EpisodeLimits.MinWidth, EpisodeLimits.MaxWidth, defaults.Map.Width),

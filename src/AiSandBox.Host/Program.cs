@@ -5,6 +5,7 @@ using AiSandBox.Host.Health;
 using AiSandBox.Host.LiveRuns;
 using AiSandBox.Host.Series;
 using AiSandBox.Host.Validation;
+using AiSandBox.Integrations.AI;
 using AiSandBox.Simulation;
 using AiSandBox.Statistics;
 using FluentValidation;
@@ -61,6 +62,7 @@ builder.Services.AddSingleton<IValidator<SavePresetDto>, SavePresetDtoValidator>
 builder.Services
     .AddSimulation(builder.Configuration)
     .AddDecision(builder.Configuration)
+    .AddIntegrationsAI(builder.Configuration)
     .AddStatistics(builder.Configuration);
 
 // The worker handles its own faults. One that it does not handle is logged by the framework and must not stop the API.

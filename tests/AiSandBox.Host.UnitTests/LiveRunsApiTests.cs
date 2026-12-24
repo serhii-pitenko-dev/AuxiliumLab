@@ -121,6 +121,7 @@ public sealed class LiveRunsApiTests
     [DataRow("POST", "/api/live-runs", """{"width":101,"height":101,"blockSharePercent":-1,"maxTurns":10001,"actorSpeed":11,"visionRadius":101}""",
         "actorSpeed", "blockSharePercent", "height", "maxTurns", "visionRadius", "width")]
     [DataRow("POST", "/api/live-runs", """{"brain":"Clever"}""", "brain")]
+    [DataRow("POST", "/api/live-runs", """{"brain":"trainedModel"}""", "brain")]
     [DataRow("POST", "/api/live-runs", """{"seed":9223372036854775808}""", "seed")]
     [DataRow("POST", "/api/live-runs", "nonsense", "")]
     public async Task RequestThatIsNotValidIsRejected(string method, string path, string? body, params string[] fields)

@@ -58,6 +58,7 @@ public sealed class SeriesApiTests
     [DataRow("""{"episodes":1,"brain":"Clever"}""", "brain")]
     [DataRow("""{"episodes":1,"brain":"1"}""", "brain")]
     [DataRow("""{"episodes":1,"brain":""}""", "brain")]
+    [DataRow("""{"episodes":1,"brain":"TrainedModel"}""", "brain")]
     [DataRow("""{"width":0,"height":0}""", "episodes", "height", "width")]
     // Missing.
     [DataRow("{}", "episodes")]
