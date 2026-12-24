@@ -9,7 +9,7 @@ public sealed class OptionsApiTests
     public required TestContext TestContext { get; init; }
 
     /// <summary>
-    /// Written out on purpose: these are the numbers of the specs 0004, 0007, 0008 and 0009. That the validators use the same ones
+    /// Written out on purpose: these are the numbers of the specs 0004, 0007, 0008, 0009 and 0012. That the validators use the same ones
     /// is checked by the tests of the requests, which try both sides of every limit.
     /// </summary>
     [TestMethod]
@@ -22,7 +22,7 @@ public sealed class OptionsApiTests
         var text = await host.GetAsync("/api/options", TestContext.CancellationToken);
 
         var expected = $$$"""
-            {"processors":{{{processors}}},"brains":["Random"],"defaultBrain":"Random",
+            {"processors":{{{processors}}},"brains":["Random","GoRight"],"defaultBrain":"Random",
             "episodes":{"min":1,"max":1000000,"default":null},
             "width":{"min":2,"max":100,"default":10},
             "height":{"min":1,"max":100,"default":10},

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Events;
@@ -233,6 +234,38 @@ public sealed class LiveRunsApiTests
         Assert.AreEqual(new SeriesStartedDto(7, 1), await ReadAsync<SeriesStartedDto>(response));
         Assert.AreEqual(creates ? "/api/series/7" : null, response.Headers.Location?.AbsolutePath);
         Assert.AreEqual($"live:{id}", host.Commands.Started?.RequestKey);
+    }
+
+    /// <summary>With the whole map visible the GoRight brain takes the shortest path, so the steps show that it has played.</summary>
+    [TestMethod]
+    public async Task ChosenBrainPlays()
+    {
+        await using var host = new SeriesApi();
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            using var response = await SendAsync(
+                host,
+                HttpMethod.Post,
+                "/api/live-runs",
+                $$"""{"width":20,"height":15,"blockSharePercent":30,"visionRadius":-1,"brain":"GoRight","seed":{{seed}}}""");
+            Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+            var id = (await ReadAsync<LiveRunStartedDto>(response)).Id;
+
+            var ended = await WaitForEndAsync(host, id);
+
+            var map = await GetAsync<MapDto>(host, $"/api/live-runs/{id}/state?step=0");
+            var shortestPath = GridPaths.FindShortestPath(new WorldState(map.Width!.Value, map.Height!.Value,
+            [
+                .. map.Objects!.Select(item => new GridObjectState(
+                    Enum.Parse<GridObjectKind>(item!.Kind!, ignoreCase: true),
+                    item.Id!.Value,
+                    new Position(item.X!.Value, item.Y!.Value))),
+            ]));
+            Assert.AreEqual(
+                ("Completed", "GoRight", "ExitReached", shortestPath),
+                (ended.State, ended.Brain, ended.Outcome, ended.Steps),
+                $"Seed {seed}");
+        }
     }
 
     /// <summary>The steps come in pieces of at most 100, each with the cells before it.</summary>

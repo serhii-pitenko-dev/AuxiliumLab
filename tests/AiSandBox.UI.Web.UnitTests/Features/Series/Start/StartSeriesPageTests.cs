@@ -390,6 +390,25 @@ public sealed class StartSeriesPageTests
         Assert.IsGreaterThan(1, context.Api.Calls.Count(call => call == "presets"));
     }
 
+    /// <summary>The same settings with both brains: this is how they are compared.</summary>
+    [TestMethod]
+    public async Task ChosenBrainOfEveryRowIsSent()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartSeriesPage>();
+        ClickIn(GetRow(page, 0), "Duplicate");
+
+        Assert.AreSequenceEqual(["Random", "GoRight"], UiTestContext.ChooseBrain(page, GetRow(page, 0), "GoRight"));
+        Assert.AreSequenceEqual(["Random", "GoRight"], UiTestContext.ChooseBrain(page, GetRow(page, 1), "GoRight"));
+        UiTestContext.ChooseBrain(page, GetRow(page, 1), "Random");
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.HasCount(2, sent));
+        Assert.AreSequenceEqual(["GoRight", "Random"], sent.Select(start => start.Series.Brain));
+        Assert.AreEqual(sent[0].Series with { Brain = "Random" }, sent[1].Series);
+    }
+
     [TestMethod]
     [DataRow("-1", -1)]
     [DataRow("0", 0)]
