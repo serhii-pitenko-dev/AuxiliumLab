@@ -13,7 +13,7 @@ baseline: 2203 passed in 6 projects, all green  # unit tests before the feature,
 updated: 2026-12-25
 
 ## Next step
-- Implement T-1 to T-3, then T-4 to T-7.
+- T-1 to T-3 and T-8 done. Implement T-4 to T-7, then test round 1.
 
 ## Decisions for the spec
 - W-4 is built in 0010 with a small addition to the API: Host calculates the cells the hero has seen before the shown step; a switch at the map; not for enemies (user, 2026-12-25).
@@ -39,3 +39,4 @@ updated: 2026-12-25
 - 2026-12-25: external review round 1: 13 findings, 11 accepted, 2 partly; 0010, 0014 and 0015 changed
 - 2026-12-25: approved by the user
 - 2026-12-25: batch run started; preflight without FAIL (WARN: ports not configured, no Playwright project)
+- 2026-12-25: T-1 to T-3, T-8 done (reports/implement-1.md). Grey of the explored cells is #c8c8c8, so that the grid lines stay visible

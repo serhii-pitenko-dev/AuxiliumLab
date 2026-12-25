@@ -357,7 +357,7 @@ public sealed class RunPageTests
     public async Task SwitchIsDisabledWhenTheActorSeesTheWholeMap()
     {
         await using var context = CreateContext();
-        context.Api.Map = (step, _) => Task.FromResult(episode.GetMap(step) with { Visible = null });
+        context.Api.Map = (step, _) => Task.FromResult(episode.GetMap(step) with { Visible = null, Explored = null });
         kept = Create(FirstId, LiveRunStates.Completed);
 
         var page = context.RenderPage<RunPage>();

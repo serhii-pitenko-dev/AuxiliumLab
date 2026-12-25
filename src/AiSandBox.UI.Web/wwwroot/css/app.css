@@ -57,7 +57,7 @@ h1:focus {
 
 .player-map {
     display: flex;
-    flex: 3 1 26rem;
+    flex: 1000 1 calc(75% - 1rem - 1px);
     flex-direction: column;
 }
 
@@ -68,10 +68,16 @@ h1:focus {
     min-height: 0;
 }
 
+/*
+ * A quarter of the player. When that is less than 18rem, it does not fit next to the map any more and gets a line of its own;
+ * the map is still much wider than its 26rem then. The basis of the map is without the gap and one more pixel, so that rounding
+ * does not break the line. The map grows 1000 times as fast, so it gets that pixel.
+ */
 .journal {
     display: flex;
-    flex: 2 1 22rem;
+    flex: 1 1 25%;
     flex-direction: column;
+    min-width: min(18rem, 100%);
 }
 
 .journal-end {
@@ -124,6 +130,11 @@ button.journal-line:hover {
 
 .map-floor {
     fill: #ffffff;
+}
+
+/* Seen before, but not now. The lines of the grid are lighter than it, so it is a bit darker than they are. */
+.map-explored {
+    fill: #c8c8c8;
 }
 
 .map-grid {

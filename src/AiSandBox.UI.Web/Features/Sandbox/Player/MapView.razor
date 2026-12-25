@@ -2,6 +2,11 @@
 <div class="map" style="aspect-ratio: @geometry.AspectRatio; width: @geometry.LargestWidth">
     <svg viewBox="@geometry.ViewBox" preserveAspectRatio="none" role="img" aria-label="The map after the shown step">
         <MapFloor Width="Map.Width" Height="Map.Height" />
+        @if (grey is not null)
+        {
+            <MapExplored Shown="grey" Geometry="geometry" />
+        }
+        <MapGrid Width="Map.Width" Height="Map.Height" />
         <MapThings Shown="Map.Things" Geometry="geometry" />
         @if (IsVisionShown && Map.Visible is { } visible)
         {
@@ -17,6 +22,12 @@
 @code {
     private MapGeometry geometry = null!;
 
+    /// <summary>The explored cells without those that are tinted. Null when they are not shown.</summary>
+    private CellSet? grey;
+
+    /// <summary>What <see cref="grey"/> was made from.</summary>
+    private (CellSet? Explored, IReadOnlyList<CellRunDto>? Tinted) greyOf;
+
     [Parameter, EditorRequired]
     public EpisodeMap Map { get; set; } = null!;
 
@@ -27,12 +38,23 @@
     [Parameter]
     public bool IsVisionShown { get; set; } = true;
 
-    /// <summary>Another object only when the size has changed, so the layers can compare it.</summary>
+    /// <summary>The cells that the actor has seen before are grey, without vision also those that it sees now.</summary>
+    [Parameter]
+    public bool IsExploredShown { get; set; } = true;
+
+    /// <summary>Other objects only when something has changed, so the layers can compare them.</summary>
     protected override void OnParametersSet()
     {
         if (geometry?.Width != Map.Width || geometry.Height != Map.Height)
         {
             geometry = new MapGeometry(Map.Width, Map.Height);
+        }
+
+        var now = (IsExploredShown ? Map.Explored : null, IsVisionShown ? Map.Visible : null);
+        if (greyOf != now)
+        {
+            greyOf = now;
+            grey = greyOf.Explored?.Without(greyOf.Tinted ?? []);
         }
     }
 }

@@ -144,12 +144,12 @@ public sealed class VisionPagesTests
         var page = OpenRecording(context);
         Assert.IsTrue(GetSwitch(page).IsChecked());
         Assert.IsFalse(GetSwitch(page).IsDisabled());
-        var before = page.FindAll("svg[role=img] > *:not(.map-vision)").Select(item => item.OuterHtml).ToList();
+        var before = page.FindAll("svg[role=img] > *:not(.map-vision):not(.map-explored)").Select(item => item.OuterHtml).ToList();
 
         await GetSwitch(page).ChangeAsync(false);
 
         Assert.IsEmpty(page.FindAll(".map-vision"));
-        Assert.AreSequenceEqual(before, page.FindAll("svg[role=img] > *").Select(item => item.OuterHtml));
+        Assert.AreSequenceEqual(before, page.FindAll("svg[role=img] > *:not(.map-explored)").Select(item => item.OuterHtml));
         await page.Find("button[aria-label='One step forward']").ClickAsync();
         await page.Find("button[aria-label='One step forward']").ClickAsync();
         Assert.IsEmpty(page.FindAll(".map-vision"));
@@ -170,14 +170,42 @@ public sealed class VisionPagesTests
     }
 
     [TestMethod]
+    public async Task SwitchesOfVisionAndOfExploredCellsDoNotDependOnEachOther()
+    {
+        await using var context = CreateContext();
+        var page = OpenRecording(context);
+        await GoToAsync(page, 1);
+
+        await GetSwitch(page).ChangeAsync(false);
+        Assert.IsTrue(GetSwitch(page, "Show explored").IsChecked());
+        foreach (var button in new[] { "forward", "forward", "forward", "back", "back", "back", "back" })
+        {
+            await page.Find($"button[aria-label='One step {button}']").ClickAsync();
+            var step = page.FindComponent<EpisodePlayerView>().Instance.Player.Shown;
+            Assert.IsTrue(
+                episode.GetExplored(step).SetEquals(DrawnVision.Read(page.FindAll(".map-explored").Single())), $"Step {step}");
+        }
+
+        await GetSwitch(page, "Show explored").ChangeAsync(false);
+        Assert.IsEmpty(page.FindAll(".map-explored"));
+        await GetSwitch(page).ChangeAsync(true);
+        await page.Find("button[aria-label='One step forward']").ClickAsync();
+        Assert.IsEmpty(page.FindAll(".map-explored"));
+        Assert.HasCount(1, page.FindAll(".map-vision"));
+
+        await GetSwitch(page, "Show explored").ChangeAsync(true);
+        AssertShows(page, 1);
+    }
+
+    [TestMethod]
     public async Task RecordingOfAnActorThatSeesTheWholeMapHasNoTintAndNoSwitch()
     {
         await using var context = CreateContext();
-        context.Api.Map = (step, _) => Task.FromResult(episode.GetMap(step) with { Visible = null });
+        context.Api.Map = (step, _) => Task.FromResult(episode.GetMap(step) with { Visible = null, Explored = null });
         context.Api.Steps = (from, take, _) =>
         {
             var steps = episode.GetSteps(from, take);
-            return Task.FromResult(steps with { Items = [.. steps.Items.Select(step => step with { Visible = null })] });
+            return Task.FromResult(steps with { Items = [.. steps.Items.Select(step => step with { Visible = null, NewlySeen = null })] });
         };
 
         var page = OpenRecording(context);
@@ -185,7 +213,8 @@ public sealed class VisionPagesTests
         foreach (var button in new[] { "One step forward", "One step forward", "One step back" })
         {
             Assert.IsTrue(GetSwitch(page).IsDisabled());
-            Assert.IsEmpty(page.FindAll(".map-vision"));
+            Assert.IsTrue(GetSwitch(page, "Show explored").IsDisabled());
+            Assert.IsEmpty(page.FindAll(".map-vision, .map-explored"));
             await page.Find($"button[aria-label='{button}']").ClickAsync();
         }
     }
@@ -286,7 +315,7 @@ public sealed class VisionPagesTests
             && form.QuerySelector("button[type=submit]") is not null).Submit();
     }
 
-    /// <summary>The position, the actor and the tint are those of the step.</summary>
+    /// <summary>The position, the actor, the tint and the grey cells are those of the step.</summary>
     private void AssertShows(IRenderedComponent<MainLayout> page, int step)
     {
         Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"Step {step:N0} of"), page.Find(".player-position").TextContent.Trim());
@@ -296,11 +325,15 @@ public sealed class VisionPagesTests
         Assert.AreEqual(
             ($"{picture[row].IndexOf('A', StringComparison.Ordinal)}.5", $"{row}.5"),
             (actor.GetAttribute("cx"), actor.GetAttribute("cy")));
+        var visible = DrawnVision.FromPicture(picture, hidden: "?");
         Assert.IsTrue(
-            DrawnVision.FromPicture(picture, hidden: "?").SetEquals(DrawnVision.Read(page.FindAll(".map-vision").Single())),
+            visible.SetEquals(DrawnVision.Read(page.FindAll(".map-vision").Single())),
             $"Step {step}: {page.Find(".map-vision").GetAttribute("d")}");
+        Assert.IsTrue(
+            DrawnVision.Read(page.FindAll(".map-explored").Single()).SetEquals(episode.GetExplored(step).Except(visible)),
+            $"Step {step}: {page.Find(".map-explored").GetAttribute("d")}");
     }
 
-    private static IElement GetSwitch(IRenderedComponent<MainLayout> page) =>
-        page.FindAll("label").Single(label => label.TextContent.Trim() == "Show vision").QuerySelector("input")!;
+    private static IElement GetSwitch(IRenderedComponent<MainLayout> page, string name = "Show vision") =>
+        page.FindAll("label").Single(label => label.TextContent.Trim() == name).QuerySelector("input")!;
 }

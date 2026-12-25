@@ -62,9 +62,6 @@ public sealed class ViewedEpisodeTests
         }
 
         Assert.AreSequenceEqual(afterEachStep[1..], viewed.GetSteps(1, 3).Items.Select(step => Describe(step.Visible)));
-
-        static string? Describe(IReadOnlyList<CellRun>? visible) =>
-            visible is null ? null : string.Join("; ", visible.Select(run => $"{run.Y}: {run.From}-{run.To}"));
     }
 
     [TestMethod]
@@ -162,6 +159,154 @@ public sealed class ViewedEpisodeTests
 
         await Task.WhenAll(readers).WaitAsync(StateWatch.HangLimit, TestContext.CancellationToken);
     }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    [DataRow(5)]
+    public async Task ExploredCellsAreTheUnionOfTheVisibleOnesWhateverIsReadFirst(int radius)
+    {
+        var listener = await WanderAsync(radius);
+        var count = listener.Steps.Count;
+        var (explored, newlySeen) = Unite(View(listener, radius));
+
+        // Every reader begins with another part of an episode that nobody has read.
+        var last = View(listener, radius);
+        Assert.AreEqual(0, last.Explored!.CalculatedViews);
+        for (var step = count; step >= 0; step--)
+        {
+            Assert.AreEqual(explored[step], Describe(last.FindStateAfter(step)!.Explored), $"State {step}");
+        }
+
+        var middle = View(listener, radius).GetSteps(41, 30).Items;
+        Assert.AreSequenceEqual(newlySeen[41..71], middle.Select(step => Describe(step.NewlySeen)));
+        var all = View(listener, radius);
+        Assert.AreSequenceEqual(newlySeen[1..], all.GetSteps(1, count).Items.Select(step => Describe(step.NewlySeen)));
+
+        var cells = listener.Steps.SelectMany(step => step.Changes).Select(change => change.Position)
+            .Append(listener.InitialStates.Single().Objects.Single(item => item.Kind == GridObjectKind.Actor).Position)
+            .Distinct()
+            .Count();
+        Assert.AreEqual(cells, last.Explored.CalculatedViews);
+        Assert.AreEqual(cells, all.Explored!.CalculatedViews);
+    }
+
+    [TestMethod]
+    public async Task BlockedAndStayingActorsSeeNothingNew()
+    {
+        var listener = new RecordingListener();
+        await Episodes.RunAsync(
+            new ScriptedDecisionService(ActorAction.Up, ActorAction.Down, ActorAction.Stay, ActorAction.Left, ActorAction.Right),
+            new EpisodeSetup { Seed = 1, InitialState = TextWorld.Parse("....E/.A.../.#..."), VisionRadius = 1, MaxTurns = 5, ActorSpeed = 1 },
+            listener,
+            TestContext.CancellationToken);
+        var viewed = View(listener, visionRadius: 1);
+
+        Assert.AreEqual("0: 1-1; 1: 0-2; 2: 1-1", Describe(viewed.FindStateAfter(0)!.Explored));
+        Assert.AreSequenceEqual(
+            ["2: 0-0; 2: 2-2", "", "", "0: 0-0", ""], viewed.GetSteps(1, 5).Items.Select(step => Describe(step.NewlySeen)));
+        Assert.AreEqual("0: 0-1; 1: 0-2; 2: 0-2", Describe(viewed.FindStateAfter(5)!.Explored));
+    }
+
+    /// <summary>Null means only that there is no limit, not that everything is seen by chance.</summary>
+    [TestMethod]
+    public void WholeMapWithinTheRadiusIsStillAList()
+    {
+        var viewed = new ViewedEpisode(TextWorld.Parse(".AE"), visionRadius: 1);
+        Assert.AreEqual("0: 0-2", Describe(viewed.FindStateAfter(0)!.Explored));
+
+        var unlimited = new ViewedEpisode(TextWorld.Parse("A.E"), EpisodeLimits.WholeMapVision);
+        unlimited.Append(Step(1));
+        Assert.IsNull(unlimited.Explored);
+        Assert.IsNull(unlimited.FindStateAfter(1)!.Explored);
+        Assert.IsNull(unlimited.GetSteps(1, 1).Items.Single().NewlySeen);
+    }
+
+    [TestMethod]
+    public async Task ReadersGetTheExploredCellsOfTheirStepWhileOthersAreAdded()
+    {
+        const int radius = 3;
+        var listener = await WanderAsync(radius);
+        var (explored, newlySeen) = Unite(View(listener, radius));
+        for (var round = 0; round < 20; round++)
+        {
+            var viewed = new ViewedEpisode(listener.InitialStates.Single(), radius);
+            using var start = new Barrier(5);
+            var readers = Enumerable.Range(0, 4).Select(reader => Task.Run(() =>
+            {
+                var random = new Random((round * 10) + reader);
+                start.SignalAndWait();
+                int total;
+                do
+                {
+                    total = viewed.Total;
+                    var step = random.Next(total + 1);
+                    Assert.AreEqual(explored[step], Describe(viewed.FindStateAfter(step)!.Explored));
+                    foreach (var item in viewed.GetSteps(step + 1, 20).Items)
+                    {
+                        Assert.AreEqual(newlySeen[item.Number], Describe(item.NewlySeen));
+                    }
+                }
+                while (total < listener.Steps.Count);
+            })).ToArray();
+
+            start.SignalAndWait(TestContext.CancellationToken);
+            foreach (var step in listener.Steps)
+            {
+                viewed.Append(step);
+                Thread.SpinWait(200);
+            }
+
+            await Task.WhenAll(readers).WaitAsync(StateWatch.HangLimit, TestContext.CancellationToken);
+        }
+    }
+
+    /// <summary>At random on a map with blocks, with blocked steps, stays and ways back.</summary>
+    private async Task<RecordingListener> WanderAsync(int radius)
+    {
+        var listener = new RecordingListener();
+        var random = new Random(8);
+        var setup = new EpisodeSetup
+        {
+            Seed = 3,
+            Map = new MapSettings { Width = 30, Height = 30 },
+            MaxTurns = 30,
+            ActorSpeed = 10,
+            VisionRadius = radius,
+        };
+        await Episodes.RunAsync(
+            new ScriptedDecisionService([.. Enumerable.Range(0, 300).Select(_ => (ActorAction)random.Next(1, 10))]),
+            setup,
+            listener,
+            TestContext.CancellationToken);
+        Assert.IsGreaterThan(100, listener.Steps.Count);
+        return listener;
+    }
+
+    /// <summary>By step from 0 on, calculated only from the visible cells.</summary>
+    private static (string?[] Explored, string?[] NewlySeen) Unite(ViewedEpisode viewed)
+    {
+        var width = viewed.InitialState.Width;
+        var seen = new SortedSet<(int Y, int X)>();
+        var (explored, newlySeen) = (new List<string?>(), new List<string?>());
+        for (var step = 0; step <= viewed.Total; step++)
+        {
+            var visible = viewed.FindStateAfter(step)!.Visible!
+                .SelectMany(run => Enumerable.Range(run.From, run.To - run.From + 1).Select(x => (run.Y, x)));
+            var added = new SortedSet<(int Y, int X)>(visible.Where(seen.Add));
+            newlySeen.Add(DescribeCells(added));
+            explored.Add(DescribeCells(seen));
+        }
+
+        return ([.. explored], [.. newlySeen]);
+
+        string DescribeCells(SortedSet<(int Y, int X)> cells) => string.Join("; ", cells
+            .Where(cell => !cells.Contains((cell.Y, cell.X - 1)))
+            .Select(cell => $"{cell.Y}: {cell.X}-{Enumerable.Range(cell.X, width).First(x => !cells.Contains((cell.Y, x + 1)))}"));
+    }
+
+    private static string? Describe(IReadOnlyList<CellRun>? cells) =>
+        cells is null ? null : string.Join("; ", cells.Select(run => $"{run.Y}: {run.From}-{run.To}"));
 
     private static ViewedEpisode View(RecordingListener listener, int visionRadius = 5)
     {

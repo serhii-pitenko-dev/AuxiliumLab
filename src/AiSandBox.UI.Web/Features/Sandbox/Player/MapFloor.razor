@@ -1,21 +1,10 @@
-@* The floor with the grid lines: one pattern, not an element per cell. Drawn again only when the size changes. *@
-<defs>
-    <pattern id="map-cell" width="1" height="1" patternUnits="userSpaceOnUse">
-        <path class="map-grid" d="M 1 0 H 0 V 1" stroke-width="@MapGeometry.Text(2 * pixel)" />
-    </pattern>
-</defs>
+@* The floor, without the grid lines: the explored cells lie between them. Drawn again only when the size changes. *@
 <rect class="map-floor" width="@Width" height="@Height" />
-<rect fill="url(#map-cell)" width="@Width" height="@Height" />
-<rect class="map-border" width="@Width" height="@Height" stroke-width="@MapGeometry.Text(pixel)" />
 
 @code {
-    private double pixel;
-
     [Parameter, EditorRequired]
     public int Width { get; set; }
 
     [Parameter, EditorRequired]
     public int Height { get; set; }
-
-    protected override void OnParametersSet() => pixel = new MapGeometry(Width, Height).Pixel;
 }

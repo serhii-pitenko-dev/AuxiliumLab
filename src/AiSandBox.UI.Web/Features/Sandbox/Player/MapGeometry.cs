@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
 
@@ -102,6 +103,20 @@ public sealed record MapGeometry(int Width, int Height)
             _ => 10,
         };
         return Enumerable.Range(0, size).Where(value => value % step == 0);
+    }
+
+    /// <summary>Cells for one element of the drawing: a rectangle for each run.</summary>
+    public string GetRectangles(IEnumerable<CellRunDto> runs)
+    {
+        var path = new StringBuilder();
+        foreach (var run in runs)
+        {
+            var first = new PositionDto(run.From, run.Y);
+            var length = run.To - run.From + 1;
+            path.Append(CultureInfo.InvariantCulture, $"M{GetColumn(first)} {GetRow(first)}h{length}v1h-{length}z");
+        }
+
+        return path.ToString();
     }
 
     /// <summary>For an attribute of the drawing: with a point, whatever the culture is.</summary>

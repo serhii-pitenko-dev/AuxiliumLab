@@ -42,6 +42,8 @@
     </form>
     <MudSwitch T="bool" Class="ms-4" Label="Show vision" Color="Color.Primary" Size="Size.Small"
                Value="View.IsVisionShown" ValueChanged="SwitchVisionAsync" Disabled="SeesWholeMap" />
+    <MudSwitch T="bool" Label="Show explored" Color="Color.Primary" Size="Size.Small"
+               Value="View.IsExploredShown" ValueChanged="SwitchExploredAsync" Disabled="SeesWholeMap" />
 </div>
 
 @code {
@@ -66,9 +68,9 @@
 
     /// <summary>The map is another component, which has to be drawn again.</summary>
     [Parameter, EditorRequired]
-    public EventCallback VisionSwitched { get; set; }
+    public EventCallback ViewSwitched { get; set; }
 
-    /// <summary>The actor sees everything, so nothing is tinted.</summary>
+    /// <summary>The actor sees everything, so nothing is tinted or grey.</summary>
     private bool SeesWholeMap => Player.Map is { Visible: null };
 
     private bool CanPlay => !Player.IsAtEnd && !Player.HasNoMap;
@@ -108,7 +110,13 @@
     private Task SwitchVisionAsync(bool value)
     {
         View.IsVisionShown = value;
-        return VisionSwitched.InvokeAsync();
+        return ViewSwitched.InvokeAsync();
+    }
+
+    private Task SwitchExploredAsync(bool value)
+    {
+        View.IsExploredShown = value;
+        return ViewSwitched.InvokeAsync();
     }
 
     private void SetPause(decimal? value)

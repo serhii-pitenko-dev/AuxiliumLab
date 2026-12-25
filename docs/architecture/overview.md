@@ -219,7 +219,7 @@ sequenceDiagram
     end
 ```
 
-The UI builds the map after every step itself from a map and the changes of the steps, and keeps only what is near the shown step. What the actor sees comes from Host with the map and with every step, and the UI only draws it. It is not stored: Simulation calculates it for each answer from the state and the vision radius of the live run or the series, with the same code as for the brain. The endpoints of a recording are `GET /api/series/{id}/recordings/{number}/steps` and `.../state`.
+The UI builds the map after every step itself from a map and the changes of the steps, and keeps only what is near the shown step. What the actor sees comes from Host with the map and with every step, and the UI only draws it. It is not stored: Simulation calculates it for each answer from the state and the vision radius of the live run or the series, with the same code as for the brain. The explored cells (seen up to a step) come the same way: the map has all of them, a step those that were seen for the first time in it. For them Simulation goes through the steps before the asked one, once per kept episode and only when somebody reads; a live run does not wait for it. The endpoints of a recording are `GET /api/series/{id}/recordings/{number}/steps` and `.../state`.
 
 The forms read `GET /api/options` (limits, defaults and brains, from the code that validates; works without a database), `/api/presets` (list, save, delete) and `GET /api/models` (the trained models that can be chosen).
 
