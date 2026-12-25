@@ -1,6 +1,6 @@
 # State: 0010-ui-improvements
 
-stage: plan            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch      # interactive | batch
 branch: feature/0010-ui-improvements  # feature/0010-ui-improvements
@@ -13,7 +13,7 @@ baseline: 2203 passed in 6 projects, all green  # unit tests before the feature,
 updated: 2026-12-25
 
 ## Next step
-- Plan, in the batch run.
+- Implement T-1 to T-3, then T-4 to T-7.
 
 ## Decisions for the spec
 - W-4 is built in 0010 with a small addition to the API: Host calculates the cells the hero has seen before the shown step; a switch at the map; not for enemies (user, 2026-12-25).
