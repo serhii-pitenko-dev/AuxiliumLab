@@ -1,7 +1,7 @@
 # State: 0015-larger-maps
 
 stage: spec-review            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for external review    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/0015-larger-maps
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- The answer of the external review; then ask the user to approve.
+- The user approves, together with 0010 and 0014.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -45,3 +45,4 @@ Found in the code, for the spec:
 ## Log
 - 2026-12-25: created from the wishes W-6 and W-10 of spec 0010; decisions 1 to 3
 - 2026-12-25: draft written by claude-opus-5-6 (effort unknown), sent to the external review
+- 2026-12-25: external review round 1: 13 findings, 11 accepted, 2 partly; 0015 and 0014 changed
