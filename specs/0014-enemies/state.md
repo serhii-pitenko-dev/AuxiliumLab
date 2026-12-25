@@ -1,7 +1,7 @@
 # State: 0014-enemies
 
 stage: spec-review            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for external review  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- The answer of the review comes into `.review/0014-response.md`; decide every finding (`stages/spec-review.md`), then ask the user to approve.
+- Agree spec 0015 (maps, stages) first and check both against each other: requirement 19 takes the stages from it, the limits of the maps change, the input of version 2 has their divisor. Then ask the user to approve.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -77,3 +77,5 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: experiment with four modes of training (results in `spec.md`); it added the first stage without enemies and more episodes for enemies; draft written
 - 2026-12-25: the user accepted the draft with two changes: up to 50 enemies, the stage without enemies is optional
 - 2026-12-25: external review round 1 requested. Written by Claude claude-opus-5-6 (effort of the session not known); review session gpt-6.3-astra, effort high
+- 2026-12-25: external review round 1: 15 findings, 14 accepted, 1 partly; spec changed. Comparisons of brains and models dropped (user)
+- 2026-12-25: the user wants 0010, 0015 and 0014 approved and then built in one queue
