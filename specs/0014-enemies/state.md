@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- The user answers question 11. Then the open questions below, one at a time; then `spec.md`. Before approval: a small experiment with two PPO models that learn at the same time in the same games.
+- The user answers question 12. Then the open questions below, one at a time; then `spec.md`. Before approval: a small experiment with two PPO models that learn at the same time in the same games.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -28,6 +28,7 @@ Decided by the user, 2026-12-25:
 9. An enemy cannot enter the cell of the exit.
 10. Enemies know of each other and of the hero only what each of them sees itself (and remembers); they exchange nothing.
 11. Reward. Hero: exit +1, caught -1. Enemy: caught +1 for all enemies, a little more for the one that caught (wish of the user; the Architect set 0.2, 0 switches it off), exit of the hero -1. Both: -1 in sum for the steps of a whole episode. All numbers can be changed in the form. Without the -1 for being caught the hero would learn to give up early.
+12. A model knows of an opponent that it does not see now the last seen place with a freshness: 1 when visible, down to 0 in 10 turns, dropped when the cell is seen empty. The same for both sides, also for other enemies.
 
 Proposals of the Architect, stated to the user, not confirmed:
 - The number of enemies is a map setting too, from 0; 0 is the game as before.
@@ -38,13 +39,14 @@ Proposals of the Architect, stated to the user, not confirmed:
 - The chaser goes the shortest way to the hero it sees, then to the cell where it last saw the hero, then moves at random.
 - The order of the plan leaves something to test after every step: rules with Random and the chaser; training of one side; both in turns; both at the same time.
 - A joint training has no threshold: a stage ends by its number of episodes.
+- The models that exist stay playable as the hero, also with enemies, marked as not seeing them; so version 1 of the input stays next to version 2 (`TrainedModelLoader` accepts only one version today).
 - Enemies do not enter blocks or the cell of another enemy (blocked step); they are transparent.
 
 Earlier wish of the user: the visible area of an enemy in a light red tint; the cases of `specs/0009-actor-vision/vision-cases.md` again, with an enemy as the target.
 
 ## Open questions
-- 11 (asked): what a model knows of an opponent that it does not see now: nothing, or the last seen place with a freshness that goes from 1 to 0 in 10 turns and is dropped when the cell is seen empty (recommended).
-- What the map and the statistics show; what GoRight does about enemies; the rest of the input and the threshold of the models; what happens to the models that exist.
+- 12 (asked): GoRight and a visible enemy: ignores it, takes it for a block only while it is visible (recommended), or keeps away from it. Found in the code: `CellMemory` takes everything not passable for a block and keeps it until the cell is seen again, so an enemy that has left would close the way.
+- What the map and the statistics show; the rest of the input and the threshold of the models.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -63,3 +65,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: decision 8: both modes of the joint training
 - 2026-12-25: decision 9: the exit is closed for enemies
 - 2026-12-25: decisions 10 and 11: no exchange between enemies, the reward
+- 2026-12-25: decision 12: freshness of the last seen place
