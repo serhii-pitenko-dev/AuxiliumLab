@@ -1,19 +1,19 @@
 # State: 0014-enemies
 
 stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
-status: parked  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
-mode: batch      # interactive | batch
+status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+mode: interactive      # interactive | batch
 branch: feature/0014-enemies                # feature/NNNN-short-name
 from: batch/2026-12-25-1710             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 45d8f51c29aac46b52837beeda4bc81ca4a02145           # HEAD after the dependency merges; the reviewer diffs against it
-test round: 0          # max 6
+test round: 1          # max 6
 review round: 0        # max 6
 baseline: 2428 passed in 6 projects, all green              # unit tests before the feature, e.g. "128 passed, all green"
 updated: 2026-12-25
 
 ## Next step
-- After the decision of the user (see Blocker): the pass (a) of test round 1 (tests, the migration `Enemies` on a real database, OC-1, OC-4 in the browser), then T-9 to T-17 as planned. T-1 to T-8 are done. The points to look at in the browser are in reports/implement-3.md.
+- The pass (a) of test round 1 (tests, the migration `Enemies` on a real database, OC-1, OC-4 in the browser), then T-9 to T-17 as planned. T-1 to T-8 are done. The points to look at in the browser are in reports/implement-3.md.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -62,8 +62,7 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 | AC-25 | Run with 3 enemies: watch the episode, switch both areas off and on. Expected: the two areas, their overlap and the actors can be told apart; it is clear whether the hero is seen | pending |
 
 ## Blocker
-- Requirement 27 and AC-21 of `spec.md` describe Run and Start series with a ready map (from JSON or from a recording): number of enemies shown and locked, no distance, fields back after a change to a generated map. The UI has no choice of a ready map: spec 0005 puts it out of scope ("the API of 0008 stays, the UI does not offer it") and no later spec adds it. Checked in the specs and in the code of the UI. AC-21 cannot be met as written; the API does what the spec says for ready maps.
-- To decide by the user: (1) take this sentence and its part of AC-21 out of the spec (recommended: nothing is lost, a choice of the map is a feature of its own), or (2) add the choice of a ready map to the UI, in this spec or in a new one.
+- None.
 
 ## Log
 - 2026-12-25: created; decisions 1 to 6 of the user
@@ -88,3 +87,6 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: T-3 to T-5 done (reports/implement-2.md); build, references and 2539 unit tests green; the migration `Enemies` has not run on a database yet (tester)
 - 2026-12-25: T-6 to T-8 done (reports/implement-3.md); build, references and 2573 unit tests green. Not checked yet: integration tests, the migration on a database, the browser
 - 2026-12-25: parked at stage implement: requirement 27 and AC-21 name a ready map in the forms, which the UI does not have (see Blocker)
+- 2026-12-25: the user cleared the blocker: the sentence about a ready map in the forms (requirement 27) and its part of AC-21 are taken out of the spec, commit `df2267a` is the approval of this version. The choice of a ready map in the UI becomes a spec of its own (0016)
+- 2026-12-25: goes on upon the word of the user on the branch as it is: the run with 0010 and 0015 is not accepted yet, so nothing was rebased. When the user accepts the whole run, `main` contains the base commit and nothing has to move; otherwise do Moving a feature to main (stages/batch.md) first
+- 2026-12-25: test round 1 started with the pass (a)
