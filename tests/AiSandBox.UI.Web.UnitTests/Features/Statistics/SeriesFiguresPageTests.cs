@@ -293,6 +293,8 @@ public sealed class SeriesFiguresPageTests
 
         page.WaitForAssertion(() => Assert.AreSequenceEqual(["Series 6", "Series 9", "Series 12"], GetColumns(page)));
         Assert.AreEqual("figures 6 9 12", context.Api.Calls[^1]);
+        // The average steps of the won episodes are 1,000.25 and the id.
+        Assert.AreSequenceEqual(["1,006.3", "1,009.3", "1,012.3"], GetAverageSteps(page));
         Assert.AreSequenceEqual(
             ["12", "9", "6"],
             page.FindAll(".mud-main-content tbody tr").Select(row => row.QuerySelectorAll("td")[1].TextContent.Trim()));
@@ -301,6 +303,7 @@ public sealed class SeriesFiguresPageTests
         page.FindAll(".mud-dialog button").Single(button => button.TextContent.Trim() == "Refresh").Click();
 
         page.WaitForAssertion(() => Assert.AreSequenceEqual(["Series 6", "Series 12"], GetColumns(page)));
+        Assert.AreSequenceEqual(["1,006.3", "1,012.3"], GetAverageSteps(page));
     }
 
     [TestMethod]
@@ -393,6 +396,11 @@ public sealed class SeriesFiguresPageTests
         .. page.FindAll(".mud-dialog thead th").Select(cell => cell.TextContent.Trim().Split('\n')[0].Trim())
             .Where(text => text.StartsWith("Series ", StringComparison.Ordinal)),
     ];
+
+    /// <summary>The row of the dialog with these numbers.</summary>
+    private static string[] GetAverageSteps(IRenderedComponent<MainLayout> page) => page.FindAll(".mud-dialog tbody tr")
+        .Select(row => row.QuerySelectorAll("td").Select(cell => cell.TextContent.Trim()).ToArray())
+        .Single(cells => cells[0] == "1,006.3");
 
     private static IElement GetCompare(IRenderedComponent<MainLayout> page) => GetButton(page, "Compare selected");
 

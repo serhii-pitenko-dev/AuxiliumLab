@@ -330,6 +330,119 @@ public sealed class RunPageTests
         Assert.AreEqual(7, player.StepsPerSecond);
     }
 
+    /// <summary>The times of the first steps, with a pause longer than a step: nothing is applied only after the start.</summary>
+    [TestMethod]
+    public async Task FirstTurnsOfANewLiveRunHaveTheSpeedAndThePauseOfTheSettings()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        Assert.AreEqual("5", GetSettingsInput(page, "Steps per second").GetAttribute("value"));
+        Assert.AreEqual("0.0", GetSettingsInput(page, "Pause between turns, s").GetAttribute("value"));
+        await GetSettingsInput(page, "Steps per second").InputAsync("10");
+        await GetSettingsInput(page, "Pause between turns, s").InputAsync("2");
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        var player = page.FindComponent<EpisodePlayerView>().Instance.Player;
+
+        var expected = new List<int>();
+        for (var step = 1; step <= 12; step++)
+        {
+            var isNewTurn = step > 1 && episode.Steps[step - 1].Turn != episode.Steps[step - 2].Turn;
+            expected.Add((expected.Count == 0 ? 0 : expected[^1]) + (isNewTurn ? 2000 : 100));
+        }
+
+        Assert.IsGreaterThan(3, episode.Steps[11].Turn);
+        var shown = new List<int>();
+        for (var time = 50; shown.Count < expected.Count && time <= expected[^1]; time += 50)
+        {
+            await page.InvokeAsync(() => context.Clock.Advance(TimeSpan.FromMilliseconds(50)));
+            if (player.Shown > shown.Count)
+            {
+                shown.Add(time);
+            }
+        }
+
+        Assert.AreSequenceEqual(expected, shown);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task NumbersOfBeforeAreBackAfterAsFastAsPossible(bool isEndedAtThePlayer)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        await GetSettingsInput(page, "Steps per second").InputAsync("12");
+        await GetSettingsInput(page, "Pause between turns, s").InputAsync("1.5");
+        await GetSettingsSwitch(page).ChangeAsync(true);
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        var player = page.FindComponent<EpisodePlayerView>().Instance.Player;
+        Assert.IsTrue(GetPlayerInput(page, "Steps per second").IsDisabled());
+        for (var time = 0; time < 100; time++)
+        {
+            await page.InvokeAsync(() => context.Clock.Advance(TimeSpan.FromMilliseconds(1)));
+        }
+
+        // All 40 steps in a tenth of a second.
+        Assert.AreEqual(40, player.Shown);
+
+        await (isEndedAtThePlayer
+            ? page.FindComponent<PlayerControls>().FindAll("label")
+                .Single(label => label.TextContent.Trim() == "As fast as possible").QuerySelector("input")!
+            : GetSettingsSwitch(page)).ChangeAsync(false);
+
+        Assert.AreEqual((12, TimeSpan.FromSeconds(1.5)), (player.StepsPerSecond, player.PauseBetweenTurns));
+        foreach (var get in new[] { GetSettingsInput, GetPlayerInput })
+        {
+            Assert.AreEqual("12", get(page, "Steps per second").GetAttribute("value"));
+            Assert.AreEqual("1.5", get(page, "Pause between turns, s").GetAttribute("value"));
+            Assert.IsFalse(get(page, "Steps per second").IsDisabled());
+        }
+    }
+
+    /// <summary>In either place, it changes neither the player nor the other place, and the next live run begins as before.</summary>
+    [TestMethod]
+    [DataRow(true, "Steps per second", "0")]
+    [DataRow(true, "Steps per second", "51")]
+    [DataRow(true, "Pause between turns, s", "10.5")]
+    [DataRow(true, "Pause between turns, s", "0.25")]
+    [DataRow(false, "Steps per second", "0")]
+    [DataRow(false, "Steps per second", "51")]
+    [DataRow(false, "Pause between turns, s", "10.5")]
+    [DataRow(false, "Pause between turns, s", "-1")]
+    public async Task PaceOutsideItsLimitsChangesNeitherPlace(bool isAtThePlayer, string label, string wrong)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        await GetSettingsInput(page, "Steps per second").InputAsync("7");
+        await GetSettingsInput(page, "Pause between turns, s").InputAsync("3");
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
+        var (here, other) = isAtThePlayer ? ((GetPace)GetPlayerInput, (GetPace)GetSettingsInput) : (GetSettingsInput, GetPlayerInput);
+        var before = other(page, label).GetAttribute("value");
+
+        await here(page, label).InputAsync(wrong);
+
+        Assert.AreEqual("true", here(page, label).GetAttribute("aria-invalid"));
+        Assert.AreEqual(wrong, here(page, label).GetAttribute("value"));
+        Assert.AreEqual(before, other(page, label).GetAttribute("value"));
+        Assert.AreNotEqual("true", other(page, label).GetAttribute("aria-invalid"));
+        AssertPace();
+
+        kept = kept! with { State = LiveRunStates.Completed };
+        await AdvanceAsync(context, page, 6);
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(2, starts));
+        AssertPace();
+
+        void AssertPace()
+        {
+            var player = page.FindComponent<EpisodePlayerView>().Instance.Player;
+            Assert.AreEqual((7, TimeSpan.FromSeconds(3)), (player.StepsPerSecond, player.PauseBetweenTurns));
+        }
+    }
+
     [TestMethod]
     public async Task ErrorsOutsideTheSettingsDoNotHinderANewPreset()
     {
@@ -966,6 +1079,8 @@ public sealed class RunPageTests
 
     private static IElement GetInput(IRenderedComponent<MainLayout> page, string label) =>
         page.GetInput(label);
+
+    private delegate IElement GetPace(IRenderedComponent<MainLayout> page, string label);
 
     /// <summary>The fields of the pace are also in the settings.</summary>
     private static IElement GetPlayerInput(IRenderedComponent<MainLayout> page, string label) =>

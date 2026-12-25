@@ -88,6 +88,10 @@ public sealed class VisionApiTests
         {
             var state = await GetAsync(host, $"{path}/state?step={step}");
             Assert.AreEqual(expected[step], Describe(state.GetProperty("visible")), $"State {step}");
+            if (step == 0)
+            {
+                Assert.AreEqual(expected[0], Describe(state.GetProperty("explored")));
+            }
         }
     }
 
