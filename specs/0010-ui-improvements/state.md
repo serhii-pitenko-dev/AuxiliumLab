@@ -1,7 +1,7 @@
 # State: 0010-ui-improvements
 
 stage: spec-review            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for external review    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/0010-ui-improvements
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- The answer of the external review; then ask the user to approve.
+- The user approves, together with 0015 and 0014.
 
 ## Decisions for the spec
 - W-4 is built in 0010 with a small addition to the API: Host calculates the cells the hero has seen before the shown step; a switch at the map; not for enemies (user, 2026-12-25).
@@ -36,3 +36,4 @@ updated: 2026-12-25
 - 2026-12-25: wishes W-5 to W-12 of the user while trying 0009 to 0013. W-6 and W-10 need the simulation and the API: they are spec 0015
 - 2026-12-25: the user wants to build it now, in one queue with 0015 and 0014
 - 2026-12-25: draft written by claude-opus-5-6 (effort unknown), for the external review
+- 2026-12-25: external review round 1: 13 findings, 11 accepted, 2 partly; 0010, 0014 and 0015 changed
