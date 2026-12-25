@@ -1,0 +1,54 @@
+# State: 0014-enemies
+
+stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+mode: interactive      # interactive | batch
+branch:                # feature/NNNN-short-name
+from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
+reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+base commit:           # HEAD after the dependency merges; the reviewer diffs against it
+test round: 0          # max 6
+review round: 0        # max 6
+baseline:              # unit tests before the feature, e.g. "128 passed, all green"
+updated: 2026-12-25
+
+## Next step
+- The user answers question 7. Then the open questions below, one at a time; then `spec.md`.
+
+## Decisions for the spec
+Decided by the user, 2026-12-25:
+1. The hero loses when it and an enemy are in the same cell. No health or damage "for now".
+2. Order: the hero makes all steps of its turn, then every enemy all of its own, one enemy after another.
+3. Enemies start in random free cells, by default not nearer than 5 cells to the hero. The distance is a characteristic of the map and can be changed in the settings of runs and trainings.
+4. One setting for all enemies (speed, vision, brain), but the architecture must allow groups of enemies later.
+5. Enemies have the brains Random, a chaser and a trained model.
+6. Everything is in this one spec, also the training: the result is ready to test, with the enemy, its characteristics and its brains.
+
+Proposals of the Architect, stated to the user, not confirmed:
+- The number of enemies is a map setting too, from 0; 0 is the game as before.
+- Enemies are placed after the blocks, so a seed gives the same map with and without them; fewer enemies when there is no room.
+- The distance is counted in steps with diagonals on an empty map.
+- Every actor has its own speed, vision and brain in the engine; the settings have one block for the enemies, later a list of blocks.
+- Defaults of an enemy: speed 2, vision 5.
+- The chaser goes the shortest way to the hero it sees, then to the cell where it last saw the hero, then moves at random.
+- The plan starts with the rules and the simple brains, then the training.
+
+Earlier wish of the user: the visible area of an enemy in a light red tint; the cases of `specs/0009-actor-vision/vision-cases.md` again, with an enemy as the target.
+
+## Open questions
+- 7 (asked): one side learns against a chosen ready brain (recommended), or both at once.
+- How enemies treat each other, the exit and blocks; what the map and the statistics show; what GoRight does about enemies; the input, the reward and the threshold of the models; what happens to the models that exist.
+
+## Findings
+| Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
+|---|---|---|---|---|
+
+## Manual checks
+| AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
+|---|---|---|
+
+## Blocker
+- None.
+
+## Log
+- 2026-12-25: created; decisions 1 to 6 of the user
