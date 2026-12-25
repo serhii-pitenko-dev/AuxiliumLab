@@ -155,7 +155,8 @@ internal sealed class GrpcTrainerSession : ITrainerSession
                 }
             }
         }
-        catch (Exception exception) when (exception is RpcException or OperationCanceledException)
+        catch (Exception exception) when (
+            exception is RpcException or OperationCanceledException or HttpRequestException)
         {
             cancellationToken.ThrowIfCancellationRequested();
             throw silence.IsCancellationRequested
@@ -167,7 +168,13 @@ internal sealed class GrpcTrainerSession : ITrainerSession
         throw new TrainerFailedException("it ended the call without an answer");
     }
 
-    /// <summary>Returns false when the call is over. Its reason comes with the next read.</summary>
+    /// <summary>
+    /// Returns false when the call is over. Its reason comes with the next read. gRPC gives the exceptions of the HTTP
+    /// stream through as they are: <see cref="IOException"/> when the connection breaks during the write,
+    /// <see cref="ObjectDisposedException"/> when the stream was already closed. An <see cref="HttpRequestException"/> is
+    /// not caught: the server has refused the stream, and .NET repeats the request without this message, so that a read
+    /// would wait for an answer that cannot come.
+    /// </summary>
     private async Task<bool> TrySendAsync(HostMessage message, CancellationToken cancellationToken)
     {
         try
@@ -175,15 +182,21 @@ internal sealed class GrpcTrainerSession : ITrainerSession
             await call.RequestStream.WriteAsync(message, cancellationToken);
             return true;
         }
-        catch (Exception exception) when (
-            exception is RpcException or InvalidOperationException && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception is RpcException or IOException or ObjectDisposedException)
         {
+            // The connection can break in the same moment.
+            cancellationToken.ThrowIfCancellationRequested();
             return false;
         }
     }
 
     private Exception ToFailure(Exception exception)
     {
+        if (!wasReached && exception is HttpRequestException)
+        {
+            return new TrainerNotAvailableException("it cannot be reached", exception);
+        }
+
         if (!wasReached && exception is RpcException { Status: var status })
         {
             if (status.StatusCode == StatusCode.ResourceExhausted)

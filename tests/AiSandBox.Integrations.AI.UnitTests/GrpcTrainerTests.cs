@@ -5,6 +5,7 @@ using Aisandbox.Training.V1;
 using AiSandBox.Integrations.AI.Training;
 using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
+using Google.Protobuf;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AiSandBox.Integrations.AI.UnitTests;
@@ -20,6 +21,8 @@ public sealed class GrpcTrainerTests
     private static readonly float[] FirstInputs = [0, 1, 0.5f, 0.25f];
     private static readonly TrainerStep Step = new(
         new float[] { 1, 2, 3, 4 }, new[] { 0.5f, -1 }, new[] { false, true }, new float[] { 5, 6 });
+
+    private static readonly TrainerMessage StartedAnswer = new() { Started = new Started() };
 
     private readonly WatchedClock clock = new();
 
@@ -306,6 +309,138 @@ public sealed class GrpcTrainerTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [DataRow(typeof(IOException))]
+    [DataRow(typeof(ObjectDisposedException))]
+    [DataRow(typeof(HttpRequestException))]
+    public async Task ConnectionThatBreaksInTheFirstMessageIsNotAvailable(Type writeError)
+    {
+        using var client = Connect(new BreakingHandler(() => throw CreateError(writeError))
+        {
+            // .NET repeats a request whose stream was refused, without the message: it goes on and nobody answers.
+            GivesReason = writeError != typeof(HttpRequestException),
+        });
+
+        await Assert.ThrowsExactlyAsync<TrainerNotAvailableException>(() => client.OpenAsync(Start, Token));
+    }
+
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task ConnectionThatBreaksInTheQuestionForTheStatusIsNotReachable()
+    {
+        using var client = Connect(new BreakingHandler(() => throw CreateError(typeof(IOException))));
+
+        Assert.AreEqual(new TrainerStatus(IsReachable: false, IsBusy: false), await client.GetStatusAsync(Token));
+    }
+
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    [DataRow(typeof(IOException))]
+    [DataRow(typeof(ObjectDisposedException))]
+    [DataRow(typeof(HttpRequestException))]
+    public async Task ConnectionThatBreaksInALaterMessageIsAFailure(Type writeError)
+    {
+        using var client = Connect(new BreakingHandler(() => throw CreateError(writeError), StartedAnswer));
+        await using var session = await client.OpenAsync(Start, Token);
+
+        var exception = await Assert.ThrowsExactlyAsync<TrainerFailedException>(
+            () => session.StartStageAsync(TwoGames, FirstInputs, Token));
+
+        Assert.IsNull(exception.Text);
+        Assert.Contains("connection broke", exception.Message);
+    }
+
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task ConnectionThatBreaksInALargeMessageIsAFailure()
+    {
+        await using var trainer = await ScriptedTrainer.StartAsync(async call =>
+        {
+            await call.ReadAsync();
+            await call.SendStartedAsync();
+            await call.BreakConnectionInMessageAsync();
+        });
+        using var client = Connect(trainer.Address);
+        await using var session = await client.OpenAsync(Start, Token);
+
+        var exception = await Assert.ThrowsExactlyAsync<TrainerFailedException>(
+            () => session.StartStageAsync(TwoGames, new float[2_000_000], Token));
+
+        Assert.Contains("connection broke", exception.Message);
+    }
+
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task CancelTogetherWithABrokenConnectionIsACancel(bool isCancelledInTheWrite)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var handler = new BreakingHandler(() =>
+        {
+            if (isCancelledInTheWrite)
+            {
+                cancellation.Cancel();
+            }
+
+            throw CreateError(typeof(IOException));
+        })
+        {
+            GivesReason = false,
+        };
+        using var client = Connect(handler);
+
+        var opening = client.OpenAsync(Start, cancellation.Token);
+        await handler.Broken.WaitAsync(Token);
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => opening);
+    }
+
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task SilenceTogetherWithABrokenConnectionIsAFailure()
+    {
+        using var client = Connect(new BreakingHandler(() =>
+        {
+            clock.Advance(TimeSpan.FromMinutes(2));
+            throw CreateError(typeof(IOException));
+        }));
+
+        var exception = await Assert.ThrowsExactlyAsync<TrainerFailedException>(() => client.OpenAsync(Start, Token));
+
+        Assert.Contains("no sign of life", exception.Message);
+    }
+
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task ErrorThatIsNotOfTheConnectionStaysVisible()
+    {
+        using var client = Connect(new BreakingHandler(() => throw new InvalidOperationException("A bug.")));
+
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => client.OpenAsync(Start, Token));
+
+        Assert.AreEqual("A bug.", exception.Message);
+    }
+
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task DisposingDoesNotThrowWhenTheConnectionIsBroken()
+    {
+        var handler = new BreakingHandler(
+            () => throw CreateError(typeof(IOException)),
+            StartedAnswer,
+            new TrainerMessage { StageModel = new StageModel { Onnx = ByteString.CopyFrom(Model) } });
+        using var client = Connect(handler);
+        var session = await client.OpenAsync(Start, Token);
+        Assert.AreSequenceEqual(Model, await session.FinishStageAsync(Step, Token));
+
+        handler.Break();
+
+        await session.DisposeAsync();
+    }
+
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
     public async Task StatusWithoutAnAnswerEndsAfterTwoSeconds()
     {
         await using var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(Model, (_, _) => 5));
@@ -323,6 +458,13 @@ public sealed class GrpcTrainerTests
 
     private GrpcTrainer Connect(string address, TimeProvider? timeProvider = null) =>
         new(address, timeProvider ?? clock, NullLogger<GrpcTrainer>.Instance);
+
+    private GrpcTrainer Connect(BreakingHandler handler) =>
+        new("http://localhost", clock, NullLogger<GrpcTrainer>.Instance, handler);
+
+    private static Exception CreateError(Type type) => type == typeof(ObjectDisposedException)
+        ? new ObjectDisposedException("Http2WriteStream")
+        : (Exception)Activator.CreateInstance(type, "The request was aborted.")!;
 
     private static Task<ScriptedTrainer> StartWithAnswerToStepAsync(Func<ScriptedCall, Task> answer) =>
         ScriptedTrainer.StartAsync(call => call.PlayAsync(

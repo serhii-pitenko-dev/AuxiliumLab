@@ -32,6 +32,9 @@ internal sealed class ScriptedTrainer : IAsyncDisposable
     private const int ResourceExhausted = 8;
     private const int Internal = 13;
 
+    /// <summary>How much of a call Host can send before the script reads it. The default of Kestrel, set to be known.</summary>
+    internal const int WindowSize = 768 * 1024;
+
     private readonly ConcurrentDictionary<ConnectionContext, bool> connections = new();
     private readonly Channel<ScriptedCall> calls = Channel.CreateUnbounded<ScriptedCall>();
     private readonly Func<ScriptedCall, Task> script;
@@ -51,6 +54,7 @@ internal sealed class ScriptedTrainer : IAsyncDisposable
             kestrel.Limits.MinRequestBodyDataRate = null;
             kestrel.Limits.MinResponseDataRate = null;
             kestrel.Limits.MaxRequestBodySize = null;
+            kestrel.Limits.Http2.InitialStreamWindowSize = WindowSize;
             kestrel.Listen(IPAddress.Loopback, port, listen =>
             {
                 listen.Protocols = HttpProtocols.Http2;

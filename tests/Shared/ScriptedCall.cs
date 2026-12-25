@@ -135,6 +135,39 @@ internal sealed class ScriptedCall
         await StaySilentAsync();
     }
 
+    /// <summary>
+    /// The connection breaks while Host is still writing its next message. That is certain only when the message is larger
+    /// than what Kestrel takes without a reader (about 1 MB). Throws.
+    /// </summary>
+    public async Task BreakConnectionInMessageAsync()
+    {
+        await UseAsync(async () => await context.Request.Body.ReadAsync(new byte[1], CancellationToken));
+        await BreakConnectionAsync();
+    }
+
+    /// <summary>
+    /// Waits until Host cannot go on writing, because it has sent all that it can without a reader. Only for a script that
+    /// has read nothing and has sent enough answers in advance.
+    /// </summary>
+    public async Task WaitForFullWindowAsync()
+    {
+        while (true)
+        {
+            if (context.Request.BodyReader.TryRead(out var result))
+            {
+                // Nothing counts as read, so Host gets no room for more.
+                var length = result.Buffer.Length;
+                context.Request.BodyReader.AdvanceTo(result.Buffer.Start);
+                if (length >= ScriptedTrainer.WindowSize)
+                {
+                    return;
+                }
+            }
+
+            await Task.Delay(10, CancellationToken);
+        }
+    }
+
     internal void SetCancelled() => ended.TrySetResult(ScriptedCallEnd.Cancelled);
 
     internal void SetEnded() =>
@@ -187,10 +220,15 @@ internal static class GrpcFrames
 
     public static async Task WriteAsync(HttpContext context, IMessage message)
     {
+        await context.Response.Body.WriteAsync(ToFrame(message), context.RequestAborted);
+        await context.Response.Body.FlushAsync(context.RequestAborted);
+    }
+
+    public static byte[] ToFrame(IMessage message)
+    {
         var frame = new byte[HeaderLength + message.CalculateSize()];
         BinaryPrimitives.WriteInt32BigEndian(frame.AsSpan(1), frame.Length - HeaderLength);
         message.WriteTo(frame.AsSpan(HeaderLength));
-        await context.Response.Body.WriteAsync(frame, context.RequestAborted);
-        await context.Response.Body.FlushAsync(context.RequestAborted);
+        return frame;
     }
 }

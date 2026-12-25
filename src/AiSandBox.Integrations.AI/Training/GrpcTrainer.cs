@@ -17,13 +17,24 @@ internal sealed partial class GrpcTrainer : ITrainer, IDisposable
     private readonly ILogger<GrpcTrainer> logger;
 
     public GrpcTrainer(string address, TimeProvider timeProvider, ILogger<GrpcTrainer> logger)
+        : this(
+            address,
+            timeProvider,
+            logger,
+            // The trainer is on this computer: never through a proxy, and a connection that takes longer will not come.
+            new SocketsHttpHandler { UseProxy = false, ConnectTimeout = StatusLimit })
+    {
+    }
+
+    /// <summary>For tests, with a handler that fails at a chosen moment. The handler is disposed with the trainer.</summary>
+    internal GrpcTrainer(
+        string address, TimeProvider timeProvider, ILogger<GrpcTrainer> logger, HttpMessageHandler handler)
     {
         this.timeProvider = timeProvider;
         this.logger = logger;
         channel = GrpcChannel.ForAddress(address, new GrpcChannelOptions
         {
-            // The trainer is on this computer: never through a proxy, and a connection that takes longer will not come.
-            HttpHandler = new SocketsHttpHandler { UseProxy = false, ConnectTimeout = StatusLimit },
+            HttpHandler = handler,
             DisposeHttpClient = true,
         });
         client = new Trainer.TrainerClient(channel);
