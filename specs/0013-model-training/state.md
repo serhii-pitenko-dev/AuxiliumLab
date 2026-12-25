@@ -1,11 +1,11 @@
 # State: 0013-model-training
 
-stage: review       # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: done       # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for user    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive            # interactive | batch
 branch: feature/0013-model-training
 from: batch/2026-12-24-1139
-reviewed commit: 04665c2d1e1324e6d827eb5e4c478546556fa096 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: 3246ad344ad0315c1c868f4623538bcd58ae0a2f # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 08aa81a39396bef034ee4d458b55f68fed7f8dfc
 test round: 2          # max 6
 review round: 2        # max 6
@@ -13,14 +13,14 @@ baseline: 1864 passed, all green (5 unit test projects)
 updated: 2026-12-25
 
 ## Next step
-- Review round 2 (changes since 04665c2), merge into the batch branch, all tests again.
+- The user runs the manual check AC-26 (table below).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
 | TD-1 | test 1 | minor | The page of a training says *Completed early* also when the last two stages are below the threshold and no stage is left (`TrainingTexts.GetSummary`) | minor-left |
 | TD-2 | all tests of the batch | major | A connection that breaks while a message is written throws a plain `IOException`, which `GrpcTrainerSession.TrySendAsync` does not catch: the training ends as *engine failed* instead of *trainer not available* or *trainer failed* (AC-12), found by `ConnectionThatClosesAtOnceIsNotAvailable` | fixed |
-| TD-3 | implement 6 | minor | The trainer refuses the stream after the first message was written but before its first answer: by the source of the library the training ends as *trainer failed* after 2 minutes, not at once as *not available* (not proven) | minor-left |
+| TD-3 | implement 6, review 2 | minor | A server refuses the stream after the first message was written: .NET repeats the request without it, the signs of life extend the silence limit, and the training stays `Running` with 0 episodes until the user cancels it. Shown with a test server; no trigger with the real trainer is known. Fix: do not extend the limit while `Started` is expected | minor-left |
 | RV-1 | review 1 | minor | ADR 0003: an empty line breaks the table of open decisions | minor-left |
 | RV-2 | review 1 | minor | `SavePreset` returns the name of the model (ADR 0004) | minor-left |
 | RV-3 | review 1 | minor | A model file that loads but fails when it is run gets a general error code instead of `ModelUnreadable` (not proven) | minor-left |
@@ -56,3 +56,4 @@ updated: 2026-12-25
 - 2026-12-25: the run of all tests on the batch branch failed (`specs/runs/2026-12-24-1139.md`): TD-2. The user decided to fix it now (interactive); back to implement
 - 2026-12-25: TD-2 fixed (`reports/implement-6.md`), 2,203 unit tests green (checked by the Architect); test round 2: OC-3 is repeated, because the fix changes how a lost trainer is handled
 - 2026-12-25: test round 2 (`reports/test-2.md`): TD-2 confirmed as fixed, no new defects, 2,203 unit and 157 integration tests green, OC-3 repeated and passed
+- 2026-12-25: review round 2 (`reports/review-2.md`): approve, TD-2 confirmed, TD-3 described anew; done, AC-26 pending
