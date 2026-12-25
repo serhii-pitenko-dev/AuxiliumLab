@@ -23,6 +23,10 @@ Decided by the user, 2026-12-25:
 
 Proposals of the Architect, stated to the user, not confirmed: a step between proposed stages is at least 10 cells; the limit holds on all pages; a training map is at least 10x10, 1 to 10 stages; turns by default 20 x the longer side; the list is proposed anew only by a button; old models work as before.
 
+Found in the code, for the spec:
+- `ModelInput.LargestSide` is `EpisodeLimits.MaxWidth` (100) and divides width and height in the input of a model. When the limit grows, this divisor must stay 100 for models of version 1, otherwise saved models get other inputs without any error.
+- Stages are today derived from one side in steps of 10 (`TrainingLimits.SideStep`, `TrainingSettingsValidator.CheckStages`, `TrainingStageSettings.CreateDefaults`, `TrainingForm`); `largest_map` is one column.
+
 ## Open questions
 - 2 (asked): stages in any order and with repeated sizes (recommended, spec 0014 needs two of 10x10), or only growing.
 
