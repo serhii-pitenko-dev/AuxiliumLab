@@ -42,6 +42,27 @@ internal static class EpisodeSetupValidator
         }
     }
 
+    /// <summary>
+    /// Not a part of <see cref="Validate"/>: that also checks settings to be saved, and a model is loaded only to be played with.
+    /// </summary>
+    /// <exception cref="InvalidEpisodeSetupException">The model is missing, or does not fit to the other settings.</exception>
+    public static void CheckModel(EpisodeSetup setup)
+    {
+        if ((setup.ActorBrain == BrainKind.TrainedModel) != (setup.Model is not null))
+        {
+            throw new InvalidEpisodeSetupException(
+                nameof(EpisodeSetup.Model),
+                $"Model must be given exactly with the brain {BrainKind.TrainedModel}, but the brain is {setup.ActorBrain}.");
+        }
+
+        if (setup.Model is { } model && model.VisionRadius != setup.VisionRadius)
+        {
+            throw new InvalidEpisodeSetupException(
+                nameof(EpisodeSetup.VisionRadius),
+                $"VisionRadius is {setup.VisionRadius}, but the model was trained with {model.VisionRadius}.");
+        }
+    }
+
     public static void CheckLimits(string setting, int value, int min, int max)
     {
         if (value < min || value > max)

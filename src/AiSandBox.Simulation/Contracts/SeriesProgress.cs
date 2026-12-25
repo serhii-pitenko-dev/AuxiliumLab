@@ -10,6 +10,9 @@ public sealed record SeriesProgress
     /// <summary>Also has the number of episodes in total.</summary>
     public required SeriesSettings Settings { get; init; }
 
+    /// <summary>Only with the brain <see cref="BrainKind.TrainedModel"/>.</summary>
+    public required UsedModel? Model { get; init; }
+
     /// <summary>Where the map of all episodes came from. Null when every episode generates its own.</summary>
     public required ReadyMapSource? ReadyMap { get; init; }
 
@@ -62,4 +65,7 @@ public sealed record SeriesProgress
 
     /// <summary>The error code of the last failed episode. Null when none has failed.</summary>
     public required string? LastErrorCode { get; init; }
+
+    /// <summary>Only while the series is queued.</summary>
+    public required QueuePlace? Queue { get; init; }
 }

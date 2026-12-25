@@ -25,6 +25,9 @@ public sealed record StartSeriesDto : IEpisodeSettingsDto
 
     public string? Brain { get; init; }
 
+    /// <inheritdoc/>
+    public long? ModelId { get; init; }
+
     /// <summary>Any 64-bit number. Omitted: a random one, which the answer returns.</summary>
     public long? Seed { get; init; }
 

@@ -14,4 +14,7 @@ public enum SeriesFailureReason
 
     /// <summary>The ready map of the series could not be read when it was its turn; no episode has run.</summary>
     ReadyMapUnreadable = 4,
+
+    /// <summary>The trained model of the series could not be loaded when it was its turn; no episode has run.</summary>
+    ModelUnreadable = 5,
 }

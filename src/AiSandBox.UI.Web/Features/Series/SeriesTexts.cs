@@ -16,11 +16,17 @@ internal static class SeriesTexts
         ("Maximum turns", Format.Count(series.MaxTurns)),
         ("Actor speed", $"{series.ActorSpeed} steps per turn"),
         ("Vision radius", GetVision(series.VisionRadius)),
-        ("Brain", series.Brain),
+        ("Brain", GetBrain(series)),
         ("Seed", series.Seed.ToString(Format.Culture)),
         ("Threads", series.Threads?.ToString(Format.Culture) ?? "as in appsettings.json"),
         ("Recording", GetRecording(series.Recording)),
     ];
+
+    public static string GetBrain(SeriesDto series) => GetBrain(series.Brain, series.ModelName, series.ModelDeleted);
+
+    /// <summary>A brain, or the name of a trained model: <c>PPO 30x30 b20 r5 #3 (deleted)</c></summary>
+    public static string GetBrain(string brain, string? modelName, bool isModelDeleted) =>
+        isModelDeleted ? $"{modelName ?? brain} (deleted)" : modelName ?? brain;
 
     /// <summary>A vision radius: 5 cells, own cell only, whole map.</summary>
     public static string GetVision(int radius) => radius switch
@@ -37,6 +43,7 @@ internal static class SeriesTexts
         "NoValidResult" => "No episode has a valid result.",
         "WorkerFault" => "The worker of Host failed. The details are in the log of Host.",
         "ReadyMapUnreadable" => "The saved map of the series cannot be read.",
+        "ModelUnreadable" => "The trained model of the series cannot be loaded.",
         _ => "The reason is unknown.",
     };
 

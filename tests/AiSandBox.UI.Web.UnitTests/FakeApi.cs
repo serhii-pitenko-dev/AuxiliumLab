@@ -24,6 +24,24 @@ internal sealed class FakeApi : IApiClient
     /// <summary>Done at once by default.</summary>
     public Func<CancellationToken, Task> DeletePreset { get; set; } = _ => Task.CompletedTask;
 
+    /// <summary>None by default.</summary>
+    public Func<CancellationToken, Task<IReadOnlyList<ModelDto>>> Models { get; set; } =
+        _ => Task.FromResult<IReadOnlyList<ModelDto>>([]);
+
+    /// <summary>Skip, take.</summary>
+    public Func<int, int, CancellationToken, Task<PagedListDto<TrainingSummaryDto>>>? Trainings { get; set; }
+
+    public Func<long, CancellationToken, Task<TrainingDto>>? Training { get; set; }
+
+    public Func<StartTrainingDto, string, CancellationToken, Task<TrainingStartedDto>>? StartTraining { get; set; }
+
+    /// <summary>Rename and cancel. Done at once by default.</summary>
+    public Func<CancellationToken, Task> TrainingCommand { get; set; } = _ => Task.CompletedTask;
+
+    /// <summary>The trainer can be reached by default.</summary>
+    public Func<CancellationToken, Task<HealthDto>> TrainerHealth { get; set; } =
+        _ => Task.FromResult(new HealthDto(HealthDto.Healthy));
+
     public Func<long, CancellationToken, Task<SeriesDto>>? Series { get; set; }
 
     public Func<IReadOnlyList<long>, CancellationToken, Task<SeriesComparisonDto>>? Figures { get; set; }
@@ -100,6 +118,29 @@ internal sealed class FakeApi : IApiClient
 
     public Task DeletePresetAsync(long id, CancellationToken cancellationToken) =>
         Record($"delete preset {id}", DeletePreset)(cancellationToken);
+
+    public Task<PagedListDto<TrainingSummaryDto>> GetTrainingsAsync(
+        int skip, int take, CancellationToken cancellationToken) =>
+        Record($"trainings {skip} {take}", Trainings)(skip, take, cancellationToken);
+
+    public Task<TrainingDto> GetTrainingAsync(long id, CancellationToken cancellationToken) =>
+        Record($"training {id}", Training)(id, cancellationToken);
+
+    public Task<TrainingStartedDto> StartTrainingAsync(
+        StartTrainingDto training, string requestKey, CancellationToken cancellationToken) =>
+        Record($"start training {requestKey}", StartTraining)(training, requestKey, cancellationToken);
+
+    public Task RenameTrainingAsync(long id, string? name, CancellationToken cancellationToken) =>
+        Record($"rename training {id} {name}", TrainingCommand)(cancellationToken);
+
+    public Task CancelTrainingAsync(long id, CancellationToken cancellationToken) =>
+        Record($"cancel training {id}", TrainingCommand)(cancellationToken);
+
+    public Task<IReadOnlyList<ModelDto>> GetModelsAsync(CancellationToken cancellationToken) =>
+        Record("models", Models)(cancellationToken);
+
+    public Task<HealthDto> GetTrainerHealthAsync(CancellationToken cancellationToken) =>
+        Record("trainer", TrainerHealth)(cancellationToken);
 
     public Task<LiveRunStartedDto> StartLiveRunAsync(StartLiveRunDto liveRun, CancellationToken cancellationToken) =>
         Record("start live run", StartLiveRun)(liveRun, cancellationToken);

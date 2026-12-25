@@ -57,6 +57,26 @@ public sealed class SeriesFiguresPageTests
         Assert.IsEmpty(page.FindComponents<FiguresPanel>());
     }
 
+    /// <summary>Spec 0013, requirement 11.</summary>
+    [TestMethod]
+    public async Task DeletedModelIsNamedInTheListAndInTheComparison()
+    {
+        const string name = "PPO 30x30 b20 r5 #3 (deleted)";
+        await using var context = CreateContext(2, 1);
+        list[0] = list[0] with
+        {
+            Brain = "TrainedModel", ModelId = 3, ModelName = "PPO 30x30 b20 r5 #3", ModelDeleted = true,
+        };
+        var page = context.RenderPage<SeriesFiguresPage>();
+        Assert.AreEqual(name, GetCells(page, 2)[1]);
+
+        await TickAsync(page, 1);
+        await TickAsync(page, 2);
+        GetCompare(page).Click();
+
+        page.WaitForAssertion(() => Assert.Contains(name, page.Find(".mud-dialog").TextContent));
+    }
+
     [TestMethod]
     [DataRow(5, "5 cells")]
     [DataRow(0, "own cell only")]

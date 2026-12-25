@@ -116,7 +116,7 @@ public sealed class SeriesRecordingBufferTests
         Assert.IsEmpty(host.Store.GetRecordings(id));
         Assert.HasCount(threads + 1, host.Brain.Started);
 
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         host.Brain.Holds = _ => false;
         await host.ResumeAsync(id);
         await host.Store.UntilStateAsync(id, SeriesState.Completed);

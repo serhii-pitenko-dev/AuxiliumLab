@@ -16,13 +16,23 @@ internal static class Format
     public static readonly CultureInfo PointOnly = CreatePointOnly();
 
     /// <summary>1,234. Not for ids and seeds, which are written without separators.</summary>
-    public static string Count(int value) => value.ToString("N0", Culture);
+    public static string Count(int value) => Count((long)value);
+
+    /// <inheritdoc cref="Count(int)"/>
+    public static string Count(long value) => value.ToString("N0", Culture);
 
     /// <summary>1,234.5</summary>
     public static string OneDecimal(double value) => Round(value, 1).ToString("N1", Culture);
 
     /// <summary>1.23</summary>
     public static string TwoDecimals(double value) => Round(value, 2).ToString("N2", Culture);
+
+    /// <summary>-0.00167: at most three digits after the zeros at the beginning, never as 1.67E-03.</summary>
+    public static string ThreeDigits(decimal value)
+    {
+        var digits = value.ToString("G3", CultureInfo.InvariantCulture);
+        return decimal.Parse(digits, NumberStyles.Float, CultureInfo.InvariantCulture).ToString("0.############", Culture);
+    }
 
     /// <summary>61.5%</summary>
     /// <param name="share">0 to 1.</param>

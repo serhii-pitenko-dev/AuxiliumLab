@@ -189,10 +189,11 @@ public sealed class VisionApiTests
     {
         public PresetSettings? Saved { get; private set; }
 
-        public Task<long> ExecuteAsync(string name, PresetSettings settings, CancellationToken cancellationToken)
+        public Task<AddedPreset> ExecuteAsync(
+            string name, PresetSettings settings, bool useRadiusOfModel, CancellationToken cancellationToken)
         {
             Saved = settings;
-            return Task.FromResult(5L);
+            return Task.FromResult(new AddedPreset(5, settings.VisionRadius, null));
         }
     }
 

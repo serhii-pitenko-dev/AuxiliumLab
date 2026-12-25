@@ -18,6 +18,7 @@ internal static class LiveRunMapping
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
             VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
             ActorBrain = dto.ToBrain() ?? defaults.ActorBrain,
+            ModelId = dto.ModelId,
         };
     }
 
@@ -32,6 +33,9 @@ internal static class LiveRunMapping
         ActorSpeed = liveRun.Settings.ActorSpeed,
         VisionRadius = liveRun.Settings.VisionRadius,
         Brain = liveRun.Settings.ActorBrain.ToString(),
+        ModelId = liveRun.Settings.ModelId,
+        ModelName = liveRun.Model?.Name,
+        ModelDeleted = liveRun.Model?.IsDeleted is true,
         Seed = liveRun.Seed,
         Steps = liveRun.Steps,
         Turns = liveRun.Turns,

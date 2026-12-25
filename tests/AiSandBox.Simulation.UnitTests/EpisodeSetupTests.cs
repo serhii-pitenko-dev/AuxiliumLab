@@ -92,6 +92,22 @@ public sealed class EpisodeSetupTests
     }
 
     [TestMethod]
+    public async Task ModelIsGivenExactlyWithItsBrainAndItsRadius()
+    {
+        using var model = new FakeModel { VisionRadius = 5 };
+        var random = new EpisodeSetup { Seed = 1, Map = SmallMap };
+        var trained = random with { ActorBrain = BrainKind.TrainedModel, Model = model, VisionRadius = 5, MaxTurns = 1 };
+
+        await AssertRejectedAsync(trained with { Model = null }, "Model");
+        await AssertRejectedAsync(random with { Model = model }, "Model");
+        await AssertRejectedAsync(trained with { VisionRadius = 4 }, "VisionRadius");
+
+        var decisions = await RunStayingAsync(trained);
+        Assert.AreSame(model, decisions.Setups.Single().Model);
+        Assert.IsFalse(model.IsDisposed);
+    }
+
+    [TestMethod]
     public async Task BothSourcesOrNoneAreRejected()
     {
         await AssertRejectedAsync(new EpisodeSetup { Seed = 1 }, "Map");
@@ -195,5 +211,14 @@ public sealed class EpisodeSetupTests
         Assert.IsEmpty(decisions.Setups);
         Assert.IsEmpty(listener.InitialStates);
         Assert.IsEmpty(listener.Steps);
+    }
+
+    private sealed class FakeModel : ITrainedModel
+    {
+        public required int VisionRadius { get; init; }
+
+        public bool IsDisposed { get; private set; }
+
+        public void Dispose() => IsDisposed = true;
     }
 }

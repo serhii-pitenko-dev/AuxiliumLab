@@ -34,6 +34,7 @@ internal static class DatabaseErrors
     /// </summary>
     /// <exception cref="RequestKeyTakenException">Nothing was saved.</exception>
     /// <exception cref="PresetNameTakenException">Nothing was saved.</exception>
+    /// <exception cref="TrainingNameTakenException">Nothing was saved.</exception>
     /// <exception cref="DatabaseLostException">The database failed.</exception>
     public static Task<T> GuardSaveAsync<T>(Func<Task<T>> save) => GuardAsync(async () =>
     {
@@ -78,7 +79,8 @@ internal static class DatabaseErrors
         refused.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } violation
             ? violation.ConstraintName switch
             {
-                SeriesMapping.RequestKeyIndex => new RequestKeyTakenException(),
+                SeriesMapping.RequestKeyIndex or TrainingMapping.RequestKeyIndex => new RequestKeyTakenException(),
+                TrainingMapping.NameIndex => new TrainingNameTakenException(),
                 SavedPresetMapping.NameIndex => new PresetNameTakenException(),
                 _ => null,
             }

@@ -18,6 +18,7 @@ internal static class PresetMapping
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
             VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
             ActorBrain = dto.ToBrain() ?? defaults.ActorBrain,
+            ModelId = dto.ModelId,
         };
     }
 
@@ -32,5 +33,7 @@ internal static class PresetMapping
         ActorSpeed = preset.Settings.ActorSpeed,
         VisionRadius = preset.Settings.VisionRadius,
         Brain = preset.Settings.ActorBrain.ToString(),
+        ModelId = preset.Settings.ModelId,
+        ModelName = preset.ModelName,
     };
 }

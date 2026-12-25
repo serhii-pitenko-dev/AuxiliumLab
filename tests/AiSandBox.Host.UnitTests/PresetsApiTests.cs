@@ -19,7 +19,7 @@ public sealed class PresetsApiTests
 
         Assert.AreEqual(
             """
-            [{"id":1,"name":"Default","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random"}]
+            [{"id":1,"name":"Default","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random","modelId":null,"modelName":null}]
             """,
             await host.GetAsync("/api/presets", TestContext.CancellationToken));
     }
@@ -27,10 +27,14 @@ public sealed class PresetsApiTests
     [TestMethod]
     [DataRow(
         """{"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"visionRadius":0,"brain":"random"}""",
-        """{"id":5,"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"visionRadius":0,"brain":"Random"}""")]
+        """{"id":5,"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"visionRadius":0,"brain":"Random","modelId":null,"modelName":null}""")]
     [DataRow(
         """{"name":"x"}""",
-        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random"}""")]
+        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random","modelId":null,"modelName":null}""")]
+    [DataRow(
+        """{"name":"x","brain":"trainedModel","modelId":3}""",
+        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":7,"brain":"TrainedModel","modelId":3,"modelName":"Mine"}""",
+        DisplayName = "The radius is the one of the model")]
     public async Task SaveReturnsThePreset(string body, string answer)
     {
         var presets = new FakePresets();
@@ -52,6 +56,8 @@ public sealed class PresetsApiTests
     [DataRow("""{"name":"x\t"}""", "name")]
     [DataRow("""{"name":"123456789012345678901234567890123456789012345678901"}""", "name")]
     [DataRow("""{"name":"x","visionRadius":101}""", "visionRadius")]
+    [DataRow("""{"name":"x","brain":"TrainedModel"}""", "modelId")]
+    [DataRow("""{"name":"x","modelId":1}""", "modelId")]
     [DataRow("""{"name":"x","width":1,"height":101,"blockSharePercent":51,"maxTurns":0,"actorSpeed":11,"visionRadius":-2,"brain":"Clever"}""",
         "actorSpeed", "blockSharePercent", "brain", "height", "maxTurns", "visionRadius", "width")]
     public async Task SaveRejectsAPresetThatIsNotValid(string body, params string[] fields)
@@ -137,15 +143,18 @@ public sealed class PresetsApiTests
         public Task<IReadOnlyList<Preset>> ExecuteAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Preset>>([new Preset(1, "Default", new PresetSettings())]);
 
-        public Task<long> ExecuteAsync(string name, PresetSettings settings, CancellationToken cancellationToken)
+        /// <summary>The model has the radius 7.</summary>
+        public Task<AddedPreset> ExecuteAsync(
+            string name, PresetSettings settings, bool useRadiusOfModel, CancellationToken cancellationToken)
         {
             if (Failure is not null)
             {
-                return Task.FromException<long>(Failure);
+                return Task.FromException<AddedPreset>(Failure);
             }
 
             Saved = name;
-            return Task.FromResult(5L);
+            return Task.FromResult(new AddedPreset(
+                5, useRadiusOfModel ? 7 : settings.VisionRadius, settings.ModelId is null ? null : "Mine"));
         }
 
         public Task ExecuteAsync(long id, CancellationToken cancellationToken)

@@ -48,6 +48,39 @@ public sealed class ApiClientTests
     }
 
     [TestMethod]
+    public async Task UsersOfAModelReachTheCaller()
+    {
+        var client = CreateClient(_ => Answer(
+            HttpStatusCode.Conflict,
+            """{"status":409,"code":"ModelInUse","seriesIds":[16,9007199254740993],"presetNames":["Mine","Big"]}"""));
+
+        var exception = await Assert.ThrowsExactlyAsync<ApiException>(
+            () => client.CancelTrainingAsync(3, TestContext.CancellationToken));
+
+        Assert.AreEqual(ErrorCodes.ModelInUse, exception.Code);
+        Assert.AreSequenceEqual([16, 9_007_199_254_740_993], exception.SeriesIds);
+        Assert.AreSequenceEqual(["Mine", "Big"], exception.PresetNames);
+    }
+
+    [TestMethod]
+    public async Task StartOfATrainingSendsItsKey()
+    {
+        HttpRequestMessage? sent = null;
+        var client = CreateClient(request =>
+        {
+            sent = request;
+            return Answer(HttpStatusCode.Created, """{"id":3,"name":"Mine","seed":-9223372036854775808}""");
+        });
+
+        var started = await client.StartTrainingAsync(
+            new StartTrainingDto { Name = "Mine" }, "key-1", TestContext.CancellationToken);
+
+        Assert.AreEqual(new TrainingStartedDto(3, "Mine", long.MinValue), started);
+        Assert.AreEqual((HttpMethod.Post, "/api/trainings"), (sent!.Method, sent.RequestUri!.PathAndQuery));
+        Assert.AreEqual("key-1", sent.Headers.GetValues("Idempotency-Key").Single());
+    }
+
+    [TestMethod]
     [DataRow("")]
     [DataRow("<html>Bad gateway</html>")]
     [DataRow("{}")]

@@ -31,8 +31,8 @@ internal static class RecordingMapping
         Outcome = settings.Outcome?.ToString(),
         StepsFrom = settings.StepsFrom,
         StepsTo = settings.StepsTo,
-        PathFrom = WithoutZerosAtTheEnd(settings.PathFrom),
-        PathTo = WithoutZerosAtTheEnd(settings.PathTo),
+        PathFrom = settings.PathFrom is { } from ? WithoutZerosAtTheEnd(from) : null,
+        PathTo = settings.PathTo is { } to ? WithoutZerosAtTheEnd(to) : null,
         Maximum = settings.Maximum,
     };
 
@@ -116,7 +116,6 @@ internal static class RecordingMapping
         where T : struct, Enum => value.ToString().ToLowerInvariant();
 
     /// <summary>The database gives back 1.5 as 1.50, and JSON would show it.</summary>
-    private static decimal? WithoutZerosAtTheEnd(decimal? limit) => limit is { } value
-        ? decimal.Parse(value.ToString("0.##", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
-        : null;
+    public static decimal WithoutZerosAtTheEnd(decimal value) =>
+        decimal.Parse(value.ToString("0.##", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 }

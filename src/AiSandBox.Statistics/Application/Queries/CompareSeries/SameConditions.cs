@@ -11,11 +11,13 @@ internal static class SameConditions
     public static bool AreMet(IReadOnlyList<SeriesResults> series) =>
         series.Skip(1).All(other => HaveSameSettings(series[0], other) && HaveSameMaps(series[0], other));
 
-    /// <summary>The whole records, so that a setting that is added later is compared too.</summary>
+    /// <summary>
+    /// The whole records, so that a setting that is added later is compared too. The model is a part of the brain.
+    /// </summary>
     private static bool HaveSameSettings(SeriesResults one, SeriesResults other)
     {
-        var settings = one.Progress.Settings;
-        return settings with { ActorBrain = other.Progress.Settings.ActorBrain } == other.Progress.Settings;
+        var (settings, others) = (one.Progress.Settings, other.Progress.Settings);
+        return settings with { ActorBrain = others.ActorBrain, ModelId = others.ModelId } == others;
     }
 
     private static bool HaveSameMaps(SeriesResults one, SeriesResults other) =>

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace AiSandBox.Simulation.Application.Commands.StopSeries;
 
 internal sealed class StopSeriesHandler(
-    SeriesCoordinator coordinator,
+    QueueCoordinator coordinator,
     SeriesDatabase database,
     ILogger<StopSeriesHandler> logger) : IStopSeries
 {
@@ -14,7 +14,7 @@ internal sealed class StopSeriesHandler(
 
     private async Task StopAsync(long id)
     {
-        if (await coordinator.EndRunAsync(id, run => run.Stop(others: false)) is { } end)
+        if (await coordinator.EndSeriesRunAsync(id, run => run.Stop(others: false)) is { } end)
         {
             switch (end.State)
             {

@@ -12,15 +12,17 @@ $allowed = @{
     'AiSandBox.Decision'             = @('AiSandBox.Simulation', 'AiSandBox.SharedKernel')
     'AiSandBox.Statistics'           = @('AiSandBox.Simulation', 'AiSandBox.SharedKernel')
     'AiSandBox.Api.Dtos'             = @('AiSandBox.SharedKernel')
-    'AiSandBox.Host'                 = @('AiSandBox.Simulation', 'AiSandBox.Decision', 'AiSandBox.Statistics', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel', 'AiSandBox.UI.Web')
+    'AiSandBox.Integrations.AI'      = @('AiSandBox.Simulation', 'AiSandBox.Decision', 'AiSandBox.SharedKernel')
+    'AiSandBox.Host'                 = @('AiSandBox.Simulation', 'AiSandBox.Decision', 'AiSandBox.Statistics', 'AiSandBox.Integrations.AI', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel', 'AiSandBox.UI.Web')
     'AiSandBox.UI.Web'               = @('AiSandBox.Api.Dtos')
     'AiSandBox.Migrations'           = @('AiSandBox.Simulation', 'AiSandBox.Decision', 'AiSandBox.Statistics', 'AiSandBox.SharedKernel')
-    'AiSandBox.Host.UnitTests'       = @('AiSandBox.Host', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel')
+    'AiSandBox.Host.UnitTests'       = @('AiSandBox.Host', 'AiSandBox.Integrations.AI', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel')
     'AiSandBox.Simulation.UnitTests' = @('AiSandBox.Simulation', 'AiSandBox.SharedKernel')
     'AiSandBox.Decision.UnitTests'   = @('AiSandBox.Decision', 'AiSandBox.SharedKernel')
     'AiSandBox.Statistics.UnitTests' = @('AiSandBox.Statistics', 'AiSandBox.SharedKernel')
+    'AiSandBox.Integrations.AI.UnitTests' = @('AiSandBox.Integrations.AI', 'AiSandBox.Decision', 'AiSandBox.Simulation', 'AiSandBox.SharedKernel')
     'AiSandBox.UI.Web.UnitTests'     = @('AiSandBox.UI.Web', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel')
-    'AiSandBox.IntegrationTests'     = @('AiSandBox.Host', 'AiSandBox.Migrations', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel')
+    'AiSandBox.IntegrationTests'     = @('AiSandBox.Host', 'AiSandBox.Integrations.AI', 'AiSandBox.Migrations', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel')
 }
 
 $root = Split-Path -Parent $PSScriptRoot

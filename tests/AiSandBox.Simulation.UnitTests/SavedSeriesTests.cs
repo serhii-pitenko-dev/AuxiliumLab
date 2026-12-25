@@ -39,6 +39,8 @@ public sealed class SavedSeriesTests
             Id = 1,
             State = state,
             Settings = new SeriesSettings { Episodes = episodes },
+            ModelName = null,
+            DeletedModelName = null,
             ReadyMap = null,
             Recording = null,
             Recordings = 0,
@@ -56,5 +58,6 @@ public sealed class SavedSeriesTests
             Ended = null,
             FailureReason = null,
             LastErrorCode = null,
+            Queue = null,
         }.ToProgress();
 }

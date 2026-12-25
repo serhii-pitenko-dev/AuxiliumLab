@@ -28,6 +28,7 @@ internal static class TestResults
             Id = id,
             State = SeriesState.Completed,
             Settings = new SeriesSettings { Episodes = 10 },
+            Model = null,
             ReadyMap = null,
             Recording = null,
             Recordings = 0,
@@ -46,6 +47,7 @@ internal static class TestResults
             Ended = null,
             FailureReason = null,
             LastErrorCode = null,
+            Queue = null,
         },
         ReadyMap: null,
         Outcomes: []);

@@ -84,7 +84,7 @@ public sealed class SeriesRequestKeyTests
         await host.Clock.UntilTimerAsync(SeriesDatabase.AnswerLimit);
         host.Clock.Advance(SeriesDatabase.AnswerLimit);
         await Assert.ThrowsExactlyAsync<DatabaseLostException>(() => first);
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         host.Brain.Holds = key => key.SeriesSeed == OtherSeed;
         var running = await host.StartAsync(episodes: 1, OtherSeed);

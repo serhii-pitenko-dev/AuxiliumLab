@@ -18,6 +18,7 @@ public sealed class ResultsApiTests
         Id = 12,
         State = SeriesState.Completed,
         Settings = new SeriesSettings { Episodes = 4 },
+        Model = null,
         ReadyMap = null,
         Recording = null,
         Recordings = 0,
@@ -36,6 +37,7 @@ public sealed class ResultsApiTests
         Ended = Time,
         FailureReason = null,
         LastErrorCode = "Unexpected",
+        Queue = null,
     };
 
     public required TestContext TestContext { get; init; }

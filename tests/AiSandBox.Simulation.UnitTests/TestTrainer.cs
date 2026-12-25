@@ -1,0 +1,294 @@
+using AiSandBox.Simulation.Contracts;
+
+namespace AiSandBox.Simulation.UnitTests;
+
+/// <summary>
+/// The trainer of the unit tests. It learns nothing: the test chooses the actions and what happens at a message. With
+/// <see cref="TestModelInputs"/> the actor finds every exit on a map of 10x10 without blocks.
+/// </summary>
+internal sealed class TestTrainer(StateWatch watch) : ITrainer
+{
+    /// <summary>A model that <see cref="TestModelLoader"/> refuses.</summary>
+    public static readonly byte[] BadModel = [0];
+
+    private readonly Lock gate = new();
+    private readonly List<Session> sessions = [];
+
+    public TrainerStatus Status { get; set; } = new(IsReachable: true, IsBusy: false);
+
+    /// <summary>Called for every try to start a training. Returns the exception to throw, null to accept it.</summary>
+    public Func<Exception?> OnOpen { get; set; } = () => null;
+
+
+    public Func<Turn, ActorAction> Choose { get; set; } = GoToExit;
+
+    /// <summary>Called before the answer to every message. Can throw or wait.</summary>
+    public Func<Message, Task> OnMessage { get; set; } = _ => Task.CompletedTask;
+
+    public Func<int, byte[]> GetModel { get; set; } = stage => [(byte)stage];
+
+    /// <summary>Keeps a copy of every message. Only for short trainings.</summary>
+    public bool KeepsMessages { get; set; }
+
+    public IReadOnlyList<Session> Sessions
+    {
+        get
+        {
+            lock (gate)
+            {
+                return [.. sessions];
+            }
+        }
+    }
+
+    public Task UntilOpenedAsync(int count) => watch.UntilAsync(() => Sessions.Count >= count, $"{count} trainings opened");
+
+    public Task<TrainerStatus> GetStatusAsync(CancellationToken cancellationToken) => Task.FromResult(Status);
+
+    public Task<ITrainerSession> OpenAsync(TrainerStart start, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (OnOpen() is { } refusal)
+        {
+            return Task.FromException<ITrainerSession>(refusal);
+        }
+
+        var session = new Session(this, start);
+        lock (gate)
+        {
+            // As the real one: one at a time.
+            Assert.IsTrue(sessions.TrueForAll(item => item.IsDisposed), "Two trainings at the same time.");
+            sessions.Add(session);
+        }
+
+        watch.Pulse();
+        return Task.FromResult<ITrainerSession>(session);
+    }
+
+    /// <summary>All open sessions are closed. The end of a training is saved a moment before.</summary>
+    public Task UntilClosedAsync() => watch.UntilAsync(() => Sessions.All(session => session.IsDisposed), "no session is open");
+
+    /// <summary>Straight to the exit, or towards the middle of a 10x10 map while it is too far away.</summary>
+    public static ActorAction GoToExit(Turn turn) => TestModelInputs.GetWayToExit(turn.Input.Span);
+
+    /// <summary>Holds back the answer to the first message that matches. The end of the training ends the waiting.</summary>
+    public HeldAccess Hold(Func<Message, bool> matches)
+    {
+        var held = new HeldAccess();
+        var isTaken = 0;
+        OnMessage = async message =>
+        {
+            if (matches(message) && Interlocked.Exchange(ref isTaken, 1) == 0
+                && await held.WaitAsync().WaitAsync(message.CancellationToken) is { } failure)
+            {
+                throw failure;
+            }
+        };
+        return held;
+    }
+
+    /// <summary>One action to choose.</summary>
+    /// <param name="Episode">From 1 through the whole training, in the order in which the episodes start.</param>
+    public readonly record struct Turn(int Stage, int Game, int Episode, ReadOnlyMemory<float> Input);
+
+    /// <param name="Stage">From 1.</param>
+    /// <param name="Number">From 0 in every stage: the first one has only inputs.</param>
+    /// <param name="Inputs">This and the other arrays are empty unless the trainer keeps the messages.</param>
+    public sealed record Message(
+        int Stage,
+        int Number,
+        bool FinishesStage,
+        float[] Inputs,
+        float[] Rewards,
+        bool[] Ended,
+        float[] LastInputs,
+        CancellationToken CancellationToken);
+
+    private void Pulse() => watch.Pulse();
+
+    public sealed class Session(TestTrainer trainer, TrainerStart start) : ITrainerSession
+    {
+        private readonly List<TrainerStage> stages = [];
+        private readonly List<Message> messages = [];
+        private int[] episodes = [];
+        private int lastEpisode;
+        private int number;
+
+        public TrainerStart Request => start;
+
+        public TrainerStarted Start { get; } = new(
+            new Dictionary<string, string> { ["batch_size"] = "256" },
+            new Dictionary<string, string> { ["torch"] = "2.16.0" });
+
+        public IReadOnlyList<TrainerStage> Stages => stages;
+
+        public IReadOnlyList<Message> Messages => messages;
+
+        public bool IsDisposed { get; private set; }
+
+        public async Task<IReadOnlyList<ActorAction>> StartStageAsync(
+            TrainerStage stage, ReadOnlyMemory<float> inputs, CancellationToken cancellationToken)
+        {
+            stages.Add(stage);
+            number = 0;
+            episodes = [.. Enumerable.Range(0, stage.Games).Select(_ => ++lastEpisode)];
+            await AcceptAsync(new TrainerStep(inputs, default, default, default), finishesStage: false, cancellationToken);
+            return ChooseAll(inputs);
+        }
+
+        public async Task<IReadOnlyList<ActorAction>> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
+        {
+            CountEnds(gameSteps);
+            await AcceptAsync(gameSteps, finishesStage: false, cancellationToken);
+            return ChooseAll(gameSteps.Inputs);
+        }
+
+        public async Task<byte[]> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
+        {
+            CountEnds(gameSteps);
+            await AcceptAsync(gameSteps, finishesStage: true, cancellationToken);
+            return trainer.GetModel(stages.Count);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            IsDisposed = true;
+            trainer.Pulse();
+            return ValueTask.CompletedTask;
+        }
+
+        private void CountEnds(TrainerStep step)
+        {
+            for (var game = 0; game < episodes.Length; game++)
+            {
+                if (step.Ended.Span[game])
+                {
+                    episodes[game] = ++lastEpisode;
+                }
+            }
+        }
+
+        private async Task AcceptAsync(TrainerStep step, bool finishesStage, CancellationToken cancellationToken)
+        {
+            Assert.IsFalse(IsDisposed);
+            cancellationToken.ThrowIfCancellationRequested();
+            var message = trainer.KeepsMessages
+                ? new Message(
+                    stages.Count,
+                    number,
+                    finishesStage,
+                    step.Inputs.ToArray(),
+                    step.Rewards.ToArray(),
+                    step.Ended.ToArray(),
+                    step.LastInputs.ToArray(),
+                    cancellationToken)
+                : new Message(stages.Count, number, finishesStage, [], [], [], [], cancellationToken);
+            number++;
+            if (trainer.KeepsMessages)
+            {
+                messages.Add(message);
+            }
+
+            await trainer.OnMessage(message);
+        }
+
+        private ActorAction[] ChooseAll(ReadOnlyMemory<float> inputs)
+        {
+            var size = inputs.Length / episodes.Length;
+            return
+            [
+                .. episodes.Select((episode, game) => trainer.Choose(
+                    new Turn(stages.Count, game, episode, inputs.Slice(game * size, size)))),
+            ];
+        }
+    }
+}
+
+/// <summary>
+/// Position, steps left in the turn, the way to the exit in x and y (0 when it is not visible), and how many inputs the episode
+/// has had.
+/// </summary>
+internal sealed class TestModelInputs : IModelInputs
+{
+    public const int Size = 6;
+
+    public int Version => 7;
+
+    public int GetSize(int visionRadius) => Size;
+
+    public IModelInput StartEpisode(int visionRadius, int actorSpeed) => new Input();
+
+    public static ActorAction GetWayToExit(ReadOnlySpan<float> input)
+    {
+        var isVisible = input[3] != 0 || input[4] != 0;
+        var x = isVisible ? input[3] : 5 - input[0];
+        var y = isVisible ? input[4] : 5 - input[1];
+        return (Math.Sign(x), Math.Sign(y)) switch
+        {
+            (0, 1) => ActorAction.Up,
+            (0, -1) => ActorAction.Down,
+            (-1, 0) => ActorAction.Left,
+            (1, 0) => ActorAction.Right,
+            (-1, 1) => ActorAction.UpLeft,
+            (1, 1) => ActorAction.UpRight,
+            (-1, -1) => ActorAction.DownLeft,
+            (1, -1) => ActorAction.DownRight,
+            _ => ActorAction.Stay,
+        };
+    }
+
+    private sealed class Input : IModelInput
+    {
+        private int count;
+
+        public void Write(Observation observation, Span<float> input)
+        {
+            var (x, y) = (observation.Position.X, observation.Position.Y);
+            var exit = observation.VisibleCells
+                .Where(cell => cell.Objects.Any(item => item.Kind == GridObjectKind.Exit))
+                .Select(cell => (X: cell.Position.X - x, Y: cell.Position.Y - y))
+                .SingleOrDefault();
+            input[0] = x;
+            input[1] = y;
+            input[2] = observation.StepsLeftInTurn;
+            input[3] = exit.X;
+            input[4] = exit.Y;
+            input[5] = ++count;
+        }
+    }
+}
+
+/// <summary>Knows which models are loaded, and refuses <see cref="TestTrainer.BadModel"/>.</summary>
+internal sealed class TestModelLoader(StateWatch watch) : ITrainedModelLoader
+{
+    private int loaded;
+
+    /// <summary>Models that are not disposed yet.</summary>
+    public int Loaded => Volatile.Read(ref loaded);
+
+    public Task UntilDisposedAsync() => watch.UntilAsync(() => Loaded == 0, "no model is loaded");
+
+    public ITrainedModel Load(TrainedModelFile file)
+    {
+        if (file.Onnx.SequenceEqual(TestTrainer.BadModel))
+        {
+            throw new ModelUnreadableException("planned");
+        }
+
+        Interlocked.Increment(ref loaded);
+        return new Model(this, file.VisionRadius);
+    }
+
+    private void Pulse() => watch.Pulse();
+
+    private sealed class Model(TestModelLoader loader, int visionRadius) : ITrainedModel
+    {
+        public int VisionRadius => visionRadius;
+
+        public void Dispose()
+        {
+            Interlocked.Decrement(ref loader.loaded);
+            loader.Pulse();
+        }
+    }
+}

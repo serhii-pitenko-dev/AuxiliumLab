@@ -65,6 +65,7 @@ public sealed class BatchRow
         ActorSpeed = Form.Settings.ActorSpeed,
         VisionRadius = Form.Settings.VisionRadius,
         Brain = Form.Settings.Brain,
+        ModelId = Form.Settings.ModelId,
         Seed = seed,
         Threads = Threads,
         Recording = recording,

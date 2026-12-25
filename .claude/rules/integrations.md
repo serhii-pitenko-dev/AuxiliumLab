@@ -6,7 +6,10 @@ paths:
 # Integrations
 
 - Simplified structure, no onion layers.
-- Provisional until the ADR on how `AiSandBox.Integrations.AI` plugs into Decision (before the first AI brain; "Still open" in ADR 0003): it references only `AiSandBox.Simulation` `Contracts/` and `AiSandBox.SharedKernel` and calls a trained model. `IDecisionMaker` is internal to Decision, so it cannot implement it as things stand; do not create this project before that ADR exists.
-- `.proto` files live in `contracts/`.
+- `AiSandBox.Integrations.AI` (ADR 0006) references only the `Contracts/` of `AiSandBox.Simulation` and `AiSandBox.Decision`, and `AiSandBox.SharedKernel`. It implements `ITrainer` (Simulation) and `IModelEvaluatorFactory` (Decision). It is no brain: the input of a model, its memory and the drawing of the action are in Decision.
+- gRPC and ONNX only here. Messages generated from a `.proto` file are `internal`; no contract of a context shows a type of these libraries.
+- Every gRPC error becomes `TrainerNotAvailableException` or `TrainerFailedException`. The text of the trainer goes only into the second one; never write it to the log of the API errors.
+- A loaded model is shared by parallel episodes: evaluating it is thread-safe and uses one thread per call.
+- `.proto` files live in `contracts/`, the only source for both sides. After a change build the image of the trainer again: `docker compose build trainer` (`docker compose up` does not).
 - Protocol and contract for each integration are defined in the plan (`plan.md`, section Integrations). Never choose or change them. If the plan does not specify them, stop and report.
-- Project policy for choosing a protocol (when HTTP, when gRPC): TBD (ADR; listed in "Still open" of ADR 0003).
+- Policy (ADR 0006): HTTP with JSON for the UI and other clients of the API, gRPC for a stream of steps with another process.

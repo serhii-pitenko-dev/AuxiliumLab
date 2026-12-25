@@ -196,3 +196,20 @@ button.journal-line:hover {
     position: absolute;
     white-space: nowrap;
 }
+
+/* What the trainer has written, line by line. It can be long. */
+.trainer-text {
+    font-family: Consolas, monospace;
+    font-size: 0.8125rem;
+    margin: 0;
+    max-height: 24rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+/* The stage that the model learns on now. */
+.training-stage-now {
+    background: var(--mud-palette-action-default-hover);
+    font-weight: 600;
+}

@@ -10,6 +10,12 @@ internal static class Routes
     public const string Recordings = "/recordings";
     public const string StartSeries = "/series/start";
     public const string Executions = "/executions";
+    public const string StartTraining = "/trainings/start";
+    public const string Trainings = "/trainings";
+
+    /// <summary>The page of one training, see <see cref="GetTraining"/>.</summary>
+    public const string Training = "/trainings/{Id:long}";
+
     public const string SeriesFigures = "/statistics";
     public const string NotFound = "/not-found";
 
@@ -21,6 +27,19 @@ internal static class Routes
 
     /// <summary>The same in the address of <see cref="SeriesFigures"/> with the id of a series to compare.</summary>
     public const string CompareParameter = "compare";
+
+    /// <summary>
+    /// The same in the address of <see cref="Run"/> and <see cref="StartSeries"/> with the id of the trained model to choose.
+    /// </summary>
+    public const string ModelParameter = "model";
+
+    public static string GetTraining(long id) => $"{Trainings}/{id}";
+
+    /// <summary>The form of a live run with a trained model chosen.</summary>
+    public static string GetRun(long modelId) => $"{Run}?{ModelParameter}={modelId}";
+
+    /// <summary>The form of series with a trained model chosen.</summary>
+    public static string GetStartSeries(long modelId) => $"{StartSeries}?{ModelParameter}={modelId}";
 
     /// <summary>The recordings page with a series chosen.</summary>
     public static string GetRecordings(long seriesId) => $"{Recordings}?{SeriesParameter}={seriesId}";

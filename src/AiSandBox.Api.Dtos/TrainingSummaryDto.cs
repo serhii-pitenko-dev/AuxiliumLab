@@ -1,0 +1,23 @@
+namespace AiSandBox.Api.Dtos;
+
+/// <summary>One line in the list of trainings.</summary>
+public sealed record TrainingSummaryDto
+{
+    public required long Id { get; init; }
+
+    public required string Name { get; init; }
+
+    /// <summary>Queued, Running, Completed or Failed.</summary>
+    public required string State { get; init; }
+
+    /// <summary>The last one that has started. Null before the first one.</summary>
+    public required TrainingStageDto? CurrentStage { get; init; }
+
+    public required DateTimeOffset Created { get; init; }
+
+    /// <summary>Over all stages.</summary>
+    public required long RunningSeconds { get; init; }
+
+    /// <summary>Only while the training is queued.</summary>
+    public required QueuePlaceDto? Queue { get; init; }
+}

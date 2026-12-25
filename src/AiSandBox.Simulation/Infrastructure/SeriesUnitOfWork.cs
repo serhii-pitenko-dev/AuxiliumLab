@@ -1,3 +1,4 @@
+using System.Data;
 using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
@@ -7,8 +8,8 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace AiSandBox.Simulation.Infrastructure;
 
 /// <summary>
-/// Owns its context: one context is one unit of work, one <c>SaveChanges</c> is one transaction. A lock needs a transaction
-/// that begins earlier.
+/// Owns its context: one context is one unit of work, one <c>SaveChanges</c> is one transaction. A lock, and two reads of one
+/// moment, need a transaction that begins earlier.
 /// </summary>
 internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUnitOfWork
 {
@@ -18,6 +19,20 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
     /// </summary>
     private const string LockPresets =
         $"LOCK TABLE {SimulationDbContext.Schema}.{SavedPresetMapping.Table} IN SHARE ROW EXCLUSIVE MODE";
+
+    /// <summary>The sequence of the identity column.</summary>
+    private const string NextTrainingId =
+        $"""
+        SELECT nextval(pg_get_serial_sequence('{SimulationDbContext.Schema}.{TrainingMapping.Table}', '{TrainingMapping.IdColumn}'))
+        """;
+
+    private const string SelectTraining =
+        $"SELECT 1 FROM {SimulationDbContext.Schema}.{TrainingMapping.Table} WHERE {TrainingMapping.IdColumn} = {{0}}";
+
+    /// <summary>Conflicts with a deletion of the row, not with a save of a running training.</summary>
+    private const string LockModel = $"{SelectTraining} FOR KEY SHARE";
+
+    private const string LockTrainingToDelete = $"{SelectTraining} FOR UPDATE";
 
     /// <summary>Null when <c>SaveChanges</c> makes its own.</summary>
     private IDbContextTransaction? transaction;
@@ -40,9 +55,22 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
                 .ThenBy(series => series.Id)
                 .ToListAsync(cancellationToken));
 
+    public Task<QueueContent> GetOpenAsync(CancellationToken cancellationToken) => GetQueueAsync(
+        [SeriesState.Running, SeriesState.Interrupted, SeriesState.Queued],
+        [TrainingState.Running, TrainingState.Queued],
+        cancellationToken);
+
+    public Task<QueueContent> GetRunningAsync(CancellationToken cancellationToken) =>
+        GetQueueAsync([SeriesState.Running], [TrainingState.Running], cancellationToken);
+
     public Task<long> GetEndOfQueueAsync(CancellationToken cancellationToken) =>
-        DatabaseErrors.GuardAsync(
-            async () => (await context.Series.MaxAsync(series => (long?)series.QueuePosition, cancellationToken) ?? 0) + 1);
+        DatabaseErrors.GuardAsync(async () =>
+        {
+            var lastSeries = await context.Series.MaxAsync(series => (long?)series.QueuePosition, cancellationToken) ?? 0;
+            var lastTraining =
+                await context.Trainings.MaxAsync(training => (long?)training.QueuePosition, cancellationToken) ?? 0;
+            return Math.Max(lastSeries, lastTraining) + 1;
+        });
 
     public Task<IReadOnlyList<int>> GetSavedEpisodeNumbersAsync(long seriesId, CancellationToken cancellationToken) =>
         DatabaseErrors.GuardAsync<IReadOnlyList<int>>(
@@ -99,6 +127,57 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
 
     public void Remove(SavedPreset preset) => context.Presets.Remove(preset);
 
+    public Task<Training?> FindTrainingAsync(long id, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(
+            () => TrainingsWithStages.SingleOrDefaultAsync(training => training.Id == id, cancellationToken));
+
+    public Task<Training?> FindModelToUseAsync(long trainingId, CancellationToken cancellationToken) =>
+        FindLockedTrainingAsync(LockModel, trainingId, cancellationToken);
+
+    public Task<Training?> FindTrainingToDeleteAsync(long id, CancellationToken cancellationToken) =>
+        FindLockedTrainingAsync(LockTrainingToDelete, id, cancellationToken);
+
+    public Task<SavedModel?> FindModelAsync(long trainingId, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(() => context.Models.AsNoTracking().SingleOrDefaultAsync(
+            model => model.TrainingId == trainingId, cancellationToken));
+
+    public Task<Training?> FindTrainingByRequestKeyAsync(string requestKey, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(() => TrainingsWithStages.SingleOrDefaultAsync(
+            training => training.RequestKey == requestKey, cancellationToken));
+
+    public Task<bool> IsNameTakenAsync(Training training, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(() => context.Trainings.AnyAsync(
+            other => other.NormalizedName == training.NormalizedName && other.Id != training.Id, cancellationToken));
+
+    public Task<long> GetNextTrainingIdAsync(CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(
+            async () => (await context.Database.SqlQueryRaw<long>(NextTrainingId).ToListAsync(cancellationToken))[0]);
+
+    public Task<IReadOnlyList<Series>> GetByModelAsync(long modelId, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync<IReadOnlyList<Series>>(
+            async () => await context.Series
+                .Where(series => series.Settings.ModelId == modelId)
+                .OrderBy(series => series.Id)
+                .ToListAsync(cancellationToken));
+
+    public void Add(Training training) => context.Trainings.Add(training);
+
+    /// <summary>The database deletes the model, which is not loaded for it.</summary>
+    public void Remove(Training training) => context.Trainings.Remove(training);
+
+    public void SetModel(SavedModel model)
+    {
+        // Every finished stage has saved one, so from the second stage on there is a row. When it is gone, the save fails.
+        if (model.Stage == 1)
+        {
+            context.Models.Add(model);
+        }
+        else
+        {
+            context.Models.Update(model);
+        }
+    }
+
     public Task SaveAsync(CancellationToken cancellationToken) =>
         DatabaseErrors.GuardSaveAsync(async () =>
         {
@@ -109,6 +188,38 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
             }
 
             return saved;
+        });
+
+    /// <summary>
+    /// The statements after the lock see what was committed while it was waited for: the transaction is READ COMMITTED.
+    /// </summary>
+    private Task<Training?> FindLockedTrainingAsync(string lockStatement, long id, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(async () =>
+        {
+            transaction ??= await context.Database.BeginTransactionAsync(cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(lockStatement, [id], cancellationToken);
+            return await FindTrainingAsync(id, cancellationToken);
+        });
+
+    private IQueryable<Training> TrainingsWithStages =>
+        context.Trainings.Include(training => training.Stages.OrderBy(stage => stage.Number));
+
+    /// <summary>
+    /// In a snapshot: with one per statement, a start that was given up could be committed between the two reads and overtake
+    /// what was started before it.
+    /// </summary>
+    private Task<QueueContent> GetQueueAsync(
+        SeriesState[] seriesStates, TrainingState[] trainingStates, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(async () =>
+        {
+            transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+            return new QueueContent(
+                await GetByStatesAsync(seriesStates, cancellationToken),
+                await TrainingsWithStages
+                    .Where(training => trainingStates.Contains(training.State))
+                    .OrderBy(training => training.QueuePosition)
+                    .ThenBy(training => training.Id)
+                    .ToListAsync(cancellationToken));
         });
 
     /// <summary>A transaction that was not committed is rolled back.</summary>

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AiSandBox.Simulation.Contracts;
 
 /// <summary>
@@ -27,4 +29,11 @@ public sealed record EpisodeSetup
     public int VisionRadius { get; init; } = DefaultVisionRadius;
 
     public BrainKind ActorBrain { get; init; } = DefaultActorBrain;
+
+    /// <summary>
+    /// Given exactly with the brain <see cref="BrainKind.TrainedModel"/>, and with its <see cref="VisionRadius"/>. The episode
+    /// does not dispose it.
+    /// </summary>
+    [JsonIgnore]
+    public ITrainedModel? Model { get; init; }
 }

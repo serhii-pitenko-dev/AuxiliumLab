@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace AiSandBox.Simulation.Application.Commands.CancelSeries;
 
 internal sealed class CancelSeriesHandler(
-    SeriesCoordinator coordinator,
+    QueueCoordinator coordinator,
     SeriesDatabase database,
     RecordingKeeper viewedRecordings,
     ILogger<CancelSeriesHandler> logger) : ICancelSeries
@@ -15,7 +15,7 @@ internal sealed class CancelSeriesHandler(
             async () =>
             {
                 // Whatever state the run has reached, the series is deleted.
-                await coordinator.EndRunAsync(id, run => run.Cancel());
+                await coordinator.CancelRunAsync(QueueItemKind.Series, id);
                 try
                 {
                     var series = await database.ChangeAsync(async (unitOfWork, token) =>

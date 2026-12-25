@@ -67,6 +67,32 @@ public sealed class CommandSenderTests
     }
 
     [TestMethod]
+    public async Task StartOfATrainingIsRepeatedWithTheSameKey()
+    {
+        var start = new TrainingStart(new StartTrainingDto());
+        api.StartTraining = (_, _, _) =>
+            api.Calls.Count < 2 ? throw TestData.Lost() : Task.FromResult(new TrainingStartedDto(3, "Mine", 1));
+
+        var sending = commands.StartTrainingAsync(start);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.AreEqual(3, (await sending).Id);
+        Assert.AreSequenceEqual(Enumerable.Repeat($"start training {start.RequestKey}", 2), api.Calls);
+    }
+
+    [TestMethod]
+    public async Task StartWithoutTheTrainerIsRefusedAtOnce()
+    {
+        api.StartTraining = (_, _, _) => throw new ApiException(ErrorCodes.TrainerNotAvailable, 503);
+
+        var exception = await Assert.ThrowsExactlyAsync<ApiException>(
+            () => commands.StartTrainingAsync(new TrainingStart(new StartTrainingDto())));
+
+        Assert.IsFalse(exception.IsUnconfirmed);
+        Assert.HasCount(1, api.Calls);
+    }
+
+    [TestMethod]
     public async Task StartWithoutAnswerIsSentFourTimes()
     {
         api.StartSeries = (_, _, token) => TestData.NeverAsync<SeriesStartedDto>(token);

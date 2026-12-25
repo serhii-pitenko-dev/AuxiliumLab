@@ -23,4 +23,10 @@ public sealed record PresetDto
     public required int VisionRadius { get; init; }
 
     public required string Brain { get; init; }
+
+    /// <summary>Only with the brain TrainedModel.</summary>
+    public required long? ModelId { get; init; }
+
+    /// <summary>The current one. Only with a model, which cannot be deleted as long as the preset is there.</summary>
+    public required string? ModelName { get; init; }
 }

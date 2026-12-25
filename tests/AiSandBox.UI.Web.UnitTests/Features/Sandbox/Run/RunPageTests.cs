@@ -269,6 +269,30 @@ public sealed class RunPageTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task LiveRunCannotBeSavedAfterItsModelIsDeletedUnlessItWasSaved(bool wasSaved)
+    {
+        await using var context = CreateContext();
+        context.Api.SaveLiveRun = (_, _) => Task.FromResult(new SeriesStartedDto(16, 77));
+        kept = Create(FirstId, LiveRunStates.Completed) with { Brain = "TrainedModel", ModelId = 3, ModelName = "Mine" };
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Save")));
+        if (wasSaved)
+        {
+            Click(page, "Save");
+            page.WaitForAssertion(() => Assert.Contains("Saved as series 16", page.Markup));
+        }
+
+        // It has ended long ago: only the deletion is new.
+        kept = kept with { ModelDeleted = true };
+        await AdvanceAsync(context, page, 5);
+
+        page.WaitForAssertion(() => Assert.Contains("Mine (deleted)", page.Markup));
+        Assert.AreEqual(!wasSaved, IsDisabled(page, "Save"));
+    }
+
+    [TestMethod]
     [DataRow("GoRight")]
     [DataRow("Random")]
     public async Task ChosenBrainIsSent(string brain)
@@ -800,6 +824,9 @@ public sealed class RunPageTests
         ActorSpeed = 3,
         VisionRadius = 5,
         Brain = "Random",
+        ModelId = null,
+        ModelName = null,
+        ModelDeleted = false,
         Seed = 77,
         Steps = episode.Steps.Count,
         Turns = state == LiveRunStates.Running ? null : 20,

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace AiSandBox.Simulation.Application.Commands.DeleteRecordings;
 
 internal sealed class DeleteRecordingsHandler(
-    SeriesCoordinator coordinator,
+    QueueCoordinator coordinator,
     SeriesDatabase database,
     RecordingKeeper viewedRecordings,
     ILogger<DeleteRecordingsHandler> logger) : IDeleteRecordings

@@ -20,4 +20,7 @@ public sealed record SavePresetDto : IEpisodeSettingsDto
     public int? VisionRadius { get; init; }
 
     public string? Brain { get; init; }
+
+    /// <inheritdoc/>
+    public long? ModelId { get; init; }
 }

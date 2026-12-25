@@ -1,4 +1,3 @@
-using System.Data;
 using AiSandBox.Simulation.Application.LiveRuns;
 using AiSandBox.Simulation.Application.Queries;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
@@ -10,40 +9,45 @@ using AiSandBox.Simulation.Application.Queries.ListSeries;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 
 namespace AiSandBox.Simulation.Infrastructure;
 
-internal sealed class SeriesReader(
-    IDbContextFactory<SimulationDbContext> contexts,
-    IConfiguration configuration)
+internal sealed class SeriesReader(DatabaseReader database)
     : IGetSeriesReader, IListSeriesReader, IGetSeriesResultsReader, IListRecordingsReader, IGetRecordingReader,
         IListPresetsReader
 {
     public Task<SavedSeries?> FindAsync(long id, CancellationToken cancellationToken) =>
-        ReadAsync(context => FindSeriesAsync(context, id, cancellationToken));
+        database.ReadSnapshotAsync(context => FindSeriesAsync(context, id, cancellationToken), cancellationToken);
 
     public Task<SavedSeriesPage> ListAsync(
         SeriesFilter filter, int skip, int take, CancellationToken cancellationToken) =>
-        ReadSnapshotAsync(
+        database.ReadSnapshotAsync(
             async context =>
             {
                 var matching = Filter(context.Series, filter);
+                var page = await Project(
+                        context, matching.OrderByDescending(series => series.Id).Skip(skip).Take(take))
+                    .ToListAsync(cancellationToken);
                 return new SavedSeriesPage(
-                    await Project(context, matching.OrderByDescending(series => series.Id).Skip(skip).Take(take))
-                        .ToListAsync(cancellationToken),
-                    await matching.CountAsync(cancellationToken));
+                    await AddPlacesAsync(context, page, cancellationToken), await matching.CountAsync(cancellationToken));
             },
             cancellationToken);
 
     public Task<IReadOnlyList<Preset>> ListPresetsAsync(CancellationToken cancellationToken) =>
-        ReadAsync<IReadOnlyList<Preset>>(async context => await context.Presets
+        database.ReadAsync<IReadOnlyList<Preset>>(async context => await context.Presets
             .OrderBy(preset => preset.NormalizedName)
-            .Select(preset => new Preset(preset.Id, preset.Name, preset.Settings))
+            .Select(preset => new Preset(
+                preset.Id,
+                preset.Name,
+                preset.Settings,
+                context.Trainings
+                    .Where(training => training.Id == preset.Settings.ModelId)
+                    .Select(training => training.Name)
+                    .FirstOrDefault()))
             .ToListAsync(cancellationToken));
 
     public Task<SavedSeriesResults?> FindResultsAsync(long seriesId, CancellationToken cancellationToken) =>
-        ReadSnapshotAsync(
+        database.ReadSnapshotAsync(
             async context =>
             {
                 if (await FindSeriesAsync(context, seriesId, cancellationToken) is not { } series)
@@ -62,7 +66,7 @@ internal sealed class SeriesReader(
 
     public Task<RecordingList?> ListRecordingsAsync(
         long seriesId, int skip, int take, CancellationToken cancellationToken) =>
-        ReadSnapshotAsync(
+        database.ReadSnapshotAsync(
             async context =>
             {
                 if (await FindSeriesAsync(context, seriesId, cancellationToken) is not { } series)
@@ -93,7 +97,7 @@ internal sealed class SeriesReader(
             cancellationToken);
 
     public Task<RecordingLookup?> FindRecordingAsync(long seriesId, int episode, CancellationToken cancellationToken) =>
-        ReadSnapshotAsync(
+        database.ReadSnapshotAsync(
             async context =>
             {
                 var played = await context.Series
@@ -116,9 +120,26 @@ internal sealed class SeriesReader(
             },
             cancellationToken);
 
-    private static Task<SavedSeries?> FindSeriesAsync(
-        SimulationDbContext context, long id, CancellationToken cancellationToken) =>
-        Project(context, context.Series.Where(series => series.Id == id)).SingleOrDefaultAsync(cancellationToken);
+    /// <summary>Called in a snapshot.</summary>
+    private static async Task<SavedSeries?> FindSeriesAsync(
+        SimulationDbContext context, long id, CancellationToken cancellationToken)
+    {
+        var found = await Project(context, context.Series.Where(series => series.Id == id))
+            .SingleOrDefaultAsync(cancellationToken);
+        return found is null ? null : (await AddPlacesAsync(context, [found], cancellationToken))[0];
+    }
+
+    private static async Task<IReadOnlyList<SavedSeries>> AddPlacesAsync(
+        SimulationDbContext context, IReadOnlyList<SavedSeries> series, CancellationToken cancellationToken)
+    {
+        if (series.All(item => item.State != SeriesState.Queued))
+        {
+            return series;
+        }
+
+        var queue = await context.ReadQueueAsync(cancellationToken);
+        return [.. series.Select(item => item with { Queue = queue.Find(QueueItemKind.Series, item.Id) })];
+    }
 
     /// <summary>Internal for the database of the unit tests, which has no filter of its own.</summary>
     internal static IQueryable<Series> Filter(IQueryable<Series> all, SeriesFilter filter)
@@ -141,6 +162,11 @@ internal sealed class SeriesReader(
             Id = series.Id,
             State = series.State,
             Settings = series.Settings,
+            ModelName = context.Trainings
+                .Where(training => training.Id == series.Settings.ModelId)
+                .Select(training => training.Name)
+                .FirstOrDefault(),
+            DeletedModelName = series.DeletedModelName,
             ReadyMap = series.ReadyMap,
             Recording = series.Recording,
             Recordings = context.Recordings.Count(recording => recording.SeriesId == series.Id),
@@ -205,24 +231,6 @@ internal sealed class SeriesReader(
             GROUP BY outcome
             """).ToListAsync(cancellationToken);
 
-    /// <summary>All statements see the database as it was at the first one.</summary>
-    private Task<T> ReadSnapshotAsync<T>(
-        Func<SimulationDbContext, Task<T>> read, CancellationToken cancellationToken) =>
-        ReadAsync(async context =>
-        {
-            await using var transaction = await context.Database.BeginTransactionAsync(
-                IsolationLevel.RepeatableRead, cancellationToken);
-            return await read(context);
-        });
-
-    private Task<T> ReadAsync<T>(Func<SimulationDbContext, Task<T>> read) => DatabaseErrors.GuardAsync(async () =>
-    {
-        // Before EF Core sees it: its exception for a malformed one could contain a part of the value.
-        DatabaseErrors.CheckConnectionString(configuration.GetConnectionString(SimulationDbContext.ConnectionStringName));
-        await using var context = contexts.CreateDbContext();
-        context.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
-        return await read(context);
-    });
 
     private sealed class RecordedResult
     {

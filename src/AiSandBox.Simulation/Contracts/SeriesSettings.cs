@@ -19,4 +19,7 @@ public sealed record SeriesSettings
     public int VisionRadius { get; init; } = EpisodeSetup.DefaultVisionRadius;
 
     public BrainKind ActorBrain { get; init; } = EpisodeSetup.DefaultActorBrain;
+
+    /// <summary>The id of the training whose model plays. Null with every other brain.</summary>
+    public long? ModelId { get; init; }
 }

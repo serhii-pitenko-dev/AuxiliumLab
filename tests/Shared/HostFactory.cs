@@ -45,6 +45,9 @@ internal sealed class HostFactory(string connectionString = "") : WebApplication
             [
                 new("Serilog:WriteTo:File:Args:path", Path.Combine(LogFolder, "host-.log")),
                 new("ConnectionStrings:AiSandBox", connectionString),
+
+                // Never the real trainer of appsettings.json: nothing listens on port 1.
+                new("Trainer:Address", "http://127.0.0.1:1"),
             ]));
 
     private bool TryDeleteLogFolder()

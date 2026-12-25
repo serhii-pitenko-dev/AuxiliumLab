@@ -46,7 +46,7 @@
     }
 
     <EpisodeSettingsFields @ref="settings" Form="Row.Form" Presets="Presets" PresetsChanged="PresetsChanged"
-                           Disabled="IsLocked" />
+                           Models="Models" Disabled="IsLocked" />
     <MudForm @ref="form" Class="mt-4" Disabled="IsLocked">
         <MudGrid Spacing="4">
             <MudItem xs="6" sm="4" md="2">
@@ -86,6 +86,9 @@
 
     [Parameter, EditorRequired]
     public EventCallback PresetsChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public ModelList Models { get; set; } = null!;
 
     /// <summary>The seed is a field of the batch.</summary>
     [Parameter]

@@ -24,6 +24,11 @@ public sealed class EpisodeForm
     /// </summary>
     internal PresetDto? Preset => chosen is not null && Settings == EpisodeSettings.From(chosen) ? chosen : null;
 
+    internal BrainChoice Brain => new(Settings.Brain, Settings.ModelId);
+
+    /// <summary>A trained model plays only with the vision radius that it was trained with.</summary>
+    internal bool IsVisionRadiusFixed => Settings.ModelId is not null;
+
     /// <summary>The last request with these settings, if it was refused.</summary>
     internal Refusal? Refusal { get; set; }
 
@@ -42,6 +47,33 @@ public sealed class EpisodeForm
         }
     }
 
+    /// <summary>The vision radius of a model comes with it, and stays when another brain is chosen afterwards.</summary>
+    internal void Choose(BrainChoice choice, ModelList models)
+    {
+        Settings.Brain = choice.Brain;
+        Settings.ModelId = choice.ModelId;
+        if (models.Find(choice.ModelId) is { } model)
+        {
+            Settings.VisionRadius = model.VisionRadius;
+        }
+    }
+
+    /// <summary>The brains without a model, then the models.</summary>
+    internal IEnumerable<BrainChoice> GetBrains(ModelList models) =>
+    [
+        .. Options.Brains.Where(brain => brain != Brains.TrainedModel).Select(brain => new BrainChoice(brain)),
+        .. models.Items.Select(model => BrainChoice.Of(model.Id)),
+    ];
+
+    /// <summary>A preset has the name of its model, so that it is there without the list of the models.</summary>
+    internal string? GetBrainLabel(BrainChoice? choice, ModelList models) => choice switch
+    {
+        null => null,
+        { ModelId: null } => choice.Brain,
+        { ModelId: { } id } when models.Find(id) is { } model => ModelList.GetLabel(model),
+        { ModelId: { } id } => chosen?.ModelId == id ? chosen.ModelName : $"Model {id}",
+    };
+
     internal EpisodeForm Copy() => new(Options) { chosen = chosen, Settings = Settings with { } };
 
     internal SavePresetDto ToPreset(string? name) => new()
@@ -54,12 +86,19 @@ public sealed class EpisodeForm
         ActorSpeed = Settings.ActorSpeed,
         VisionRadius = Settings.VisionRadius,
         Brain = Settings.Brain,
+        ModelId = Settings.ModelId,
     };
 
-    internal string? GetBrainError(string? brain) =>
-        Options.Brains.Contains(brain)
-            ? GetRefusal("brain", sent => sent.Brain, brain)
-            : $"Must be one of: {string.Join(", ", Options.Brains)}.";
+    internal string? GetBrainError(BrainChoice? choice, ModelList models) => choice switch
+    {
+        // Host has the last word while the models are not known.
+        { ModelId: { } id } => models.IsAvailable && models.Find(id) is null
+            ? "This model cannot be chosen, or no longer."
+            : GetRefusal("modelId", sent => sent.ModelId, id),
+        _ when GetBrains(models).Contains(choice) =>
+            GetRefusal("brain", sent => sent.Brain, choice!.Brain),
+        _ => $"Must be one of: {string.Join(", ", GetBrains(models).Select(brain => GetBrainLabel(brain, models)))}.",
+    };
 
     /// <inheritdoc cref="Api.Refusal.GetError"/>
     internal string? GetRefusal<T>(string field, Func<IEpisodeSettingsDto, T> getSent, T value) =>

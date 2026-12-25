@@ -41,6 +41,14 @@ public sealed class FormatTests
     }
 
     [TestMethod]
+    [DataRow("0", "0")]
+    [DataRow("-0.0016666667", "-0.00167")]
+    [DataRow("-0.0000005", "-0.0000005")]
+    [DataRow("-100", "-100")]
+    public void SmallNumberKeepsThreeDigits(string value, string expected) =>
+        Assert.AreEqual(expected, Format.ThreeDigits(decimal.Parse(value, CultureInfo.InvariantCulture)));
+
+    [TestMethod]
     [DataRow(0L, "0 s")]
     [DataRow(59L, "59 s")]
     [DataRow(60L, "1 min 0 s")]

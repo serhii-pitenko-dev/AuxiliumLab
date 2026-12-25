@@ -27,6 +27,17 @@ public sealed class ErrorTextsTests
     }
 
     [TestMethod]
+    public void ModelInUseNamesItsUsers()
+    {
+        var text = ErrorTexts.Get(ErrorCodes.ModelInUse);
+
+        Assert.AreEqual(text, ErrorTexts.Get(new ApiException(ErrorCodes.ModelInUse, 409)));
+        Assert.AreEqual(
+            $"{text} Used by: series 16; presets Mine, Big.",
+            ErrorTexts.Get(new ApiException(ErrorCodes.ModelInUse, 409) { SeriesIds = [16], PresetNames = ["Mine", "Big"] }));
+    }
+
+    [TestMethod]
     public void UnknownCodeGetsTheGeneralText() =>
         Assert.AreEqual(ErrorTexts.Unknown, ErrorTexts.Get("SomethingNew"));
 
