@@ -15,6 +15,7 @@ Review the specification below. Find:
 5. Unstated assumptions that could change the design.
 
 Answer format:
+- First line of the answer: `Reviewed by: <the model you are>`, or `unknown` when you cannot tell. Do not guess.
 - Number each finding SR-1, SR-2, ...
 - For each: section, problem, why it matters, concrete suggested change.
 - Mark severity: blocker / major / minor.
