@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- Agree spec 0015 (maps, stages) first and check both against each other: requirement 19 takes the stages from it, the limits of the maps change, the input of version 2 has their divisor. Then ask the user to approve.
+- Checked against the draft of 0015 on 2026-12-25 (stages, sizes, divisor of the input stays 100). Ask the user to approve after the review of 0015.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:

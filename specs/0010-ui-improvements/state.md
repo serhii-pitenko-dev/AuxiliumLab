@@ -29,4 +29,4 @@ updated: 2026-12-25
 ## Log
 - 2026-12-23: created on the wish of the user, who has confirmed 0005 and named three improvements for a later spec; not urgent
 - 2026-12-24: W-4 added (explored cells on the map), postponed by the user in 0012; 0010 now depends on 0009 too
-- 2026-12-25: wishes W-5 to W-12 of the user while trying 0009 to 0013. W-6 and W-10 need the simulation and the API: they go to a spec of their own, not written yet
+- 2026-12-25: wishes W-5 to W-12 of the user while trying 0009 to 0013. W-6 and W-10 need the simulation and the API: they are spec 0015
