@@ -54,7 +54,8 @@ public sealed class ShownLiveRun : IDisposable
         liveRun.AllSteps,
         liveRun.State == LiveRunStates.Running
             ? null
-            : new EpisodeEnd(liveRun.Turns ?? 0, liveRun.Outcome, liveRun.Failure));
+            : new EpisodeEnd(
+                liveRun.Turns ?? 0, liveRun.Outcome, liveRun.Failure, liveRun.CaughtBy, HeroSteps: liveRun.Steps));
 
     /// <summary>The state of a live run that Host has just started.</summary>
     /// <param name="start">With all its settings.</param>
@@ -74,9 +75,15 @@ public sealed class ShownLiveRun : IDisposable
         ModelId = start.ModelId,
         ModelName = modelName,
         ModelDeleted = false,
-
-        // The form has no enemies yet.
-        Enemies = new EnemiesDto { Count = 0, Distance = null, Speed = 0, VisionRadius = 0, Brain = string.Empty },
+        // Without enemies the other values have no meaning. The first answer of Host has its defaults.
+        Enemies = new EnemiesDto
+        {
+            Count = start.Enemies?.Count ?? 0,
+            Distance = start.Enemies?.Distance,
+            Speed = start.Enemies?.Speed ?? 0,
+            VisionRadius = start.Enemies?.VisionRadius ?? 0,
+            Brain = start.Enemies?.Brain ?? "",
+        },
         Seed = started.Seed,
         Steps = 0,
         AllSteps = 0,

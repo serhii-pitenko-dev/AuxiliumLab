@@ -363,6 +363,10 @@ public sealed class EpisodePlayerRandomTests
             return AnswerAsync(episode.GetSteps(from, take, Played));
         }
 
+        public Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(
+            int before, int take, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The episode has no enemies.");
+
         public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
             step <= Played
                 ? AnswerAsync(episode.GetMap(step))

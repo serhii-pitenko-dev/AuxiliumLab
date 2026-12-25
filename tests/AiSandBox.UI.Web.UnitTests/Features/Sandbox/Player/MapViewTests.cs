@@ -206,6 +206,79 @@ public sealed class MapViewTests
             (all.FindIndex(item => item.Matches(first)), all.FindLastIndex(item => item.Matches(last)));
     }
 
+    /// <summary>
+    /// Spec 0014, requirement 25: grey, then red, then blue, then the actors. A shape besides the color tells the enemies from
+    /// the hero, and in one cell with it both are seen.
+    /// </summary>
+    [TestMethod]
+    public async Task EnemiesAndTheirAreaLieBetweenTheGreyAndTheHero()
+    {
+        await using var context = new UiTestContext();
+        var map = Render(context, CreateMapWithEnemies([new(0, 0, 3)]), OneMove);
+
+        Assert.AreEqual("M0 2h4v1h-4z", map.Find(".map-enemy-vision").GetAttribute("d"));
+        Assert.AreSequenceEqual(["1", "2"], map.FindAll(".map-enemy-number").Select(number => number.TextContent));
+        Assert.IsTrue(map.FindAll(".map-enemy").All(enemy => enemy.LocalName == "rect"));
+        var all = map.FindAll("*").ToList();
+        string[] layers =
+        [
+            ".map-explored", ".map-block", ".map-enemy-vision", ".map-vision", ".map-enemy", ".map-actor",
+            ".map-trail-casing", ".map-trail",
+        ];
+        var places = layers.Select(layer => all.FindIndex(item => item.Matches(layer))).ToList();
+        Assert.DoesNotContain(-1, places);
+        Assert.AreSequenceEqual(places.Order(), places);
+    }
+
+    /// <summary>A step has lists of its own, also when they are equal: only what has changed is drawn again.</summary>
+    [TestMethod]
+    public async Task StepOfOneEnemyDrawsOnlyTheEnemiesAgain()
+    {
+        await using var context = new UiTestContext();
+        var state = CreateMapWithEnemies([new(0, 0, 3)]);
+        var map = Render(context, state, Trail.Empty);
+        int[] before = [.. GetCounts()];
+
+        map.Render(parameters => parameters.Add(view => view.Map, state.Move(
+            [(9, new(2, 2))], [new(0, 0, 1)], state.Explored, new EnemyViewDto([new(0, 0, 3)], false, false))));
+
+        Assert.AreSequenceEqual(new[] { before[0] + 1, before[1], before[2], before[3], before[4], before[5] }, GetCounts());
+        Assert.AreEqual("2.14", map.FindAll(".map-enemy")[1].GetAttribute("x"));
+
+        IEnumerable<int> GetCounts() =>
+        [
+            map.FindComponent<MapEnemies>().RenderCount, map.FindComponent<MapActors>().RenderCount,
+            map.FindComponent<MapEnemyVision>().RenderCount, map.FindComponent<MapVision>().RenderCount,
+            map.FindComponent<MapExplored>().RenderCount, map.FindComponent<MapThings>().RenderCount,
+        ];
+    }
+
+    [TestMethod]
+    public async Task TooltipSaysWhoIsThereAndWhoSeesTheCell()
+    {
+        await using var context = new UiTestContext();
+        var map = CreateMapWithEnemies([new(2, 0, 3), new(0, 0, 0)]);
+
+        Assert.AreEqual("(0,0) hero, seen by an enemy", MapTexts.GetCell(new(0, 0), map));
+        Assert.AreEqual("(0,2) enemy 2, not visible to the hero, seen by an enemy", MapTexts.GetCell(new(0, 2), map));
+        Assert.AreEqual("(1,0) empty", MapTexts.GetCell(new(1, 0), map));
+        Assert.AreEqual("(2,1) empty, not visible to the hero", MapTexts.GetCell(new(2, 1), map));
+    }
+
+    private static EpisodeMap CreateMapWithEnemies(IReadOnlyList<CellRunDto> seenByEnemies) => EpisodeMap.From(new(
+        4,
+        3,
+        [
+            new MapObjectDto { Id = 9, Kind = "enemy", X = 0, Y = 2 },
+            new MapObjectDto { Id = 1, Kind = "actor", X = 0, Y = 0 },
+            new MapObjectDto { Id = 2, Kind = "exit", X = Exit.X, Y = Exit.Y },
+            new MapObjectDto { Id = 3, Kind = "block", X = 1, Y = 1 },
+            new MapObjectDto { Id = 4, Kind = "enemy", X = 3, Y = 0 },
+        ],
+        [new(0, 0, 1)],
+        [new(0, 0, 3)],
+        new EnemyViewDto(seenByEnemies, SeesWholeMap: false, SeesHero: true)));
+
     private static IRenderedComponent<MapView> Render(UiTestContext context, EpisodeMap map, Trail trail) =>
         context.Render<MapView>(parameters => parameters.Add(view => view.Map, map).Add(view => view.Trail, trail));
 

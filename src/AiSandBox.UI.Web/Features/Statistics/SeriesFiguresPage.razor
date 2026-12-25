@@ -40,7 +40,7 @@
             </div>
         </MudTd>
         <MudTd>@context.Series.Id</MudTd>
-        <MudTd>@SeriesTexts.GetBrain(context.Series)</MudTd>
+        <MudTd>@SeriesTexts.GetBrains(context.Series)</MudTd>
         <MudTd Style="text-align: right">@Format.Count(context.Series.Episodes)</MudTd>
         <MudTd Style="text-align: right"><FigureValue Figure="FigureTexts.GetSuccessRate(context.Figures)" /></MudTd>
         <MudTd Style="text-align: right">
@@ -65,6 +65,11 @@
         <MudText>Loading...</MudText>
     </LoadingContent>
 </MudTable>
+
+@if (table.Rows?.Any(row => row.Series.Enemies.Count > 0) == true)
+{
+    <MudText Class="mt-2" Typo="Typo.body2">@SeriesTexts.OnlyHeroCounts</MudText>
+}
 
 @if (table.Paging.PageCount > 1)
 {

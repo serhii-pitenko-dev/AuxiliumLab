@@ -31,6 +31,12 @@
     </form>
     <MudSwitch T="bool" Class="ms-4" Label="Show vision" Color="Color.Primary" Size="Size.Small"
                Value="View.IsVisionShown" ValueChanged="SwitchVisionAsync" Disabled="SeesWholeMap" />
+    @if (Player.Map?.EnemyView is { } enemies)
+    {
+        <MudSwitch T="bool" Label="Show enemy vision" Color="Color.Primary" Size="Size.Small"
+                   Value="View.IsEnemyVisionShown" ValueChanged="SwitchEnemyVisionAsync"
+                   Disabled="enemies.SeesWholeMap" />
+    }
     <MudSwitch T="bool" Label="Show explored" Color="Color.Primary" Size="Size.Small"
                Value="View.IsExploredShown" ValueChanged="SwitchExploredAsync" Disabled="SeesWholeMap" />
 </div>
@@ -50,13 +56,14 @@
     [Parameter, EditorRequired]
     public EventCallback ViewSwitched { get; set; }
 
-    /// <summary>The actor sees everything, so nothing is tinted or grey.</summary>
+    /// <summary>The hero sees everything, so nothing is tinted in its color or grey.</summary>
     private bool SeesWholeMap => Player.Map is { Visible: null };
 
     private bool CanPlay => !Player.IsAtEnd && !Player.HasNoMap;
 
     protected override object GetShown() =>
-        (Player.IsPlaying, CanPlay, Player.CanStepBack, Player.CanStepForward, Player.Progress.Steps, SeesWholeMap);
+        (Player.IsPlaying, CanPlay, Player.CanStepBack, Player.CanStepForward, Player.Progress.Steps, SeesWholeMap,
+            Player.Map?.EnemyView?.SeesWholeMap);
 
     protected override void OnInitialized() => Pace.Changed += OnPaceChanged;
 
@@ -83,6 +90,12 @@
     private Task SwitchVisionAsync(bool value)
     {
         View.IsVisionShown = value;
+        return ViewSwitched.InvokeAsync();
+    }
+
+    private Task SwitchEnemyVisionAsync(bool value)
+    {
+        View.IsEnemyVisionShown = value;
         return ViewSwitched.InvokeAsync();
     }
 

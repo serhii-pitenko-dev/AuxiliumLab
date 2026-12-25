@@ -1,6 +1,11 @@
-@* The trail of the turn: a line with an arrow at its end, a red mark where the actor was blocked, a dot where it stayed. *@
+@* The trail of the shown actor in its turn: a line with an arrow at its end, a red mark where it was blocked, a dot where it
+   stayed. *@
 @inherits MapLayer<Trail>
 
+@if (HasCasing && TrailDrawing.GetCasing(Shown, Geometry) is { } casing)
+{
+    <path class="map-trail-casing" d="@casing" stroke-width="@MapGeometry.Text(2 * Geometry.TrailWidth)" />
+}
 @if (TrailDrawing.GetLine(Shown, Geometry) is { } line)
 {
     <path class="map-trail" d="@line" stroke-width="@MapGeometry.Text(Geometry.TrailWidth)" />
@@ -13,5 +18,15 @@
 @if (Shown.Stay is { } stay)
 {
     var (x, y) = TrailDrawing.GetDot(stay, Geometry);
-    <circle class="map-stay" cx="@MapGeometry.Text(x)" cy="@MapGeometry.Text(y)" r="@MapGeometry.Text(Geometry.TrailWidth)" />
+    <circle class="map-stay @(HasCasing ? "map-stay-cased" : null)" stroke-width="@MapGeometry.Text(Geometry.TrailWidth)"
+            cx="@MapGeometry.Text(x)" cy="@MapGeometry.Text(y)" r="@MapGeometry.Text(Geometry.TrailWidth)" />
+}
+
+@code {
+    /// <summary>
+    /// White under the trail and the marks. They have to stay readable where the areas of the hero and of the enemies overlap.
+    /// Does not change during an episode.
+    /// </summary>
+    [Parameter]
+    public bool HasCasing { get; set; }
 }

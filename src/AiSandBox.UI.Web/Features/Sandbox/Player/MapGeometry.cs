@@ -35,6 +35,11 @@ public sealed record MapGeometry(int Width, int Height)
     /// <summary>On a large map larger than its cell, so that the actor can still be seen.</summary>
     public double ActorRadius => Math.Max(ArrowEnd, 5 * Pixel);
 
+    /// <summary>
+    /// The side of the square of an enemy, as wide as an actor. Its corners are seen also when the hero is in the same cell.
+    /// </summary>
+    public double EnemySize => 2 * ActorRadius;
+
     public double TrailWidth => Math.Max(0.08, 2 * Pixel);
 
     /// <summary>Not longer than the way from the centre of the cell before.</summary>

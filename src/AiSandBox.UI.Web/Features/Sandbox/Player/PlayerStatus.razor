@@ -11,8 +11,14 @@
         }
     </MudAlert>
 }
-<MudText Class="player-position mb-2" role="status">@PlayerTexts.GetPosition(Player)</MudText>
+<div class="d-flex flex-wrap column-gap-4 mb-2">
+    <MudText Class="player-position" role="status">@PlayerTexts.GetPosition(Player)</MudText>
+    @if (Player.Map?.EnemyView is { } view)
+    {
+        <MudText Class="player-seen">Seen by an enemy: <b>@(view.SeesHero ? "yes" : "no")</b></MudText>
+    }
+</div>
 
 @code {
-    protected override object GetShown() => (Player.Failure, PlayerTexts.GetPosition(Player));
+    protected override object GetShown() => (Player.Failure, PlayerTexts.GetPosition(Player), Player.Map?.EnemyView?.SeesHero);
 }

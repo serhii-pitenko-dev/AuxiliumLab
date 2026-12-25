@@ -53,6 +53,11 @@ h1:focus {
     flex-basis: 100%;
 }
 
+/* Names the line that it begins, on the line of the values. */
+.compact-title {
+    margin-top: 1.375rem;
+}
+
 .compact-field {
     flex: none;
     max-width: 100%;
@@ -135,6 +140,13 @@ h1:focus {
     min-width: min(18rem, 100%);
 }
 
+.journal-title {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
 .journal-end {
     border-left: 4px solid var(--mud-palette-primary);
     margin-bottom: 0.25rem;
@@ -172,6 +184,9 @@ button.journal-line:hover {
 
 .map {
     --map-actor-color: #1565c0;
+    --map-enemy-color: #c62828;
+    /* Brighter than the enemies: a mix with the blue has to differ from the grey of the explored cells. */
+    --map-enemy-tint: #ff1744;
     position: relative;
 }
 
@@ -210,7 +225,13 @@ button.journal-line:hover {
     fill: #43a047;
 }
 
-/* What the actor sees is tinted in the actor's own color. */
+/* What the enemies see, under what the hero sees: where both see, the colors mix. */
+.map-enemy-vision {
+    fill: var(--map-enemy-tint);
+    fill-opacity: 0.22;
+}
+
+/* What the hero sees is tinted in its own color. */
 .map-vision {
     fill: var(--map-actor-color);
     fill-opacity: 0.22;
@@ -220,10 +241,21 @@ button.journal-line:hover {
     fill: var(--map-actor-color);
 }
 
-.map-actor-id {
+.map-enemy {
+    fill: var(--map-enemy-color);
+}
+
+.map-actor-id, .map-enemy-number {
     dominant-baseline: central;
     fill: #ffffff;
     text-anchor: middle;
+}
+
+.map-trail-casing {
+    fill: none;
+    stroke: #ffffff;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 .map-trail {
@@ -235,6 +267,11 @@ button.journal-line:hover {
 
 .map-trail-end, .map-stay {
     fill: #fb8c00;
+}
+
+.map-stay-cased {
+    paint-order: stroke;
+    stroke: #ffffff;
 }
 
 .map-bump {

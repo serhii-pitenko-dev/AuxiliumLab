@@ -84,6 +84,9 @@ internal sealed class FakeApi : IApiClient
     /// <summary>Of a live run or a recording: from, take.</summary>
     public Func<int, int, CancellationToken, Task<PagedListDto<ViewedStepDto>>>? Steps { get; set; }
 
+    /// <summary>The steps of the hero, of a live run or a recording: before, take.</summary>
+    public Func<int, int, CancellationToken, Task<PagedListDto<ViewedStepDto>>>? HeroSteps { get; set; }
+
     /// <summary>Of a live run or a recording, after a step.</summary>
     public Func<int, CancellationToken, Task<ViewedMapDto>>? Map { get; set; }
 
@@ -164,6 +167,10 @@ internal sealed class FakeApi : IApiClient
         Guid id, int from, int take, CancellationToken cancellationToken) =>
         Record($"steps {from} {take}", Steps)(from, take, cancellationToken);
 
+    public Task<PagedListDto<ViewedStepDto>> GetLiveRunHeroStepsAsync(
+        Guid id, int before, int take, CancellationToken cancellationToken) =>
+        Record($"hero steps before {before} {take}", HeroSteps)(before, take, cancellationToken);
+
     public Task<ViewedMapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
         Record($"map {step}", Map)(step, cancellationToken);
 
@@ -186,6 +193,10 @@ internal sealed class FakeApi : IApiClient
     public Task<PagedListDto<ViewedStepDto>> GetRecordingStepsAsync(
         long seriesId, int episode, int from, int take, CancellationToken cancellationToken) =>
         Record($"steps {from} {take}", Steps)(from, take, cancellationToken);
+
+    public Task<PagedListDto<ViewedStepDto>> GetRecordingHeroStepsAsync(
+        long seriesId, int episode, int before, int take, CancellationToken cancellationToken) =>
+        Record($"hero steps before {before} {take}", HeroSteps)(before, take, cancellationToken);
 
     public Task<ViewedMapDto> GetRecordingStateAsync(
         long seriesId, int episode, int step, CancellationToken cancellationToken) =>

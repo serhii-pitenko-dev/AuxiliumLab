@@ -45,7 +45,7 @@
 {
     <EpisodePlayerView Player="live.Player" Pace="pace" View="view">
         <div class="d-flex flex-wrap align-center gap-4 mb-2">
-            <LiveRunProgress Player="live.Player" />
+            <LiveRunProgress Player="live.Player" HasEnemies="@(live.State.Enemies.Count > 0)" />
             @if (live.IsRunning)
             {
                 <BusyButton Text="Stop simulation" Busy="live.IsStopping" Disabled="live.IsCancelling"
@@ -256,6 +256,7 @@ else if (!isLooking)
             VisionRadius = form.Settings.VisionRadius,
             Brain = form.Settings.Brain,
             ModelId = form.Settings.ModelId,
+            Enemies = form.Settings.ToEnemies(),
             Seed = seed,
         };
         var modelName = Models.Find(start.ModelId)?.Name;

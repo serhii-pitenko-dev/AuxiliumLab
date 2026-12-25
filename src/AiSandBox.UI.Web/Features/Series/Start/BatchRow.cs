@@ -66,6 +66,7 @@ public sealed class BatchRow
         VisionRadius = Form.Settings.VisionRadius,
         Brain = Form.Settings.Brain,
         ModelId = Form.Settings.ModelId,
+        Enemies = Form.Settings.ToEnemies(),
         Seed = seed,
         Threads = Threads,
         Recording = recording,

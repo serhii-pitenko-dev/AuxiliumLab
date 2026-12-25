@@ -27,9 +27,11 @@
                 </MudSelect>
             </CompactField>
             <LimitedNumberField Label="Steps from" Width="8rem" Limits="Options.Steps" @bind-Value="Recording.StepsFrom"
+                                Hint="@StepsHint"
                                 Check="@(value => Recording.GetStepsFromError(value)
                                     ?? Batch.GetRecordingRefusal("stepsFrom", sent => sent.StepsFrom, value))" />
             <LimitedNumberField Label="Steps to" Width="8rem" Limits="Options.Steps" @bind-Value="Recording.StepsTo"
+                                Hint="@StepsHint"
                                 Check="@(value =>
                                     Batch.GetRecordingRefusal("stepsTo", sent => sent.StepsTo, value))" />
             @* A new field when it is switched, so that a text that is no number does not stay in a disabled one. *@
@@ -67,6 +69,9 @@
     public EventCallback SameSeedSwitched { get; set; }
 
     private RecordingFields Recording => Batch.Recording;
+
+    /// <summary>The steps of enemies do not count.</summary>
+    private string StepsHint => $"{LimitTexts.GetHint(Options.Steps)}, of the hero";
 
     /// <summary>
     /// Shows the errors of all fields, also after every change, because two fields can contradict each other. False when

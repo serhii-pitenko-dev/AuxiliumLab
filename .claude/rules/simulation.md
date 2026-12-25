@@ -7,12 +7,13 @@ paths:
 - References only `AiSandBox.SharedKernel`.
 - `Contracts/`: `IEpisodeRunner` with `EpisodeSetup`, `IEpisodeListener`, `WorldState`, `EpisodeStep` and `EpisodeResult`; `IDecisionService` and `IEpisodeDecisions` with `DecisionSetup`, `Observation` and `ActorDecision`. Everything in them is immutable and can be written to JSON. Other contexts depend on these; change them only when the plan says so.
 - `Domain/` is one model (grid objects, grid, map generation, rules, episode, end conditions). Do not split it into separate world and episode models.
-- A step is one decision and its action; a turn is up to *speed* steps of the actor, and *stay* ends it. The length of an episode is limited in turns. The brain gets a new observation before every step.
+- A step is one decision and its action of one actor. In a turn the hero makes all its steps, then every enemy all of its own, in the order of the ids: up to *speed* steps each, and *stay* ends the turn of the actor. The length of an episode is limited in turns. The brain gets a new observation before every step.
+- The number of a step counts over all actors (`AllSteps`: paging, jumps, the end of the player). `Steps`, blocked steps and turns of a result, the figures and the recording filter are those of the hero.
 - An observation must not copy the grid: a step costs the same on every grid size.
 - The visible cells are calculated only when somebody reads them: a brain its observation, or a request for viewing, and then only for the steps of its answer. Never in a step. The explored cells need the views of the steps before the asked one too: `Domain/ExploredCells.cs` calculates one per cell in which the hero has stood, only when somebody reads, and a live run never waits for it.
 - What an actor sees is decided in one place, `Domain/FieldOfView.cs`, for the brain and for viewing alike. Not in Host, not in the UI.
 - The order of random draws (map generation, a brain) is part of what a seed means: do not change it without a reason.
-- Actors only execute actions. Decisions come only from `IDecisionService`: `StartEpisode(setup)` returns an `IEpisodeDecisions` session; per step call `DecideAsync(observations)` on that session for all actors at once.
+- Actors only execute actions. Decisions come only from `IDecisionService`: `StartEpisode(setup)` returns an `IEpisodeDecisions` session; per step call `DecideAsync(observations)` on that session with the observation of the actor whose step it is.
 - A series runs its episodes in parallel with a configurable degree of parallelism; each episode owns its world, seeded RNG and decision session.
 - `Application/` orchestrates a series (worker, commands, parallel episodes, saving) and honors the `CancellationToken`; `Domain/` holds the rules (world building, step, end conditions, every state transition and the final state of a series).
 - A live run is one episode in memory, at most one at a time, outside the queue and the lock of the series; it needs no database. Saving it starts a series of one episode with the same seed. Its steps and those of a recording are viewed through the same class, in pieces.

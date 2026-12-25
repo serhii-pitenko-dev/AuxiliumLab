@@ -8,12 +8,20 @@
         }
         <MapGrid Width="Map.Width" Height="Map.Height" />
         <MapThings Shown="Map.Things" Geometry="geometry" />
+        @if (IsEnemyVisionShown && Map.EnemyView is { SeesWholeMap: false } enemies)
+        {
+            <MapEnemyVision Shown="enemies.Cells" Geometry="geometry" />
+        }
         @if (IsVisionShown && Map.Visible is { } visible)
         {
             <MapVision Shown="visible" Geometry="geometry" />
         }
+        @if (Map.HasEnemies)
+        {
+            <MapEnemies Shown="Map.Enemies" Geometry="geometry" />
+        }
         <MapActors Shown="Map.Actors" Geometry="geometry" />
-        <MapTrail Shown="Trail" Geometry="geometry" />
+        <MapTrail Shown="Trail" Geometry="geometry" HasCasing="Map.HasEnemies" />
         <MapLabels Width="Map.Width" Height="Map.Height" />
     </svg>
     <MapPointer Map="Map" Geometry="geometry" />
@@ -34,11 +42,15 @@
     [Parameter, EditorRequired]
     public Trail Trail { get; set; } = Trail.Empty;
 
-    /// <summary>The cells that the actor sees are tinted.</summary>
+    /// <summary>The cells that the hero sees are tinted.</summary>
     [Parameter]
     public bool IsVisionShown { get; set; } = true;
 
-    /// <summary>The cells that the actor has seen before are grey, without vision also those that it sees now.</summary>
+    /// <summary>The cells that at least one enemy sees are tinted, under the tint of the hero.</summary>
+    [Parameter]
+    public bool IsEnemyVisionShown { get; set; } = true;
+
+    /// <summary>The cells that the hero has seen before are grey, without vision also those that it sees now.</summary>
     [Parameter]
     public bool IsExploredShown { get; set; } = true;
 

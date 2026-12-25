@@ -16,6 +16,13 @@ internal sealed class RecordingSource(IApiClient api, ApiReader reader, long ser
             cancellationToken,
             needsDatabase: false);
 
+    public Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(
+        int before, int take, CancellationToken cancellationToken) =>
+        reader.ReadUntilAvailableAsync(
+            token => api.GetRecordingHeroStepsAsync(seriesId, episode, before, take, token),
+            cancellationToken,
+            needsDatabase: false);
+
     public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
         reader.ReadUntilAvailableAsync(
             token => api.GetRecordingStateAsync(seriesId, episode, step, token), cancellationToken, needsDatabase: false);

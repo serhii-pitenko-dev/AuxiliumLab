@@ -2,8 +2,11 @@
 @using AiSandBox.UI.Web.Features.Sandbox.Player
 @inherits PlayerPart
 
-<MudText><b>@LiveRunTexts.GetProgress(Player.Progress)</b></MudText>
+<MudText><b>@LiveRunTexts.GetProgress(Player.Progress, HasEnemies)</b></MudText>
 
 @code {
+    [Parameter]
+    public bool HasEnemies { get; set; }
+
     protected override object GetShown() => Player.Progress;
 }

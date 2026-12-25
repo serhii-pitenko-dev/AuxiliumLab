@@ -5,4 +5,5 @@ internal static class EpisodeOutcomes
 {
     public const string ExitReached = "ExitReached";
     public const string TurnLimitReached = "TurnLimitReached";
+    public const string Caught = "Caught";
 }

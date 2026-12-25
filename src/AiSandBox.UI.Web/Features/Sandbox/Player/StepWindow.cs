@@ -22,14 +22,16 @@ internal sealed class StepWindow
     public ViewedStepDto? Find(int number) => number >= First && number <= Last ? this[number] : null;
 
     /// <summary>
-    /// Whether the step and all steps of its turn before it are here, so that its trail is known. 0 is the initial state.
+    /// Whether the step and all steps of its actor in this turn before it are here, so that its trail is known. 0 is the initial state.
     /// </summary>
     public bool HasTurnUpTo(int number) =>
         First == 1
             ? number >= 0 && number <= Last
-            : Find(number) is { } step && steps[0].Turn < step.Turn;
+            : Find(number) is { } step && !IsSameTurn(steps[0], step);
 
-    /// <summary>The steps of the turn of this step, up to it. Nothing for the initial state.</summary>
+    /// <summary>
+    /// The steps of the actor of this step in its turn, up to it: never those of two actors. Nothing for the initial state.
+    /// </summary>
     public IReadOnlyList<ViewedStepDto> GetTurnUpTo(int number)
     {
         if (Find(number) is not { } step)
@@ -38,7 +40,7 @@ internal sealed class StepWindow
         }
 
         var first = number;
-        while (Find(first - 1)?.Turn == step.Turn)
+        while (Find(first - 1) is { } before && IsSameTurn(before, step))
         {
             first--;
         }
@@ -72,6 +74,10 @@ internal sealed class StepWindow
         First -= previous.Count;
         DropFarFrom(shown);
     }
+
+    /// <summary>An actor makes all its steps of a turn one after another.</summary>
+    private static bool IsSameTurn(ViewedStepDto one, ViewedStepDto other) =>
+        one.Turn == other.Turn && one.Actor == other.Actor;
 
     private void DropFarFrom(int shown)
     {

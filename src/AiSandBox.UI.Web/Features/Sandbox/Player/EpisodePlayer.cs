@@ -378,7 +378,7 @@ public sealed class EpisodePlayer : IDisposable
         else
         {
             var explored = isBack ? Map!.Explored?.Without(newlySeen) : Map!.Explored?.With(newlySeen);
-            Map = Map.Move(moves, window[step].Visible, explored);
+            Map = Map!.Move(moves, window[step].Visible, explored, window[step].EnemyView);
         }
 
         Trail = Trail.From(window.GetTurnUpTo(step));

@@ -35,7 +35,7 @@
                 <div>Could not confirm whether the series was created. The row is locked with everything it sent.</div>
                 <div>
                     Sent: seed @(Row.Start!.Series.Seed?.ToString(Format.Culture) ?? "drawn by Host").
-                    Recording: @SeriesTexts.GetRecording(Row.Start.Series.Recording).
+                    Recording: @SeriesTexts.GetRecording(Row.Start.Series.Recording, Row.Start.Series.Enemies is not null).
                 </div>
                 <div>
                     <b>Try again</b> sends exactly this again and never makes a second series. <b>Remove</b> gives it up:

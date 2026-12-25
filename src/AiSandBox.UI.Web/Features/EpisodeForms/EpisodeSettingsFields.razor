@@ -5,7 +5,7 @@
 @inject IDialogService Dialogs
 
 <MudForm @ref="choices" Class="compact-form" Disabled="Disabled">
-    <CompactField Width="15rem"
+    <CompactField Width="14rem"
                   Title="@CompactField.GetTitle("Preset", Chosen?.Name ?? OwnSettings, Presets.Hint)">
         <MudSelect T="PresetDto" Label="Preset" Placeholder="@OwnSettings" Value="Chosen" ValueChanged="Choose"
                    Margin="Margin.Dense" RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="@(preset => preset?.Name)"
@@ -22,7 +22,7 @@
         <BusyIconButton Text="Delete preset" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Busy="isDeleting"
                         Disabled="@(Disabled || !Presets.IsAvailable || Chosen is null)" OnClick="DeleteAsync" />
     </div>
-    <CompactField Width="15rem"
+    <CompactField Width="14rem"
                   Title="@CompactField.GetTitle("Brain", BrainLabel, GetBrainError(Form.Brain) ?? Models.Hint)">
         <MudSelect T="BrainChoice" Label="Brain" Value="Form.Brain" ValueChanged="ChooseBrain" Margin="Margin.Dense"
                    RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="@(choice => Form.GetBrainLabel(choice, Models))"
@@ -35,20 +35,20 @@
     </CompactField>
 </MudForm>
 @BeforeNumbers
-<MudForm @ref="numbers" Class="compact-form" Disabled="Disabled">
-    <LimitedNumberField Label="Width" Width="5rem" Limits="Form.Options.Width" Required="true"
+<MudForm @ref="numbers" Class="compact-form" Disabled="Disabled" FieldChanged="CheckSumAsync">
+    <LimitedNumberField Label="Width" Width="4.5rem" Limits="Form.Options.Width" Required="true"
                         @bind-Value="Form.Settings.Width"
                         Check="@(value => Form.GetRefusal("width", sent => sent.Width, value))" />
-    <LimitedNumberField Label="Height" Width="5rem" Limits="Form.Options.Height" Required="true"
+    <LimitedNumberField Label="Height" Width="4.5rem" Limits="Form.Options.Height" Required="true"
                         @bind-Value="Form.Settings.Height"
                         Check="@(value => Form.GetRefusal("height", sent => sent.Height, value))" />
-    <LimitedNumberField Label="Block share, %" ShortLabel="Blocks %" Width="5rem" Limits="Form.Options.BlockSharePercent"
+    <LimitedNumberField Label="Block share, %" ShortLabel="Blocks %" Width="4.5rem" Limits="Form.Options.BlockSharePercent"
                         Required="true" @bind-Value="Form.Settings.BlockSharePercent"
                         Check="@(value => Form.GetRefusal("blockSharePercent", sent => sent.BlockSharePercent, value))" />
     <LimitedNumberField Label="Maximum turns" ShortLabel="Turns" Width="5.5rem" Limits="Form.Options.MaxTurns"
                         Required="true" @bind-Value="Form.Settings.MaxTurns"
-                        Check="@(value => Form.GetRefusal("maxTurns", sent => sent.MaxTurns, value))" />
-    <LimitedNumberField Label="Actor speed, steps per turn" ShortLabel="Speed" Width="5rem"
+                        Check="Form.GetMaxTurnsError" />
+    <LimitedNumberField Label="Actor speed, steps per turn" ShortLabel="Speed" Width="4.5rem"
                         Limits="Form.Options.ActorSpeed" Required="true" @bind-Value="Form.Settings.ActorSpeed"
                         Check="@(value => Form.GetRefusal("actorSpeed", sent => sent.ActorSpeed, value))" />
     @* A new field when it is locked, so that a text that is no number does not stay in it. *@
@@ -59,8 +59,43 @@
                         Hint="@($"{LimitTexts.GetHint(Form.Options.VisionRadius)}, -1: the whole map")"
                         @bind-Value="Form.Settings.VisionRadius"
                         Check="@(value => Form.GetRefusal("visionRadius", sent => sent.VisionRadius, value))" />
+    <LimitedNumberField Label="Number of enemies" ShortLabel="Enemies" Width="4.5rem" Limits="Form.Options.Enemies.Count"
+                        Required="true" @bind-Value="Form.Settings.EnemyCount"
+                        Check="@(value => Form.GetRefusal("enemies.count", sent => sent.Enemies?.Count ?? 0, value))" />
 </MudForm>
 @AfterNumbers
+@if (Form.Settings.HasEnemies)
+{
+    <div class="compact-break"></div>
+    <MudForm @ref="enemies" Class="compact-form" Disabled="Disabled" FieldChanged="CheckSumAsync">
+        <MudText Class="compact-title">Enemies</MudText>
+        <LimitedNumberField Label="Smallest distance of the enemies to the hero at the start" ShortLabel="Distance"
+                            Width="5.5rem" Limits="Form.Options.Enemies.Distance" Required="true"
+                            @bind-Value="Form.Settings.EnemyDistance"
+                            Check="@(value => Form.GetRefusal("enemies.distance", sent => sent.Enemies?.Distance, value))" />
+        <LimitedNumberField Label="Enemy speed, steps per turn" ShortLabel="Speed" Width="4.5rem"
+                            Limits="Form.Options.Enemies.Speed" Required="true" @bind-Value="Form.Settings.EnemySpeed"
+                            Check="@(value => Form.GetRefusal("enemies.speed", sent => sent.Enemies?.Speed, value))" />
+        <LimitedNumberField Label="Enemy vision radius" ShortLabel="Radius" Width="6rem"
+                            Limits="Form.Options.Enemies.VisionRadius" Required="true"
+                            Hint="@($"{LimitTexts.GetHint(Form.Options.Enemies.VisionRadius)}, -1: the whole map")"
+                            @bind-Value="Form.Settings.EnemyVisionRadius"
+                            Check="@(value =>
+                                Form.GetRefusal("enemies.visionRadius", sent => sent.Enemies?.VisionRadius, value))" />
+        <CompactField Width="14rem"
+                      Title="@CompactField.GetTitle(
+                          "Enemy brain", Form.Settings.EnemyBrain, Form.GetEnemyBrainError(Form.Settings.EnemyBrain))">
+            <MudSelect T="string" Label="Enemy brain" @bind-Value="Form.Settings.EnemyBrain" Margin="Margin.Dense"
+                       RelativeWidth="DropdownWidth.Adaptive"
+                       Validation="@(new Func<string?, string?>(Form.GetEnemyBrainError))">
+                @foreach (var brain in Form.Options.Enemies.Brains)
+                {
+                    <MudSelectItem @key="brain" T="string" Value="brain" />
+                }
+            </MudSelect>
+        </CompactField>
+    </MudForm>
+}
 
 @code {
     private const string OwnSettings = "Own settings";
@@ -73,6 +108,10 @@
 
     /// <inheritdoc cref="choices"/>
     private MudForm numbers = null!;
+
+    /// <summary>Only while there are enemies.</summary>
+    private MudForm? enemies;
+
     private (EpisodeSettings? Settings, Refusal? Refusal) validated;
     private bool isDeleting;
 
@@ -110,8 +149,17 @@
     {
         await choices.ValidateAsync();
         await numbers.ValidateAsync();
-        return choices.IsValid && numbers.IsValid;
+        if (!Form.Settings.HasEnemies || enemies is null)
+        {
+            return choices.IsValid && numbers.IsValid;
+        }
+
+        await enemies.ValidateAsync();
+        return choices.IsValid && numbers.IsValid && enemies.IsValid;
     }
+
+    /// <summary>The error of the turns depends on the speeds and on the number of the enemies too.</summary>
+    private Task CheckSumAsync() => numbers.ValidateAsync();
 
     /// <summary>
     /// A preset can be outside the limits, and the server can refuse a value: the fields say so without being touched.

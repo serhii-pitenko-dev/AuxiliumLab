@@ -117,9 +117,9 @@ else
                     </HeaderContent>
                     <RowTemplate>
                         <MudTd>@context.Episode</MudTd>
-                        <MudTd>@SeriesTexts.GetOutcome(context.Outcome)</MudTd>
+                        <MudTd>@SeriesTexts.GetOutcome(context.Outcome, context.CaughtBy)</MudTd>
                         <MudTd Style="text-align: right">@Format.Count(context.Turns)</MudTd>
-                        <MudTd Style="text-align: right">@Format.Count(context.Steps)</MudTd>
+                        <MudTd Style="text-align: right">@RecordingTexts.GetSteps(context)</MudTd>
                         <MudTd Style="text-align: right">
                             @(context.ShortestPath is { } path ? Format.Count(path) : Format.None)
                         </MudTd>
@@ -373,7 +373,8 @@ else
         var id = SeriesId!.Value;
         var player = new EpisodePlayer(
             new RecordingSource(Api, Reader, id, recording.Episode),
-            new EpisodeProgress(recording.AllSteps, new EpisodeEnd(recording.Turns, recording.Outcome)),
+            new EpisodeProgress(recording.AllSteps, new EpisodeEnd(
+                recording.Turns, recording.Outcome, CaughtBy: recording.CaughtBy, HeroSteps: recording.Steps)),
             Time,
             exception => _ = DispatchExceptionAsync(exception));
         opened = new OpenedRecording(id, recording, player);

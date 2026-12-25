@@ -7,6 +7,9 @@ namespace AiSandBox.UI.Web.Features.Series;
 /// <summary>The values of a <see cref="SeriesDto"/> in words.</summary>
 internal static class SeriesTexts
 {
+    /// <summary>For figures of series with enemies.</summary>
+    public const string OnlyHeroCounts = "All steps and turns are those of the hero, not those of the enemies.";
+
     /// <summary>Everything that was given at the start, except the number of episodes.</summary>
     public static IReadOnlyList<(string Label, string Value)> GetSettings(SeriesDto series) =>
     [
@@ -17,9 +20,10 @@ internal static class SeriesTexts
         ("Actor speed", $"{series.ActorSpeed} steps per turn"),
         ("Vision radius", GetVision(series.VisionRadius)),
         ("Brain", GetBrain(series)),
+        ("Enemies", GetEnemies(series.Enemies)),
         ("Seed", series.Seed.ToString(Format.Culture)),
         ("Threads", series.Threads?.ToString(Format.Culture) ?? "as in appsettings.json"),
-        ("Recording", GetRecording(series.Recording)),
+        ("Recording", GetRecording(series.Recording, series.Enemies.Count > 0)),
     ];
 
     public static string GetBrain(SeriesDto series) => GetBrain(series.Brain, series.ModelName, series.ModelDeleted);
@@ -27,6 +31,26 @@ internal static class SeriesTexts
     /// <summary>A brain, or the name of a trained model: <c>PPO 30x30 b20 r5 #3 (deleted)</c></summary>
     public static string GetBrain(string brain, string? modelName, bool isModelDeleted) =>
         isModelDeleted ? $"{modelName ?? brain} (deleted)" : modelName ?? brain;
+
+    /// <summary>The brains of both sides: <c>GoRight against 3 x Chaser</c>, without enemies only that of the hero.</summary>
+    public static string GetBrains(SeriesDto series) => series.Enemies.Count > 0
+        ? $"{GetBrain(series)} against {series.Enemies.Count} x {series.Enemies.Brain}"
+        : GetBrain(series);
+
+    /// <summary>
+    /// <c>3 enemies: distance at least 5, speed 2, vision 5 cells, Chaser</c>. Those of a ready map have no distance.
+    /// </summary>
+    public static string GetEnemies(EnemiesDto enemies)
+    {
+        if (enemies.Count == 0)
+        {
+            return "none";
+        }
+
+        var distance = enemies.Distance is { } cells ? $"distance at least {cells}, " : "";
+        return $"{enemies.Count} {(enemies.Count == 1 ? "enemy" : "enemies")}: {distance}speed {enemies.Speed}, "
+            + $"vision {GetVision(enemies.VisionRadius)}, {enemies.Brain}";
+    }
 
     /// <summary>A vision radius: 5 cells, own cell only, whole map.</summary>
     public static string GetVision(int radius) => radius switch
@@ -47,8 +71,11 @@ internal static class SeriesTexts
         _ => "The reason is unknown.",
     };
 
-    public static string GetOutcome(string outcome) => outcome switch
+    /// <param name="outcome">One of <see cref="EpisodeOutcomes"/>.</param>
+    /// <param name="caughtBy">The number of the enemy, for a single episode.</param>
+    public static string GetOutcome(string outcome, int? caughtBy = null) => outcome switch
     {
+        EpisodeOutcomes.Caught => caughtBy is { } enemy ? $"caught by enemy {enemy}" : "caught",
         EpisodeOutcomes.ExitReached => "exit reached",
         EpisodeOutcomes.TurnLimitReached => "turn limit reached",
         _ => outcome,
@@ -64,7 +91,7 @@ internal static class SeriesTexts
     };
 
     /// <summary>All conditions in one line.</summary>
-    public static string GetRecording(RecordingSettingsDto? recording)
+    public static string GetRecording(RecordingSettingsDto? recording, bool hasEnemies = false)
     {
         if (recording is null)
         {
@@ -74,7 +101,7 @@ internal static class SeriesTexts
         string?[] parts =
         [
             recording.Outcome is { } outcome ? GetOutcome(outcome) : "any outcome",
-            GetRange("steps", Show(recording.StepsFrom), Show(recording.StepsTo)),
+            GetRange(hasEnemies ? "steps of the hero" : "steps", Show(recording.StepsFrom), Show(recording.StepsTo)),
             GetRange("path compared with the shortest", Show(recording.PathFrom), Show(recording.PathTo)),
             recording.Maximum is { } maximum ? $"at most {Format.Count(maximum)} recordings" : null,
         ];

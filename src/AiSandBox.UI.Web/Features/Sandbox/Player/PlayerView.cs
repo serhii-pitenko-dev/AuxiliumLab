@@ -6,9 +6,15 @@ namespace AiSandBox.UI.Web.Features.Sandbox.Player;
 /// </summary>
 public sealed class PlayerView
 {
-    /// <summary>The cells that the actor sees are tinted. No effect when it sees the whole map.</summary>
+    /// <summary>The cells that the hero sees are tinted. No effect when it sees the whole map.</summary>
     internal bool IsVisionShown { get; set; } = true;
 
-    /// <summary>The cells that the actor has seen before are grey. No effect when it sees the whole map.</summary>
+    /// <summary>The cells that at least one enemy sees are tinted. No effect when the enemies see the whole map.</summary>
+    internal bool IsEnemyVisionShown { get; set; } = true;
+
+    /// <summary>The cells that the hero has seen before are grey. No effect when it sees the whole map.</summary>
     internal bool IsExploredShown { get; set; } = true;
+
+    /// <summary>The journal has only the steps of the hero. No effect without enemies.</summary>
+    internal bool IsJournalOfHero { get; set; }
 }

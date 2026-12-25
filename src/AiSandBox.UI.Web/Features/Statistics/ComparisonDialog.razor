@@ -24,7 +24,7 @@
                         {
                             <th @key="figures.Series.Id" scope="col" style="text-align: right">
                                 <div>Series @figures.Series.Id</div>
-                                <div>@SeriesTexts.GetBrain(figures.Series)</div>
+                                <div>@SeriesTexts.GetBrains(figures.Series)</div>
                                 <div>@figures.Series.State</div>
                             </th>
                         }
@@ -45,6 +45,10 @@
                     }
                 </tbody>
             </MudSimpleTable>
+            @if (answer.Series.Any(figures => figures.Series.Enemies.Count > 0))
+            {
+                <MudText Class="mt-2" Typo="Typo.body2">@SeriesTexts.OnlyHeroCounts</MudText>
+            }
         }
         else
         {

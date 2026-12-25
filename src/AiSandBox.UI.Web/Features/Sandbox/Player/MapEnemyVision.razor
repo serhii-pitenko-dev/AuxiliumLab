@@ -1,0 +1,4 @@
+@* The cells that at least one enemy sees, all in one element, however many enemies there are. *@
+@inherits MapLayer<IReadOnlyList<CellRunDto>>
+
+<path class="map-enemy-vision" d="@Geometry.GetRectangles(Shown)" />

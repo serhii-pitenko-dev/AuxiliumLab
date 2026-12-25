@@ -64,6 +64,14 @@ internal interface IApiClient
     Task<PagedListDto<ViewedStepDto>> GetLiveRunStepsAsync(
         Guid id, int from, int take, CancellationToken cancellationToken);
 
+    /// <summary>The last steps of the hero before a number. They keep their numbers, and the total is that of all actors.</summary>
+    /// <param name="id">Of the live run.</param>
+    /// <param name="before">At least 1.</param>
+    /// <param name="take">1 to 100.</param>
+    /// <param name="cancellationToken">Ends the request.</param>
+    Task<PagedListDto<ViewedStepDto>> GetLiveRunHeroStepsAsync(
+        Guid id, int before, int take, CancellationToken cancellationToken);
+
     /// <summary>The map after a step, 0 for the initial state.</summary>
     Task<ViewedMapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken);
 
@@ -111,6 +119,10 @@ internal interface IApiClient
     /// <inheritdoc cref="GetLiveRunStepsAsync"/>
     Task<PagedListDto<ViewedStepDto>> GetRecordingStepsAsync(
         long seriesId, int episode, int from, int take, CancellationToken cancellationToken);
+
+    /// <inheritdoc cref="GetLiveRunHeroStepsAsync"/>
+    Task<PagedListDto<ViewedStepDto>> GetRecordingHeroStepsAsync(
+        long seriesId, int episode, int before, int take, CancellationToken cancellationToken);
 
     /// <inheritdoc cref="GetLiveRunStateAsync"/>
     Task<ViewedMapDto> GetRecordingStateAsync(long seriesId, int episode, int step, CancellationToken cancellationToken);

@@ -70,6 +70,11 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         Guid id, int from, int take, CancellationToken cancellationToken) =>
         GetAsync<PagedListDto<ViewedStepDto>>($"api/live-runs/{id}/steps?from={from}&take={take}", cancellationToken);
 
+    public Task<PagedListDto<ViewedStepDto>> GetLiveRunHeroStepsAsync(
+        Guid id, int before, int take, CancellationToken cancellationToken) =>
+        GetAsync<PagedListDto<ViewedStepDto>>(
+            $"api/live-runs/{id}/steps?{GetHeroQuery(before, take)}", cancellationToken);
+
     public Task<ViewedMapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
         GetAsync<ViewedMapDto>($"api/live-runs/{id}/state?step={step}", cancellationToken);
 
@@ -120,6 +125,11 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         GetAsync<PagedListDto<ViewedStepDto>>(
             $"api/series/{seriesId}/recordings/{episode}/steps?from={from}&take={take}", cancellationToken);
 
+    public Task<PagedListDto<ViewedStepDto>> GetRecordingHeroStepsAsync(
+        long seriesId, int episode, int before, int take, CancellationToken cancellationToken) =>
+        GetAsync<PagedListDto<ViewedStepDto>>(
+            $"api/series/{seriesId}/recordings/{episode}/steps?{GetHeroQuery(before, take)}", cancellationToken);
+
     public Task<ViewedMapDto> GetRecordingStateAsync(
         long seriesId, int episode, int step, CancellationToken cancellationToken) =>
         GetAsync<ViewedMapDto>($"api/series/{seriesId}/recordings/{episode}/state?step={step}", cancellationToken);
@@ -135,6 +145,8 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     public Task<PagedListDto<SeriesFiguresDto>> GetFiguresListAsync(
         int skip, int take, CancellationToken cancellationToken) =>
         GetAsync<PagedListDto<SeriesFiguresDto>>($"api/statistics/series?skip={skip}&take={take}", cancellationToken);
+
+    private static string GetHeroQuery(int before, int take) => $"before={before}&take={take}&actor={StepRangeDto.Hero}";
 
     private async Task<T> GetAsync<T>(string address, CancellationToken cancellationToken)
     {

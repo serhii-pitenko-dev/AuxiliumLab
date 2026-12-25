@@ -1,5 +1,6 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.EpisodeForms;
 
@@ -22,7 +23,7 @@ public sealed class EpisodeForm
     /// <summary>
     /// The chosen preset for as long as the fields have its values, so that it can be chosen again after a change.
     /// </summary>
-    internal PresetDto? Preset => chosen is not null && Settings == EpisodeSettings.From(chosen) ? chosen : null;
+    internal PresetDto? Preset => chosen is not null && Settings.IsSameAs(EpisodeSettings.From(chosen)) ? chosen : null;
 
     internal BrainChoice Brain => new(Settings.Brain, Settings.ModelId);
 
@@ -87,6 +88,7 @@ public sealed class EpisodeForm
         VisionRadius = Settings.VisionRadius,
         Brain = Settings.Brain,
         ModelId = Settings.ModelId,
+        Enemies = Settings.ToEnemies(),
     };
 
     internal string? GetBrainError(BrainChoice? choice, ModelList models) => choice switch
@@ -99,6 +101,31 @@ public sealed class EpisodeForm
             GetRefusal("brain", sent => sent.Brain, choice!.Brain),
         _ => $"Must be one of: {string.Join(", ", GetBrains(models).Select(brain => GetBrainLabel(brain, models)))}.",
     };
+
+    internal string? GetEnemyBrainError(string? brain) =>
+        Options.Enemies.Brains.Contains(brain)
+            ? GetRefusal("enemies.brain", sent => sent.Enemies?.Brain, brain)
+            : $"Must be one of: {string.Join(", ", Options.Enemies.Brains)}.";
+
+    /// <summary>
+    /// All actors together have a limit of steps for one episode. Host says it at the turns too, so what it said holds only as
+    /// long as nothing of the sum has changed.
+    /// </summary>
+    internal string? GetMaxTurnsError(int? turns)
+    {
+        if (Settings is { ActorSpeed: { } speed, EnemyCount: > 0 and { } count, EnemySpeed: { } enemySpeed }
+            && turns * (speed + ((long)count * enemySpeed)) > Options.MaxEpisodeSteps)
+        {
+            var most = Options.MaxEpisodeSteps / (speed + ((long)count * enemySpeed));
+            return $"At most {Format.Count(most)}: all actors together can make {Format.Count(Options.MaxEpisodeSteps)} steps.";
+        }
+
+        var enemies = Settings.ToEnemies();
+        return GetRefusal(
+            "maxTurns",
+            sent => (sent.MaxTurns, sent.ActorSpeed, sent.Enemies?.Count, sent.Enemies?.Speed),
+            (turns, Settings.ActorSpeed, enemies?.Count, enemies?.Speed));
+    }
 
     /// <inheritdoc cref="Api.Refusal.GetError"/>
     internal string? GetRefusal<T>(string field, Func<IEpisodeSettingsDto, T> getSent, T value) =>

@@ -1,7 +1,7 @@
 # State: 0014-enemies
 
 stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: parked  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch      # interactive | batch
 branch: feature/0014-enemies                # feature/NNNN-short-name
 from: batch/2026-12-25-1710             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline: 2428 passed in 6 projects, all green              # unit tests before 
 updated: 2026-12-25
 
 ## Next step
-- Part (a): T-1 to T-5 done; T-6 to T-8 next, then the pass (a) of test round 1.
+- After the decision of the user (see Blocker): the pass (a) of test round 1 (tests, the migration `Enemies` on a real database, OC-1, OC-4 in the browser), then T-9 to T-17 as planned. T-1 to T-8 are done. The points to look at in the browser are in reports/implement-3.md.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -62,7 +62,8 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 | AC-25 | Run with 3 enemies: watch the episode, switch both areas off and on. Expected: the two areas, their overlap and the actors can be told apart; it is clear whether the hero is seen | pending |
 
 ## Blocker
-- None.
+- Requirement 27 and AC-21 of `spec.md` describe Run and Start series with a ready map (from JSON or from a recording): number of enemies shown and locked, no distance, fields back after a change to a generated map. The UI has no choice of a ready map: spec 0005 puts it out of scope ("the API of 0008 stays, the UI does not offer it") and no later spec adds it. Checked in the specs and in the code of the UI. AC-21 cannot be met as written; the API does what the spec says for ready maps.
+- To decide by the user: (1) take this sentence and its part of AC-21 out of the spec (recommended: nothing is lost, a choice of the map is a feature of its own), or (2) add the choice of a ready map to the UI, in this spec or in a new one.
 
 ## Log
 - 2026-12-25: created; decisions 1 to 6 of the user
@@ -85,3 +86,5 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: feasibility checks F1 and F2 confirmed with a throwaway program (`plan.md`); plan written. Reading of the Architect: the test passes after the parts (a) to (d) together are test round 1; every run of the tester after a fix counts as a round of its own
 - 2026-12-25: T-1 and T-2 done (reports/implement-1.md); build, references and 2508 unit tests green. Decisions: the Chaser keeps the remembered place while it sees a hero without a way (rule 2 forgets it later); the retreat of GoRight counts the ways of enemies also through the exit, as the spec says "remembered free cells". Some tests of Simulation and UI run into timeouts when all six projects run at once, on the base commit too: run them one after another before calling them red
 - 2026-12-25: T-3 to T-5 done (reports/implement-2.md); build, references and 2539 unit tests green; the migration `Enemies` has not run on a database yet (tester)
+- 2026-12-25: T-6 to T-8 done (reports/implement-3.md); build, references and 2573 unit tests green. Not checked yet: integration tests, the migration on a database, the browser
+- 2026-12-25: parked at stage implement: requirement 27 and AC-21 name a ready map in the forms, which the UI does not have (see Blocker)

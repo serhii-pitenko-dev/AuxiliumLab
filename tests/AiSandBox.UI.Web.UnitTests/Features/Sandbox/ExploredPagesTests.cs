@@ -334,6 +334,10 @@ public sealed class ExploredPagesTests
         public Task<PagedListDto<ViewedStepDto>> ReadStepsAsync(int from, int take, CancellationToken cancellationToken) =>
             Task.FromResult(episode.GetSteps(from, take));
 
+        public Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(
+            int before, int take, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The episode has no enemies.");
+
         public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken)
         {
             Maps.Add(step);

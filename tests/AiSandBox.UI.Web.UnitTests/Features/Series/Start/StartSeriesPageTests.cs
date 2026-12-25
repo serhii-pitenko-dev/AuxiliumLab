@@ -506,8 +506,8 @@ public sealed class StartSeriesPageTests
     /// <summary>AC-3 of spec 0010.</summary>
     [TestMethod]
     [DataRow("Outcome", null)]
-    [DataRow("Steps from", "1 to 100,000")]
-    [DataRow("Steps to", "1 to 100,000")]
+    [DataRow("Steps from", "1 to 100,000, of the hero")]
+    [DataRow("Steps to", "1 to 100,000, of the hero")]
     [DataRow("Path / shortest from", "1 to 1,000, at most 2 decimals")]
     [DataRow("Path / shortest to", "1 to 1,000, at most 2 decimals")]
     [DataRow("Maximum recordings", "1 to 1,000, empty: 100")]
