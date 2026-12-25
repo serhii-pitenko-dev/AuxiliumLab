@@ -389,7 +389,7 @@ public sealed class SeriesReadyMapsTests
         var incomplete = fixture.Replace("\"height\": 3,", "", StringComparison.Ordinal);
         Assert.AreNotEqual(fixture, incomplete);
         await scenario.BringToAsync("Running");
-        long[] damaged = [await QueueAsync(2, fixture, seed: 2000), await QueueAsync(1, incomplete, seed: 2001)];
+        long[] damaged = [await QueueAsync(3, fixture, seed: 2000), await QueueAsync(1, incomplete, seed: 2001)];
         var id = await QueueAsync(1, fixture, seed: 3000);
 
         scenario.Brain.Release();

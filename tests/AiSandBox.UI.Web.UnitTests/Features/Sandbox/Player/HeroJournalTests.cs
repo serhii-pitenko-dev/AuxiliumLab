@@ -152,6 +152,41 @@ public sealed class HeroJournalTests : IDisposable
         Assert.AreEqual(ErrorCodes.RecordingNotFound, player.Failure?.Code);
     }
 
+    /// <summary>
+    /// With 50 enemies there are up to 150 steps between two turns of the hero, so whole pieces of the steps have none of it.
+    /// </summary>
+    [TestMethod]
+    public async Task StepsOfTheHeroAreFoundOverPiecesWithoutAny()
+    {
+        const int length = 5000;
+        var crowded = new TestEpisode(length, enemies: 50);
+        int[] ofHero = [.. crowded.Steps.Where(step => step.Actor == 1).Select(step => step.Number)];
+        var gap = ofHero.Zip(ofHero.Skip(1)).MaxBy(pair => pair.Second - pair.First);
+        Assert.IsGreaterThan(100, gap.Second - gap.First);
+        using var watched = new EpisodePlayer(
+            new FakeEpisodeSource(crowded),
+            new EpisodeProgress(length, new EpisodeEnd(9)),
+            new FakeTimeProvider(),
+            exception => throw exception);
+        await watched.OpenAsync();
+
+        foreach (var step in new[] { gap.Second - 1, gap.First + 1, length, gap.Second, 1 })
+        {
+            await watched.GoToAsync(step);
+            var page = await watched.Journal.GetHeroLinesAsync(0, 30, TestContext.CancellationToken);
+            AssertAreEqual(ofHero.Where(number => number <= step).Reverse().Take(30), page.Lines);
+
+            // All steps, newest first: near the shown one they are those of the enemies, each with its number.
+            var lines = await watched.Journal.GetLinesAsync(0, 40, TestContext.CancellationToken);
+            Assert.AreSequenceEqual(Enumerable.Range(1, step).Reverse().Take(40), lines.Select(line => line.Step));
+            foreach (var line in lines)
+            {
+                var actor = crowded.Steps[line.Step - 1].Actor;
+                Assert.Contains(actor == 1 ? "· Hero: " : $"· Enemy {actor - 4}: ", line.Text);
+            }
+        }
+    }
+
     private Task<JournalPage> GetAsync(int start, int count) =>
         player.Journal.GetHeroLinesAsync(start, count, TestContext.CancellationToken);
 

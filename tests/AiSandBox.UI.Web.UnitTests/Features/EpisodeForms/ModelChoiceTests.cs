@@ -38,6 +38,28 @@ public sealed class ModelChoiceTests
         Assert.AreEqual(("TrainedModel", 3L, 7), (sent[0].Brain, sent[0].ModelId, sent[0].VisionRadius));
     }
 
+    /// <summary>Spec 0014, AC-21: the lock belongs to the side of the model.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ModelOfTheHeroLocksOnlyItsOwnRadius(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        var page = Render(context, isLiveRun);
+        await page.SetAsync("Number of enemies", "2");
+
+        UiTestContext.ChooseBrain(page, page, TestData.Model.Name);
+
+        page.WaitForAssertion(() => Assert.IsTrue(page.GetInput("Vision radius").IsDisabled()));
+        Assert.IsFalse(page.GetInput("Enemy vision radius").IsDisabled());
+        await page.SetAsync("Enemy vision radius", "9");
+        page.Click("Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(("TrainedModel", 3L, 7), (sent[0].Brain, sent[0].ModelId, sent[0].VisionRadius));
+        Assert.AreEqual(
+            new EnemySettingsDto { Count = 2, Distance = 5, Speed = 2, VisionRadius = 9, Brain = "Chaser" }, sent[0].Enemies);
+    }
+
     /// <summary>AC-3 of spec 0010.</summary>
     [TestMethod]
     [DataRow(true)]

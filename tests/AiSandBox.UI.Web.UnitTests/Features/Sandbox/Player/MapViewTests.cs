@@ -265,6 +265,96 @@ public sealed class MapViewTests
         Assert.AreEqual("(2,1) empty, not visible to the hero", MapTexts.GetCell(new(2, 1), map));
     }
 
+    /// <summary>
+    /// AC-20: the red cells are the union of what the enemies see, the blue ones those of the hero, for any two areas. Here all
+    /// see in a circle; the union is made of single cells, and Host gives it as runs.
+    /// </summary>
+    [TestMethod]
+    public async Task EachAreaIsDrawnWithExactlyItsCellsWhereverTheyOverlap()
+    {
+        const int width = 20;
+        const int height = 14;
+        await using var context = new UiTestContext();
+        var random = new Random(3);
+        var overlaps = 0;
+        for (var round = 0; round < 60; round++)
+        {
+            var (hero, enemies) = (Pick(), Enumerable.Range(0, random.Next(1, 7)).Select(_ => Pick()).ToList());
+            var (blue, red) = (Look(hero, 5).ToHashSet(), enemies.SelectMany(enemy => Look(enemy, round % 5)).ToHashSet());
+            overlaps += blue.Overlaps(red) ? 1 : 0;
+
+            var map = Render(context, EpisodeMap.From(new(
+                width,
+                height,
+                [
+                    new MapObjectDto { Id = 1, Kind = "actor", X = hero.X, Y = hero.Y },
+                    new MapObjectDto { Id = 2, Kind = "exit", X = 0, Y = 0 },
+                    .. enemies.Select((cell, index) => new MapObjectDto { Id = 3 + index, Kind = "enemy", X = cell.X, Y = cell.Y }),
+                ],
+                ToRuns(blue),
+                ToRuns(blue),
+                new EnemyViewDto(ToRuns(red), SeesWholeMap: false, SeesHero: red.Contains(hero)))), Trail.Empty);
+
+            AssertIsDrawn(map.Find(".map-vision"), blue);
+            AssertIsDrawn(map.Find(".map-enemy-vision"), red);
+        }
+
+        Assert.IsGreaterThan(20, overlaps);
+
+        PositionDto Pick() => new(random.Next(width), random.Next(height));
+
+        static IEnumerable<PositionDto> Look(PositionDto center, int radius) =>
+            from x in Enumerable.Range(0, width)
+            from y in Enumerable.Range(0, height)
+            where ((x - center.X) * (x - center.X)) + ((y - center.Y) * (y - center.Y)) <= radius * radius
+            select new PositionDto(x, y);
+
+        static void AssertIsDrawn(IElement layer, HashSet<PositionDto> cells) => Assert.IsTrue(
+            DrawnVision.Read(layer).SetEquals(cells.Select(cell => (height - 1 - cell.Y, cell.X))));
+    }
+
+    /// <summary>Requirement 25: an area that covers the map only by its size has a tint, also with one enemy.</summary>
+    [TestMethod]
+    public async Task AreaThatCoversASmallMapIsTinted()
+    {
+        await using var context = new UiTestContext();
+        CellRunDto[] everything = [new(0, 0, 3), new(1, 0, 3), new(2, 0, 3)];
+        var map = Render(context, EpisodeMap.From(new(
+            4,
+            3,
+            [
+                new MapObjectDto { Id = 1, Kind = "actor", X = 0, Y = 0 },
+                new MapObjectDto { Id = 2, Kind = "exit", X = Exit.X, Y = Exit.Y },
+                new MapObjectDto { Id = 3, Kind = "enemy", X = 2, Y = 1 },
+            ],
+            everything,
+            everything,
+            new EnemyViewDto(everything, SeesWholeMap: false, SeesHero: true))), Trail.Empty);
+
+        foreach (var layer in new[] { ".map-vision", ".map-enemy-vision" })
+        {
+            Assert.HasCount(12, DrawnVision.Read(map.Find(layer)), layer);
+        }
+    }
+
+    private static List<CellRunDto> ToRuns(HashSet<PositionDto> cells)
+    {
+        var runs = new List<CellRunDto>();
+        foreach (var cell in cells.OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
+        {
+            if (runs.Count > 0 && runs[^1].Y == cell.Y && runs[^1].To == cell.X - 1)
+            {
+                runs[^1] = runs[^1] with { To = cell.X };
+            }
+            else
+            {
+                runs.Add(new(cell.Y, cell.X, cell.X));
+            }
+        }
+
+        return runs;
+    }
+
     private static EpisodeMap CreateMapWithEnemies(IReadOnlyList<CellRunDto> seenByEnemies) => EpisodeMap.From(new(
         4,
         3,

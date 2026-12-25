@@ -91,6 +91,54 @@ public sealed class EnemiesApiTests
         }
     }
 
+    /// <summary>AC-3: every limit itself is accepted. (A preset needs a database: the integration tests.)</summary>
+    [TestMethod]
+    [DataRow("""{"count":0,"distance":1,"speed":1,"visionRadius":-1,"brain":"Random"}""")]
+    [DataRow("""{"count":1,"distance":100,"speed":10,"visionRadius":100,"brain":"Chaser"}""")]
+    [DataRow("""{"count":50,"distance":1,"speed":1,"visionRadius":0}""")]
+    [DataRow("""{"count":50,"distance":100,"speed":9,"visionRadius":-1,"brain":"CHASER"}""")]
+    [DataRow("{}")]
+    [DataRow("null")]
+    public async Task EveryLimitIsAccepted(string enemies)
+    {
+        await using var host = new SeriesApi();
+        foreach (var (path, start) in new[] { ("/api/live-runs", ""), ("/api/series", "\"episodes\":1,") })
+        {
+            using var response = await host.SendAsync(
+                HttpMethod.Post, path, Json($$"""{{{start}}"enemies":{{enemies}}}"""), TestContext.CancellationToken);
+            Assert.AreEqual(
+                System.Net.HttpStatusCode.Created,
+                response.StatusCode,
+                await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+
+        Assert.IsNotNull(host.Commands.Started);
+    }
+
+    /// <summary>
+    /// AC-3: 1,000 turns with the speeds 3 and 2. 50 enemies could make 103,000 steps, 48 make 99,000. The set number counts,
+    /// also on a map that has no room for so many.
+    /// </summary>
+    [TestMethod]
+    public async Task LongestEpisodeCountsTheStepsOfAllActors()
+    {
+        await using var host = new SeriesApi();
+        const string start = "\"maxTurns\":1000,\"width\":3,\"height\":2";
+
+        await host.AssertInvalidAsync(
+            HttpMethod.Post,
+            "/api/live-runs",
+            Json($$$"""{{{{start}}},"enemies":{"count":50}}"""),
+            "InvalidEpisodeSetup",
+            ["maxTurns"],
+            TestContext.CancellationToken);
+        using var current = await host.SendAsync(HttpMethod.Get, "/api/live-runs/current", null, TestContext.CancellationToken);
+        Assert.AreEqual(System.Net.HttpStatusCode.NoContent, current.StatusCode);
+
+        var ended = await PlayAsync(host, $$$"""{{{{start}}},"seed":1,"enemies":{"count":48}}""");
+        Assert.AreEqual(48, ended.Enemies.Count);
+    }
+
     /// <summary>Of Simulation, because the number of the enemies counts too.</summary>
     [TestMethod]
     public async Task TooManyStepsAreRejectedAtTheTurns()
