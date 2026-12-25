@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- The user answers question 13. Then the open questions below, one at a time; then `spec.md`. Before approval: a small experiment with two PPO models that learn at the same time in the same games.
+- The user answers question 14. Then the open questions below, one at a time; then `spec.md`. Before approval: a small experiment with two PPO models that learn at the same time in the same games.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -30,6 +30,7 @@ Decided by the user, 2026-12-25:
 11. Reward. Hero: exit +1, caught -1. Enemy: caught +1 for all enemies, a little more for the one that caught (wish of the user; the Architect set 0.2, 0 switches it off), exit of the hero -1. Both: -1 in sum for the steps of a whole episode. All numbers can be changed in the form. Without the -1 for being caught the hero would learn to give up early.
 12. A model knows of an opponent that it does not see now the last seen place with a freshness: 1 when visible, down to 0 in 10 turns, dropped when the cell is seen empty. The same for both sides, also for other enemies.
 13. GoRight itself avoids an enemy that it sees, about 2 cells around it (no brain of its own for this). Form of the Architect, stated to the user: all cells up to distance 2 of a visible enemy are closed for its path search and open again when it does not see the enemy; when the exit is within the steps left in the turn, it goes straight there; without enemies it plays exactly as before.
+14. When there is no way around the enemy (or the hero is already in the closed zone), GoRight retreats: to the cell farthest from the visible enemies. Accepted weakness: it can go to and fro until the turn limit. To be solved in the code: `CellMemory` takes everything not passable for a block and keeps it until the cell is seen again, so an enemy that has left would close the way.
 
 Proposals of the Architect, stated to the user, not confirmed:
 - The number of enemies is a map setting too, from 0; 0 is the game as before.
@@ -41,13 +42,14 @@ Proposals of the Architect, stated to the user, not confirmed:
 - The order of the plan leaves something to test after every step: rules with Random and the chaser; training of one side; both in turns; both at the same time.
 - A joint training has no threshold: a stage ends by its number of episodes.
 - The models that exist stay playable as the hero, also with enemies, marked as not seeing them; so version 1 of the input stays next to version 2 (`TrainedModelLoader` accepts only one version today).
+- UI: enemies are red with a number; the journal shows their steps too, with the filter "only the hero"; the outcome "caught" names the enemy; the statistics count "caught" as its own reason of a loss; the default number of enemies is 0.
 - Enemies do not enter blocks or the cell of another enemy (blocked step); they are transparent.
 
 Earlier wish of the user: the visible area of an enemy in a light red tint; the cases of `specs/0009-actor-vision/vision-cases.md` again, with an enemy as the target.
 
 ## Open questions
-- 13 (asked): GoRight when there is no way around an enemy: goes back to the cell farthest from the visible enemies (recommended), breaks through, or waits. Found in the code: `CellMemory` takes everything not passable for a block and keeps it until the cell is seen again, so an enemy that has left would close the way.
-- What the map and the statistics show; the rest of the input and the threshold of the models.
+- 14 (asked): the vision on the map: two switches, hero and all enemies (recommended), a click on an actor, or both.
+- The rest of the input and the threshold of the models.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -68,3 +70,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: decisions 10 and 11: no exchange between enemies, the reward
 - 2026-12-25: decision 12: freshness of the last seen place
 - 2026-12-25: decision 13: GoRight goes around enemies
+- 2026-12-25: decision 14: GoRight retreats
