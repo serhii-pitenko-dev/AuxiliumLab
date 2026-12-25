@@ -120,6 +120,44 @@ public sealed class ModelInputCasesTests : IAsyncDisposable
         Assert.IsFalse(one[0].SequenceEqual(visible[0]));
     }
 
+    /// <summary>
+    /// Spec 0015, AC-3: the width of a map can be larger than 100, and then its number is above 1. The actor is in the last
+    /// column of the widest map, so the right half of the window is outside.
+    /// </summary>
+    [TestMethod]
+    [DataRow(100, 1f)]
+    [DataRow(101, 1.01f)]
+    [DataRow(150, 1.5f)]
+    public async Task WindowAtTheRightEdgeOfAWideMapAndItsNumbers(int width, float number)
+    {
+        const int height = 100;
+        var rows = Enumerable.Repeat(new string('.', width), height).ToArray();
+        // The top row has Y 99. A block is on the left of the actor and one row lower, the exit two rows higher.
+        rows[height - 1 - 50] = new string('.', width - 1) + "A";
+        rows[height - 1 - 49] = new string('.', width - 2) + "#.";
+        rows[height - 1 - 52] = new string('.', width - 1) + "E";
+
+        var input = (await PlayAsync(rows, radius: 5, ActorAction.Stay))[0];
+
+        Assert.AreSequenceEqual([(width - 1) / (float)width, 0.5f, number, 1, 1, 0], input[^OtherNumbers..]);
+        var outside = "00000011111";
+        var (cells, side) = ((input.Length - OtherNumbers) / 5, 11);
+        for (var row = 0; row < side; row++)
+        {
+            Assert.AreEqual(row == 4 ? "00001011111" : outside, GetRow(0, row), $"Blocked, row {row}");
+            Assert.AreEqual(row == 7 ? "00000100000" : "00000000000", GetRow(1, row), $"Exit, row {row}");
+            Assert.AreEqual("11111", GetRow(2, row)[6..], $"Known, row {row}");
+            Assert.AreEqual("11111", GetRow(3, row)[6..], $"Visible, row {row}");
+            Assert.AreEqual(row == 5 ? "00000100000" : "00000000000", GetRow(4, row), $"Visited, row {row}");
+        }
+
+        // The own row and column are free, five cells far.
+        Assert.AreEqual(new string('1', side), GetRow(3, 5));
+        Assert.IsTrue(Enumerable.Range(0, side).All(row => GetRow(3, row)[5] == '1'));
+
+        string GetRow(int group, int row) => string.Concat(input.Skip((group * cells) + (row * side)).Take(side));
+    }
+
     /// <summary>Plays from the ready map and returns the input of every decision.</summary>
     /// <param name="actions">After the last one the episode is cut.</param>
     private async Task<IReadOnlyList<float[]>> PlayAsync(IReadOnlyList<string> rows, int radius, params ActorAction[] actions)

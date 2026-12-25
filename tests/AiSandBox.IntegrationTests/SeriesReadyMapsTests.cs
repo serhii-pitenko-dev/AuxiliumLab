@@ -284,19 +284,20 @@ public sealed class SeriesReadyMapsTests
         // As many objects as the API accepts. The actor is next to the exit.
         static MapDto CreateFullMap()
         {
-            const int size = 100;
+            const int width = 150;
+            const int height = 100;
             return new MapDto
             {
-                Width = size,
-                Height = size,
+                Width = width,
+                Height = height,
                 Objects =
                 [
-                    .. Enumerable.Range(0, size * size).Select(cell => new MapObjectDto
+                    .. Enumerable.Range(0, width * height).Select(cell => new MapObjectDto
                     {
                         Id = cell + 1,
                         Kind = cell switch { 0 => "actor", 1 => "exit", _ => "block" },
-                        X = cell % size,
-                        Y = cell / size,
+                        X = cell % width,
+                        Y = cell / width,
                     }),
                 ],
             };

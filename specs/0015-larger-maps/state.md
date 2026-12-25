@@ -1,6 +1,6 @@
 # State: 0015-larger-maps
 
-stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch      # interactive | batch
 branch: feature/0015-larger-maps  # feature/0015-larger-maps
@@ -8,12 +8,12 @@ from: batch/2026-12-25-1710  # main (plus merged dependency branches) | batch/<y
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: f3b0ef304d97a7b9717eaa6379ea9656fb5b942e  # HEAD after the dependency merges; the reviewer diffs against it
 test round: 1          # max 6
-review round: 0        # max 6
+review round: 1        # max 6
 baseline: 2332 passed in 6 projects, all green  # unit tests before the feature, e.g. "128 passed, all green"
 updated: 2026-12-25
 
 ## Next step
-- T-1 to T-7 done. Test round 1 is running: tester (TT-1 to TT-10, OC-2), then OC-1 by the Architect (announce the measurement).
+- Test round 1 passed. Review round 1 is running.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -49,3 +49,4 @@ Found in the code, for the spec:
 - 2026-12-25: approved by the user
 - 2026-12-25: batch run; preflight without FAIL (WARN: ports not configured, no Playwright project); plan written
 - 2026-12-25: T-1 to T-7 done (reports/implement-1.md); build, references and 2364 unit tests green. Deviations accepted: the validator of Host checks only given turns, because those that Host fills in always fit; one answer names all wrong stages; the page shows its text for reading until options and first stages are there
+- 2026-12-25: test round 1 passed: 2594 tests, OC-1 (60.0 of 63 seconds), OC-2 (training with the real trainer completed). One defect in an existing test (number of migrations) was fixed by the tester

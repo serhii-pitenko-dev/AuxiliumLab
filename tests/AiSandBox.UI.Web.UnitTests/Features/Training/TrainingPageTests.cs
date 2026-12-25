@@ -17,6 +17,8 @@ public sealed class TrainingPageTests
     private const string Stages = ".training-stages";
     private const string Html = "<script>alert('x')</script><b id=\"evil\">bold</b>\nsecond line";
 
+    private static readonly string[] StageTexts = ["1. 20x20", "2. 20x20", "3. 50x10", "before the first one"];
+
     private TrainingDto? training;
 
     [TestMethod]
@@ -116,6 +118,36 @@ public sealed class TrainingPageTests
         Assert.IsEmpty(context.History.Entries);
         Assert.IsEmpty(page.FindComponents<NotificationMessage>());
         AssertButtons(page, hasModel: true);
+    }
+
+    /// <summary>AC-10 of spec 0015: the number tells two stages of one size apart.</summary>
+    [TestMethod]
+    [DataRow(1, "1. 20x20")]
+    [DataRow(2, "2. 20x20")]
+    [DataRow(3, "3. 50x10")]
+    [DataRow(null, "before the first one")]
+    public async Task StagesAndTheErrorAreNamedByNumberAndSize(int? failed, string expected)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Failed,
+            [
+                .. new[] { (20, 20), (20, 20), (50, 10) }.Select((size, index) => TestData.CreateStage(index + 1) with
+                {
+                    Width = size.Item1, Height = size.Item2,
+                }),
+            ]) with
+            {
+                Failure = new TrainingFailureDto("TrainerFailed", TestData.Now, failed, failed is null ? null : 5, null, null),
+            });
+
+        var page = Render(context);
+
+        Assert.AreSequenceEqual(["1. 20x20", "2. 20x20", "3. 50x10"], page.GetRows(Stages).Select(row => row[0]));
+        var error = page.FindComponent<UI.Web.Features.Training.Details.TrainingFailure>().Markup;
+        Assert.AreSequenceEqual(
+            [expected], StageTexts.Where(text => error.Contains(text, StringComparison.Ordinal)));
+        Assert.AreEqual(failed is 1 or 2, error.Contains("20x20", StringComparison.Ordinal));
     }
 
     [TestMethod]

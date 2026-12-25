@@ -52,4 +52,43 @@ public sealed class ProposedStagesTests
             }
         }
     }
+
+    /// <summary>Requirement 6 written a second time, with fractions, for every size and speed.</summary>
+    [TestMethod]
+    public void EveryProposalFollowsTheFormulaOfTheSpec()
+    {
+        for (var width = 10; width <= 150; width++)
+        {
+            for (var height = 10; height <= 100; height++)
+            {
+                var count = Math.Min(4, (int)Math.Floor(Math.Max(width, height) / 10m));
+                for (var speed = 1; speed <= 10; speed++)
+                {
+                    TrainingStageSettings[] expected =
+                    [
+                        .. Enumerable.Range(1, count).Select(number =>
+                        {
+                            var (partOfWidth, partOfHeight) = (GetPart(width, number), GetPart(height, number));
+                            var turns = Math.Min(20 * Math.Max(partOfWidth, partOfHeight), (int)Math.Floor(20_000m / speed));
+                            return new TrainingStageSettings(partOfWidth, partOfHeight, 10_000, turns);
+                        }),
+                    ];
+
+                    var stages = ProposedStages.Create(width, height, speed);
+
+                    Assert.AreSequenceEqual(expected, stages, $"{width}x{height}, speed {speed}");
+                    if (speed is 1 or 10)
+                    {
+                        // The whole check of a training. Nothing is started.
+                        var training = Training.Create(
+                            1, new StartTrainingCommand(new TrainingSettings { ActorSpeed = speed }, 1, stages), 1, default);
+                        Assert.AreEqual($"PPO {width}x{height} b20 r5 #1", training.Name);
+                    }
+                }
+
+                int GetPart(int side, int number) =>
+                    Math.Max(10, (int)Math.Round((decimal)side * number / count, MidpointRounding.AwayFromZero));
+            }
+        }
+    }
 }

@@ -43,6 +43,26 @@ public sealed class TrainingsPageTests
         Assert.EndsWith("/trainings/3", context.Services.GetRequiredService<NavigationManager>().Uri);
     }
 
+    /// <summary>AC-10 of spec 0015: the number tells two stages of one size apart.</summary>
+    [TestMethod]
+    [DataRow(1, "1. 20x20")]
+    [DataRow(2, "2. 20x20")]
+    public async Task StageIsNamedByNumberAndSize(int number, string expected)
+    {
+        await using var context = CreateContext();
+        list =
+        [
+            Create(3, TrainingStates.Running) with
+            {
+                CurrentStage = TestData.CreateStage(number, TrainingStageStates.Running) with { Width = 20, Height = 20 },
+            },
+        ];
+
+        var page = context.RenderPage<TrainingsPage>();
+
+        page.WaitForAssertion(() => Assert.AreEqual(expected, page.GetRows(".mud-table")[0][2]));
+    }
+
     [TestMethod]
     public async Task EmptyListSaysHowToFillIt()
     {

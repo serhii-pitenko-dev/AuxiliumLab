@@ -44,6 +44,7 @@
 
   <ItemGroup>
     <None Include="Fixtures\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\specs\0012-go-right-brain\brain-cases.md" Link="Fixtures\brain-cases.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Shared\Fixtures\*.json" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Shared\Fixtures\*.onnx" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />

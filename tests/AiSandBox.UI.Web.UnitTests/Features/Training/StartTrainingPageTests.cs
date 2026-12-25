@@ -539,6 +539,143 @@ public sealed class StartTrainingPageTests
         page.WaitForAssertion(() => Assert.DoesNotContain("Not this one.", page.Markup));
     }
 
+    /// <summary>AC-9 of spec 0015: of two equal rows only the second is changed and refused, then the first is removed.</summary>
+    [TestMethod]
+    public async Task ValueAndErrorStayWithTheirRow()
+    {
+        await using var context = CreateContext();
+        context.Api.StartTraining = (training, key, _) =>
+        {
+            sent.Add((training, key));
+            throw TestData.Refused("stages[1].maxTurns", "Not this one.");
+        };
+        var page = context.RenderPage<StartTrainingPage>();
+        page.Click("Add below stage 1");
+        page.WaitForAssertion(() => Assert.HasCount(4, page.GetRows(Stages)));
+        await page.SetAsync("Turns of stage 2", "150");
+        Assert.AreEqual("200", page.GetValue("Turns of stage 1"));
+
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.AreSequenceEqual([1], FindRefused()));
+        Assert.AreSequenceEqual(["10x10 200", "10x10 150", "20x20 400", "30x30 600"], GetSent(0));
+        page.Click("Remove stage 1");
+
+        page.WaitForAssertion(() => Assert.HasCount(3, page.GetRows(Stages)));
+        Assert.AreSequenceEqual([0], FindRefused());
+        Assert.AreSequenceEqual(["150", "400", "600"], GetTurns());
+
+        // A row that is new above or below it changes nothing about it either.
+        page.Click("Add below stage 1");
+        page.WaitForAssertion(() => Assert.HasCount(4, page.GetRows(Stages)));
+        Assert.AreSequenceEqual([0], FindRefused());
+        Assert.AreSequenceEqual(["150", "150", "400", "600"], GetTurns());
+        page.Click("Remove stage 2");
+        StartAll(context);
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.HasCount(2, sent));
+        Assert.AreSequenceEqual(["10x10 150", "20x20 400", "30x30 600"], GetSent(1));
+
+        int[] FindRefused() =>
+        [
+            .. page.GetRows(Stages).Index()
+                .Where(row => row.Item.Any(cell => cell.Contains("Not this one.", StringComparison.Ordinal)))
+                .Select(row => row.Index),
+        ];
+
+        string[] GetTurns() =>
+            [.. Enumerable.Range(1, page.GetRows(Stages).Length).Select(stage => page.GetValue($"Turns of stage {stage}")!)];
+
+        string[] GetSent(int start) =>
+            [.. sent[start].Training.Stages!.Select(stage => $"{stage!.Width}x{stage.Height} {stage.MaxTurns}")];
+    }
+
+    [TestMethod]
+    public async Task ProposalRemovesTheErrorOfTheServer()
+    {
+        await using var context = CreateContext();
+        context.Api.StartTraining = (_, _, _) => throw TestData.Refused("stages[1].maxTurns", "Not this one.");
+        var page = context.RenderPage<StartTrainingPage>();
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.Contains("Not this one.", page.Markup));
+
+        page.Click("Propose stages");
+
+        page.WaitForAssertion(() => Assert.DoesNotContain("Not this one.", page.Markup));
+        Assert.HasCount(3, page.GetRows(Stages));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task EverythingIsLockedDuringARequestAndTheRowsStayAfterAnError(bool isStart)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        page.Click("Add below stage 2");
+        page.WaitForAssertion(() => Assert.HasCount(4, page.GetRows(Stages)));
+        await page.SetAsync("Height of stage 3", "44");
+        var values = GetValues();
+        var answer = new TaskCompletionSource();
+        context.Api.StartTraining = async (_, _, _) =>
+        {
+            await answer.Task;
+            throw new ApiException(ErrorCodes.TrainerNotAvailable, 503);
+        };
+        context.Api.ProposedStages = async (_, _, _, _) =>
+        {
+            await answer.Task;
+            throw new ApiException(ErrorCodes.Unexpected, 500);
+        };
+        string[] buttons = ["Start", "Propose stages", "Add below stage 1", "Remove stage 1", "Add below stage 4", "Remove stage 4"];
+        Assert.IsTrue(buttons.All(button => !page.GetButton(button).IsDisabled()));
+
+        page.Click(isStart ? "Start" : "Propose stages");
+
+        page.WaitForAssertion(() => Assert.IsTrue(page.GetButton("Start").IsDisabled()));
+        Assert.IsEmpty(buttons.Where(button => !page.GetButton(button).IsDisabled()));
+        // 4 rows with 4 fields, the size of the proposal, the episodes per stage, the name and the settings.
+        Assert.IsGreaterThan(20, page.FindAll("input").Count);
+        Assert.IsEmpty(page.FindAll("input").Where(input => !input.IsDisabled()).Select(input => input.OuterHtml));
+
+        await page.InvokeAsync(answer.SetResult);
+
+        page.WaitForAssertion(() => Assert.IsEmpty(buttons.Where(button => page.GetButton(button).IsDisabled())));
+        Assert.AreSequenceEqual(values, GetValues());
+
+        string[] GetValues() => [.. page.FindAll("input").Select(input => input.GetAttribute("value") ?? "")];
+    }
+
+    /// <summary>The largest row is the third one at first.</summary>
+    [TestMethod]
+    public async Task DefaultNameFollowsAChangedOrRemovedLargestRow()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+
+        await page.SetAsync("Width of stage 3", "40");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 40x30 b20 r5", page.GetValue("Name")));
+        page.Click("Remove stage 3");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 20x20 b20 r5", page.GetValue("Name")));
+        await page.SetAsync("Width of stage 2", "10");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 10x20 b20 r5", page.GetValue("Name")));
+        await page.SetAsync("Height of stage 2", "10");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 10x10 b20 r5", page.GetValue("Name")));
+    }
+
+    [TestMethod]
+    public async Task NothingIsProposedForAWrongSpeed()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+
+        await page.SetAsync("Actor speed, steps per turn", "11");
+        page.WaitForAssertion(() => Assert.IsTrue(page.GetButton("Propose stages").IsDisabled()));
+        Assert.IsFalse(page.GetButton("Add below stage 1").IsDisabled());
+        await page.SetAsync("Actor speed, steps per turn", "10");
+
+        page.WaitForAssertion(() => Assert.IsFalse(page.GetButton("Propose stages").IsDisabled()));
+    }
+
     [TestMethod]
     public async Task TakenNameIsAnErrorOfItsField()
     {
