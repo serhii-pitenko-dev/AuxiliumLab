@@ -1,0 +1,41 @@
+# State: 0015-larger-maps
+
+stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for user    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+mode: interactive      # interactive | batch
+branch:                # feature/0015-larger-maps
+from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
+reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+base commit:           # HEAD after the dependency merges; the reviewer diffs against it
+test round: 0          # max 6
+review round: 0        # max 6
+baseline:              # unit tests before the feature, e.g. "128 passed, all green"
+updated: 2026-12-25
+
+## Next step
+- The user answers question 2; then `spec.md`.
+
+## Decisions for the spec
+Decided by the user, 2026-12-25:
+1. A map can be up to 150 wide and 100 high.
+2. The user types width and height of the largest map of a training, also different ones. The stages are proposed, by default four of equal steps when that is possible, fewer on small maps.
+3. The user changes the list of the stages by hand: removes and adds rows, changes sizes.
+
+Proposals of the Architect, stated to the user, not confirmed: a step between proposed stages is at least 10 cells; the limit holds on all pages; a training map is at least 10x10, 1 to 10 stages; turns by default 20 x the longer side; the list is proposed anew only by a button; old models work as before.
+
+## Open questions
+- 2 (asked): stages in any order and with repeated sizes (recommended, spec 0014 needs two of 10x10), or only growing.
+
+## Findings
+| Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
+|---|---|---|---|---|
+
+## Manual checks
+| AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
+|---|---|---|
+
+## Blocker
+- None.
+
+## Log
+- 2026-12-25: created from the wishes W-6 and W-10 of spec 0010; decisions 1 to 3
