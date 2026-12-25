@@ -152,6 +152,97 @@ public sealed class OldSeriesTests
     }
 
     /// <summary>
+    /// The last version before the trainings (spec 0013). Series 1 is completed, 2 stopped, 3 failed, 4 interrupted; 5 and 6
+    /// wait, 6 before 5.
+    /// </summary>
+    [TestMethod]
+    public async Task SeriesAndPresetsBeforeTheTrainingsStayAndGoOn()
+    {
+        var database = await server.CreateDatabaseAsync(TestContext.CancellationToken);
+        await ExecuteAsync(SavedRows.ReadFixture("schema-0012.sql"));
+        await ExecuteAsync(
+            """
+            INSERT INTO simulation.series (id, seed, used_threads, state, queue_position, won, lost, failed, running_time,
+                latest_run_episodes, latest_run_time, created, first_started, ended, actor_brain, actor_speed, episodes,
+                max_turns, map_block_share_percent, map_height, map_width, vision_radius, failure_reason, request_key)
+            VALUES
+                (1, -7, 1, 5, 1, 1, 0, 0, '1 s', 1, '1 s', now(), now(), now(), 2, 3, 1, 50, 10, 3, 4, 0, NULL, 'key'),
+                (2, 11, 1, 3, 2, 1, 0, 0, '1 s', 1, '1 s', now(), now(), NULL, 1, 3, 3, 50, 10, 3, 4, -1, NULL, NULL),
+                (3, 12, 1, 6, 3, 1, 0, 0, '1 s', 1, '1 s', now(), now(), now(), 1, 3, 3, 50, 10, 3, 4, 7, 1, NULL),
+                (4, 13, 1, 4, 4, 1, 0, 0, '1 s', 1, '1 s', now(), now(), NULL, 1, 3, 3, 50, 10, 3, 4, 5, NULL, NULL),
+                (5, 14, NULL, 1, 6, 0, 0, 0, '0', 0, '0', now(), NULL, NULL, 1, 3, 2, 50, 10, 3, 4, 5, NULL, NULL),
+                (6, 15, NULL, 1, 5, 0, 0, 0, '0', 0, '0', now(), NULL, NULL, 1, 3, 2, 50, 10, 3, 4, 5, NULL, NULL);
+            INSERT INTO simulation.episode_results (series_id, number, outcome, turns, steps, blocked_steps, shortest_path)
+            VALUES (1, 1, 1, 4, 11, 1, 3), (2, 1, 1, 4, 11, 1, 3), (3, 1, 1, 4, 11, 1, 3), (4, 1, 1, 4, 11, 1, 3);
+            SELECT setval(pg_get_serial_sequence('simulation.series', 'id'), 6);
+            INSERT INTO simulation.presets (name, normalized_name, actor_brain, actor_speed, max_turns,
+                map_block_share_percent, map_height, map_width, vision_radius)
+            VALUES ('mine', 'MINE', 2, 5, 77, 33, 12, 34, 8);
+            """);
+        var series = await ReadAsync("series");
+        var presets = await ReadAsync("presets");
+        var results = await QueryAsync(Results);
+        Assert.AreEqual((6, 2, 4), (series.Length, presets.Length, results.Length));
+
+        var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
+
+        Assert.AreEqual((0, 1), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreSequenceEqual(series, await ReadAsync("series"));
+        Assert.AreSequenceEqual(presets, await ReadAsync("presets"));
+        Assert.AreSequenceEqual(results.Order(), (await QueryAsync(Results)).Order());
+        Assert.AreSequenceEqual(
+            ["0 0 0"],
+            await QueryAsync(
+                """
+                SELECT concat_ws(' ',
+                    (SELECT count(*) FROM simulation.series WHERE model_id IS NOT NULL OR deleted_model_name IS NOT NULL),
+                    (SELECT count(*) FROM simulation.presets WHERE model_id IS NOT NULL),
+                    (SELECT count(*) FROM simulation.trainings))
+                """));
+
+        await using (var scenario = SeriesScenario.StartWithoutWaiting(database, TestContext.CancellationToken))
+        {
+            scenario.Brain.Know(13, 3);
+            scenario.Brain.Know(14, 2);
+            scenario.Brain.Know(15, 2);
+            await scenario.Host.WaitUntilReadyAsync(TestContext.CancellationToken);
+            Assert.AreEqual((1, 4L), await GetPlaceAsync(6));
+            Assert.AreEqual((2, 4L), await GetPlaceAsync(5));
+
+            Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Post, "/4/resume"));
+            foreach (var id in new[] { 4, 6, 5 })
+            {
+                await scenario.WaitForStateAsync(id, "Completed");
+            }
+
+            Assert.AreSequenceEqual(
+                ["6 5"],
+                await QueryAsync("SELECT string_agg(id::text, ' ' ORDER BY first_started) FROM simulation.series WHERE id > 4"));
+
+            async Task<(int Before, long? HeldBy)> GetPlaceAsync(long id)
+            {
+                var queue = (await scenario.GetAsync(id)).Queue!;
+                return (queue.Before, queue.HeldBy?.Id);
+            }
+        }
+
+        series = await ReadAsync("series");
+        run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
+
+        Assert.AreEqual((0, 0), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreSequenceEqual(series, await ReadAsync("series"));
+        Assert.AreSequenceEqual(presets, await ReadAsync("presets"));
+
+        Task ExecuteAsync(string sql) => PostgresServer.ExecuteAsync(database, sql, TestContext.CancellationToken);
+
+        Task<string[]> QueryAsync(string sql) => PostgresServer.QueryAsync(database, sql, TestContext.CancellationToken);
+
+        // Without the columns that are new.
+        Task<string[]> ReadAsync(string table) => QueryAsync(
+            $"SELECT (to_jsonb(item) - '{{model_id,deleted_model_name}}'::text[])::text FROM simulation.{table} item ORDER BY item.id");
+    }
+
+    /// <summary>
     /// They were played without diagonal moves (spec 0011, requirement 9). Series 1 is completed, 2 stopped, 3 interrupted
     /// and 4 waits in the queue.
     /// </summary>

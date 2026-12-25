@@ -13,11 +13,12 @@ baseline: 1864 passed, all green (5 unit test projects)
 updated: 2026-12-24
 
 ## Next step
-- Test round 1 (tester TT-1 to TT-6, OC-2; Architect OC-1, OC-3; measurements OC-4, OC-5 last).
+- Test round 1: only the measurements OC-4 and OC-5 are left, then review.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| TD-1 | test 1 | minor | The page of a training says *Completed early* also when the last two stages are below the threshold and no stage is left (`TrainingTexts.GetSummary`) | minor-left |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -39,3 +40,4 @@ updated: 2026-12-24
 - 2026-12-24: round C done (`reports/implement-3.md`): domain, migration `Training`, one queue, run of a training; 2,019 unit tests green (checked by the Architect), 136 integration tests green (run by the implementer). Unexplained: `SeriesRestartTests` failed once at the start of the class (all 6 at 0 ms), then passed five times; the test round watches for it. The migration is not applied to the Compose database yet
 - 2026-12-24: round D done (`reports/implement-4.md`): models in series, live runs and presets, API; 2,090 unit tests green (checked by the Architect), 142 integration tests green (output of the implementer's run read). New error code `ModelDeleted` (409)
 - 2026-12-24: round E done (`reports/implement-5.md`): UI, ADR 0006, docs, rules; 2,166 unit tests green (checked by the Architect). Implementation complete, test round 1 started
+- 2026-12-25: test round 1 (`reports/test-1.md`): every `test` criterion passes, 2,190 unit and 156 integration tests green, OC-1, OC-2, OC-3 pass, TD-1 minor. The tester shortens the long new integration tests before the measurements

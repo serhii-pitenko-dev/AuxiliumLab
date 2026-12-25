@@ -99,6 +99,88 @@ public sealed class TrainedModelTests
         Assert.AreEqual((HttpStatusCode.Conflict, "ModelDeleted"), (again.Status, again.Code));
     }
 
+    /// <summary>
+    /// The first series waits behind a held one, then all of them end in their ways. The live run plays during the deletion.
+    /// </summary>
+    [TestMethod]
+    public async Task EndedSeriesAreReadAsBeforeAfterTheDeletion()
+    {
+        const long failing = 21;
+        const long live = 22;
+        await using var scenario = await StartAsync();
+        var model = await TrainAsync(scenario, "Mine");
+        var settings = new StartSeriesDto
+        {
+            Episodes = 3, Brain = Brain, ModelId = model, MaxTurns = 30, Threads = 1, Recording = new RecordingSettingsDto(),
+        };
+        scenario.Brain.Holds = key => key.SeriesSeed is not (20 or failing);
+        scenario.Brain.Fails = key => key is { SeriesSeed: failing, Number: > 1 } ? new InvalidOperationException("planned") : null;
+        var first = await scenario.StartSeriesAsync(1);
+        var completed = (await scenario.StartSeriesAsync(settings with { Seed = 20 })).Id;
+        var failed = (await scenario.StartSeriesAsync(settings with { Seed = failing, Episodes = 30 })).Id;
+        Assert.AreEqual("Queued", (await scenario.GetAsync(completed)).State);
+        await AssertInUseAsync($"[{completed},{failed}]");
+
+        scenario.Brain.Release(key => key.SeriesSeed == live);
+        await scenario.WaitForStateAsync(first.Id, "Completed");
+        await scenario.WaitForStateAsync(completed, "Completed");
+        await scenario.WaitForStateAsync(failed, "Failed");
+        using (await scenario.Host.Client.PutAsJsonAsync(
+            $"/api/trainings/{model}/name", new RenameTrainingDto { Name = "Yours" }, TestContext.CancellationToken))
+        {
+        }
+
+        string[] paths =
+        [
+            $"/series/{completed}", $"/series/{failed}", $"/statistics?seriesId={completed}", $"/series/{completed}/recordings",
+            $"/series/{failed}/recordings", $"/series/{completed}/recordings/1", $"/series/{failed}/recordings/1",
+        ];
+        var before = await ReadAllAsync();
+        scenario.Brain.Know(live, 1);
+        var liveRun = Read<LiveRunStartedDto>(await scenario.PostAsync(
+            "/live-runs", new StartLiveRunDto { Brain = Brain, ModelId = model, Seed = live, MaxTurns = 30 }));
+        await SeriesHost.WaitUntilAsync(
+            () => Task.FromResult((scenario.Brain.Started[^1].SeriesSeed == live, "The live run does not play.")),
+            TestContext.CancellationToken);
+
+        using (var deleted = await DeleteTrainingAsync(scenario, model))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+
+        Assert.AreEqual("Running", (await scenario.ReadAsync<LiveRunDto>($"/live-runs/{liveRun.Id}")).State);
+        scenario.Brain.Release();
+        var ended = await WaitForLiveRunAsync(scenario, liveRun.Id);
+        Assert.IsNull(ended.Failure);
+        Assert.IsGreaterThan(0, ended.Steps);
+        var save = await scenario.PostAsync($"/live-runs/{liveRun.Id}/save");
+        Assert.AreEqual((HttpStatusCode.Conflict, "ModelDeleted"), (save.Status, save.Code));
+        Assert.AreSequenceEqual(
+            before.Select(answer => answer.Replace("\"modelDeleted\":false", "\"modelDeleted\":true", StringComparison.Ordinal)),
+            await ReadAllAsync());
+        var series = await scenario.GetAsync(failed);
+        Assert.AreEqual((model, "Yours", true), (series.ModelId, series.ModelName, series.ModelDeleted));
+
+        async Task<string[]> ReadAllAsync()
+        {
+            var answers = new List<string>();
+            foreach (var path in paths)
+            {
+                answers.Add((await scenario.ReadAsync<JsonElement>(path)).GetRawText());
+            }
+
+            return [.. answers];
+        }
+
+        async Task AssertInUseAsync(string ids)
+        {
+            using var refused = await DeleteTrainingAsync(scenario, model);
+            var problem = await refused.Content.ReadFromJsonAsync<JsonElement>(TestContext.CancellationToken);
+            Assert.AreEqual(
+                (HttpStatusCode.Conflict, ids), (refused.StatusCode, problem.GetProperty("seriesIds").GetRawText()));
+        }
+    }
+
     /// <summary>After a restart of Host the series loads the same file, so its episodes are those of a whole run.</summary>
     [TestMethod]
     public async Task ResumedSeriesPlaysTheSameEpisodes()

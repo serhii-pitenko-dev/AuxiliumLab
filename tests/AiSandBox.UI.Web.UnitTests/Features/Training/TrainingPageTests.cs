@@ -244,6 +244,47 @@ public sealed class TrainingPageTests
                 Routes.Trainings, StringComparison.Ordinal)));
     }
 
+    /// <summary>The page reads again, so it shows whether the training is still there.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task CancelWithoutAnAnswerShowsWhatIsThere(bool isDeleted)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Completed));
+        context.Api.TrainingCommand = _ =>
+        {
+            training = isDeleted ? null : training;
+            throw TestData.Lost();
+        };
+        var page = Render(context);
+
+        page.Click("Cancel");
+        page.WaitForElement(".mud-dialog");
+        page.ClickDialog("Cancel training");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, context.History.Entries));
+        page.WaitForAssertion(() => Assert.AreEqual(isDeleted, page.Markup.Contains("Training 3 does not exist", StringComparison.Ordinal)));
+        page.WaitForAssertion(() => Assert.AreEqual(!isDeleted, page.HasButton("Cancel") && !page.GetButton("Cancel").IsDisabled()));
+        Assert.HasCount(1, context.Api.Calls.Where(call => call == "cancel training 3"));
+    }
+
+    [TestMethod]
+    public async Task WhatTheTrainerReportedIsShown()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Running) with
+        {
+            LearningParameters = new Dictionary<string, string> { ["batch_size"] = "256" },
+            Versions = new Dictionary<string, string> { ["torch"] = "2.16.0" },
+        });
+
+        var page = Render(context);
+
+        foreach (var text in new[] { "batch_size", "256", "torch", "2.16.0" })
+        {
+            Assert.Contains(text, page.Markup);
+        }
+    }
+
     [TestMethod]
     public async Task RefusedCancelNamesWhatUsesTheModel()
     {

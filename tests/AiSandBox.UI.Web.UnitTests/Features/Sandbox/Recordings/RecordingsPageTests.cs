@@ -40,6 +40,19 @@ public sealed class RecordingsPageTests
                 .ToList());
     }
 
+    /// <summary>Spec 0013, requirement 11.</summary>
+    [TestMethod]
+    public async Task RecordingsOfADeletedModelHaveItsLastName()
+    {
+        await using var context = CreateContext();
+        series = series with { Brain = "TrainedModel", ModelId = 3, ModelName = "Mine", ModelDeleted = true };
+
+        var page = Open(context, "/recordings?series=16");
+
+        page.WaitForAssertion(() => Assert.Contains("Series 16 · Mine (deleted) · 12 recordings", page.Markup));
+        Assert.HasCount(12, page.FindAll("tbody tr"));
+    }
+
     [TestMethod]
     public async Task SeriesIsChosenFromTheNewestOrByItsId()
     {

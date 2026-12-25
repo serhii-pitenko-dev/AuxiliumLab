@@ -108,6 +108,33 @@ public sealed class ModelChoiceTests
     }
 
     [TestMethod]
+    public async Task DuplicateAndNewPresetKeepTheModel()
+    {
+        await using var context = CreateContext();
+        SavePresetDto? saved = null;
+        context.Api.SavePreset = (preset, _) =>
+        {
+            saved = preset;
+            throw TestData.Refused("name", "Enough for this test.");
+        };
+        var page = Render(context, isLiveRun: false);
+        UiTestContext.ChooseBrain(page, page, TestData.Model.Name);
+
+        page.Click("Save as preset");
+        await page.WaitForElement(".mud-dialog input").ChangeAsync("Mine");
+        page.ClickDialog("Save");
+        page.WaitForAssertion(() => Assert.IsNotNull(saved));
+        Assert.AreEqual(("Mine", "TrainedModel", 3L, 7), (saved!.Name, saved.Brain, saved.ModelId, saved.VisionRadius));
+        page.ClickDialog("Back");
+        page.WaitForAssertion(() => Assert.IsEmpty(page.FindAll(".mud-dialog")));
+
+        page.Click("Duplicate");
+        page.Click("Run");
+        page.WaitForAssertion(() => Assert.HasCount(2, sent));
+        Assert.IsTrue(sent.All(series => (series.Brain, series.ModelId, series.VisionRadius) == ("TrainedModel", 3L, 7)));
+    }
+
+    [TestMethod]
     public async Task RefusedModelIsAnErrorOfTheBrain()
     {
         await using var context = CreateContext();

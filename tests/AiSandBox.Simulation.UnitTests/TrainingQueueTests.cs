@@ -71,6 +71,91 @@ public sealed class TrainingQueueTests
     }
 
     [TestMethod]
+    [DataRow("stop")]
+    [DataRow("cancel")]
+    [DataRow("resume")]
+    public async Task InterruptedSeriesHoldsTrainingsUntilItsOwnEnd(string command)
+    {
+        await using var before = await TrainingRunTests.StartHostAsync();
+        before.Brain.Holds = _ => true;
+        var a = await before.StartAsync(episodes: 1, seed: 100);
+        await before.Brain.UntilStartedAsync(1);
+        var b = await before.StartTrainingAsync(Short);
+        await before.StopWorkerAsync();
+        await using var host = new SeriesTestHost(before: before);
+        host.Brain.Holds = _ => true;
+        host.Brain.Know(100, 1);
+        await host.StartReadyWorkerAsync();
+        var c = await host.StartAsync(episodes: 1, seed: 200);
+        Assert.AreEqual(QueueHolderState.Interrupted, (await host.GetAsync(c)).Queue!.HeldBy!.State);
+
+        if (command == "resume")
+        {
+            // It keeps its place, so it runs before the training, which waits for its end.
+            var started = host.Brain.Started.Count;
+            await host.ResumeAsync(a);
+            await host.Brain.UntilStartedAsync(started + 1);
+            Assert.AreEqual(TrainingState.Queued, host.Store.FindTraining(b)!.State);
+            host.Brain.Finish(new EpisodeKey(100, 1));
+        }
+        else
+        {
+            await (command == "stop" ? host.StopAsync(a) : host.CancelAsync(a));
+        }
+
+        await host.Store.UntilTrainingStateAsync(b, TrainingState.Completed);
+        await host.Store.UntilStateAsync(c, SeriesState.Running);
+        if (command != "stop")
+        {
+            return;
+        }
+
+        // Resumed after its stop it has a new place, behind the one that waits or runs.
+        await host.ResumeAsync(a);
+        Assert.IsGreaterThan(host.Store.Find(c)!.QueuePosition, host.Store.Find(a)!.QueuePosition);
+        Assert.AreEqual(c, (await host.GetAsync(a)).Queue!.HeldBy!.Id);
+    }
+
+    [TestMethod]
+    public async Task ManyStartsAtTheSameTimeRunOneAfterAnotherInTheirOrder()
+    {
+        await using var host = await TrainingRunTests.StartHostAsync();
+        host.Trainer.Choose = _ => ActorAction.Stay;
+        var held = host.Trainer.Hold(message => message.Number == 10);
+        var together = new System.Collections.Concurrent.ConcurrentBag<int>();
+        var ran = new System.Collections.Concurrent.ConcurrentQueue<long>();
+        host.Trainer.OnOpen = () =>
+        {
+            Look();
+            return null;
+        };
+        host.Brain.OnPlay = _ => Look();
+        await host.StartTrainingAsync(Short);
+        await held.Reached;
+
+        await Task.WhenAll(Enumerable.Range(1, 10).SelectMany(
+            seed => new[] { host.StartAsync(episodes: 1, seed), host.StartTrainingAsync(Short) }));
+        held.Release();
+        await Task.WhenAll(Enumerable.Range(1, 10).Select(id => host.Store.UntilStateAsync(id, SeriesState.Completed)));
+        await Task.WhenAll(Enumerable.Range(1, 11).Select(id => host.Store.UntilTrainingStateAsync(id, TrainingState.Completed)));
+
+        Assert.HasCount(21, together);
+        Assert.IsTrue(together.All(count => count == 1), string.Join(' ', together));
+        Assert.AreSequenceEqual(Enumerable.Range(1, 21).Select(position => (long)position), ran);
+
+        void Look()
+        {
+            var running = Enumerable.Range(1, 10).Select(id => host.Store.Find(id))
+                .Where(series => series?.State == SeriesState.Running).Select(series => series!.QueuePosition)
+                .Concat(Enumerable.Range(1, 11).Select(id => host.Store.FindTraining(id))
+                    .Where(training => training?.State == TrainingState.Running).Select(training => training!.QueuePosition))
+                .ToArray();
+            together.Add(running.Length);
+            ran.Enqueue(running.FirstOrDefault());
+        }
+    }
+
+    [TestMethod]
     public async Task StopAllLeavesTheRunningTrainingAlone()
     {
         await using var host = await TrainingRunTests.StartHostAsync();

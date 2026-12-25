@@ -137,7 +137,10 @@ public sealed class TrainingsApiTests
     [TestMethod]
     [DataRow("""{"largestMap":0}""", "largestMap")]
     [DataRow("""{"largestMap":15}""", "largestMap")]
+    [DataRow("""{"largestMap":35}""", "largestMap")]
     [DataRow("""{"largestMap":110}""", "largestMap")]
+    [DataRow("""{"actorSpeed":11}""", "actorSpeed")]
+    [DataRow("""{"exitReward":0.09}""", "exitReward")]
     [DataRow("""{"blockSharePercent":51,"actorSpeed":0,"visionRadius":0,"exitReward":0,"penalty":0.01,"thresholdPercent":0}""",
         "actorSpeed", "blockSharePercent", "exitReward", "penalty", "thresholdPercent", "visionRadius")]
     [DataRow("""{"blockSharePercent":-1,"visionRadius":11,"exitReward":100.01,"penalty":-100.01,"thresholdPercent":101}""",
@@ -166,6 +169,28 @@ public sealed class TrainingsApiTests
         await host.AssertInvalidAsync(HttpMethod.Post, Path, Json(body), fields, TestContext.CancellationToken);
 
         Assert.IsNull(trainings.Started);
+    }
+
+    [TestMethod]
+    [DataRow("""
+        {"largestMap":10,"blockSharePercent":0,"actorSpeed":1,"visionRadius":1,"exitReward":0.1,"penalty":-100,"thresholdPercent":1,
+         "name":"x","seed":-9223372036854775808,"stages":[{"side":10,"episodes":100,"maxTurns":1}]}
+        """)]
+    [DataRow("""
+        {"largestMap":10,"blockSharePercent":50,"actorSpeed":2,"visionRadius":10,"exitReward":100,"penalty":0,"thresholdPercent":100,
+         "name":"12345678901234567890123456789012345678901234567890","seed":9223372036854775807,
+         "stages":[{"side":10,"episodes":1000000,"maxTurns":10000}]}
+        """)]
+    public async Task EveryLimitIsAccepted(string body)
+    {
+        var trainings = new FakeTrainings();
+        await using var host = new SeriesApi(trainings.Register);
+
+        using var response = await host.SendAsync(HttpMethod.Post, Path, Json(body), TestContext.CancellationToken);
+
+        Assert.AreEqual(
+            HttpStatusCode.Created, response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        Assert.IsNotNull(trainings.Started);
     }
 
     /// <summary>The fastest actor on the largest map: every stage keeps the limit exactly or stays below it.</summary>

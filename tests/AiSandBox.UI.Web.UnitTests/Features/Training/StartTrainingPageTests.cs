@@ -7,6 +7,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 
@@ -163,6 +164,41 @@ public sealed class StartTrainingPageTests
         Assert.HasCount(1, sent.Select(start => start.Key).Distinct().ToList());
         Assert.HasCount(1, sent.Select(start => start.Training).Distinct().ToList());
         page.WaitForAssertion(() => Assert.EndsWith("/trainings/7", GetNavigation(context).Uri));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task LeavingAsksWhileTheStartIsNotConfirmed(bool isConfirmed)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        Assert.IsFalse(page.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation);
+        context.Api.StartTraining = (training, key, _) =>
+        {
+            sent.Add((training, key));
+            throw TestData.Lost();
+        };
+        page.Click("Start");
+        for (var tries = 1; tries < 4; tries++)
+        {
+            var made = tries;
+            Assert.IsTrue(SpinWait.SpinUntil(() => sent.Count >= made, TimeSpan.FromSeconds(30)));
+            await page.InvokeAsync(() => context.Clock.Advance(TimeSpan.FromSeconds(4)));
+        }
+
+        page.WaitForAssertion(() => Assert.IsTrue(page.HasButton("Try again")));
+        Assert.IsTrue(page.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation);
+
+        await page.InvokeAsync(() => GetNavigation(context).NavigateTo(Routes.Trainings));
+        page.WaitForElement(".mud-dialog");
+        page.ClickDialog(isConfirmed ? "Leave" : "Back");
+
+        page.WaitForAssertion(() => Assert.IsEmpty(page.FindAll(".mud-dialog")));
+        // Not LocationChanged: the test double raises it on another thread, where a component of MudBlazor throws.
+        var history = GetNavigation(context).History;
+        Assert.IsTrue(SpinWait.SpinUntil(() => history.Count == 1, TimeSpan.FromSeconds(30)));
+        Assert.AreEqual(isConfirmed ? NavigationState.Succeeded : NavigationState.Prevented, history.Single().State);
     }
 
     [TestMethod]
