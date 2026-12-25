@@ -25,6 +25,7 @@ Rules:
 | 0016 | Ready map in the UI: start a series from a step of a recording or from a map given as JSON | 0014 |
 | 0017 | A new ability of the actors with stamina (running) | 0014 |
 | 0018 | The other algorithms of Stable-Baselines3 for discrete actions, chosen for the hero and for the enemies in runs, series and the viewer | 0014, 0017 |
+| 0019 | Charts in the statistics: how a training goes, how different brains compare on different maps | 0014, 0018 |
 | 0006 | Basic end-to-end tests (Playwright), separate test project | 0005 |
 
 First batch run: `/architect queue 0002 0003 0004` (user decision, 2026-12-21).
