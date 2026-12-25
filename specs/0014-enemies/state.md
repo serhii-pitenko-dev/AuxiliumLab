@@ -13,7 +13,7 @@ baseline: 2428 passed in 6 projects, all green              # unit tests before 
 updated: 2026-12-25
 
 ## Next step
-- Implement part (a): T-1 to T-8, then the pass (a) of test round 1.
+- Part (a): T-1 and T-2 done; T-3 to T-5 next, then T-6 to T-8, then the pass (a) of test round 1.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -83,3 +83,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: approved by the user
 - 2026-12-25: batch run; preflight without FAIL (WARN: ports not configured, no Playwright project)
 - 2026-12-25: feasibility checks F1 and F2 confirmed with a throwaway program (`plan.md`); plan written. Reading of the Architect: the test passes after the parts (a) to (d) together are test round 1; every run of the tester after a fix counts as a round of its own
+- 2026-12-25: T-1 and T-2 done (reports/implement-1.md); build, references and 2508 unit tests green. Decisions: the Chaser keeps the remembered place while it sees a hero without a way (rule 2 forgets it later); the retreat of GoRight counts the ways of enemies also through the exit, as the spec says "remembered free cells". Some tests of Simulation and UI run into timeouts when all six projects run at once, on the base commit too: run them one after another before calling them red

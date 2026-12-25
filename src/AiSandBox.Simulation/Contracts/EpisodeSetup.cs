@@ -22,12 +22,13 @@ public sealed record EpisodeSetup
     /// <summary>1 to 10,000.</summary>
     public int MaxTurns { get; init; } = DefaultMaxTurns;
 
-    /// <summary>The number of steps in a turn, 1 to 10.</summary>
+    /// <summary>The number of steps in a turn of the hero, 1 to 10.</summary>
     public int ActorSpeed { get; init; } = DefaultActorSpeed;
 
-    /// <summary>In cells, 0 to 100, or <see cref="EpisodeLimits.WholeMapVision"/>.</summary>
+    /// <summary>Of the hero. In cells, 0 to 100, or <see cref="EpisodeLimits.WholeMapVision"/>.</summary>
     public int VisionRadius { get; init; } = DefaultVisionRadius;
 
+    /// <summary>Of the hero.</summary>
     public BrainKind ActorBrain { get; init; } = DefaultActorBrain;
 
     /// <summary>
@@ -36,4 +37,7 @@ public sealed record EpisodeSetup
     /// </summary>
     [JsonIgnore]
     public ITrainedModel? Model { get; init; }
+
+    /// <summary>Of all enemies. Their number comes with the world.</summary>
+    public EnemySettings Enemies { get; init; } = new();
 }

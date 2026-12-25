@@ -46,6 +46,29 @@ internal static class PathSearch
         return null;
     }
 
+    /// <summary>For each cell whether there is a path to it from the start, which is in it too.</summary>
+    /// <param name="closed">See <see cref="FindPath"/>.</param>
+    public static bool[] FindReachableCells(GridSize size, bool[] closed, Position start, ImmutableArray<ActorAction> moves)
+    {
+        var reachable = new bool[size.CellCount];
+        reachable[size.IndexOf(start)] = true;
+        var queue = new Queue<Position>([start]);
+        while (queue.TryDequeue(out var cell))
+        {
+            foreach (var move in moves)
+            {
+                var next = Movement.Target(cell, move);
+                if (size.Contains(next) && !reachable[size.IndexOf(next)] && !closed[size.IndexOf(next)])
+                {
+                    reachable[size.IndexOf(next)] = true;
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        return reachable;
+    }
+
     private static HashSet<int> CollectPath(int[] previous, int start, int goal)
     {
         var path = new HashSet<int> { start };

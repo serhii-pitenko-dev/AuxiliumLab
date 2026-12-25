@@ -26,10 +26,12 @@ internal sealed class PresetList(IEnumerable<SavedPreset> saved)
             ActorSpeed = settings.ActorSpeed,
             VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
+            Enemies = settings.Enemies,
         });
         ModelChoice.Check(settings.ActorBrain, settings.ModelId);
 
-        var added = new SavedPreset(name, settings);
+        var (map, enemies) = EnemyRules.ToSaved(settings.Map, settings.Enemies, settings.Map.EnemyCount);
+        var added = new SavedPreset(name, settings with { Map = map!, Enemies = enemies });
         if (presets.Any(preset => preset.NormalizedName == added.NormalizedName))
         {
             throw new PresetNameTakenException();

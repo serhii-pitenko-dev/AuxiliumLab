@@ -9,19 +9,22 @@ internal sealed class DecisionService : IDecisionService
     public IEpisodeDecisions StartEpisode(DecisionSetup setup)
     {
         var decisionMakers = new Dictionary<ActorId, IDecisionMaker>();
-        foreach (var group in setup.Actors.GroupBy(actor => actor.Brain, actor => actor.Id))
+
+        // The model is null with every other brain. The settings that actors with one brain can have different are in their setups.
+        foreach (var group in setup.Actors.GroupBy(actor => (actor.Brain, actor.Model)))
         {
-            IDecisionMaker decisionMaker = group.Key switch
+            var ids = group.Select(actor => actor.Id);
+            IDecisionMaker decisionMaker = group.Key.Brain switch
             {
-                BrainKind.Random => new RandomDecisionMaker(setup.Seed, group),
-                BrainKind.GoRight => new GoRightDecisionMaker(setup.Seed, group),
-                BrainKind.TrainedModel => new TrainedModelDecisionMaker(
-                    setup.Seed, group, GetModel(setup), setup.VisionRadius, setup.ActorSpeed),
-                _ => throw new ArgumentOutOfRangeException(nameof(setup), group.Key, "Unknown brain."),
+                BrainKind.Random => new RandomDecisionMaker(setup.Seed, ids),
+                BrainKind.GoRight => new GoRightDecisionMaker(setup.Seed, ids),
+                BrainKind.Chaser => new ChaserDecisionMaker(setup.Seed, ids),
+                BrainKind.TrainedModel => new TrainedModelDecisionMaker(setup.Seed, group, GetModel(group.Key.Model)),
+                _ => throw new ArgumentOutOfRangeException(nameof(setup), group.Key.Brain, "Unknown brain."),
             };
             foreach (var actor in group)
             {
-                decisionMakers.Add(actor, decisionMaker);
+                decisionMakers.Add(actor.Id, decisionMaker);
             }
         }
 
@@ -29,6 +32,6 @@ internal sealed class DecisionService : IDecisionService
     }
 
     /// <summary>Every model comes from <see cref="TrainedModelLoader"/>; Simulation only passes it on.</summary>
-    private static TrainedModel GetModel(DecisionSetup setup) => setup.Model as TrainedModel
-        ?? throw new ArgumentException("The brain TrainedModel needs a model of the loader.", nameof(setup));
+    private static TrainedModel GetModel(ITrainedModel? model) => model as TrainedModel
+        ?? throw new ArgumentException("The brain TrainedModel needs a model of the loader.", nameof(model));
 }

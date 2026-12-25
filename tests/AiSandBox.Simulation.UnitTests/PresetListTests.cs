@@ -55,6 +55,17 @@ public sealed class PresetListTests
     }
 
     [TestMethod]
+    public void SettingsOfEnemiesAreKeptOnlyWithEnemies()
+    {
+        var enemies = new EnemySettings { Speed = 4, VisionRadius = 9, Brain = BrainKind.Random };
+        var settings = new PresetSettings { Map = new MapSettings { EnemyCount = 1, EnemyDistance = 7 }, Enemies = enemies };
+
+        Assert.AreEqual(settings, List(1).Add("a", settings).Settings);
+        Assert.AreEqual(
+            new PresetSettings(), List(1).Add("a", settings with { Map = settings.Map with { EnemyCount = 0 } }).Settings);
+    }
+
+    [TestMethod]
     [DataRow("Preset 1")]
     [DataRow("pReSeT 1")]
     public void NameIsUniqueWithoutCase(string name)

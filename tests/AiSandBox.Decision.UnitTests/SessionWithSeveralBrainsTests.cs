@@ -16,7 +16,9 @@ public sealed class SessionWithSeveralBrainsTests
 
     private static readonly ActorSetup[] Actors =
     [
-        new(new ActorId(1), BrainKind.GoRight), new(new ActorId(2), BrainKind.Random), new(new ActorId(3), BrainKind.GoRight),
+        new(new ActorId(1), ActorSide.Hero, BrainKind.GoRight),
+        new(new ActorId(2), ActorSide.Hero, BrainKind.Random),
+        new(new ActorId(3), ActorSide.Hero, BrainKind.GoRight),
     ];
 
     public required TestContext TestContext { get; init; }

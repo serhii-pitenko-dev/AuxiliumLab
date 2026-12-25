@@ -3,80 +3,133 @@ using AiSandBox.Simulation.Contracts;
 
 namespace AiSandBox.Simulation.Domain;
 
-/// <summary>The grid with its objects during one episode. Only the actor moves.</summary>
+/// <summary>The grid with its objects during one episode. Only the actors move.</summary>
 internal sealed class World
 {
-    private readonly GridSize size;
-    private readonly Actor actor;
-    private readonly Exit exit;
-    private readonly int visionRadius;
+    /// <summary>The place of the hero in the list of the actors.</summary>
+    public const int Hero = 0;
 
-    // Per cell, everything except the actor. Never changed after the constructor: all observations share them, and one can be
-    // read for the first time much later.
+    private readonly GridSize size;
+    private readonly Exit exit;
+
+    /// <summary>The hero first, then the enemies in the order of their ids.</summary>
+    private readonly Actor[] actors;
+
+    // Per cell, everything except the actors. Never changed after the constructor: all observations share them, and one can
+    // be read for the first time much later.
     private readonly bool[] closed;
     private readonly bool[] opaque;
     private readonly VisibleCell[] cells;
 
+    /// <summary>What the others see of every actor. Never changed either.</summary>
+    private readonly VisibleObject[] visibleActors;
+
+    /// <summary>The index of the cell of every actor.</summary>
+    private readonly int[] actorCells;
+
+    /// <summary>Per cell the enemy in it as its place in the list of the actors, 0 for none. Null without enemies.</summary>
+    private readonly int[]? enemyInCell;
+
     /// <param name="state">A state that is known to be valid.</param>
-    /// <param name="visionRadius">See <see cref="EpisodeSetup.VisionRadius"/>.</param>
-    public World(WorldState state, int visionRadius)
+    public World(WorldState state)
     {
-        this.visionRadius = visionRadius;
         size = new GridSize(state.Width, state.Height);
         var objects = state.Objects.Select(GridObject.Create).ToArray();
-        actor = objects.OfType<Actor>().Single();
+        actors = [.. objects.OfType<Actor>().OrderBy(actor => actor.Side).ThenBy(actor => actor.Id)];
+        visibleActors = [.. actors.Select(actor => actor.ToVisibleObject())];
+        actorCells = [.. actors.Select(actor => size.IndexOf(actor.Position))];
+        if (actors.Length > 1)
+        {
+            enemyInCell = new int[size.CellCount];
+            for (var enemy = Hero + 1; enemy < actors.Length; enemy++)
+            {
+                enemyInCell[actorCells[enemy]] = enemy;
+            }
+        }
+
         exit = objects.OfType<Exit>().Single();
         closed = new bool[size.CellCount];
-        opaque = FieldOfView.FindOpaqueCells(size, objects.Where(item => item != actor));
+        opaque = FieldOfView.FindOpaqueCells(size, objects.Where(item => item is not Actor));
         cells = new VisibleCell[size.CellCount];
         for (var index = 0; index < cells.Length; index++)
         {
             cells[index] = new VisibleCell(size.PositionAt(index), []);
         }
 
-        foreach (var item in objects.Where(item => item != actor))
+        foreach (var item in objects.Where(item => item is not Actor))
         {
             var index = size.IndexOf(item.Position);
             closed[index] |= !item.Passable;
-            cells[index] = WithObject(cells[index], item);
+            cells[index] = cells[index] with { Objects = [.. cells[index].Objects, item.ToVisibleObject()] };
         }
 
         // The path has both of its ends.
-        ShortestPath = PathSearch.FindPath(size, closed, actor.Position, exit.Position, Movement.All)!.Count - 1;
+        ShortestPath = PathSearch.FindPath(size, closed, actors[Hero].Position, exit.Position, Movement.All)!.Count - 1;
     }
 
-    public ActorId ActorId => new(actor.Id);
+    public int ActorCount => actors.Length;
 
-    /// <summary>The smallest number of steps from the first cell of the actor to the exit.</summary>
+    /// <summary>The smallest number of steps from the first cell of the hero to the exit. Enemies do not count.</summary>
     public int ShortestPath { get; }
 
-    public bool ActorIsOnExit => actor.Position == exit.Position;
+    public bool HeroIsOnExit => actors[Hero].Position == exit.Position;
 
-    /// <summary>Moves the actor one cell. Returns false, and changes nothing, when it cannot enter the target cell.</summary>
-    public bool TryMoveActor(ActorAction move, out ObjectMove change)
+    /// <summary>The enemy in the cell of the hero, whoever of the two entered it. Null when there is none.</summary>
+    public ActorId? CaughtBy =>
+        enemyInCell?[actorCells[Hero]] is { } enemy and not 0 ? GetId(enemy) : null;
+
+    /// <param name="actor">The place in the list: <see cref="Hero"/>, then the enemies.</param>
+    public ActorId GetId(int actor) => new(actors[actor].Id);
+
+    /// <summary>Moves an actor one cell. Returns false, and changes nothing, when it cannot enter the target cell.</summary>
+    /// <param name="actor">See <see cref="GetId"/>.</param>
+    public bool TryMove(int actor, ActorAction move, out ObjectMove change)
     {
-        var target = Movement.Target(actor.Position, move);
-        if (!size.Contains(target) || closed[size.IndexOf(target)])
+        var moved = actors[actor];
+        var target = Movement.Target(moved.Position, move);
+        if (!CanEnter(moved, target))
         {
             change = default;
             return false;
         }
 
-        actor.MoveTo(target);
-        change = new ObjectMove(actor.Id, target);
+        var cell = size.IndexOf(target);
+        if (moved.Side == ActorSide.Enemy)
+        {
+            enemyInCell![actorCells[actor]] = 0;
+            enemyInCell[cell] = actor;
+        }
+
+        actorCells[actor] = cell;
+        moved.MoveTo(target);
+        change = new ObjectMove(moved.Id, target);
         return true;
     }
 
-    public Observation Observe(int stepsLeftInTurn, StepResult? previousResult) =>
+    /// <summary>What an actor sees from its cell now. It stays as it is when the actors move on.</summary>
+    /// <param name="actor">See <see cref="GetId"/>.</param>
+    /// <param name="visionRadius">See <see cref="EpisodeSetup.VisionRadius"/>.</param>
+    public Observation Observe(int actor, int visionRadius, int stepsLeftInTurn, StepResult? previousResult) =>
         new(
-            ActorId,
-            actor.Position,
+            GetId(actor),
+            actors[actor].Position,
             stepsLeftInTurn,
             previousResult,
             size.Width,
             size.Height,
-            new VisibleCells(size, cells, opaque, WithObject(cells[size.IndexOf(actor.Position)], actor), visionRadius));
+            new VisibleCells(size, cells, opaque, visibleActors, [.. actorCells], actor, visionRadius));
 
-    private static VisibleCell WithObject(VisibleCell cell, GridObject item) =>
-        cell with { Objects = [.. cell.Objects, item.ToVisibleObject()] };
+    /// <summary>
+    /// The one rule who can enter which cell. Blocks and the edge stop everybody; the exit and other enemies stop only an
+    /// enemy. The hero and an enemy can enter the cell of each other, which ends the episode.
+    /// </summary>
+    private bool CanEnter(Actor actor, Position target)
+    {
+        if (!size.Contains(target) || closed[size.IndexOf(target)])
+        {
+            return false;
+        }
+
+        return actor.Side == ActorSide.Hero || (target != exit.Position && enemyInCell![size.IndexOf(target)] == 0);
+    }
 }

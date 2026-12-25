@@ -45,8 +45,29 @@ public sealed class EpisodeSetupTests
             yield return Case("Actor in the cell of a block", new(3, 2, [actor, exit, block with { Position = new(0, 0) }]));
             yield return Case("Block on the exit", new(3, 2, [actor, exit, block with { Position = new(2, 1) }]));
             yield return Case("Actor on the exit", TextWorld.Parse("..X/.#."));
+            yield return Case("Enemy on the exit", new(3, 2, [actor, exit, block with { Kind = GridObjectKind.Enemy, Position = new(2, 1) }]));
+            yield return Case("Enemy on the actor", new(3, 2, [actor, exit, block with { Kind = GridObjectKind.Enemy, Position = new(0, 0) }]));
+            yield return Case("Enemy on a block", new(3, 2, [actor, exit, block, block with { Id = 4, Kind = GridObjectKind.Enemy }]));
+            yield return Case("Two enemies in a cell", new(3, 2,
+            [
+                actor, exit, block with { Kind = GridObjectKind.Enemy }, block with { Id = 4, Kind = GridObjectKind.Enemy },
+            ]));
+            yield return Case("51 enemies", TextWorldWithEnemies(51));
             yield return Case("Wall before the exit", TextWorld.Parse(".#E/A#."));
             yield return Case("Wall before the exit, also for a diagonal way", TextWorld.Parse(".#E/.#./A#."));
+
+            static WorldState TextWorldWithEnemies(int count)
+            {
+                var free = TextWorld.Parse($"A{new string('.', 60)}E/{new string('.', 62)}");
+                return free with
+                {
+                    Objects =
+                    [
+                        .. free.Objects,
+                        .. Enumerable.Range(1, count).Select(x => new GridObjectState(GridObjectKind.Enemy, 10 + x, new(x, 1))),
+                    ],
+                };
+            }
 
             static TestDataRow<WorldState> Case(string name, WorldState state) => new(state) { DisplayName = name };
         }
@@ -70,6 +91,10 @@ public sealed class EpisodeSetupTests
     [DataRow("Height", 101)]
     [DataRow("BlockSharePercent", -1)]
     [DataRow("BlockSharePercent", 51)]
+    [DataRow("EnemyCount", -1)]
+    [DataRow("EnemyCount", 51)]
+    [DataRow("EnemyDistance", 0)]
+    [DataRow("EnemyDistance", 101)]
     public async Task MapSettingOutsideItsLimitsIsRejected(string setting, int value) =>
         await AssertRejectedAsync(new EpisodeSetup { Seed = 1, Map = With(new MapSettings(), setting, value) }, setting);
 
@@ -82,6 +107,14 @@ public sealed class EpisodeSetupTests
     [DataRow("VisionRadius", 101)]
     [DataRow("ActorBrain", 0)]
     [DataRow("ActorBrain", 99)]
+    [DataRow("ActorBrain", (int)BrainKind.Chaser)]
+    [DataRow("Enemies.Speed", 0)]
+    [DataRow("Enemies.Speed", 11)]
+    [DataRow("Enemies.VisionRadius", -2)]
+    [DataRow("Enemies.VisionRadius", 101)]
+    [DataRow("Enemies.Brain", 0)]
+    [DataRow("Enemies.Brain", (int)BrainKind.GoRight)]
+    [DataRow("Enemies.Brain", (int)BrainKind.TrainedModel)]
     public async Task EpisodeSettingOutsideItsLimitsIsRejectedForBothSources(string setting, int value)
     {
         var generated = new EpisodeSetup { Seed = 1, Map = SmallMap };
@@ -103,7 +136,7 @@ public sealed class EpisodeSetupTests
         await AssertRejectedAsync(trained with { VisionRadius = 4 }, "VisionRadius");
 
         var decisions = await RunStayingAsync(trained);
-        Assert.AreSame(model, decisions.Setups.Single().Model);
+        Assert.AreSame(model, decisions.Setups.Single().Actors.Single().Model);
         Assert.IsFalse(model.IsDisposed);
     }
 
@@ -152,6 +185,8 @@ public sealed class EpisodeSetupTests
     [DataRow(".#.../.E.A./#..#.", DisplayName = "Actor right of the exit, both in middle columns")]
     [DataRow("..#../..A../..E..", DisplayName = "Actor and exit in one column")]
     [DataRow("#E/A#", DisplayName = "Only a diagonal way to the exit")]
+    [DataRow("A1.E", DisplayName = "Enemy in the only corridor")]
+    [DataRow("A...E/...##/...#1", DisplayName = "Enemy that is walled in")]
     public async Task ValidReadyStateIsPlayedWithItsLayout(string world)
     {
         var state = TextWorld.Parse(world);
@@ -160,7 +195,7 @@ public sealed class EpisodeSetupTests
             new EpisodeSetup { Seed = 1, InitialState = state, MaxTurns = 1, VisionRadius = EpisodeLimits.WholeMapVision });
 
         Assert.AreEqual(TextWorld.Describe(state), TextWorld.Describe(listener.InitialStates.Single()));
-        Assert.AreEqual(world, TextWorld.Draw(decisions.Observations.Single()));
+        Assert.AreEqual(world, TextWorld.Draw(decisions.Observations[0]));
     }
 
     [TestMethod]
@@ -178,6 +213,8 @@ public sealed class EpisodeSetupTests
         "Width" => map with { Width = value },
         "Height" => map with { Height = value },
         "BlockSharePercent" => map with { BlockSharePercent = value },
+        "EnemyCount" => map with { EnemyCount = value },
+        "EnemyDistance" => map with { EnemyDistance = value },
         _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "Unknown setting."),
     };
 
@@ -187,12 +224,16 @@ public sealed class EpisodeSetupTests
         "ActorSpeed" => setup with { ActorSpeed = value },
         "VisionRadius" => setup with { VisionRadius = value },
         "ActorBrain" => setup with { ActorBrain = (BrainKind)value },
+        "Enemies.Speed" => setup with { Enemies = setup.Enemies with { Speed = value } },
+        "Enemies.VisionRadius" => setup with { Enemies = setup.Enemies with { VisionRadius = value } },
+        "Enemies.Brain" => setup with { Enemies = setup.Enemies with { Brain = (BrainKind)value } },
         _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "Unknown setting."),
     };
 
     private async Task<ScriptedDecisionService> RunStayingAsync(EpisodeSetup setup)
     {
-        var decisions = new ScriptedDecisionService([.. Enumerable.Repeat(ActorAction.Stay, setup.MaxTurns)]);
+        var actors = 1 + (setup.InitialState?.Objects.Count(item => item.Kind == GridObjectKind.Enemy) ?? 0);
+        var decisions = new ScriptedDecisionService([.. Enumerable.Repeat(ActorAction.Stay, setup.MaxTurns * actors)]);
         await Episodes.RunAsync(decisions, setup, listener, TestContext.CancellationToken);
         return decisions;
     }

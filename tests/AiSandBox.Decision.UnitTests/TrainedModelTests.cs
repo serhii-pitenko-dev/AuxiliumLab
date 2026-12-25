@@ -100,11 +100,14 @@ public sealed class TrainedModelTests
         new TrainedModelLoader(evaluator).Load(new TrainedModelFile([1], Radius, inputVersion));
 
     private static DecisionSetup CreateSetup(ITrainedModel? model, params ActorId[] actors) =>
-        new(Seed, [.. actors.Select(actor => new ActorSetup(actor, BrainKind.TrainedModel))])
-        {
-            VisionRadius = Radius,
-            Model = model,
-        };
+        new(Seed,
+        [
+            .. actors.Select(actor => new ActorSetup(actor, ActorSide.Hero, BrainKind.TrainedModel)
+            {
+                VisionRadius = Radius,
+                Model = model,
+            }),
+        ]);
 
     private static Observation Observe(ActorId actor, int x = 0) => new(
         actor, new Position(x, 0), StepsLeftInTurn: 1, PreviousResult: null, GridWidth: 3, GridHeight: 1, VisibleCells: []);

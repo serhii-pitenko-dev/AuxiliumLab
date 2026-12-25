@@ -22,4 +22,7 @@ public sealed record SeriesSettings
 
     /// <summary>The id of the training whose model plays. Null with every other brain.</summary>
     public long? ModelId { get; init; }
+
+    /// <summary>Of all enemies. Their number belongs to the map.</summary>
+    public EnemySettings Enemies { get; init; } = new();
 }

@@ -198,7 +198,7 @@ public sealed class EpisodeStateTests
             TestContext.CancellationToken);
 
         Assert.AreEqual(
-            """{"Seed":5,"Actors":[{"Id":{"Value":7},"Brain":1}],"VisionRadius":4,"ActorSpeed":2}""",
+            """{"Seed":5,"Actors":[{"Id":{"Value":7},"Side":1,"Brain":1,"Speed":2,"VisionRadius":4}]}""",
             Serialize(decisions.Setups.Single()));
         Assert.AreEqual("1 1 actor 7 Up Moved 7 to (0, 1)", TextWorld.Describe(listener.Steps[0]));
         Assert.AreEqual(new ActorId(7), decisions.Observations[0].ActorId);
@@ -215,7 +215,7 @@ public sealed class EpisodeStateTests
         Assert.AreEqual((3, 2), (first.GridWidth, first.GridHeight));
         Assert.HasCount(6, first.VisibleCells);
         var cells = first.VisibleCells.ToDictionary(cell => cell.Position, cell => cell.Objects.ToArray());
-        CollectionAssert.AreEqual(Objects(new(GridObjectKind.Actor, Transparent: true, Passable: false)), cells[new(0, 0)]);
+        CollectionAssert.AreEqual(Objects(new(GridObjectKind.Actor, Transparent: true, Passable: false, new ActorId(1))), cells[new(0, 0)]);
         CollectionAssert.AreEqual(Objects(new(GridObjectKind.Block, Transparent: false, Passable: false)), cells[new(1, 0)]);
         CollectionAssert.AreEqual(Objects(new(GridObjectKind.Exit, Transparent: true, Passable: true)), cells[new(2, 1)]);
         foreach (var empty in new Position[] { new(2, 0), new(0, 1), new(1, 1) })

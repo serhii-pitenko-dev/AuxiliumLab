@@ -18,7 +18,12 @@ internal abstract class EpisodeSettingsValidator<T> : AbstractValidator<T>
         RuleFor(dto => dto.MaxTurns).InclusiveBetween(EpisodeLimits.MinTurns, EpisodeLimits.MaxTurns);
         RuleFor(dto => dto.ActorSpeed).InclusiveBetween(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed);
         RuleFor(dto => dto.VisionRadius).InclusiveBetween(EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius);
-        RuleFor(dto => dto.Brain).IsEnumName(typeof(BrainKind), caseSensitive: false);
+        RuleFor(dto => dto.Brain)
+            .Cascade(CascadeMode.Stop)
+            .IsEnumName(typeof(BrainKind), caseSensitive: false)
+            .Must(brain => brain is null
+                || SideBrains.Get(ActorSide.Hero).Contains(Enum.Parse<BrainKind>(brain, ignoreCase: true)))
+            .WithMessage($"Must be one of: {string.Join(", ", SideBrains.Get(ActorSide.Hero))}.");
 
         // Whether there is such a model, and whether the radius is its own, is a question for Simulation.
         RuleFor(dto => dto.ModelId)

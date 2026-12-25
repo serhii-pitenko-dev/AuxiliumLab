@@ -41,6 +41,20 @@ public sealed class EpisodeLoggingTests
     }
 
     [TestMethod]
+    public async Task MessagesNameTheEnemiesAndTheActingActor()
+    {
+        await new EpisodeRunner(new ScriptedDecisionService(ActorAction.Stay, ActorAction.Left, ActorAction.Left), logger).RunAsync(
+            new EpisodeSetup { Seed = 1, InitialState = TextWorld.Parse("A.1.E"), Enemies = new EnemySettings { VisionRadius = 9 } },
+            new RecordingListener(),
+            TestContext.CancellationToken);
+
+        Assert.Contains("1 enemies with speed 2, vision radius 9, brain Chaser", logger.Entries[0].Message);
+        Assert.Contains("Hero 1 at", logger.Entries[1].Message);
+        Assert.Contains("Enemy 101 at", logger.Entries[2].Message);
+        Assert.MatchesRegex(@"\bCaught\b.*\b1 steps of the hero\b.*\b3 steps of all actors", logger.Entries[^1].Message);
+    }
+
+    [TestMethod]
     public async Task CancelledEpisodeHasStartStepsAndEnd()
     {
         using var cancellation = new CancellationTokenSource();

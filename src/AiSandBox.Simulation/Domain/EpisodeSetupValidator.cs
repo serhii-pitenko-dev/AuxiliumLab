@@ -15,12 +15,18 @@ internal static class EpisodeSetupValidator
         CheckLimits(nameof(EpisodeSetup.MaxTurns), setup.MaxTurns, MinTurns, MaxTurns);
         CheckLimits(nameof(EpisodeSetup.ActorSpeed), setup.ActorSpeed, MinActorSpeed, MaxActorSpeed);
         CheckLimits(nameof(EpisodeSetup.VisionRadius), setup.VisionRadius, MinVisionRadius, MaxVisionRadius);
-        if (!Enum.IsDefined(setup.ActorBrain))
-        {
-            throw new InvalidEpisodeSetupException(
-                nameof(EpisodeSetup.ActorBrain),
-                $"ActorBrain is {setup.ActorBrain}, which is not a known brain.");
-        }
+        CheckBrain(nameof(EpisodeSetup.ActorBrain), setup.ActorBrain, ActorSide.Hero);
+        CheckLimits(
+            $"{nameof(EpisodeSetup.Enemies)}.{nameof(EnemySettings.Speed)}",
+            setup.Enemies.Speed,
+            MinActorSpeed,
+            MaxActorSpeed);
+        CheckLimits(
+            $"{nameof(EpisodeSetup.Enemies)}.{nameof(EnemySettings.VisionRadius)}",
+            setup.Enemies.VisionRadius,
+            MinVisionRadius,
+            MaxVisionRadius);
+        CheckBrain($"{nameof(EpisodeSetup.Enemies)}.{nameof(EnemySettings.Brain)}", setup.Enemies.Brain, ActorSide.Enemy);
 
         switch (setup)
         {
@@ -32,9 +38,14 @@ internal static class EpisodeSetupValidator
                     map.BlockSharePercent,
                     MinBlockSharePercent,
                     MaxBlockSharePercent);
+                CheckLimits(nameof(MapSettings.EnemyCount), map.EnemyCount, MinEnemies, MaxEnemies);
+                CheckLimits(nameof(MapSettings.EnemyDistance), map.EnemyDistance, MinEnemyDistance, MaxEnemyDistance);
+                EnemyRules.CheckSteps(setup.MaxTurns, setup.ActorSpeed, map.EnemyCount, setup.Enemies.Speed);
                 return setup;
             case { Map: null, InitialState: { } initialState }:
-                return setup with { InitialState = CopyValid(initialState, nameof(EpisodeSetup.InitialState)) };
+                var state = CopyValid(initialState, nameof(EpisodeSetup.InitialState));
+                EnemyRules.CheckSteps(setup.MaxTurns, setup.ActorSpeed, state.CountEnemies(), setup.Enemies.Speed);
+                return setup with { InitialState = state };
             default:
                 throw new InvalidEpisodeSetupException(
                     nameof(EpisodeSetup.Map),
@@ -60,6 +71,16 @@ internal static class EpisodeSetupValidator
             throw new InvalidEpisodeSetupException(
                 nameof(EpisodeSetup.VisionRadius),
                 $"VisionRadius is {setup.VisionRadius}, but the model was trained with {model.VisionRadius}.");
+        }
+    }
+
+    private static void CheckBrain(string setting, BrainKind brain, ActorSide side)
+    {
+        if (!SideBrains.Get(side).Contains(brain))
+        {
+            throw new InvalidEpisodeSetupException(
+                setting,
+                $"{setting} is {brain}, but must be one of: {string.Join(", ", SideBrains.Get(side))}.");
         }
     }
 
@@ -99,6 +120,17 @@ internal static class EpisodeSetupValidator
             throw InvalidState(setting, "the actor is already on the exit");
         }
 
+        var enemies = Array.FindAll(objects, item => item.Kind == GridObjectKind.Enemy);
+        if (enemies.Length > MaxEnemies)
+        {
+            throw InvalidState(setting, $"it has {enemies.Length} enemies, but can have at most {MaxEnemies}");
+        }
+
+        if (Array.Exists(enemies, enemy => enemy.Position == exit.Position))
+        {
+            throw InvalidState(setting, "an enemy is on the exit");
+        }
+
         if (PathSearch.FindPath(size, closed, actor.Position, exit.Position, Movement.All) is null)
         {
             throw InvalidState(setting, "there is no path from the actor to the exit");
@@ -107,11 +139,12 @@ internal static class EpisodeSetupValidator
         return new WorldState(state.Width, state.Height, Array.AsReadOnly(objects));
     }
 
-    /// <summary>Checks each object and returns for each cell whether it has an object that is not passable.</summary>
+    /// <summary>Checks each object and returns for each cell whether it is closed for the hero: enemies close no way.</summary>
     private static bool[] CheckObjects(GridObjectState[] objects, GridSize size, string setting)
     {
         var ids = new HashSet<int>();
         var closed = new bool[size.CellCount];
+        var taken = new bool[size.CellCount];
         foreach (var item in objects)
         {
             if (!Enum.IsDefined(item.Kind))
@@ -138,12 +171,13 @@ internal static class EpisodeSetupValidator
             if (!GridObject.Create(item).Passable)
             {
                 var cell = size.IndexOf(item.Position);
-                if (closed[cell])
+                if (taken[cell])
                 {
                     throw InvalidState(setting, $"cell ({x}, {y}) has two objects that are not passable");
                 }
 
-                closed[cell] = true;
+                taken[cell] = true;
+                closed[cell] = item.Kind != GridObjectKind.Enemy;
             }
         }
 

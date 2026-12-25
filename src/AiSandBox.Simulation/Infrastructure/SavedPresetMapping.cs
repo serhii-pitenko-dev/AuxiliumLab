@@ -29,12 +29,17 @@ internal sealed class SavedPresetMapping : IEntityTypeConfiguration<SavedPreset>
                 map.Property(item => item.Width).HasColumnName("map_width");
                 map.Property(item => item.Height).HasColumnName("map_height");
                 map.Property(item => item.BlockSharePercent).HasColumnName("map_block_share_percent");
+
+                // Not saved yet: the migration of the enemies adds the columns.
+                map.Ignore(item => item.EnemyCount);
+                map.Ignore(item => item.EnemyDistance);
             });
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
             settings.Property(item => item.ActorSpeed).HasColumnName("actor_speed");
             settings.Property(item => item.VisionRadius).HasColumnName("vision_radius");
             settings.Property(item => item.ActorBrain).HasColumnName("actor_brain");
             settings.Property(item => item.ModelId).HasColumnName("model_id");
+            settings.Ignore(item => item.Enemies);
         });
     }
 }

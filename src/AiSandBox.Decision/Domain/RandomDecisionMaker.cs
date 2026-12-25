@@ -18,13 +18,16 @@ internal sealed class RandomDecisionMaker(long seed, IEnumerable<ActorId> actors
         actor => actor,
         actor => new Pcg32(unchecked((ulong)seed), (ulong)actor.Value));
 
+    /// <summary>One of the nine actions, with exactly one random number.</summary>
+    public static ActorAction Draw(Pcg32 generator) => Actions[generator.Next((uint)Actions.Length)];
+
     public IReadOnlyList<ActorDecision> Decide(IReadOnlyList<Observation> observations)
     {
         var decisions = new ActorDecision[observations.Count];
         for (var index = 0; index < decisions.Length; index++)
         {
             var actor = observations[index].ActorId;
-            decisions[index] = new ActorDecision(actor, Actions[generators[actor].Next((uint)Actions.Length)]);
+            decisions[index] = new ActorDecision(actor, Draw(generators[actor]));
         }
 
         return decisions;

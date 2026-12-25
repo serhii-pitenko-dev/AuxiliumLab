@@ -108,6 +108,7 @@ internal sealed class Series
             ActorSpeed = settings.ActorSpeed,
             VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
+            Enemies = settings.Enemies,
         });
         ModelChoice.Check(settings.ActorBrain, settings.ModelId);
         if (recording is not null)
@@ -125,10 +126,12 @@ internal sealed class Series
                 SeriesLimits.MaxRequestKeyLength);
         }
 
+        var (map, enemies) = EnemyRules.ToSaved(
+            settings.Map, settings.Enemies, settings.Map?.EnemyCount ?? readyMap!.State.CountEnemies());
         return new Series
         {
             RequestKey = requestKey,
-            Settings = settings,
+            Settings = settings with { Map = map, Enemies = enemies },
             ReadyMap = readyMap?.Source,
             Recording = recording,
             Seed = seed,

@@ -32,6 +32,10 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
                 map.Property(item => item!.Width).HasColumnName("map_width");
                 map.Property(item => item!.Height).HasColumnName("map_height");
                 map.Property(item => item!.BlockSharePercent).HasColumnName("map_block_share_percent");
+
+                // Not saved yet: the migration of the enemies adds the columns.
+                map.Ignore(item => item!.EnemyCount);
+                map.Ignore(item => item!.EnemyDistance);
             });
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
             settings.Property(item => item.ActorSpeed).HasColumnName("actor_speed");
@@ -40,6 +44,7 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
 
             // Not a foreign key: a series that has ended keeps the id when the training is deleted.
             settings.Property(item => item.ModelId).HasColumnName("model_id");
+            settings.Ignore(item => item.Enemies);
         });
 
         // Optional groups: all their columns are null when the group is.

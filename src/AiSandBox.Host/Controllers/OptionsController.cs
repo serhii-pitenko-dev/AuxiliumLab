@@ -18,7 +18,7 @@ public sealed class OptionsController : ControllerBase
         return new OptionsDto
         {
             Processors = processors.Value,
-            Brains = Enum.GetNames<BrainKind>(),
+            Brains = [.. SideBrains.Get(ActorSide.Hero).Select(brain => brain.ToString())],
             DefaultBrain = defaults.ActorBrain.ToString(),
             Episodes = new LimitsDto(SeriesLimits.MinEpisodes, SeriesLimits.MaxEpisodes, Default: null),
             Width = new LimitsDto(EpisodeLimits.MinWidth, EpisodeLimits.MaxWidth, defaults.Map.Width),
@@ -32,7 +32,8 @@ public sealed class OptionsController : ControllerBase
             Threads = new LimitsDto(SeriesLimits.MinThreads, processors.Value, getDefaultThreads.Execute()),
             Recording = new RecordingOptionsDto
             {
-                Outcomes = Enum.GetNames<EpisodeOutcome>(),
+                // Without Caught: no request can have enemies yet.
+                Outcomes = [nameof(EpisodeOutcome.ExitReached), nameof(EpisodeOutcome.TurnLimitReached)],
                 Steps = new LimitsDto(RecordingLimits.MinSteps, RecordingLimits.MaxSteps, Default: null),
                 Path = new LimitsDto(RecordingLimits.MinPath, RecordingLimits.MaxPath, Default: null),
                 PathDecimals = RecordingLimits.PathDecimals,

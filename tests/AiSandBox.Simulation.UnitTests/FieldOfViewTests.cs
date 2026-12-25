@@ -26,7 +26,7 @@ public sealed class FieldOfViewTests
         var size = new GridSize(vision.Width, vision.Height);
         GridObject[] objects =
         [
-            new Actor(1, vision.Actor),
+            new Actor(1, ActorSide.Hero, vision.Actor),
             .. vision.Targets.Select((cell, number) => new Exit(2 + number, cell)),
             .. vision.Blocks.Select((cell, number) => new Block(100 + number, cell)),
         ];

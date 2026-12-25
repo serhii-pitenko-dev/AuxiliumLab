@@ -9,4 +9,7 @@ public enum BrainKind
 
     /// <summary>A model of a training. Needs <see cref="EpisodeSetup.Model"/>.</summary>
     TrainedModel = 3,
+
+    /// <summary>Goes to the hero when it sees it or remembers where it was. Only for enemies.</summary>
+    Chaser = 4,
 }
