@@ -1,7 +1,7 @@
 # State: 0014-enemies
 
 stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- The user answers question 15, the last one before the draft; then `spec.md`. Before approval: a small experiment with two PPO models that learn at the same time in the same games.
+- The Architect runs the experiment (two PPO models that learn at the same time in the same games) and writes `spec.md`.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -32,6 +32,7 @@ Decided by the user, 2026-12-25:
 13. GoRight itself avoids an enemy that it sees, about 2 cells around it (no brain of its own for this). Form of the Architect, stated to the user: all cells up to distance 2 of a visible enemy are closed for its path search and open again when it does not see the enemy; when the exit is within the steps left in the turn, it goes straight there; without enemies it plays exactly as before.
 14. When there is no way around the enemy (or the hero is already in the closed zone), GoRight retreats: to the cell farthest from the visible enemies. Accepted weakness: it can go to and fro until the turn limit. To be solved in the code: `CellMemory` takes everything not passable for a block and keeps it until the cell is seen again, so an enemy that has left would close the way.
 15. The map always shows both areas: the light blue one of the hero on top, under it the light red one of all enemies; where they overlap the colours mix. So the user sees whether the hero is in the sight of an enemy. Form of the Architect, stated to the user: a switch for each, both on at first. The picture that the user mentioned was not found.
+16. The threshold of a stage in a training with enemies is 30% by default. A stage always plays all its episodes, also when the threshold is reached earlier (as today). Reading of the Architect, stated to the user: the stop after two stages in a row below the threshold stays.
 
 Proposals of the Architect, stated to the user, not confirmed:
 - The number of enemies is a map setting too, from 0; 0 is the game as before.
@@ -49,7 +50,6 @@ Proposals of the Architect, stated to the user, not confirmed:
 Earlier wish of the user: the visible area of an enemy in a light red tint; the cases of `specs/0009-actor-vision/vision-cases.md` again, with an enemy as the target.
 
 ## Open questions
-- 15 (asked): the threshold of a stage in a training with enemies: 50% of exits (hero) or catches (enemy) as the default (recommended), 80% as today, or none.
 - The rest of the input (the Architect works it out in the draft).
 
 ## Findings
@@ -73,3 +73,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: decision 13: GoRight goes around enemies
 - 2026-12-25: decision 14: GoRight retreats
 - 2026-12-25: decision 15: both areas of vision on the map
+- 2026-12-25: decision 16: threshold 30%; all questions answered, draft started
