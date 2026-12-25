@@ -1,6 +1,6 @@
 # Spec review prompt (for ChatGPT)
 
-The Architect writes the prompt below, followed by the full content of `spec.md`, into `.review/<id>-request.md` (see `stages/spec-review.md`); the user gives that file to ChatGPT.
+The Architect writes the prompt below, followed by the full content of `spec.md`, into `.review/<id>-request.md` (see `stages/spec-review.md`) and sends it to the review session (see `codex-review.md`).
 
 ---
 
