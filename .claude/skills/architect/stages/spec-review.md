@@ -1,6 +1,6 @@
 # Stage: spec-review
 
-Goal: an independent review of the spec by ChatGPT, in the Codex session that the user prepared. The exchange goes through files in `.review/` (git-ignored, temporary), sent and received as described in [codex-review.md](../codex-review.md); the outcome is recorded in `specs/<feature>/reports/spec-review.md` (committed).
+Goal: an independent review of the spec by ChatGPT, in the Codex review session. The exchange goes through files in `.review/` (git-ignored, temporary), sent and received as described in [codex-review.md](../codex-review.md); the outcome is recorded in `specs/<feature>/reports/spec-review.md` (committed).
 
 1. Write `.review/<id>-request.md`: the prompt from `templates/spec-review-prompt.md` (stack line filled in), then the full current `spec.md`. Write the model and effort of this session (your system prompt names the model, the environment variable `CLAUDE_EFFORT` the effort) into the `Log` of `state.md`.
 2. Set `state.md`: `stage: spec-review`, `status: waiting for external review`; commit the spec folder on `main` (`Draft spec <id>`). Then send the request to the review session ([codex-review.md](../codex-review.md)) and end the turn; the answer wakes this session. The user may resume later with `/architect <id>`.
