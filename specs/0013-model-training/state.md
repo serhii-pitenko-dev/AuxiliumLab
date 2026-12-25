@@ -1,6 +1,6 @@
 # State: 0013-model-training
 
-stage: test       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review       # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch            # interactive | batch
 branch: feature/0013-model-training
@@ -8,12 +8,12 @@ from: batch/2026-12-24-1139
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 08aa81a39396bef034ee4d458b55f68fed7f8dfc
 test round: 1          # max 6
-review round: 0        # max 6
+review round: 1        # max 6
 baseline: 1864 passed, all green (5 unit test projects)
 updated: 2026-12-24
 
 ## Next step
-- Test round 1: only the measurements OC-4 and OC-5 are left, then review.
+- Review round 1. Then the measurements OC-4 and OC-5 of test round 1 on a quiet computer, then done.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -42,3 +42,4 @@ updated: 2026-12-24
 - 2026-12-24: round E done (`reports/implement-5.md`): UI, ADR 0006, docs, rules; 2,166 unit tests green (checked by the Architect). Implementation complete, test round 1 started
 - 2026-12-25: test round 1 (`reports/test-1.md`): every `test` criterion passes, 2,190 unit and 156 integration tests green, OC-1, OC-2, OC-3 pass, TD-1 minor. The tester shortens the long new integration tests before the measurements
 - 2026-12-25: the long new integration tests shortened, all 156 green in 10 min 26 s (before 19 min)
+- 2026-12-25: measurements OC-4, OC-5 not started: the user is using the computer (load 31.7% in one minute, limit 10%). They have no limit to pass, so the review goes first; done only after both. OC-4 runs on 10x10 with 10,000 turns and speed 2: the validator demands every map size up to the largest, and the largest rollout depends only on steps, games and radius
