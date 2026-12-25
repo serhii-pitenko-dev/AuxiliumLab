@@ -3,7 +3,7 @@ using AiSandBox.Simulation.Contracts;
 namespace AiSandBox.Simulation.Domain;
 
 /// <summary>
-/// One model that learns in stages on growing maps. Has the results of the stages and every change of
+/// One model that learns in stages, each on maps of one size. Has the results of the stages and every change of
 /// <see cref="TrainingState"/>. A wrong call of the program is an <see cref="InvalidOperationException"/>.
 /// </summary>
 internal sealed class Training
@@ -74,13 +74,17 @@ internal sealed class Training
     /// <summary>A new training, queued.</summary>
     /// <param name="queuePosition">Behind all series and trainings.</param>
     /// <exception cref="InvalidEpisodeSetupException">
-    /// A setting, the name or the length of the request key is not valid, or the stages do not fit to the largest map.
+    /// A setting, a stage, the number of stages, the name or the length of the request key is not valid.
     /// </exception>
     public static Training Create(long id, StartTrainingCommand command, long queuePosition, DateTimeOffset now)
     {
         var settings = command.Settings;
-        var stageSettings = command.Stages ?? TrainingStageSettings.CreateDefaults(settings.LargestMap);
-        TrainingSettingsValidator.Check(settings, stageSettings);
+        TrainingSettingsValidator.CheckCommon(settings);
+
+        // The proposal needs a valid speed.
+        var stageSettings = command.Stages ?? ProposedStages.Create(
+            TrainingLimits.DefaultWidth, TrainingLimits.DefaultHeight, settings.ActorSpeed);
+        TrainingSettingsValidator.CheckStages(settings, stageSettings);
         if (command.RequestKey is { } requestKey)
         {
             EpisodeSetupValidator.CheckLimits(
@@ -100,7 +104,7 @@ internal sealed class Training
             QueuePosition = queuePosition,
             Created = now,
         };
-        training.SetName(command.Name ?? CreateDefaultName(settings, id));
+        training.SetName(command.Name ?? CreateDefaultName(settings, stageSettings, id));
         training.stages.AddRange(stageSettings.Select((stage, index) => new TrainingStage(
             id, index + 1, stage, RolloutSize.Calculate(stage.MaxTurns * settings.ActorSpeed))));
         return training;
@@ -177,8 +181,17 @@ internal sealed class Training
         Revision++;
     }
 
-    private static string CreateDefaultName(TrainingSettings settings, long id) => FormattableString.Invariant(
-        $"PPO {settings.LargestMap}x{settings.LargestMap} b{settings.BlockSharePercent} r{settings.VisionRadius} #{id}");
+    private static string CreateDefaultName(
+        TrainingSettings settings, IReadOnlyList<TrainingStageSettings> stages, long id)
+    {
+        var largest = GetLargest(stages);
+        return FormattableString.Invariant(
+            $"PPO {largest.Width}x{largest.Height} b{settings.BlockSharePercent} r{settings.VisionRadius} #{id}");
+    }
+
+    /// <summary>The largest stage: the one with the most cells, the first of several.</summary>
+    private static TrainingStageSettings GetLargest(IReadOnlyList<TrainingStageSettings> stages) =>
+        stages.OrderByDescending(stage => stage.Width * stage.Height).First();
 
     /// <summary>The end of the text says what has happened. PostgreSQL has no text with the character 0.</summary>
     private static string GetEnd(string text)

@@ -24,7 +24,7 @@
 }
 else
 {
-    <NavigationLock ConfirmExternalNavigation="form.IsLocked" OnBeforeInternalNavigation="AskBeforeLeavingAsync" />
+    <NavigationLock ConfirmExternalNavigation="form.HasOpenStart" OnBeforeInternalNavigation="AskBeforeLeavingAsync" />
 
     @if (form.IsNotConfirmed)
     {
@@ -55,8 +55,9 @@ else
         </MudAlert>
     }
 
-    @* Every change checks all fields, because the turns of a stage depend on the speed. *@
-    <MudForm @ref="fields" Disabled="form.IsLocked" FieldChanged="ValidateAsync">
+    @* Two forms, because the fields for the proposal stand between them. Every change checks the fields of both: the turns of a
+       stage depend on the speed. *@
+    <MudForm @ref="settings" Disabled="form.IsLocked" FieldChanged="ValidateAsync">
         <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
             <MudText Typo="Typo.h6" HtmlTag="h2">Settings</MudText>
             <MudGrid Spacing="4">
@@ -112,24 +113,40 @@ else
                 </MudItem>
             </MudGrid>
         </MudPaper>
+    </MudForm>
 
-        <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
-            <MudText Typo="Typo.h6" HtmlTag="h2">Stages</MudText>
-            <MudText Typo="Typo.body2">
-                One model learns on every map up to the largest one, one after another. The training ends early after two
-                stages one after another that have not reached the threshold.
-            </MudText>
+    <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
+        <MudText Typo="Typo.h6" HtmlTag="h2">Stages</MudText>
+        <MudText Class="mb-2" Typo="Typo.body2">
+            One model learns in all stages, one after another. The training ends early after two stages one after another
+            that have not reached the threshold.
+        </MudText>
+
+        @* Outside of the forms: a wrong size here must not hinder the start. *@
+        <div class="compact-fields">
+            <MudText Style="margin-top: 1.125rem" Typo="Typo.body1">Propose stages for a map of</MudText>
+            <LimitedNumberField Label="Width" Width="6.5rem" Limits="form.Options.Width" Required="true"
+                                Disabled="form.IsLocked" @bind-Value="form.ProposalWidth" />
+            <LimitedNumberField Label="Height" Width="6.5rem" Limits="form.Options.Height" Required="true"
+                                Disabled="form.IsLocked" @bind-Value="form.ProposalHeight" />
+            <div style="margin-top: 1.125rem">
+                <BusyButton Text="Propose stages" Busy="form.IsProposing" Disabled="@(!form.CanPropose)"
+                            OnClick="ProposeAsync" />
+            </div>
+        </div>
+        @if (form.ProposalFailure is { } proposalFailure)
+        {
+            <MudAlert Class="mb-4" Severity="Severity.Error">
+                <div>No stages were proposed: @ErrorTexts.Get(proposalFailure)</div>
+                @if (proposalFailure.TraceId is { } proposalTraceId)
+                {
+                    <div><TraceIdText TraceId="@proposalTraceId" /></div>
+                }
+            </MudAlert>
+        }
+
+        <MudForm @ref="stages" Disabled="form.IsLocked" FieldChanged="ValidateAsync">
             <MudGrid Spacing="4">
-                <MudItem xs="6" sm="4" md="2">
-                    <MudSelect T="int" Label="Largest map" @bind-Value="form.LargestMap" ToStringFunc="TrainingTexts.GetMap"
-                               Validation="@(new Func<int, string?>(value =>
-                                   form.GetRefusal("largestMap", sent => sent.LargestMap, value)))">
-                        @foreach (var side in form.Sides)
-                        {
-                            <MudSelectItem @key="side" T="int" Value="side" />
-                        }
-                    </MudSelect>
-                </MudItem>
                 <MudItem xs="6" sm="4" md="3">
                     <LimitedNumberField Label="Threshold, % of found exits" Limits="form.Options.ThresholdPercent"
                                         Required="true" @bind-Value="form.ThresholdPercent"
@@ -144,29 +161,44 @@ else
             <MudSimpleTable Class="mt-4 new-stages" Dense="true" Elevation="0">
                 <thead>
                     <tr>
-                        <th scope="col">Map</th>
-                        <th scope="col">Episodes</th>
-                        <th scope="col">Maximum turns</th>
+                        <th scope="col">Stage</th>
+                        <th scope="col" style="min-width: 7rem">Width</th>
+                        <th scope="col" style="min-width: 7rem">Height</th>
+                        <th scope="col" style="min-width: 9rem">Episodes</th>
+                        <th scope="col" style="min-width: 9rem">Maximum turns</th>
                         <th scope="col" style="text-align: right">Longest episode, steps</th>
                         <th scope="col" style="text-align: right">Penalty per step</th>
                         <th scope="col" style="text-align: right">Steps per game in a rollout</th>
                         <th scope="col" style="text-align: right">Games at the same time</th>
+                        <th scope="col">Change the list</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var stage in form.Stages)
+                    @foreach (var (index, stage) in form.Stages.Index())
                     {
-                        var map = TrainingTexts.GetMap(stage.Side);
+                        var number = index + 1;
                         <tr @key="stage">
-                            <th scope="row">@map</th>
+                            <th scope="row">@number</th>
                             <td>
-                                <LimitedNumberField Label="@($"Episodes on {map}")" Limits="form.Options.Episodes"
+                                <LimitedNumberField Label="@($"Width of stage {number}")" Limits="form.Options.Width"
+                                                    Required="true" @bind-Value="stage.Width"
+                                                    Check="@(value => form.GetStageRefusal(
+                                                        stage, "width", sent => sent.Width, value))" />
+                            </td>
+                            <td>
+                                <LimitedNumberField Label="@($"Height of stage {number}")" Limits="form.Options.Height"
+                                                    Required="true" @bind-Value="stage.Height"
+                                                    Check="@(value => form.GetStageRefusal(
+                                                        stage, "height", sent => sent.Height, value))" />
+                            </td>
+                            <td>
+                                <LimitedNumberField Label="@($"Episodes of stage {number}")" Limits="form.Options.Episodes"
                                                     Required="true" @bind-Value="stage.Episodes"
                                                     Check="@(value => form.GetStageRefusal(
                                                         stage, "episodes", sent => sent.Episodes, value))" />
                             </td>
                             <td>
-                                <LimitedNumberField Label="@($"Turns on {map}")" Limits="form.Options.MaxTurns"
+                                <LimitedNumberField Label="@($"Turns of stage {number}")" Limits="form.Options.MaxTurns"
                                                     Required="true" @bind-Value="stage.MaxTurns"
                                                     Check="@(value => form.GetTurnsError(stage, value))" />
                             </td>
@@ -174,33 +206,68 @@ else
                             <td style="text-align: right">@Show(stage.PenaltyPerStep)</td>
                             <td style="text-align: right">@Show(stage.StepsPerGame)</td>
                             <td style="text-align: right">@Show(stage.Games)</td>
+                            <td style="white-space: nowrap">
+                                <BusyIconButton Text="@($"Add below stage {number}")" Icon="@Icons.Material.Filled.Add"
+                                                Disabled="@(!form.CanAddStage)" OnClick="() => AddBelow(stage)" />
+                                <BusyIconButton Text="@($"Remove stage {number}")" Icon="@Icons.Material.Filled.Delete"
+                                                Color="Color.Error" Disabled="@(!form.CanRemoveStage)"
+                                                OnClick="() => Remove(stage)" />
+                            </td>
                         </tr>
                     }
                 </tbody>
             </MudSimpleTable>
-            <MudText Class="mt-2" Typo="Typo.body2">@TrainingTexts.EpisodesRemark</MudText>
-        </MudPaper>
-    </MudForm>
+        </MudForm>
+        <MudText Class="mt-2" Typo="Typo.body2">@TrainingTexts.EpisodesRemark</MudText>
+    </MudPaper>
 }
 
 @code {
     private TrainingForm? form;
-    private MudForm fields = null!;
+    private TrainingOptionsDto? options;
+    private MudForm settings = null!;
+    private MudForm stages = null!;
     private MudTextField<string> nameField = null!;
     private bool isTrainerOff;
 
+    /// <summary>Rows have come or gone, and the fields have not been checked since.</summary>
+    private bool haveStagesChanged;
+
     protected override void OnInitialized()
     {
-        Poll(
-            Api.GetOptionsAsync,
-            answer => form ??= new TrainingForm(answer.Training, Commands),
-            untilSuccess: true,
-            needsDatabase: false);
+        Poll(ReadFormAsync, untilSuccess: true);
         Poll(
             Api.GetTrainerHealthAsync,
             answer => isTrainerOff = answer.Status != HealthDto.Healthy,
             needsDatabase: false);
     }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (haveStagesChanged)
+        {
+            haveStagesChanged = false;
+            await ValidateAsync();
+        }
+    }
+
+    /// <summary>The form is there as soon as it has its first stages. What has been read is not read again.</summary>
+    private async Task<Action> ReadFormAsync(CancellationToken cancellationToken)
+    {
+        options ??= (await Reader.ReadAsync(
+            Api.GetOptionsAsync, ApiReader.DefaultLimit, cancellationToken, needsDatabase: false)).Training;
+        var proposed = await ReadProposalAsync(
+            options.Width.Default!.Value, options.Height.Default!.Value, options.ActorSpeed.Default!.Value, cancellationToken);
+        return () => form ??= new TrainingForm(options, proposed, Commands);
+    }
+
+    private Task<IReadOnlyList<ProposedStageDto>> ReadProposalAsync(
+        int width, int height, int actorSpeed, CancellationToken cancellationToken) =>
+        Reader.ReadAsync(
+            token => Api.GetProposedStagesAsync(width, height, actorSpeed, token),
+            ApiReader.DefaultLimit,
+            cancellationToken,
+            needsDatabase: false);
 
     private string NameHint => form!.HasNameOfHost
         ? "The number of the training is added"
@@ -223,14 +290,45 @@ else
         }
     }
 
-    private Task ValidateAsync() => fields.ValidateAsync();
+    private async Task ValidateAsync()
+    {
+        await settings.ValidateAsync();
+        await stages.ValidateAsync();
+    }
+
+    private async Task ProposeAsync()
+    {
+        var closing = Closing;
+        try
+        {
+            await form!.ProposeAsync((width, height, speed) => ReadProposalAsync(width, height, speed, closing));
+        }
+        catch (OperationCanceledException) when (closing.IsCancellationRequested)
+        {
+            return;
+        }
+
+        haveStagesChanged = true;
+    }
+
+    private void AddBelow(TrainingStageFields stage)
+    {
+        form!.AddBelow(stage);
+        haveStagesChanged = true;
+    }
+
+    private void Remove(TrainingStageFields stage)
+    {
+        form!.Remove(stage);
+        haveStagesChanged = true;
+    }
 
     private async Task StartAsync()
     {
         form!.DropFailure();
         form.ApplyEpisodesPerStage();
         await ValidateAsync();
-        if (fields.IsValid)
+        if (settings.IsValid && stages.IsValid && !form.IsLocked)
         {
             await SendAsync(form.StartAsync);
         }
@@ -271,7 +369,7 @@ else
 
     private async Task AskBeforeLeavingAsync(LocationChangingContext context)
     {
-        if (!form!.IsLocked)
+        if (!form!.HasOpenStart)
         {
             return;
         }

@@ -11,8 +11,6 @@ public sealed record TrainingDto
     /// <summary>Queued, Running, Completed or Failed.</summary>
     public required string State { get; init; }
 
-    public required int LargestMap { get; init; }
-
     public required int BlockSharePercent { get; init; }
 
     public required int ActorSpeed { get; init; }

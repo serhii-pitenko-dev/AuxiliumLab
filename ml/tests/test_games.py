@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 import trainer_pb2 as pb
-from trainer.games import HostGames
+from trainer.games import MAX_INPUT, HostGames
 from trainer.known_warnings import hide_known_warnings
 from trainer.learner import Learner
 from trainer.link import MessageError
@@ -124,6 +124,22 @@ class EndsOfEpisodesTests(unittest.TestCase):
         self.learner.play_rollout()
         self.assertEqual([0, 0], self.buffer.episode_starts[0].tolist())
         np.testing.assert_array_equal(np.float32(input_of(STEPS, 0)), self.buffer.observations[0, 0])
+
+    def test_the_width_of_a_map_above_100_reaches_the_library_unchanged(self):
+        first = [1.01, 1.5, 0, 1] * 2
+        steps = prepared_steps(STEPS)
+        steps[1].inputs[:] = [1.5, 1.01, 0, 1] * 2
+        steps[2].last_inputs[:] = [1.5] * INPUT_SIZE
+        games = HostGames(PreparedHost(steps), 2, STEPS, INPUT_SIZE, first)
+        self.assertEqual(1.5, MAX_INPUT)
+        for number in (1.01, 1.5):
+            self.assertTrue(games.observation_space.contains(np.full(INPUT_SIZE, number, dtype=np.float32)))
+
+        learner = Learner(games, seed=1)
+        learner.play_rollout()
+        observations = learner.model.rollout_buffer.observations
+        np.testing.assert_array_equal(np.float32(first[:INPUT_SIZE]), observations[0, 0])
+        np.testing.assert_array_equal(np.float32([1.5, 1.01, 0, 1]), observations[2, 1])
 
     def test_actions_have_the_numbers_of_actor_action(self):
         games = games_of(self.host)

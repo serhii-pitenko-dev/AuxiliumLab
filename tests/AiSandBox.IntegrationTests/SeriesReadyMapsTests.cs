@@ -156,7 +156,7 @@ public sealed class SeriesReadyMapsTests
         (string Name, Action<JsonNode, JsonArray> Change, string Problem)[] cases =
         [
             ("Width below the limit", (state, _) => state["width"] = 1, "size"),
-            ("Width above the limit", (state, _) => state["width"] = 101, "size"),
+            ("Width above the limit", (state, _) => state["width"] = 151, "size"),
             ("Height below the limit", (state, _) => state["height"] = 0, "size"),
             ("Height above the limit", (state, _) => state["height"] = 101, "size"),
             ("No objects", (_, objects) => objects.Clear(), "Actor"),

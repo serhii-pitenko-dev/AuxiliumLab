@@ -27,6 +27,10 @@ internal interface IApiClient
 
     Task<TrainingDto> GetTrainingAsync(long id, CancellationToken cancellationToken);
 
+    /// <summary>The stages that Host proposes for a new training on a map of this size. Needs no database.</summary>
+    Task<IReadOnlyList<ProposedStageDto>> GetProposedStagesAsync(
+        int width, int height, int actorSpeed, CancellationToken cancellationToken);
+
     /// <param name="training">The new training.</param>
     /// <param name="requestKey">As for <see cref="StartSeriesAsync"/>.</param>
     /// <param name="cancellationToken">Ends the request.</param>

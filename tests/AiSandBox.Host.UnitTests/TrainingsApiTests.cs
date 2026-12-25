@@ -20,14 +20,14 @@ public sealed class TrainingsApiTests
         Name = "Mine",
         State = TrainingState.Failed,
         // As the database gives them back.
-        Settings = new TrainingSettings { LargestMap = 10, ExitReward = 2.50m, Penalty = -1.00m },
+        Settings = new TrainingSettings { ExitReward = 2.50m, Penalty = -1.00m },
         Seed = -5,
         Stages =
         [
             new TrainingStageProgress
             {
                 Number = 1,
-                Settings = new TrainingStageSettings(10, 100, 200),
+                Settings = new TrainingStageSettings(10, 20, 100, 200),
                 Games = 8,
                 StepsPerGame = 2048,
                 State = TrainingStageState.Running,
@@ -60,9 +60,9 @@ public sealed class TrainingsApiTests
 
         Assert.AreEqual(
             """
-            {"id":7,"name":"Mine","state":"Failed","largestMap":10,"blockSharePercent":20,"actorSpeed":3,"visionRadius":5,
+            {"id":7,"name":"Mine","state":"Failed","blockSharePercent":20,"actorSpeed":3,"visionRadius":5,
             "exitReward":2.5,"penalty":-1,"thresholdPercent":80,"seed":-5,
-            "stages":[{"number":1,"side":10,"episodesToPlay":100,"maxTurns":200,"games":8,"stepsPerGame":2048,"state":"Running",
+            "stages":[{"number":1,"width":10,"height":20,"episodesToPlay":100,"maxTurns":200,"games":8,"stepsPerGame":2048,"state":"Running",
             "episodes":120,"foundExitRate":0.25,"averageWonSteps":12.5,"runningSeconds":61}],
             "learningParameters":{"batch_size":"256"},"versions":{"torch":"2.16.0"},
             "created":"2026-12-22T10:00:00+00:00","started":"2026-12-22T10:00:00+00:00","ended":"2026-12-22T10:00:00+00:00",
@@ -109,8 +109,8 @@ public sealed class TrainingsApiTests
         var trainings = new FakeTrainings { Creates = false };
         await using var host = new SeriesApi(trainings.Register);
         const string body = """
-            {"name":"x","largestMap":20,"blockSharePercent":50,"actorSpeed":10,"visionRadius":10,"exitReward":100,"penalty":-99.990,
-             "thresholdPercent":100,"seed":3,"stages":[{"side":10,"episodes":100,"maxTurns":2000},{"side":20}]}
+            {"name":"x","blockSharePercent":50,"actorSpeed":10,"visionRadius":10,"exitReward":100,"penalty":-99.990,
+             "thresholdPercent":100,"seed":3,"stages":[{"width":10,"height":20,"episodes":100,"maxTurns":2000},{"width":20,"height":10},{"width":150,"height":10}]}
             """;
 
         using var response = await host.SendAsync(
@@ -121,7 +121,6 @@ public sealed class TrainingsApiTests
         Assert.AreEqual(
             new TrainingSettings
             {
-                LargestMap = 20,
                 BlockSharePercent = 50,
                 ActorSpeed = 10,
                 VisionRadius = 10,
@@ -130,15 +129,11 @@ public sealed class TrainingsApiTests
                 ThresholdPercent = 100,
             },
             command.Settings);
-        Assert.AreSequenceEqual([new(10, 100, 2000), new(20, 10_000, 400)], command.Stages!);
+        Assert.AreSequenceEqual([new(10, 20, 100, 2000), new(20, 10, 10_000, 400), new(150, 10, 10_000, 2000)], command.Stages!);
         Assert.AreEqual(("x", 3L, "key"), (command.Name, command.Seed, command.RequestKey));
     }
 
     [TestMethod]
-    [DataRow("""{"largestMap":0}""", "largestMap")]
-    [DataRow("""{"largestMap":15}""", "largestMap")]
-    [DataRow("""{"largestMap":35}""", "largestMap")]
-    [DataRow("""{"largestMap":110}""", "largestMap")]
     [DataRow("""{"actorSpeed":11}""", "actorSpeed")]
     [DataRow("""{"exitReward":0.09}""", "exitReward")]
     [DataRow("""{"blockSharePercent":51,"actorSpeed":0,"visionRadius":0,"exitReward":0,"penalty":0.01,"thresholdPercent":0}""",
@@ -150,15 +145,20 @@ public sealed class TrainingsApiTests
     [DataRow("""{"name":"x "}""", "name")]
     [DataRow("""{"name":"123456789012345678901234567890123456789012345678901"}""", "name")]
     [DataRow("""{"stages":[]}""", "stages")]
-    [DataRow("""{"stages":[{"side":10}]}""", "stages")]
-    [DataRow("""{"largestMap":10,"stages":[null]}""", "stages[0]")]
-    [DataRow("""{"largestMap":10,"stages":[{}]}""", "stages[0].side")]
-    [DataRow("""{"largestMap":20,"stages":[{"side":20},{"side":10}]}""", "stages[0].side", "stages[1].side")]
-    [DataRow("""{"largestMap":10,"stages":[{"side":10,"episodes":99,"maxTurns":0}]}""", "stages[0].episodes", "stages[0].maxTurns")]
-    [DataRow("""{"largestMap":10,"stages":[{"side":10,"episodes":1000001,"maxTurns":10001}]}""",
+    [DataRow("""{"stages":[{},{},{},{},{},{},{},{},{},{},{}]}""", "stages")]
+    [DataRow("""{"stages":[null]}""", "stages[0]")]
+    [DataRow("""{"stages":[{}]}""", "stages[0].height", "stages[0].width")]
+    [DataRow("""{"stages":[{"width":9,"height":10},{"width":151,"height":101},{"width":10,"height":9}]}""",
+        "stages[0].width", "stages[1].height", "stages[1].width", "stages[2].height")]
+    [DataRow("""{"actorSpeed":0,"stages":[{"width":150,"height":10}]}""", "actorSpeed")]
+    [DataRow("""{"actorSpeed":0,"stages":[{"width":0,"maxTurns":10000}]}""", "actorSpeed", "stages[0].height", "stages[0].width")]
+    [DataRow("""{"actorSpeed":10,"stages":[{"width":10,"height":10},null,{"width":10,"height":10,"maxTurns":2001}]}""",
+        "stages[1]", "stages[2].maxTurns")]
+    [DataRow("""{"stages":[{"width":10,"height":10,"episodes":99,"maxTurns":0}]}""", "stages[0].episodes", "stages[0].maxTurns")]
+    [DataRow("""{"stages":[{"width":10,"height":10,"episodes":1000001,"maxTurns":10001}]}""",
         "stages[0].episodes", "stages[0].maxTurns")]
-    [DataRow("""{"largestMap":10,"actorSpeed":10,"stages":[{"side":10,"maxTurns":2001}]}""", "stages[0].maxTurns")]
-    [DataRow("""{"largestMap":10,"stages":[{"side":10,"maxTurns":"x"}]}""", "stages[0].maxTurns")]
+    [DataRow("""{"actorSpeed":10,"stages":[{"width":10,"height":10,"maxTurns":2001}]}""", "stages[0].maxTurns")]
+    [DataRow("""{"stages":[{"width":10,"height":10,"maxTurns":"x"}]}""", "stages[0].maxTurns")]
     [DataRow("""{"seed":9223372036854775808}""", "seed")]
     [DataRow("nonsense", "")]
     public async Task StartRejectsABodyThatIsNotValid(string body, params string[] fields)
@@ -173,13 +173,13 @@ public sealed class TrainingsApiTests
 
     [TestMethod]
     [DataRow("""
-        {"largestMap":10,"blockSharePercent":0,"actorSpeed":1,"visionRadius":1,"exitReward":0.1,"penalty":-100,"thresholdPercent":1,
-         "name":"x","seed":-9223372036854775808,"stages":[{"side":10,"episodes":100,"maxTurns":1}]}
+        {"blockSharePercent":0,"actorSpeed":1,"visionRadius":1,"exitReward":0.1,"penalty":-100,"thresholdPercent":1,
+         "name":"x","seed":-9223372036854775808,"stages":[{"width":10,"height":10,"episodes":100,"maxTurns":1}]}
         """)]
     [DataRow("""
-        {"largestMap":10,"blockSharePercent":50,"actorSpeed":2,"visionRadius":10,"exitReward":100,"penalty":0,"thresholdPercent":100,
+        {"blockSharePercent":50,"actorSpeed":2,"visionRadius":10,"exitReward":100,"penalty":0,"thresholdPercent":100,
          "name":"12345678901234567890123456789012345678901234567890","seed":9223372036854775807,
-         "stages":[{"side":10,"episodes":1000000,"maxTurns":10000}]}
+         "stages":[{"width":10,"height":10,"episodes":1000000,"maxTurns":10000}]}
         """)]
     public async Task EveryLimitIsAccepted(string body)
     {
@@ -193,17 +193,30 @@ public sealed class TrainingsApiTests
         Assert.IsNotNull(trainings.Started);
     }
 
-    /// <summary>The fastest actor on the largest map: every stage keeps the limit exactly or stays below it.</summary>
     [TestMethod]
-    public async Task DefaultStagesAreValidWithEverySpeedAndMap()
+    public async Task StagesAreProposedWithoutADatabase()
     {
-        var trainings = new FakeTrainings();
-        await using var host = new SeriesApi(trainings.Register);
+        await using var host = new SeriesApi();
 
-        using var response = await host.SendAsync(
-            HttpMethod.Post, Path, Json("""{"largestMap":100,"actorSpeed":10}"""), TestContext.CancellationToken);
+        Assert.AreEqual(
+            """
+            [{"width":38,"height":25,"episodes":10000,"maxTurns":760},{"width":75,"height":50,"episodes":10000,"maxTurns":1500},
+            {"width":113,"height":75,"episodes":10000,"maxTurns":2000},{"width":150,"height":100,"episodes":10000,"maxTurns":2000}]
+            """.ReplaceLineEndings(""),
+            await host.GetAsync($"{Path}/proposed-stages?width=150&height=100&actorSpeed=10", TestContext.CancellationToken));
+    }
 
-        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+    [TestMethod]
+    [DataRow("", "actorSpeed", "height", "width")]
+    [DataRow("?width=9&height=101&actorSpeed=0", "actorSpeed", "height", "width")]
+    [DataRow("?width=151&height=9&actorSpeed=11", "actorSpeed", "height", "width")]
+    [DataRow("?width=x&height=10&actorSpeed=1", "width")]
+    public async Task WrongSizeOrSpeedGetsNoProposal(string query, params string[] fields)
+    {
+        await using var host = new SeriesApi();
+
+        await host.AssertInvalidAsync(
+            HttpMethod.Get, $"{Path}/proposed-stages{query}", null, fields, TestContext.CancellationToken);
     }
 
     [TestMethod]

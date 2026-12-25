@@ -16,7 +16,8 @@ internal sealed class TrainingStageMapping : IEntityTypeConfiguration<TrainingSt
         builder.Property(stage => stage.Number).HasColumnName("number").ValueGeneratedNever();
         builder.ComplexProperty(stage => stage.Settings, settings =>
         {
-            settings.Property(item => item.Side).HasColumnName("side");
+            settings.Property(item => item.Width).HasColumnName("width");
+            settings.Property(item => item.Height).HasColumnName("height");
             settings.Property(item => item.Episodes).HasColumnName("wanted_episodes");
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
         });

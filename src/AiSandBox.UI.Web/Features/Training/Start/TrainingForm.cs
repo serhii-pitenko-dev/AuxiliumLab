@@ -10,8 +10,7 @@ public sealed class TrainingForm
 {
     private readonly CommandSender commands;
 
-    /// <summary>For every possible side, so that a stage that goes and comes back keeps its numbers.</summary>
-    private readonly IReadOnlyList<TrainingStageFields> allStages;
+    private readonly List<TrainingStageFields> stages = [];
 
     /// <summary>The name that the user has given, null while it is <see cref="NameOfHost"/>.</summary>
     private string? ownName;
@@ -19,14 +18,23 @@ public sealed class TrainingForm
     /// <summary>The value of <see cref="EpisodesPerStage"/> that the stages have got last.</summary>
     private int? appliedEpisodes;
 
+    /// <summary>The stages have got a number of the user. It stays true, also when the first number comes back.</summary>
+    private bool hasEpisodesOfUser;
+
     /// <summary>What was sent last, with its key.</summary>
     private TrainingStart? start;
 
-    internal TrainingForm(TrainingOptionsDto options, CommandSender commands)
+    /// <summary>The rows of <see cref="start"/> in their order: an error of the server about a stage belongs to its row.</summary>
+    private IReadOnlyList<TrainingStageFields> sentStages = [];
+
+    /// <param name="options">The limits and defaults.</param>
+    /// <param name="proposed">The stages for the default size.</param>
+    /// <param name="commands">Sends the start.</param>
+    internal TrainingForm(
+        TrainingOptionsDto options, IReadOnlyList<ProposedStageDto> proposed, CommandSender commands)
     {
         this.commands = commands;
         Options = options;
-        LargestMap = options.LargestMap.Default ?? options.LargestMap.Min;
         BlockSharePercent = options.BlockSharePercent.Default;
         ActorSpeed = options.ActorSpeed.Default;
         VisionRadius = options.VisionRadius.Default;
@@ -34,11 +42,9 @@ public sealed class TrainingForm
         Penalty = options.Penalty.Default;
         ThresholdPercent = options.ThresholdPercent.Default;
         EpisodesPerStage = appliedEpisodes = options.Episodes.Default;
-        allStages =
-        [
-            .. Enumerable.Range(1, options.LargestMap.Max / options.SideStep)
-                .Select(number => new TrainingStageFields(this, number * options.SideStep)),
-        ];
+        ProposalWidth = options.Width.Default;
+        ProposalHeight = options.Height.Default;
+        SetStages(proposed);
     }
 
     internal TrainingOptionsDto Options { get; }
@@ -55,8 +61,6 @@ public sealed class TrainingForm
 
     /// <summary>Host makes the name, and adds the number of the training to it.</summary>
     internal bool HasNameOfHost => ownName is null;
-
-    internal int LargestMap { get; set; }
 
     internal int? BlockSharePercent { get; set; }
 
@@ -76,14 +80,35 @@ public sealed class TrainingForm
     /// <summary>Null: Host draws it.</summary>
     internal long? Seed { get; set; }
 
-    internal IEnumerable<int> Sides =>
-        allStages.Select(stage => stage.Side).Where(side => side >= Options.LargestMap.Min);
+    /// <summary>In the order in which they will be sent.</summary>
+    internal IReadOnlyList<TrainingStageFields> Stages => stages;
 
-    /// <summary>One for every map up to the largest one.</summary>
-    internal IReadOnlyList<TrainingStageFields> Stages => [.. allStages.Where(stage => stage.Side <= LargestMap)];
+    /// <summary>
+    /// Only for <see cref="ProposeAsync"/>, as is the height. Not sent with the training, and never an obstacle for its start.
+    /// </summary>
+    internal int? ProposalWidth { get; set; }
+
+    internal int? ProposalHeight { get; set; }
+
+    internal bool CanAddStage => !IsLocked && stages.Count < Options.Stages.Max;
+
+    internal bool CanRemoveStage => !IsLocked && stages.Count > Options.Stages.Min;
+
+    internal bool CanPropose =>
+        !IsLocked
+        && LimitTexts.GetErrorOfRequired(Options.Width, ProposalWidth) is null
+        && LimitTexts.GetErrorOfRequired(Options.Height, ProposalHeight) is null
+        && LimitTexts.GetErrorOfRequired(Options.ActorSpeed, ActorSpeed) is null;
 
     /// <summary>Without the number of the training, which is not known before the start.</summary>
-    internal string NameOfHost => $"PPO {LargestMap}x{LargestMap} b{BlockSharePercent} r{VisionRadius}";
+    internal string NameOfHost
+    {
+        get
+        {
+            var size = GetLargestStage() is { } stage ? $"{TrainingTexts.GetSize(stage.Width, stage.Height)} " : "";
+            return $"PPO {size}b{BlockSharePercent} r{VisionRadius}";
+        }
+    }
 
     /// <summary>The sum of the rewards of an episode that finds the exit after half of its steps.</summary>
     internal decimal? HalfwayReward =>
@@ -97,11 +122,25 @@ public sealed class TrainingForm
     /// <summary>It is not known whether a training was created. Only the same start can be sent again.</summary>
     internal bool IsNotConfirmed => Failure is { IsUnconfirmed: true };
 
-    internal bool IsLocked => IsSending || IsNotConfirmed;
+    /// <summary>A start is on its way, or its outcome is not known.</summary>
+    internal bool HasOpenStart => IsSending || IsNotConfirmed;
+
+    /// <summary>The stages are being proposed.</summary>
+    internal bool IsProposing { get; private set; }
+
+    /// <summary>Why the last proposal failed.</summary>
+    internal ApiException? ProposalFailure { get; private set; }
+
+    /// <summary>Nothing can be changed or sent.</summary>
+    internal bool IsLocked => HasOpenStart || IsProposing;
 
     /// <summary>Sends the fields as a new start.</summary>
     /// <returns>Null when it failed, see <see cref="Failure"/>.</returns>
-    internal Task<TrainingStartedDto?> StartAsync() => SendAsync(new TrainingStart(ToDto()));
+    internal Task<TrainingStartedDto?> StartAsync()
+    {
+        sentStages = [.. stages];
+        return SendAsync(new TrainingStart(ToDto()));
+    }
 
     /// <summary>Sends exactly the same start with the same key again.</summary>
     /// <inheritdoc cref="StartAsync"/>
@@ -111,21 +150,62 @@ public sealed class TrainingForm
     internal void DropFailure() => Failure = null;
 
     /// <summary>
-    /// Gives <see cref="EpisodesPerStage"/> to all stages, also to those that a smaller map hides now. Only when it is valid
-    /// and not what they have got last: a stage that was changed alone after that keeps its number.
+    /// Replaces all stages by those that Host proposes. The form is locked until the answer is there. When it fails, the stages
+    /// stay as they are, see <see cref="ProposalFailure"/>.
     /// </summary>
-    internal void ApplyEpisodesPerStage()
+    /// <param name="read">Gets the width, the height and the speed.</param>
+    internal async Task ProposeAsync(Func<int, int, int, Task<IReadOnlyList<ProposedStageDto>>> read)
     {
-        if (EpisodesPerStage == appliedEpisodes
-            || LimitTexts.GetErrorOfRequired(Options.Episodes, EpisodesPerStage) is not null)
+        if (!CanPropose)
         {
             return;
         }
 
-        appliedEpisodes = EpisodesPerStage;
-        foreach (var stage in allStages)
+        ProposalFailure = null;
+        IsProposing = true;
+        try
         {
-            stage.Episodes = EpisodesPerStage;
+            SetStages(await read(ProposalWidth!.Value, ProposalHeight!.Value, ActorSpeed!.Value));
+        }
+        catch (ApiException exception)
+        {
+            ProposalFailure = exception;
+        }
+        finally
+        {
+            IsProposing = false;
+        }
+    }
+
+    /// <summary>Puts a copy of the stage under it.</summary>
+    internal void AddBelow(TrainingStageFields stage)
+    {
+        if (CanAddStage)
+        {
+            stages.Insert(stages.IndexOf(stage) + 1, new TrainingStageFields(stage));
+        }
+    }
+
+    internal void Remove(TrainingStageFields stage)
+    {
+        if (CanRemoveStage)
+        {
+            stages.Remove(stage);
+        }
+    }
+
+    /// <summary>
+    /// Gives <see cref="EpisodesPerStage"/> to all stages. Only when it is valid and not what they have got last: a stage that
+    /// was changed alone after that keeps its number.
+    /// </summary>
+    internal void ApplyEpisodesPerStage()
+    {
+        if (TakeEpisodesPerStage())
+        {
+            foreach (var stage in stages)
+            {
+                stage.Episodes = appliedEpisodes;
+            }
         }
     }
 
@@ -152,18 +232,60 @@ public sealed class TrainingForm
             ? $"Turns x speed must be at most {Format.Count(Options.MaxEpisodeSteps)}."
             : GetStageRefusal(stage, "maxTurns", sent => sent.MaxTurns, turns);
 
-    /// <summary>What the server said about a value of a stage.</summary>
+    /// <summary>What the server said about a value of a stage, wherever its row is now.</summary>
     internal string? GetStageRefusal(
         TrainingStageFields stage, string field, Func<StartTrainingStageDto, int?> getSent, int? value)
     {
-        var index = (stage.Side / Options.SideStep) - 1;
-        return GetRefusal(
-            $"stages[{index}].{field}", sent => sent.Stages!.ElementAtOrDefault(index) is { } row ? getSent(row) : null, value);
+        for (var index = 0; index < sentStages.Count; index++)
+        {
+            if (sentStages[index] == stage)
+            {
+                return GetRefusal($"stages[{index}].{field}", sent => getSent(sent.Stages![index]!), value);
+            }
+        }
+
+        // It was added after the start.
+        return null;
     }
 
     /// <inheritdoc cref="Refusal.GetError"/>
     internal string? GetRefusal<T>(string field, Func<StartTrainingDto, T> getSent, T value) =>
         Failure is null ? null : new Refusal(start!.Training, Failure).GetError(field, getSent, value);
+
+    /// <summary>The first of those with the most cells, null when no stage has a valid size.</summary>
+    private TrainingStageFields? GetLargestStage() =>
+        stages.Where(stage => stage.Cells is not null).OrderByDescending(stage => stage.Cells).FirstOrDefault();
+
+    private void SetStages(IReadOnlyList<ProposedStageDto> proposed)
+    {
+        // Also a number in the field that the stages have not got yet.
+        TakeEpisodesPerStage();
+        stages.Clear();
+        foreach (var stage in proposed)
+        {
+            var row = new TrainingStageFields(this, stage);
+            if (hasEpisodesOfUser)
+            {
+                row.Episodes = appliedEpisodes;
+            }
+
+            stages.Add(row);
+        }
+    }
+
+    /// <returns>Whether <see cref="appliedEpisodes"/> is a new number.</returns>
+    private bool TakeEpisodesPerStage()
+    {
+        if (EpisodesPerStage == appliedEpisodes
+            || LimitTexts.GetErrorOfRequired(Options.Episodes, EpisodesPerStage) is not null)
+        {
+            return false;
+        }
+
+        appliedEpisodes = EpisodesPerStage;
+        hasEpisodesOfUser = true;
+        return true;
+    }
 
     private string? GetRewardError(DecimalLimitsDto limits, decimal? value) =>
         LimitTexts.GetErrorOfRequired(limits, value) ?? LimitTexts.GetErrorOfDecimals(Options.RewardDecimals, value);
@@ -171,7 +293,6 @@ public sealed class TrainingForm
     private StartTrainingDto ToDto() => new()
     {
         Name = ownName,
-        LargestMap = LargestMap,
         BlockSharePercent = BlockSharePercent,
         ActorSpeed = ActorSpeed,
         VisionRadius = VisionRadius,
@@ -183,7 +304,8 @@ public sealed class TrainingForm
         [
             .. Stages.Select(stage => new StartTrainingStageDto
             {
-                Side = stage.Side,
+                Width = stage.Width,
+                Height = stage.Height,
                 Episodes = stage.Episodes,
                 MaxTurns = stage.MaxTurns,
             }),

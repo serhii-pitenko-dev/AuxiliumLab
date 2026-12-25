@@ -17,8 +17,11 @@ internal sealed class ModelInput(int visionRadius, int actorSpeed) : IModelInput
 
     private const int OtherValues = 6;
 
-    /// <summary>Makes numbers up to 1 from the size of the grid, which has at most this many cells on a side.</summary>
-    private const float LargestSide = EpisodeLimits.MaxWidth;
+    /// <summary>
+    /// Width and height are divided by it. A part of the input that every saved model has learned with, so it is not a limit of
+    /// the grid: a wider one gives a number above 1.
+    /// </summary>
+    private const float SizeUnit = 100;
 
     private readonly int size = GetSize(visionRadius);
 
@@ -103,8 +106,8 @@ internal sealed class ModelInput(int visionRadius, int actorSpeed) : IModelInput
         var others = input[(CellValues * cells)..];
         others[0] = (float)observation.Position.X / width;
         others[1] = (float)observation.Position.Y / height;
-        others[2] = width / LargestSide;
-        others[3] = height / LargestSide;
+        others[2] = width / SizeUnit;
+        others[3] = height / SizeUnit;
         others[4] = (float)observation.StepsLeftInTurn / actorSpeed;
         others[5] = observation.PreviousResult == StepResult.Blocked ? 1 : 0;
     }

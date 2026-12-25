@@ -1,3 +1,4 @@
+using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.Training.Start;
 using Microsoft.Extensions.Time.Testing;
@@ -8,8 +9,13 @@ namespace AiSandBox.UI.Web.UnitTests.Features.Training;
 [TestClass]
 public sealed class TrainingFormTests
 {
-    private readonly TrainingForm form = new(
-        TestData.Options.Training, new CommandSender(new FakeApi(), new FakeTimeProvider(TestData.Now)));
+    private readonly FakeApi api = new();
+    private readonly TrainingForm form;
+
+    public TrainingFormTests() => form = new TrainingForm(
+        TestData.Options.Training,
+        TestData.ProposedStages,
+        new CommandSender(api, new FakeTimeProvider(TestData.Now)));
 
     [TestMethod]
     [DataRow(10, 600, 2_048, 8)]
@@ -19,9 +25,8 @@ public sealed class TrainingFormTests
     [DataRow(100, 6_000, 18_000, 1)]
     public void StageHasTheValuesOfTheSpec(int side, int longest, int stepsPerGame, int games)
     {
-        form.LargestMap = 100;
-
-        var stage = form.Stages.Single(item => item.Side == side);
+        var stage = form.Stages[0];
+        stage.MaxTurns = 20 * side;
 
         Assert.AreEqual((longest, stepsPerGame, games), (stage.LongestEpisode, stage.StepsPerGame, stage.Games));
     }
@@ -98,7 +103,7 @@ public sealed class TrainingFormTests
     public void EmptiedOrDefaultNameFollowsTheSettings(string? name)
     {
         form.Name = "Mine";
-        form.LargestMap = 50;
+        SetSize(form.Stages[0], 50, 50);
         Assert.AreEqual("Mine", form.Name);
 
         form.Name = name;
@@ -113,9 +118,9 @@ public sealed class TrainingFormTests
     {
         form.Name = "PPO 50x50 b20 r5";
 
-        form.LargestMap = 50;
+        SetSize(form.Stages[0], 50, 50);
         Assert.IsFalse(form.HasNameOfHost);
-        form.LargestMap = 20;
+        SetSize(form.Stages[0], 20, 20);
 
         Assert.AreEqual("PPO 50x50 b20 r5", form.Name);
     }
@@ -141,9 +146,7 @@ public sealed class TrainingFormTests
             form.ApplyEpisodesPerStage();
         }
 
-        form.LargestMap = 100;
-        Assert.AreEqual(500, form.Stages[1].Episodes);
-        Assert.IsTrue(form.Stages.Where(stage => stage.Side != 20).All(stage => stage.Episodes == 20_000));
+        Assert.AreSequenceEqual([20_000, 500, 20_000], form.Stages.Select(stage => stage.Episodes!.Value));
     }
 
     [TestMethod]
@@ -151,10 +154,102 @@ public sealed class TrainingFormTests
     {
         Assert.AreEqual("PPO 30x30 b20 r5", form.NameOfHost);
 
-        form.LargestMap = 50;
+        SetSize(form.Stages[1], 50, 10);
+        Assert.AreEqual("PPO 30x30 b20 r5", form.NameOfHost);
+        SetSize(form.Stages[1], 100, 9);
+        Assert.AreEqual("PPO 30x30 b20 r5", form.NameOfHost);
+        SetSize(form.Stages[1], 90, 10);
         form.BlockSharePercent = 0;
         form.VisionRadius = 10;
 
-        Assert.AreEqual("PPO 50x50 b0 r10", form.NameOfHost);
+        Assert.AreEqual("PPO 90x10 b0 r10", form.NameOfHost);
+
+        form.Stages.ToList().ForEach(stage => stage.Width = null);
+        Assert.AreEqual("PPO b0 r10", form.NameOfHost);
     }
+
+    [TestMethod]
+    public void StagesAreAddedAndRemovedWithinTheirLimits()
+    {
+        var first = form.Stages[0];
+        first.Episodes = 300;
+        form.AddBelow(first);
+        Assert.AreEqual((10, 10, 300, 200), (
+            form.Stages[1].Width, form.Stages[1].Height, form.Stages[1].Episodes, form.Stages[1].MaxTurns));
+
+        form.Stages[1].Width = 77;
+        Assert.AreEqual(10, first.Width);
+        form.Remove(first);
+        Assert.AreSequenceEqual([77, 20, 30], form.Stages.Select(stage => stage.Width!.Value));
+
+        while (form.CanAddStage)
+        {
+            form.AddBelow(form.Stages[^1]);
+        }
+
+        Assert.HasCount(10, form.Stages);
+        while (form.CanRemoveStage)
+        {
+            form.Remove(form.Stages[0]);
+        }
+
+        Assert.HasCount(1, form.Stages);
+        form.Remove(form.Stages[0]);
+        Assert.HasCount(1, form.Stages);
+    }
+
+    /// <summary>AC-9 of spec 0015: two equal rows, and the refused one is the second.</summary>
+    [TestMethod]
+    public async Task ErrorOfTheServerStaysWithItsRow()
+    {
+        api.StartTraining = (_, _, _) => throw TestData.Refused("stages[1].width", "Not this one.");
+        form.AddBelow(form.Stages[0]);
+        var (first, second) = (form.Stages[0], form.Stages[1]);
+        await form.StartAsync();
+        Assert.IsNull(GetError(first));
+
+        form.Remove(first);
+        form.AddBelow(second);
+
+        Assert.AreEqual("Not this one.", GetError(second));
+        Assert.IsNull(GetError(form.Stages[1]));
+        second.Width = 11;
+        Assert.IsNull(GetError(second));
+
+        string? GetError(TrainingStageFields stage) =>
+            form.GetStageRefusal(stage, "width", sent => sent.Width, stage.Width);
+    }
+
+    [TestMethod]
+    public async Task ProposalHasItsOwnEpisodesUntilTheUserSetsThem()
+    {
+        IReadOnlyList<ProposedStageDto> proposed = [new(50, 10, 700, 5)];
+        await form.ProposeAsync((_, _, _) => Task.FromResult(proposed));
+        Assert.AreEqual(700, form.Stages.Single().Episodes);
+
+        form.EpisodesPerStage = 20_000;
+        await form.ProposeAsync((_, _, _) => Task.FromResult(proposed));
+        Assert.AreEqual(20_000, form.Stages.Single().Episodes);
+
+        form.EpisodesPerStage = 10_000;
+        form.ApplyEpisodesPerStage();
+        await form.ProposeAsync((_, _, _) => Task.FromResult(proposed));
+        Assert.AreEqual(10_000, form.Stages.Single().Episodes);
+    }
+
+    [TestMethod]
+    [DataRow(9, 30, 3)]
+    [DataRow(30, null, 3)]
+    [DataRow(30, 30, 11)]
+    public async Task NothingIsProposedForAWrongSizeOrSpeed(int? width, int? height, int? speed)
+    {
+        (form.ProposalWidth, form.ProposalHeight, form.ActorSpeed) = (width, height, speed);
+
+        Assert.IsFalse(form.CanPropose);
+        await form.ProposeAsync((_, _, _) => throw new AssertFailedException("It was asked for."));
+        Assert.HasCount(3, form.Stages);
+    }
+
+    private static void SetSize(TrainingStageFields stage, int width, int height) =>
+        (stage.Width, stage.Height) = (width, height);
 }

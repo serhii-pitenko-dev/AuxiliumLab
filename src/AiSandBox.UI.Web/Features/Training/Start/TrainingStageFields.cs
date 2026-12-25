@@ -2,25 +2,44 @@ using AiSandBox.Api.Dtos;
 
 namespace AiSandBox.UI.Web.Features.Training.Start;
 
-/// <summary>A stage as its row in the form has it: two fields, and what Host will calculate from them.</summary>
+/// <summary>
+/// A stage as its row in the form has it: its fields, and what Host will calculate from them. A row is this object: two rows
+/// can have the same values, and the number of a row changes when others come and go.
+/// </summary>
 public sealed class TrainingStageFields
 {
     private readonly TrainingForm form;
 
-    internal TrainingStageFields(TrainingForm form, int side)
+    internal TrainingStageFields(TrainingForm form, ProposedStageDto stage)
     {
         this.form = form;
-        Side = side;
-        Episodes = form.Options.Episodes.Default;
-        MaxTurns = form.Options.DefaultTurnsPerSide * side;
+        Width = stage.Width;
+        Height = stage.Height;
+        Episodes = stage.Episodes;
+        MaxTurns = stage.MaxTurns;
     }
 
-    /// <summary>Of the square map.</summary>
-    internal int Side { get; }
+    /// <summary>A copy.</summary>
+    internal TrainingStageFields(TrainingStageFields original)
+    {
+        form = original.form;
+        Width = original.Width;
+        Height = original.Height;
+        Episodes = original.Episodes;
+        MaxTurns = original.MaxTurns;
+    }
+
+    internal int? Width { get; set; }
+
+    internal int? Height { get; set; }
 
     internal int? Episodes { get; set; }
 
     internal int? MaxTurns { get; set; }
+
+    /// <summary>Of the map. Null while its size is empty or not valid.</summary>
+    internal int? Cells =>
+        IsWithin(form.Options.Width, Width) && IsWithin(form.Options.Height, Height) ? Width * Height : null;
 
     /// <summary>In steps. Null while a field it depends on is empty or not valid, as are the values below.</summary>
     internal int? LongestEpisode =>

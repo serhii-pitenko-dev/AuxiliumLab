@@ -29,6 +29,11 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     public Task<TrainingDto> GetTrainingAsync(long id, CancellationToken cancellationToken) =>
         GetAsync<TrainingDto>($"api/trainings/{id}", cancellationToken);
 
+    public Task<IReadOnlyList<ProposedStageDto>> GetProposedStagesAsync(
+        int width, int height, int actorSpeed, CancellationToken cancellationToken) =>
+        GetAsync<IReadOnlyList<ProposedStageDto>>(
+            $"api/trainings/proposed-stages?width={width}&height={height}&actorSpeed={actorSpeed}", cancellationToken);
+
     public Task<TrainingStartedDto> StartTrainingAsync(
         StartTrainingDto training, string requestKey, CancellationToken cancellationToken) =>
         StartAsync<TrainingStartedDto>("api/trainings", training, requestKey, cancellationToken);

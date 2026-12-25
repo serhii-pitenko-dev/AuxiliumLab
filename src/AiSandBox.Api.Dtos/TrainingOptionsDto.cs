@@ -3,10 +3,13 @@ namespace AiSandBox.Api.Dtos;
 /// <summary>The limits, defaults and rules of <see cref="StartTrainingDto"/>.</summary>
 public sealed record TrainingOptionsDto
 {
-    public required LimitsDto LargestMap { get; init; }
+    /// <summary>Of the map of a stage. The defaults of width and height are the size that stages are proposed for first.</summary>
+    public required LimitsDto Width { get; init; }
 
-    /// <summary>The side of the first map and the difference to the next one. There is a stage for every multiple.</summary>
-    public required int SideStep { get; init; }
+    public required LimitsDto Height { get; init; }
+
+    /// <summary>How many a training can have.</summary>
+    public required LimitsDto Stages { get; init; }
 
     public required LimitsDto BlockSharePercent { get; init; }
 
@@ -26,10 +29,8 @@ public sealed record TrainingOptionsDto
     /// <summary>Of a stage.</summary>
     public required LimitsDto Episodes { get; init; }
 
-    /// <summary>Of a stage. The default is <see cref="DefaultTurnsPerSide"/> x the side.</summary>
+    /// <summary>Of a stage. There is no default for all: Host proposes them for its size and the speed.</summary>
     public required LimitsDto MaxTurns { get; init; }
-
-    public required int DefaultTurnsPerSide { get; init; }
 
     /// <summary>The most steps of the longest episode of a stage: turns x speed.</summary>
     public required int MaxEpisodeSteps { get; init; }

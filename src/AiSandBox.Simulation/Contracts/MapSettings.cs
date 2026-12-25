@@ -3,7 +3,7 @@ namespace AiSandBox.Simulation.Contracts;
 /// <summary>Settings of a generated map.</summary>
 public sealed record MapSettings
 {
-    /// <summary>2 to 100.</summary>
+    /// <summary>2 to 150.</summary>
     public int Width { get; init; } = 10;
 
     /// <summary>1 to 100.</summary>

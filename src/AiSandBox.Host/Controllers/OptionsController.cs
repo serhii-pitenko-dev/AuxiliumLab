@@ -48,8 +48,9 @@ public sealed class OptionsController : ControllerBase
         var defaults = new TrainingSettings();
         return new TrainingOptionsDto
         {
-            LargestMap = new LimitsDto(TrainingLimits.SideStep, TrainingLimits.MaxSide, defaults.LargestMap),
-            SideStep = TrainingLimits.SideStep,
+            Width = new LimitsDto(TrainingLimits.MinWidth, TrainingLimits.MaxWidth, TrainingLimits.DefaultWidth),
+            Height = new LimitsDto(TrainingLimits.MinHeight, TrainingLimits.MaxHeight, TrainingLimits.DefaultHeight),
+            Stages = new LimitsDto(TrainingLimits.MinStages, TrainingLimits.MaxStages, Default: null),
             BlockSharePercent = new LimitsDto(
                 EpisodeLimits.MinBlockSharePercent, EpisodeLimits.MaxBlockSharePercent, defaults.BlockSharePercent),
             ActorSpeed = new LimitsDto(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed, defaults.ActorSpeed),
@@ -62,9 +63,8 @@ public sealed class OptionsController : ControllerBase
             ThresholdPercent = new LimitsDto(
                 TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent, defaults.ThresholdPercent),
             Episodes = new LimitsDto(
-                TrainingLimits.MinEpisodes, TrainingLimits.MaxEpisodes, TrainingStageSettings.DefaultEpisodes),
+                TrainingLimits.MinEpisodes, TrainingLimits.MaxEpisodes, ProposedStages.DefaultEpisodes),
             MaxTurns = new LimitsDto(TrainingLimits.MinTurns, TrainingLimits.MaxTurns, Default: null),
-            DefaultTurnsPerSide = TrainingStageSettings.DefaultTurnsPerSide,
             MaxEpisodeSteps = TrainingLimits.MaxEpisodeSteps,
             Rollout = new RolloutRulesDto(
                 RolloutRules.EpisodesPerGame,

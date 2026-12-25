@@ -42,7 +42,7 @@ public sealed class SeriesApiTests
     [DataRow("""{"episodes":0}""", "episodes")]
     [DataRow("""{"episodes":1000001}""", "episodes")]
     [DataRow("""{"episodes":1,"width":1}""", "width")]
-    [DataRow("""{"episodes":1,"width":101}""", "width")]
+    [DataRow("""{"episodes":1,"width":151}""", "width")]
     [DataRow("""{"episodes":1,"height":0}""", "height")]
     [DataRow("""{"episodes":1,"height":101}""", "height")]
     [DataRow("""{"episodes":1,"blockSharePercent":-1}""", "blockSharePercent")]

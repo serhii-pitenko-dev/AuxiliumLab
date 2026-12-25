@@ -17,9 +17,9 @@ public sealed class TrainingStorageTests
     /// 13 whole episodes in each, 104 in all. The 14th ones are dropped at the end of the stage.
     /// </summary>
     private static readonly StartTrainingCommand Short = new(
-        new TrainingSettings { LargestMap = 20, BlockSharePercent = 10, ExitReward = 2.25m, Penalty = -0.5m, ActorSpeed = 1 },
+        new TrainingSettings { BlockSharePercent = 10, ExitReward = 2.25m, Penalty = -0.5m, ActorSpeed = 1 },
         Seed: -7,
-        [new(10, 100, 150), new(20, 100, 150)]);
+        [new(10, 10, 100, 150), new(20, 10, 100, 150)]);
 
     private static PostgresServer server = null!;
 

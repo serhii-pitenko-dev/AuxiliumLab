@@ -31,15 +31,15 @@ public sealed class TrainingPageTests
 
         var page = Render(context);
 
-        Assert.Contains("the model learns on 20x20 now, stage 2 of 3", GetSummary(page));
+        Assert.Contains("the model learns in stage 2. 20x20 now. The training has 3 stages", GetSummary(page));
         Assert.Contains("The number of episodes is a minimum: the last rollout is played to its end.", page.Markup);
         var rows = page.GetRows(Stages);
-        Assert.AreSequenceEqual(["10x10", "10,412 / 10,000", "99.8%", "12.3", "1 min 0 s", "reached"], rows[0]);
-        Assert.AreSequenceEqual(["20x20", "4,100 / 10,000", "71.0%", "12.3", "1 min 0 s", "running"], rows[1]);
-        Assert.AreSequenceEqual(["30x30", "0 / 10,000", "—", "—", "1 min 0 s", "waiting"], rows[2]);
+        Assert.AreSequenceEqual(["1. 10x10", "10,412 / 10,000", "99.8%", "12.3", "1 min 0 s", "reached"], rows[0]);
+        Assert.AreSequenceEqual(["2. 20x20", "4,100 / 10,000", "71.0%", "12.3", "1 min 0 s", "running"], rows[1]);
+        Assert.AreSequenceEqual(["3. 30x30", "0 / 10,000", "—", "—", "1 min 0 s", "waiting"], rows[2]);
         Assert.AreSequenceEqual(
             ["100", "41", "0"], page.FindAll("[role=progressbar]").Select(bar => bar.GetAttribute("aria-valuenow")));
-        Assert.StartsWith("20x20", page.Find("[aria-current=step]").TextContent.Trim());
+        Assert.StartsWith("2. 20x20", page.Find("[aria-current=step]").TextContent.Trim());
         AssertButtons(page, hasModel: false);
     }
 
@@ -108,7 +108,7 @@ public sealed class TrainingPageTests
         Assert.AreEqual("Failed.", GetSummary(page));
         Assert.AreEqual("failed", page.GetRows(Stages)[1][^1]);
         Assert.Contains("The trainer reported an error", page.Markup);
-        Assert.Contains("2, 20x20", page.Markup);
+        Assert.Contains("2. 20x20", page.Markup);
         Assert.Contains("0af7651916cd43dd8448eb211c80319c", page.Markup);
         Assert.AreEqual(Html, page.Find(".trainer-text").TextContent);
         Assert.IsEmpty(page.FindAll("#evil"));

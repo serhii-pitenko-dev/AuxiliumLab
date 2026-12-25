@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224192347_Training";
+    public override string LastMigrationId => "20261225172327_TrainingStageSize";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -516,10 +516,6 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                             .HasColumnType("numeric(5,2)")
                             .HasColumnName("exit_reward");
 
-                        b1.Property<int>("LargestMap")
-                            .HasColumnType("integer")
-                            .HasColumnName("largest_map");
-
                         b1.Property<decimal>("Penalty")
                             .HasPrecision(5, 2)
                             .HasColumnType("numeric(5,2)")
@@ -599,13 +595,17 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                             .HasColumnType("integer")
                             .HasColumnName("wanted_episodes");
 
+                        b1.Property<int>("Height")
+                            .HasColumnType("integer")
+                            .HasColumnName("height");
+
                         b1.Property<int>("MaxTurns")
                             .HasColumnType("integer")
                             .HasColumnName("max_turns");
 
-                        b1.Property<int>("Side")
+                        b1.Property<int>("Width")
                             .HasColumnType("integer")
-                            .HasColumnName("side");
+                            .HasColumnName("width");
                     });
 
                 b.HasKey("TrainingId", "Number");

@@ -4,7 +4,7 @@ namespace AiSandBox.Simulation.Contracts;
 public static class EpisodeLimits
 {
     public const int MinWidth = 2;
-    public const int MaxWidth = 100;
+    public const int MaxWidth = 150;
     public const int MinHeight = 1;
     public const int MaxHeight = 100;
     public const int MinBlockSharePercent = 0;

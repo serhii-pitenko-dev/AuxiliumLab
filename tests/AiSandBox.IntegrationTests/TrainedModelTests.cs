@@ -305,9 +305,8 @@ public sealed class TrainedModelTests
         var id = Read<TrainingStartedDto>(await scenario.PostAsync("/trainings", new StartTrainingDto
         {
             Name = name,
-            LargestMap = 10,
             VisionRadius = Radius,
-            Stages = [new StartTrainingStageDto { Side = 10, Episodes = 100, MaxTurns = 1 }],
+            Stages = [new StartTrainingStageDto { Width = 10, Height = 10, Episodes = 100, MaxTurns = 1 }],
         })).Id;
         await SeriesHost.WaitUntilAsync(
             async () =>

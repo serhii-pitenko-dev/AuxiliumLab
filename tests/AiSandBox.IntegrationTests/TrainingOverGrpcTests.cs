@@ -472,14 +472,13 @@ public sealed class TrainingOverGrpcTests
     /// </summary>
     private static StartTrainingDto Create(int stages) => new()
     {
-        LargestMap = 10 * stages,
         ActorSpeed = Speed,
         VisionRadius = Radius,
         Seed = Seed,
         Stages =
         [
             .. Enumerable.Range(1, stages).Select(
-                number => new StartTrainingStageDto { Side = 10 * number, Episodes = 100, MaxTurns = MaxTurns }),
+                number => new StartTrainingStageDto { Width = 10 * number, Height = 10 * number, Episodes = 100, MaxTurns = MaxTurns }),
         ],
     };
 

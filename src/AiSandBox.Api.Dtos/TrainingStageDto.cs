@@ -6,8 +6,9 @@ public sealed record TrainingStageDto
     /// <summary>From 1.</summary>
     public required int Number { get; init; }
 
-    /// <summary>Of the square map.</summary>
-    public required int Side { get; init; }
+    public required int Width { get; init; }
+
+    public required int Height { get; init; }
 
     /// <summary>The number of the settings: the stage ends with the rollout that reaches it.</summary>
     public required int EpisodesToPlay { get; init; }

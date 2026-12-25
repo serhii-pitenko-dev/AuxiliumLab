@@ -52,7 +52,7 @@ public sealed class SeriesTests
     [DataRow("Episodes", 1_000_001)]
     [DataRow("Threads", 0)]
     [DataRow("Threads", 9)]
-    [DataRow("Width", 101)]
+    [DataRow("Width", 151)]
     [DataRow("MaxTurns", 0)]
     [DataRow("ActorSpeed", 11)]
     [DataRow("VisionRadius", -2)]

@@ -33,7 +33,7 @@ public sealed class TrainingsPageTests
         var rows = page.GetRows(".mud-table");
         Assert.AreEqual("Queued Waiting for training Mine 1 before it in the queue", rows[0][1]);
         Assert.AreSequenceEqual(["—", "—"], rows[0][2..4]);
-        Assert.AreSequenceEqual(["Training 3", "Running", "20x20", "71.0%"], rows[1][..4]);
+        Assert.AreSequenceEqual(["Training 3", "Running", "2. 20x20", "71.0%"], rows[1][..4]);
 
         list[1] = list[1] with { State = TrainingStates.Completed };
         await context.AdvanceAsync(page, 5);
