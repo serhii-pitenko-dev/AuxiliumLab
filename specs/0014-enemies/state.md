@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- The user answers question 8. Then the open questions below, one at a time; then `spec.md`.
+- The user answers question 9. Then the open questions below, one at a time; then `spec.md`. Before approval: a small experiment with two PPO models that learn at the same time in the same games.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -24,6 +24,7 @@ Decided by the user, 2026-12-25:
 5. Enemies have the brains Random, a chaser and a trained model.
 6. Everything is in this one spec, also the training: the result is ready to test, with the enemy, its characteristics and its brains.
 7. A training has a choice: only the hero learns, only the enemy learns (the other side plays with a chosen ready brain), or both learn together. The user wants to see how they behave together.
+8. When both learn together, the user chooses the mode: in turns (the other side fixed meanwhile), or strictly at the same time. The user wants to test the variants soon, before the token limit is used up.
 
 Proposals of the Architect, stated to the user, not confirmed:
 - The number of enemies is a map setting too, from 0; 0 is the game as before.
@@ -32,13 +33,15 @@ Proposals of the Architect, stated to the user, not confirmed:
 - Every actor has its own speed, vision and brain in the engine; the settings have one block for the enemies, later a list of blocks.
 - Defaults of an enemy: speed 2, vision 5.
 - The chaser goes the shortest way to the hero it sees, then to the cell where it last saw the hero, then moves at random.
-- The plan starts with the rules and the simple brains, then the training.
+- The order of the plan leaves something to test after every step: rules with Random and the chaser; training of one side; both in turns; both at the same time.
+- A joint training has no threshold: a stage ends by its number of episodes.
+- Enemies do not enter blocks or the cell of another enemy (blocked step); they are transparent.
 
 Earlier wish of the user: the visible area of an enemy in a light red tint; the cases of `specs/0009-actor-vision/vision-cases.md` again, with an enemy as the target.
 
 ## Open questions
-- 8 (asked): both learn in turns inside one training, the other side fixed (recommended), or strictly at the same time. Proposal: a joint training has no threshold, a stage ends by its number of episodes.
-- How enemies treat each other, the exit and blocks; what the map and the statistics show; what GoRight does about enemies; the input, the reward and the threshold of the models; what happens to the models that exist.
+- 9 (asked): enemies cannot enter the cell of the exit (recommended; otherwise a trained enemy can stand on it for ever), or they can.
+- What the map and the statistics show; what GoRight does about enemies; the input, the reward and the threshold of the models; what happens to the models that exist.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -54,3 +57,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 ## Log
 - 2026-12-25: created; decisions 1 to 6 of the user
 - 2026-12-25: decision 7: choice of who learns
+- 2026-12-25: decision 8: both modes of the joint training
