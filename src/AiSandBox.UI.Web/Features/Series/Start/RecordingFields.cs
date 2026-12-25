@@ -37,6 +37,9 @@ public sealed class RecordingFields
     internal string PathHint =>
         $"{LimitTexts.GetHint(options.Path)}, at most {options.PathDecimals} decimals";
 
+    /// <summary>Why the fields of the path are locked, null when they are not.</summary>
+    internal string? PathReason => HasPath ? null : "Only when the exit is reached";
+
     /// <summary>Null when nothing is recorded.</summary>
     internal RecordingSettingsDto? ToDto() => !IsOn ? null : new RecordingSettingsDto
     {

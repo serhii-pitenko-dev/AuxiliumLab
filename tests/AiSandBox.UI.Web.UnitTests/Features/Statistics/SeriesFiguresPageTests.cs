@@ -244,10 +244,10 @@ public sealed class SeriesFiguresPageTests
         Assert.Contains("1,003.3", dialog.TextContent);
         Assert.DoesNotContain("Series 2", dialog.TextContent);
         await AdvanceAsync(context, page, 10);
-        Assert.HasCount(1, context.Api.Calls.Where(call => call == "figures 3 1"));
+        Assert.HasCount(1, context.Api.Calls.Where(call => call == "figures 1 3"));
 
         page.FindAll(".mud-dialog button").Single(button => button.TextContent.Trim() == "Refresh").Click();
-        page.WaitForAssertion(() => Assert.HasCount(2, context.Api.Calls.Where(call => call == "figures 3 1")));
+        page.WaitForAssertion(() => Assert.HasCount(2, context.Api.Calls.Where(call => call == "figures 1 3")));
     }
 
     [TestMethod]
@@ -267,7 +267,7 @@ public sealed class SeriesFiguresPageTests
         Assert.Contains("Series 2 no longer exists.", page.Find(".mud-dialog").TextContent);
         Assert.AreEqual(
             "Series 2 no longer exists. It is taken out of the comparison.", context.History.Entries.Single().Text);
-        Assert.AreEqual("figures 3 1", context.Api.Calls[^1]);
+        Assert.AreEqual("figures 1 3", context.Api.Calls[^1]);
         Assert.IsFalse(GetTick(page, 2).IsChecked());
 
         // Nothing is left to compare with.
@@ -277,6 +277,30 @@ public sealed class SeriesFiguresPageTests
         page.WaitForAssertion(() =>
             Assert.Contains("Fewer than two of the selected series are left", page.Find(".mud-dialog").TextContent));
         Assert.IsTrue(GetCompare(page).IsDisabled());
+    }
+
+    [TestMethod]
+    public async Task ComparedSeriesAreFromTheEarliestToTheLatest()
+    {
+        await using var context = CreateContext(12, 9, 6);
+        var page = context.RenderPage<SeriesFiguresPage>();
+        foreach (var id in new[] { 9, 6, 12 })
+        {
+            await TickAsync(page, id);
+        }
+
+        GetCompare(page).Click();
+
+        page.WaitForAssertion(() => Assert.AreSequenceEqual(["Series 6", "Series 9", "Series 12"], GetColumns(page)));
+        Assert.AreEqual("figures 6 9 12", context.Api.Calls[^1]);
+        Assert.AreSequenceEqual(
+            ["12", "9", "6"],
+            page.FindAll(".mud-main-content tbody tr").Select(row => row.QuerySelectorAll("td")[1].TextContent.Trim()));
+
+        list.RemoveAll(series => series.Id == 9);
+        page.FindAll(".mud-dialog button").Single(button => button.TextContent.Trim() == "Refresh").Click();
+
+        page.WaitForAssertion(() => Assert.AreSequenceEqual(["Series 6", "Series 12"], GetColumns(page)));
     }
 
     [TestMethod]
@@ -363,6 +387,12 @@ public sealed class SeriesFiguresPageTests
     private static IElement GetTick(IRenderedComponent<MainLayout> page, long id) => GetRow(page, id).QuerySelector("input")!;
 
     private static Task TickAsync(IRenderedComponent<MainLayout> page, long id) => GetTick(page, id).ChangeAsync(true);
+
+    private static string[] GetColumns(IRenderedComponent<MainLayout> page) =>
+    [
+        .. page.FindAll(".mud-dialog thead th").Select(cell => cell.TextContent.Trim().Split('\n')[0].Trim())
+            .Where(text => text.StartsWith("Series ", StringComparison.Ordinal)),
+    ];
 
     private static IElement GetCompare(IRenderedComponent<MainLayout> page) => GetButton(page, "Compare selected");
 

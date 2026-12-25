@@ -1,19 +1,19 @@
 # State: 0010-ui-improvements
 
-stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch      # interactive | batch
 branch: feature/0010-ui-improvements  # feature/0010-ui-improvements
 from: batch/2026-12-25-1710  # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 9fb680cc25812873b817a33140e8c12f927b8b76  # HEAD after the dependency merges; the reviewer diffs against it
-test round: 0          # max 6
+test round: 1          # max 6
 review round: 0        # max 6
 baseline: 2203 passed in 6 projects, all green  # unit tests before the feature, e.g. "128 passed, all green"
 updated: 2026-12-25
 
 ## Next step
-- T-1 to T-3 and T-8 done. Implement T-4 to T-7, then test round 1.
+- All tasks done. Test round 1 is running: tester (TT-1 to TT-7), Architect (OC-2 to OC-5), then OC-1.
 
 ## Decisions for the spec
 - W-4 is built in 0010 with a small addition to the API: Host calculates the cells the hero has seen before the shown step; a switch at the map; not for enemies (user, 2026-12-25).
@@ -40,3 +40,5 @@ updated: 2026-12-25
 - 2026-12-25: approved by the user
 - 2026-12-25: batch run started; preflight without FAIL (WARN: ports not configured, no Playwright project)
 - 2026-12-25: T-1 to T-3, T-8 done (reports/implement-1.md). Grey of the explored cells is #c8c8c8, so that the grid lines stay visible
+- 2026-12-25: T-4 to T-7 done (reports/implement-2.md). Decisions: the fields of *Record episodes* are compact too (requirement 1 wins over D-8 of the plan); a text that is no number is emptied by MudNumericField when its field is left, the error stays: accepted, as in every number field of the UI
+- 2026-12-25: seen by the implementer, not part of this feature and not examined: the output of `dotnet publish` of Host did not serve the UI

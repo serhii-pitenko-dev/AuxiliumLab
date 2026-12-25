@@ -13,6 +13,12 @@ public sealed class TrainingForm
     /// <summary>For every possible side, so that a stage that goes and comes back keeps its numbers.</summary>
     private readonly IReadOnlyList<TrainingStageFields> allStages;
 
+    /// <summary>The name that the user has given, null while it is <see cref="NameOfHost"/>.</summary>
+    private string? ownName;
+
+    /// <summary>The value of <see cref="EpisodesPerStage"/> that the stages have got last.</summary>
+    private int? appliedEpisodes;
+
     /// <summary>What was sent last, with its key.</summary>
     private TrainingStart? start;
 
@@ -27,6 +33,7 @@ public sealed class TrainingForm
         ExitReward = options.ExitReward.Default;
         Penalty = options.Penalty.Default;
         ThresholdPercent = options.ThresholdPercent.Default;
+        EpisodesPerStage = appliedEpisodes = options.Episodes.Default;
         allStages =
         [
             .. Enumerable.Range(1, options.LargestMap.Max / options.SideStep)
@@ -36,8 +43,18 @@ public sealed class TrainingForm
 
     internal TrainingOptionsDto Options { get; }
 
-    /// <summary>Empty: Host makes it, see <see cref="NameOfHost"/>.</summary>
-    internal string? Name { get; set; }
+    /// <summary>
+    /// Follows the settings as <see cref="NameOfHost"/> until the user changes it, and again after it was emptied or typed
+    /// back. A name of the user stays one when the settings give the same text later.
+    /// </summary>
+    internal string? Name
+    {
+        get => ownName ?? NameOfHost;
+        set => ownName = string.IsNullOrEmpty(value) || value == NameOfHost ? null : value;
+    }
+
+    /// <summary>Host makes the name, and adds the number of the training to it.</summary>
+    internal bool HasNameOfHost => ownName is null;
 
     internal int LargestMap { get; set; }
 
@@ -52,6 +69,9 @@ public sealed class TrainingForm
     internal decimal? Penalty { get; set; }
 
     internal int? ThresholdPercent { get; set; }
+
+    /// <summary>The number for all stages. They get it with <see cref="ApplyEpisodesPerStage"/>.</summary>
+    internal int? EpisodesPerStage { get; set; }
 
     /// <summary>Null: Host draws it.</summary>
     internal long? Seed { get; set; }
@@ -90,9 +110,29 @@ public sealed class TrainingForm
     /// <summary>The refused values can be sent again, and a start that is not confirmed is given up.</summary>
     internal void DropFailure() => Failure = null;
 
+    /// <summary>
+    /// Gives <see cref="EpisodesPerStage"/> to all stages, also to those that a smaller map hides now. Only when it is valid
+    /// and not what they have got last: a stage that was changed alone after that keeps its number.
+    /// </summary>
+    internal void ApplyEpisodesPerStage()
+    {
+        if (EpisodesPerStage == appliedEpisodes
+            || LimitTexts.GetErrorOfRequired(Options.Episodes, EpisodesPerStage) is not null)
+        {
+            return;
+        }
+
+        appliedEpisodes = EpisodesPerStage;
+        foreach (var stage in allStages)
+        {
+            stage.Episodes = EpisodesPerStage;
+        }
+    }
+
     internal string? GetNameError(string? name)
     {
-        var value = Normalize(name);
+        // As it is sent: the name of Host is not.
+        var value = name == Name ? ownName : string.IsNullOrEmpty(name) ? null : name;
         return value is not null && (value.Length > Options.MaxNameLength || value.Trim() != value)
             ? $"Must be at most {Options.MaxNameLength} characters without spaces at its ends."
             : Failure is { Code: ErrorCodes.TrainingNameTaken } && value == start!.Training.Name
@@ -125,14 +165,12 @@ public sealed class TrainingForm
     internal string? GetRefusal<T>(string field, Func<StartTrainingDto, T> getSent, T value) =>
         Failure is null ? null : new Refusal(start!.Training, Failure).GetError(field, getSent, value);
 
-    private static string? Normalize(string? name) => string.IsNullOrEmpty(name) ? null : name;
-
     private string? GetRewardError(DecimalLimitsDto limits, decimal? value) =>
         LimitTexts.GetErrorOfRequired(limits, value) ?? LimitTexts.GetErrorOfDecimals(Options.RewardDecimals, value);
 
     private StartTrainingDto ToDto() => new()
     {
-        Name = Normalize(Name),
+        Name = ownName,
         LargestMap = LargestMap,
         BlockSharePercent = BlockSharePercent,
         ActorSpeed = ActorSpeed,

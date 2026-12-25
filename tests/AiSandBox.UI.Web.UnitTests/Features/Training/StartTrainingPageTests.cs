@@ -8,6 +8,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 
@@ -103,6 +104,94 @@ public sealed class StartTrainingPageTests
             ],
             training.Stages!);
         page.WaitForAssertion(() => Assert.EndsWith("/trainings/7", GetNavigation(context).Uri));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task EpisodesPerStageAreAppliedWhenTheFieldIsLeftOrWithEnter(bool isEnter)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Episodes on 10x10", "300");
+
+        await page.SetAsync("Episodes per stage", "20000");
+        Assert.AreEqual("300", page.GetValue("Episodes on 10x10"));
+        await (isEnter
+            ? page.GetInput("Episodes per stage").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" })
+            : page.GetInput("Episodes per stage").BlurAsync(new FocusEventArgs()));
+        Assert.AreEqual("20000", page.GetValue("Episodes on 10x10"));
+        Assert.AreEqual("20000", page.GetValue("Episodes on 30x30"));
+
+        await page.SetAsync("Episodes on 20x20", "500");
+        await page.GetInput("Episodes per stage").BlurAsync(new FocusEventArgs());
+        Assert.AreEqual("500", page.GetValue("Episodes on 20x20"));
+    }
+
+    [TestMethod]
+    [DataRow("99", 0)]
+    [DataRow("200", 1)]
+    public async Task StartAppliesTheEpisodesPerStageOrRefusesThem(string text, int starts)
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Episodes per stage", text);
+
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.HasCount(starts, sent));
+        Assert.IsTrue(sent.All(start => start.Training.Stages!.All(stage => stage!.Episodes == 200)));
+        Assert.AreEqual(starts == 0 ? "10000" : "200", page.GetValue("Episodes on 10x10"));
+    }
+
+    [TestMethod]
+    public async Task NameFollowsTheSettingsUntilItIsChanged()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        Assert.AreEqual("PPO 30x30 b20 r5", page.GetValue("Name"));
+
+        // Emptied, although its value has not changed since the page was opened.
+        await page.SetAsync("Name", "");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r5", page.GetValue("Name")));
+        await page.SetAsync("Vision radius", "7");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r7", page.GetValue("Name")));
+        await page.SetAsync("Name", "Mine");
+        await page.SetAsync("Vision radius", "8");
+        Assert.AreEqual("Mine", page.GetValue("Name"));
+        await page.SetAsync("Name", "");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r8", page.GetValue("Name")));
+
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.IsNull(sent.Single().Training.Name);
+    }
+
+    [TestMethod]
+    public async Task TypedNameThatMatchesLaterIsSent()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Name", "PPO 30x30 b20 r7");
+        await page.SetAsync("Vision radius", "7");
+
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual("PPO 30x30 b20 r7", sent.Single().Training.Name);
+    }
+
+    [TestMethod]
+    public async Task RemarkSaysThatTheEpisodesAreAMinimum()
+    {
+        await using var context = CreateContext();
+
+        var page = context.RenderPage<StartTrainingPage>();
+
+        Assert.Contains("The number of episodes is a minimum: the last rollout is played to its end.", page.Markup);
     }
 
     [TestMethod]

@@ -16,7 +16,7 @@ else
 {
     <NavigationLock ConfirmExternalNavigation="batch.AsksBeforeLeaving" OnBeforeInternalNavigation="AskBeforeLeavingAsync" />
 
-    <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
+    <MudPaper Class="px-4 py-2 mb-2" Outlined="true" Elevation="0">
         <BatchSettings @ref="common" Batch="batch" Options="Options.Recording" Disabled="batch.IsSending"
                        SameSeedSwitched="StateHasChanged" />
     </MudPaper>

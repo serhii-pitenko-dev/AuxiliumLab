@@ -97,6 +97,22 @@ public sealed class PlayerControlsTests
         Assert.AreEqual("20", GetInput(controls, Speed).GetAttribute("value"));
     }
 
+    [TestMethod]
+    public async Task ControlsThatAreGoneDoNotListenToThePace()
+    {
+        await using var context = new UiTestContext();
+        using var player = Create(context);
+        var pace = new PlayerPace();
+        Render(context, player, pace);
+        pace.StepsPerSecond = 20;
+        Assert.AreEqual(20, player.StepsPerSecond);
+
+        await context.DisposeComponentsAsync();
+        pace.StepsPerSecond = 30;
+
+        Assert.AreEqual(20, player.StepsPerSecond);
+    }
+
     /// <summary>It has no effect then.</summary>
     [TestMethod]
     public async Task PauseCannotBeChangedWithAsFastAsPossible()

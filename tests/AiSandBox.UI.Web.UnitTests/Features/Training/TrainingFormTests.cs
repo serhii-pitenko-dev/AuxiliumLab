@@ -90,6 +90,62 @@ public sealed class TrainingFormTests
         }
     }
 
+    /// <summary>AC-11 of spec 0010.</summary>
+    [TestMethod]
+    [DataRow("")]
+    [DataRow(null)]
+    [DataRow("PPO 50x50 b20 r5")]
+    public void EmptiedOrDefaultNameFollowsTheSettings(string? name)
+    {
+        form.Name = "Mine";
+        form.LargestMap = 50;
+        Assert.AreEqual("Mine", form.Name);
+
+        form.Name = name;
+        form.VisionRadius = 7;
+
+        Assert.IsTrue(form.HasNameOfHost);
+        Assert.AreEqual("PPO 50x50 b20 r7", form.Name);
+    }
+
+    [TestMethod]
+    public void TypedNameThatASettingMatchesLaterStaysTheUsers()
+    {
+        form.Name = "PPO 50x50 b20 r5";
+
+        form.LargestMap = 50;
+        Assert.IsFalse(form.HasNameOfHost);
+        form.LargestMap = 20;
+
+        Assert.AreEqual("PPO 50x50 b20 r5", form.Name);
+    }
+
+    /// <summary>AC-10 of spec 0010.</summary>
+    [TestMethod]
+    public void EpisodesPerStageGoIntoAllStagesOnce()
+    {
+        form.Stages[0].Episodes = 300;
+        form.ApplyEpisodesPerStage();
+        Assert.AreEqual(300, form.Stages[0].Episodes);
+
+        form.EpisodesPerStage = 20_000;
+        form.ApplyEpisodesPerStage();
+        Assert.IsTrue(form.Stages.All(stage => stage.Episodes == 20_000));
+        form.Stages[1].Episodes = 500;
+        form.ApplyEpisodesPerStage();
+        Assert.AreEqual(500, form.Stages[1].Episodes);
+
+        foreach (var wrong in new int?[] { null, 99, 1_000_001 })
+        {
+            form.EpisodesPerStage = wrong;
+            form.ApplyEpisodesPerStage();
+        }
+
+        form.LargestMap = 100;
+        Assert.AreEqual(500, form.Stages[1].Episodes);
+        Assert.IsTrue(form.Stages.Where(stage => stage.Side != 20).All(stage => stage.Episodes == 20_000));
+    }
+
     [TestMethod]
     public void NameOfHostFollowsTheSettings()
     {

@@ -32,6 +32,7 @@ public sealed class TrainingPageTests
         var page = Render(context);
 
         Assert.Contains("the model learns on 20x20 now, stage 2 of 3", GetSummary(page));
+        Assert.Contains("The number of episodes is a minimum: the last rollout is played to its end.", page.Markup);
         var rows = page.GetRows(Stages);
         Assert.AreSequenceEqual(["10x10", "10,412 / 10,000", "99.8%", "12.3", "1 min 0 s", "reached"], rows[0]);
         Assert.AreSequenceEqual(["20x20", "4,100 / 10,000", "71.0%", "12.3", "1 min 0 s", "running"], rows[1]);

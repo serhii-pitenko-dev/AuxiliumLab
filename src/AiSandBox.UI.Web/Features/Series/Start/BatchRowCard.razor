@@ -1,7 +1,7 @@
 @* A row of the batch with its fields, what became of it, and its buttons. *@
-<MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
+<MudPaper Class="px-4 py-1 mb-2" Outlined="true" Elevation="0">
     <div class="d-flex align-center gap-2">
-        <MudText Typo="Typo.h6" HtmlTag="h2">Row @Number</MudText>
+        <MudText Typo="Typo.subtitle1" HtmlTag="h2">Row @Number</MudText>
         <MudSpacer />
         @if (Row.State == BatchRowState.NotConfirmed)
         {
@@ -45,28 +45,25 @@
             break;
     }
 
-    <EpisodeSettingsFields @ref="settings" Form="Row.Form" Presets="Presets" PresetsChanged="PresetsChanged"
-                           Models="Models" Disabled="IsLocked" />
-    <MudForm @ref="form" Class="mt-4" Disabled="IsLocked">
-        <MudGrid Spacing="4">
-            <MudItem xs="6" sm="4" md="2">
-                <LimitedNumberField Label="Episodes" Limits="Row.Form.Options.Episodes" Required="true"
-                                    @bind-Value="Row.Episodes"
-                                    Check="@(value => Row.GetRefusal("episodes", sent => sent.Episodes, value))" />
-            </MudItem>
-            <MudItem xs="6" sm="4" md="4">
-                <LimitedNumberField Label="Threads" Limits="Row.Form.Options.Threads" @bind-Value="Row.Threads"
-                                    Hint="@ThreadsHint"
-                                    Check="@(value => Row.GetRefusal("threads", sent => sent.Threads, value))" />
-            </MudItem>
-            @if (!HasSameSeed)
-            {
-                <MudItem xs="12" sm="4" md="4">
-                    <SeedField Label="Seed" @bind-Value="Row.Seed" />
-                </MudItem>
-            }
-        </MudGrid>
-    </MudForm>
+    <div class="compact-fields">
+        <EpisodeSettingsFields @ref="settings" Form="Row.Form" Presets="Presets" PresetsChanged="PresetsChanged"
+                               Models="Models" Disabled="IsLocked">
+            <AfterNumbers>
+                <MudForm @ref="form" Class="compact-form" Disabled="IsLocked">
+                    <LimitedNumberField Label="Episodes" Width="6.5rem" Limits="Row.Form.Options.Episodes" Required="true"
+                                        @bind-Value="Row.Episodes"
+                                        Check="@(value => Row.GetRefusal("episodes", sent => sent.Episodes, value))" />
+                    <LimitedNumberField Label="Threads" Width="6rem" Limits="Row.Form.Options.Threads"
+                                        @bind-Value="Row.Threads" Hint="@ThreadsHint"
+                                        Check="@(value => Row.GetRefusal("threads", sent => sent.Threads, value))" />
+                    @if (!HasSameSeed)
+                    {
+                        <SeedField Label="Seed" IsCompact="true" @bind-Value="Row.Seed" />
+                    }
+                </MudForm>
+            </AfterNumbers>
+        </EpisodeSettingsFields>
+    </div>
 </MudPaper>
 
 @code {

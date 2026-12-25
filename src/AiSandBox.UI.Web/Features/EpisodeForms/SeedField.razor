@@ -1,11 +1,20 @@
 @* A seed, with all its 64 bits. It needs a MudForm around it: only there a text that is no number is an error. *@
-<MudNumericField T="long?" Label="@Label" Value="Value" ValueChanged="ValueChanged" Clearable="true"
-                 HideSpinButtons="true" Placeholder="e.g. 12345"
-                 HelperText="@($"Any whole number, up to 19 digits; empty: {WhenEmpty}")" />
+@if (IsCompact)
+{
+    <CompactField Width="14.5rem" Title="@CompactField.GetTitle(Label, Hint)">@Field</CompactField>
+}
+else
+{
+    @Field
+}
 
 @code {
     [Parameter, EditorRequired]
     public string Label { get; set; } = "";
+
+    /// <summary>As wide as the longest seed, with the hint only while it has the focus.</summary>
+    [Parameter]
+    public bool IsCompact { get; set; }
 
     [Parameter]
     public long? Value { get; set; }
@@ -16,4 +25,12 @@
     /// <summary>What becomes of an empty field.</summary>
     [Parameter]
     public string WhenEmpty { get; set; } = "drawn by Host";
+
+    private string Hint => $"Any whole number, up to 19 digits; empty: {WhenEmpty}";
+
+    private RenderFragment Field =>
+        @<MudNumericField T="long?" Label="@Label" aria-label="@(IsCompact ? Label : null)" Value="Value"
+                          ValueChanged="ValueChanged" Clearable="true" HideSpinButtons="true" Placeholder="e.g. 12345"
+                          Margin="@(IsCompact ? Margin.Dense : Margin.None)" HelperText="@Hint"
+                          HelperTextOnFocus="IsCompact" />;
 }

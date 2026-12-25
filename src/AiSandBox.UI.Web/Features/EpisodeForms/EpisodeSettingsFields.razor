@@ -1,74 +1,78 @@
-@* The settings of an episode with their presets. The page gives the state; see EpisodeFormPage. *@
+@* The settings of an episode with their presets. The page gives the state; see EpisodeFormPage. Its fields, and those that the
+   page puts between and after them, are items of the element with the class compact-fields around it. *@
 @using AiSandBox.SharedKernel
 @inherits PollingComponent
 @inject IDialogService Dialogs
 
-<MudForm @ref="form" Disabled="Disabled">
-    <div class="d-flex flex-wrap align-center gap-2 mb-2">
-        <div style="width: 20rem">
-            <MudSelect T="PresetDto" Label="Preset" Placeholder="Own settings" Value="Chosen" ValueChanged="Choose"
-                       ToStringFunc="@(preset => preset?.Name)" Disabled="@(!Presets.IsAvailable)"
-                       HelperText="@Presets.Hint">
-                @foreach (var preset in Presets.Items)
-                {
-                    <MudSelectItem @key="preset.Id" T="PresetDto" Value="preset" />
-                }
-            </MudSelect>
-        </div>
-        <BusyButton Text="Save as preset" Variant="Variant.Text" Disabled="@(Disabled || !Presets.IsAvailable)"
-                    OnClick="SaveAsync" />
-        <BusyButton Text="Delete preset" Variant="Variant.Text" Color="Color.Error" Busy="isDeleting"
-                    Disabled="@(Disabled || !Presets.IsAvailable || Chosen is null)" OnClick="DeleteAsync" />
+<MudForm @ref="choices" Class="compact-form" Disabled="Disabled">
+    <CompactField Width="15rem"
+                  Title="@CompactField.GetTitle("Preset", Chosen?.Name ?? OwnSettings, Presets.Hint)">
+        <MudSelect T="PresetDto" Label="Preset" Placeholder="@OwnSettings" Value="Chosen" ValueChanged="Choose"
+                   Margin="Margin.Dense" RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="@(preset => preset?.Name)"
+                   Disabled="@(!Presets.IsAvailable)" HelperText="@Presets.Hint">
+            @foreach (var preset in Presets.Items)
+            {
+                <MudSelectItem @key="preset.Id" T="PresetDto" Value="preset" />
+            }
+        </MudSelect>
+    </CompactField>
+    <div class="compact-buttons">
+        <BusyIconButton Text="Save as preset" Icon="@Icons.Material.Filled.Save"
+                        Disabled="@(Disabled || !Presets.IsAvailable)" OnClick="SaveAsync" />
+        <BusyIconButton Text="Delete preset" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Busy="isDeleting"
+                        Disabled="@(Disabled || !Presets.IsAvailable || Chosen is null)" OnClick="DeleteAsync" />
     </div>
-    <MudGrid Spacing="4">
-        <MudItem xs="6" sm="4" md="2">
-            <LimitedNumberField Label="Width" Limits="Form.Options.Width" Required="true"
-                                @bind-Value="Form.Settings.Width"
-                                Check="@(value => Form.GetRefusal("width", sent => sent.Width, value))" />
-        </MudItem>
-        <MudItem xs="6" sm="4" md="2">
-            <LimitedNumberField Label="Height" Limits="Form.Options.Height" Required="true"
-                                @bind-Value="Form.Settings.Height"
-                                Check="@(value => Form.GetRefusal("height", sent => sent.Height, value))" />
-        </MudItem>
-        <MudItem xs="6" sm="4" md="2">
-            <LimitedNumberField Label="Block share, %" Limits="Form.Options.BlockSharePercent" Required="true"
-                                @bind-Value="Form.Settings.BlockSharePercent"
-                                Check="@(value =>
-                                    Form.GetRefusal("blockSharePercent", sent => sent.BlockSharePercent, value))" />
-        </MudItem>
-        <MudItem xs="6" sm="4" md="2">
-            <LimitedNumberField Label="Maximum turns" Limits="Form.Options.MaxTurns" Required="true"
-                                @bind-Value="Form.Settings.MaxTurns"
-                                Check="@(value => Form.GetRefusal("maxTurns", sent => sent.MaxTurns, value))" />
-        </MudItem>
-        <MudItem xs="6" sm="4" md="2">
-            <LimitedNumberField Label="Actor speed, steps per turn" Limits="Form.Options.ActorSpeed" Required="true"
-                                @bind-Value="Form.Settings.ActorSpeed"
-                                Check="@(value => Form.GetRefusal("actorSpeed", sent => sent.ActorSpeed, value))" />
-        </MudItem>
-        @* A new field when it is locked, so that a text that is no number does not stay in it. *@
-        <MudItem @key="@($"radius {Form.IsVisionRadiusFixed}")" xs="6" sm="4" md="2">
-            <LimitedNumberField Label="Vision radius" Limits="Form.Options.VisionRadius" Required="true"
-                                Disabled="Form.IsVisionRadiusFixed" Hint="@RadiusHint"
-                                @bind-Value="Form.Settings.VisionRadius"
-                                Check="@(value => Form.GetRefusal("visionRadius", sent => sent.VisionRadius, value))" />
-        </MudItem>
-        <MudItem xs="6" sm="4" md="2">
-            <MudSelect T="BrainChoice" Label="Brain" Value="Form.Brain" ValueChanged="ChooseBrain"
-                       ToStringFunc="@(choice => Form.GetBrainLabel(choice, Models))" HelperText="@Models.Hint"
-                       Validation="@(new Func<BrainChoice?, string?>(choice => Form.GetBrainError(choice, Models)))">
-                @foreach (var brain in Form.GetBrains(Models))
-                {
-                    <MudSelectItem @key="brain" T="BrainChoice" Value="brain" />
-                }
-            </MudSelect>
-        </MudItem>
-    </MudGrid>
+    <CompactField Width="15rem"
+                  Title="@CompactField.GetTitle("Brain", BrainLabel, GetBrainError(Form.Brain) ?? Models.Hint)">
+        <MudSelect T="BrainChoice" Label="Brain" Value="Form.Brain" ValueChanged="ChooseBrain" Margin="Margin.Dense"
+                   RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="@(choice => Form.GetBrainLabel(choice, Models))"
+                   HelperText="@Models.Hint" Validation="@(new Func<BrainChoice?, string?>(GetBrainError))">
+            @foreach (var brain in Form.GetBrains(Models))
+            {
+                <MudSelectItem @key="brain" T="BrainChoice" Value="brain" />
+            }
+        </MudSelect>
+    </CompactField>
 </MudForm>
+@BeforeNumbers
+<MudForm @ref="numbers" Class="compact-form" Disabled="Disabled">
+    <LimitedNumberField Label="Width" Width="5rem" Limits="Form.Options.Width" Required="true"
+                        @bind-Value="Form.Settings.Width"
+                        Check="@(value => Form.GetRefusal("width", sent => sent.Width, value))" />
+    <LimitedNumberField Label="Height" Width="5rem" Limits="Form.Options.Height" Required="true"
+                        @bind-Value="Form.Settings.Height"
+                        Check="@(value => Form.GetRefusal("height", sent => sent.Height, value))" />
+    <LimitedNumberField Label="Block share, %" ShortLabel="Blocks %" Width="5rem" Limits="Form.Options.BlockSharePercent"
+                        Required="true" @bind-Value="Form.Settings.BlockSharePercent"
+                        Check="@(value => Form.GetRefusal("blockSharePercent", sent => sent.BlockSharePercent, value))" />
+    <LimitedNumberField Label="Maximum turns" ShortLabel="Turns" Width="5.5rem" Limits="Form.Options.MaxTurns"
+                        Required="true" @bind-Value="Form.Settings.MaxTurns"
+                        Check="@(value => Form.GetRefusal("maxTurns", sent => sent.MaxTurns, value))" />
+    <LimitedNumberField Label="Actor speed, steps per turn" ShortLabel="Speed" Width="5rem"
+                        Limits="Form.Options.ActorSpeed" Required="true" @bind-Value="Form.Settings.ActorSpeed"
+                        Check="@(value => Form.GetRefusal("actorSpeed", sent => sent.ActorSpeed, value))" />
+    @* A new field when it is locked, so that a text that is no number does not stay in it. *@
+    <LimitedNumberField @key="@($"radius {Form.IsVisionRadiusFixed}")" Label="Vision radius" ShortLabel="Radius"
+                        Width="6rem" Limits="Form.Options.VisionRadius" Required="true"
+                        Disabled="Form.IsVisionRadiusFixed"
+                        Reason="@(Form.IsVisionRadiusFixed ? "The one of the model" : null)"
+                        Hint="@($"{LimitTexts.GetHint(Form.Options.VisionRadius)}, -1: the whole map")"
+                        @bind-Value="Form.Settings.VisionRadius"
+                        Check="@(value => Form.GetRefusal("visionRadius", sent => sent.VisionRadius, value))" />
+</MudForm>
+@AfterNumbers
 
 @code {
-    private MudForm form = null!;
+    private const string OwnSettings = "Own settings";
+
+    /// <summary>
+    /// Two forms, so that a field of the page can be between them without belonging to them: its error must not hinder
+    /// <em>Save as preset</em>.
+    /// </summary>
+    private MudForm choices = null!;
+
+    /// <inheritdoc cref="choices"/>
+    private MudForm numbers = null!;
     private (EpisodeSettings? Settings, Refusal? Refusal) validated;
     private bool isDeleting;
 
@@ -88,18 +92,25 @@
     [Parameter]
     public bool Disabled { get; set; }
 
+    /// <summary>Between the brain and the numbers, in the order of the keyboard too. Not a part of the settings.</summary>
+    [Parameter]
+    public RenderFragment? BeforeNumbers { get; set; }
+
+    /// <inheritdoc cref="BeforeNumbers"/>
+    [Parameter]
+    public RenderFragment? AfterNumbers { get; set; }
+
     /// <summary>Not a preset that was deleted meanwhile, also from another form of the page.</summary>
     private PresetDto? Chosen => Presets.Items.Contains(Form.Preset) ? Form.Preset : null;
 
-    private string RadiusHint => Form.IsVisionRadiusFixed
-        ? "The one of the model"
-        : $"{LimitTexts.GetHint(Form.Options.VisionRadius)}, -1: the whole map";
+    private string? BrainLabel => Form.GetBrainLabel(Form.Brain, Models);
 
     /// <summary>Shows the errors of all fields. False when there is one: then nothing may be sent.</summary>
     public async Task<bool> ValidateAsync()
     {
-        await form.ValidateAsync();
-        return form.IsValid;
+        await choices.ValidateAsync();
+        await numbers.ValidateAsync();
+        return choices.IsValid && numbers.IsValid;
     }
 
     /// <summary>
@@ -110,9 +121,13 @@
         if (!ReferenceEquals(validated.Settings, Form.Settings) || !ReferenceEquals(validated.Refusal, Form.Refusal))
         {
             validated = (Form.Settings, Form.Refusal);
-            await form.ValidateAsync();
+            await ValidateAsync();
         }
     }
+
+    /// <summary>With the reason why no model can be chosen, which the error would replace.</summary>
+    private string? GetBrainError(BrainChoice? choice) =>
+        Form.GetBrainError(choice, Models) is { } error ? $"{error} {Models.Hint}".TrimEnd() : null;
 
     private void Choose(PresetDto? preset)
     {
