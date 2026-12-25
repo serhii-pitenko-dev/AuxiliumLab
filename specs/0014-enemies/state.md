@@ -1,19 +1,19 @@
 # State: 0014-enemies
 
-stage: preflight            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
-mode: interactive      # interactive | batch
-branch:                # feature/NNNN-short-name
-from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
+mode: batch      # interactive | batch
+branch: feature/0014-enemies                # feature/NNNN-short-name
+from: batch/2026-12-25-1710             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
-base commit:           # HEAD after the dependency merges; the reviewer diffs against it
+base commit: 45d8f51c29aac46b52837beeda4bc81ca4a02145           # HEAD after the dependency merges; the reviewer diffs against it
 test round: 0          # max 6
 review round: 0        # max 6
-baseline:              # unit tests before the feature, e.g. "128 passed, all green"
+baseline: 2428 passed in 6 projects, all green              # unit tests before the feature, e.g. "128 passed, all green"
 updated: 2026-12-25
 
 ## Next step
-- Preflight in the batch run `/architect queue 0010 0015 0014`, in a new session.
+- Implement part (a): T-1 to T-8, then the pass (a) of test round 1.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -59,6 +59,7 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
+| AC-25 | Run with 3 enemies: watch the episode, switch both areas off and on. Expected: the two areas, their overlap and the actors can be told apart; it is clear whether the hero is seen | pending |
 
 ## Blocker
 - None.
@@ -80,3 +81,5 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: external review round 1: 15 findings, 14 accepted, 1 partly; spec changed. Comparisons of brains and models dropped (user)
 - 2026-12-25: the user wants 0010, 0015 and 0014 approved and then built in one queue
 - 2026-12-25: approved by the user
+- 2026-12-25: batch run; preflight without FAIL (WARN: ports not configured, no Playwright project)
+- 2026-12-25: feasibility checks F1 and F2 confirmed with a throwaway program (`plan.md`); plan written. Reading of the Architect: the test passes after the parts (a) to (d) together are test round 1; every run of the tester after a fix counts as a round of its own
