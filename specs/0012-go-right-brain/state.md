@@ -1,7 +1,7 @@
 # State: 0012-go-right-brain
 
 stage: done            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: complete # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch            # interactive | batch
 branch: feature/0012-go-right-brain
 from: batch/2026-12-24-1139
@@ -10,10 +10,10 @@ base commit: 6f92b346a51d505d58e12fd6a6db2d02ab82cf05
 test round: 1          # max 6
 review round: 1        # max 6
 baseline: 1839 passed, all green (5 unit test projects)
-updated: 2026-12-24
+updated: 2026-12-25
 
 ## Next step
-- User: manual check AC-12.
+- None.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -24,7 +24,7 @@ updated: 2026-12-24
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
-| AC-12 | *Run*: 20x20, 30% blocks, default radius, brain GoRight, seeds 1, 2 and 3; play each one: the way of the actor is easy to follow and looks sensible | pending |
+| AC-12 | *Run*: 20x20, 30% blocks, default radius, brain GoRight, seeds 1, 2 and 3; play each one: the way of the actor is easy to follow and looks sensible | confirmed 2026-12-25 |
 
 ## Blocker
 - None / reason, stage, what the user must decide.
@@ -39,3 +39,4 @@ updated: 2026-12-24
 - 2026-12-24: T-1 to T-3 done (`reports/implement-1.md`), 1,845 unit tests green; test round 1 started
 - 2026-12-24: test round 1 passed; the slow test of AC-13 moved to the integration tests; OC-1 (AC-11) passed: GoRight 10,000 of 10,000 won, path figure 1.149; review round 1 started
 - 2026-12-24: review round 1: approve, two minor (`reports/review-1.md`); done, AC-12 pending
+- 2026-12-25: the user tried the application and accepted the run: AC-12 confirmed, complete

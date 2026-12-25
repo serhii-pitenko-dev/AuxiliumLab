@@ -1,7 +1,7 @@
 # State: 0013-model-training
 
 stage: done       # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: complete    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive            # interactive | batch
 branch: feature/0013-model-training
 from: batch/2026-12-24-1139
@@ -13,7 +13,7 @@ baseline: 1864 passed, all green (5 unit test projects)
 updated: 2026-12-25
 
 ## Next step
-- The user runs the manual check AC-26 (table below).
+- None.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -31,7 +31,7 @@ updated: 2026-12-25
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
-| AC-26 | `docker compose up -d --wait`, start Host, menu *Training*, *New training*, *Start*, watch the page: it is obvious which map the model is learning on, how far it is and how well it does | pending |
+| AC-26 | `docker compose up -d --wait`, start Host, menu *Training*, *New training*, *Start*, watch the page: it is obvious which map the model is learning on, how far it is and how well it does | confirmed 2026-12-25 |
 
 ## Blocker
 - None / reason, stage, what the user must decide.
@@ -57,3 +57,4 @@ updated: 2026-12-25
 - 2026-12-25: TD-2 fixed (`reports/implement-6.md`), 2,203 unit tests green (checked by the Architect); test round 2: OC-3 is repeated, because the fix changes how a lost trainer is handled
 - 2026-12-25: test round 2 (`reports/test-2.md`): TD-2 confirmed as fixed, no new defects, 2,203 unit and 157 integration tests green, OC-3 repeated and passed
 - 2026-12-25: review round 2 (`reports/review-2.md`): approve, TD-2 confirmed, TD-3 described anew; done, AC-26 pending
+- 2026-12-25: the user tried the application and accepted the run: AC-26 confirmed, complete

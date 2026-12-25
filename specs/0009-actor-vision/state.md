@@ -1,7 +1,7 @@
 # State: 0009-actor-vision
 
 stage: done            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: complete  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch            # interactive | batch
 branch: feature/0009-actor-vision
 from: batch/2026-12-24-1139
@@ -10,10 +10,10 @@ base commit: 92a3f90f885e8d4612d8f07878e6f0919798e580
 test round: 1          # max 6
 review round: 1        # max 6
 baseline: 1290 passed, all green (5 unit test projects)
-updated: 2026-12-24
+updated: 2026-12-25
 
 ## Next step
-- User: manual check AC-15.
+- None.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -23,7 +23,7 @@ updated: 2026-12-24
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
-| AC-15 | Start Host, open *Run*, 30x30 with the default radius, play and watch: the tint is easy to see and light enough, and blocks, exit, trail and actor can be told apart in it | pending |
+| AC-15 | Start Host, open *Run*, 30x30 with the default radius, play and watch: the tint is easy to see and light enough, and blocks, exit, trail and actor can be told apart in it | confirmed 2026-12-25 |
 
 ## Blocker
 - None.
@@ -42,3 +42,4 @@ updated: 2026-12-24
 - 2026-12-24: test round 1 (`reports/test-1.md`): no defects, 1,839 unit and 126 integration tests green; the measurement OC-2 is left
 - 2026-12-24: OC-2 (AC-7) passed; repeated once, because another program may have run at the start of the first measurement. Test round 1 passed; review round 1 started
 - 2026-12-24: review round 1: approve, one minor (`reports/review-1.md`); done, AC-15 pending
+- 2026-12-25: the user tried the application and accepted the run: AC-15 confirmed, complete
