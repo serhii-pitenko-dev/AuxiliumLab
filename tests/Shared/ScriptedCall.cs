@@ -135,6 +135,16 @@ internal sealed class ScriptedCall
         await StaySilentAsync();
     }
 
+    /// <summary>
+    /// The connection breaks while Host is still writing its next message. That is certain only when the message is larger
+    /// than what Kestrel takes without a reader (about 1 MB). Throws.
+    /// </summary>
+    public async Task BreakConnectionInMessageAsync()
+    {
+        await UseAsync(async () => await context.Request.Body.ReadAsync(new byte[1], CancellationToken));
+        await BreakConnectionAsync();
+    }
+
     internal void SetCancelled() => ended.TrySetResult(ScriptedCallEnd.Cancelled);
 
     internal void SetEnded() =>
@@ -187,10 +197,15 @@ internal static class GrpcFrames
 
     public static async Task WriteAsync(HttpContext context, IMessage message)
     {
+        await context.Response.Body.WriteAsync(ToFrame(message), context.RequestAborted);
+        await context.Response.Body.FlushAsync(context.RequestAborted);
+    }
+
+    public static byte[] ToFrame(IMessage message)
+    {
         var frame = new byte[HeaderLength + message.CalculateSize()];
         BinaryPrimitives.WriteInt32BigEndian(frame.AsSpan(1), frame.Length - HeaderLength);
         message.WriteTo(frame.AsSpan(HeaderLength));
-        await context.Response.Body.WriteAsync(frame, context.RequestAborted);
-        await context.Response.Body.FlushAsync(context.RequestAborted);
+        return frame;
     }
 }

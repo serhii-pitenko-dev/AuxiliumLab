@@ -1,13 +1,13 @@
 # State: 0013-model-training
 
-stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test       # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive            # interactive | batch
 branch: feature/0013-model-training
 from: batch/2026-12-24-1139
 reviewed commit: 04665c2d1e1324e6d827eb5e4c478546556fa096 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 08aa81a39396bef034ee4d458b55f68fed7f8dfc
-test round: 1          # max 6
+test round: 2          # max 6
 review round: 1        # max 6
 baseline: 1864 passed, all green (5 unit test projects)
 updated: 2026-12-25
@@ -19,7 +19,8 @@ updated: 2026-12-25
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
 | TD-1 | test 1 | minor | The page of a training says *Completed early* also when the last two stages are below the threshold and no stage is left (`TrainingTexts.GetSummary`) | minor-left |
-| TD-2 | all tests of the batch | major | A connection that breaks while a message is written throws a plain `IOException`, which `GrpcTrainerSession.TrySendAsync` does not catch: the training ends as *engine failed* instead of *trainer not available* or *trainer failed* (AC-12), found by `ConnectionThatClosesAtOnceIsNotAvailable` | open |
+| TD-2 | all tests of the batch | major | A connection that breaks while a message is written throws a plain `IOException`, which `GrpcTrainerSession.TrySendAsync` does not catch: the training ends as *engine failed* instead of *trainer not available* or *trainer failed* (AC-12), found by `ConnectionThatClosesAtOnceIsNotAvailable` | fixed |
+| TD-3 | implement 6 | minor | The trainer refuses the stream after the first message was written but before its first answer: by the source of the library the training ends as *trainer failed* after 2 minutes, not at once as *not available* (not proven) | minor-left |
 | RV-1 | review 1 | minor | ADR 0003: an empty line breaks the table of open decisions | minor-left |
 | RV-2 | review 1 | minor | `SavePreset` returns the name of the model (ADR 0004) | minor-left |
 | RV-3 | review 1 | minor | A model file that loads but fails when it is run gets a general error code instead of `ModelUnreadable` (not proven) | minor-left |
@@ -53,3 +54,4 @@ updated: 2026-12-25
 - 2026-12-25: review round 1 (`reports/review-1.md`): approve, RV-1 to RV-6 minor
 - 2026-12-25: OC-4 reported (8.5 s, 810 MiB), OC-5 pass (11 min 4 s, all stages reached); test round 1 and review round 1 complete: done, AC-26 pending
 - 2026-12-25: the run of all tests on the batch branch failed (`specs/runs/2026-12-24-1139.md`): TD-2. The user decided to fix it now (interactive); back to implement
+- 2026-12-25: TD-2 fixed (`reports/implement-6.md`), 2,203 unit tests green (checked by the Architect); test round 2: OC-3 is repeated, because the fix changes how a lost trainer is handled
