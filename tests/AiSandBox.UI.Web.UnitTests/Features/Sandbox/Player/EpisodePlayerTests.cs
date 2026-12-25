@@ -91,6 +91,7 @@ public sealed class EpisodePlayerTests
             await player.StepBackAsync();
             Assert.AreEqual(episode.GetCellAfter(player.Shown), player.Map!.Actors.Single().Cell);
             Assert.AreSequenceEqual(TestEpisode.GetVisible(player.Shown), player.Map.Visible!);
+            Assert.AreSequenceEqual(TestEpisode.GetExplored(player.Shown), player.Map.Explored!.GetRuns());
         }
 
         Assert.HasCount(1, source.Calls.Where(call => call.StartsWith("map", StringComparison.Ordinal)).ToList());
@@ -403,10 +404,10 @@ public sealed class EpisodePlayerTests
     public async Task WholeMapIsVisibleAtEveryStepWhenHostSaysSo()
     {
         var episode = new TestEpisode(40);
-        var source = new FakeEpisodeSource(episode) { Map = step => episode.GetMap(step) with { Visible = null } };
+        var source = new FakeEpisodeSource(episode) { Map = step => episode.GetMap(step) with { Visible = null, Explored = null } };
         for (var index = 0; index < episode.Steps.Count; index++)
         {
-            episode.Steps[index] = episode.Steps[index] with { Visible = null };
+            episode.Steps[index] = episode.Steps[index] with { Visible = null, NewlySeen = null };
         }
 
         using var player = Create(source);
@@ -416,6 +417,7 @@ public sealed class EpisodePlayerTests
             await player.GoToAsync(step);
             Assert.AreEqual(step, player.Shown);
             Assert.IsNull(player.Map!.Visible);
+            Assert.IsNull(player.Map.Explored);
         }
     }
 
@@ -656,6 +658,7 @@ public sealed class EpisodePlayerTests
             .Select(item => (item.Id, item.Kind, item.Cell.X, item.Cell.Y));
         CollectionAssert.AreEquivalent(expected.ToList(), shown.ToList());
         Assert.AreSequenceEqual(TestEpisode.GetVisible(step), player.Map.Visible!);
+        Assert.AreSequenceEqual(TestEpisode.GetExplored(step), player.Map.Explored!.GetRuns());
 
         var turn = step == 0 ? 0 : episode.Steps[step - 1].Turn;
         var ofTurn = episode.Steps.Take(step).Where(item => item.Turn == turn).ToList();

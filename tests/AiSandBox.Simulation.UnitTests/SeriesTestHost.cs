@@ -1,6 +1,7 @@
 using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Commands.StartLiveRun;
 using AiSandBox.Simulation.Application.Commands.StartTraining;
+using AiSandBox.Simulation.Application.LiveRuns;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
@@ -12,6 +13,7 @@ using AiSandBox.Simulation.Application.Queries.ListSeries;
 using AiSandBox.Simulation.Application.Queries.ListTrainings;
 using AiSandBox.Simulation.Application.Recordings;
 using AiSandBox.Simulation.Contracts;
+using AiSandBox.Simulation.Domain;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -224,6 +226,9 @@ internal sealed class SeriesTestHost : IAsyncDisposable
     public StepPage GetLiveRunSteps(Guid id, int from = 1, int take = 100) => Get<IGetLiveRunSteps>().Execute(id, from, take);
 
     public ViewedState GetLiveRunState(Guid id, int step) => Get<IGetLiveRunState>().Execute(id, step);
+
+    /// <summary>What Host keeps of a live run, for the counter of the calculated views.</summary>
+    public ViewedEpisode? FindLiveRunEpisode(Guid id) => Get<LiveRunKeeper>().FindEpisode(id);
 
     public int GetDefaultThreads() => Get<IGetDefaultThreads>().Execute();
 

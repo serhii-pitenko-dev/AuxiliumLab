@@ -8,6 +8,10 @@ namespace AiSandBox.UI.Web.Features.Training;
 /// <summary>The values of a <see cref="TrainingDto"/> in words.</summary>
 internal static class TrainingTexts
 {
+    /// <summary>Under the stages, before and after the start.</summary>
+    public const string EpisodesRemark =
+        "The number of episodes is a minimum: the last rollout is played to its end.";
+
     /// <summary>30x30</summary>
     public static string GetMap(int side) => $"{side}x{side}";
 

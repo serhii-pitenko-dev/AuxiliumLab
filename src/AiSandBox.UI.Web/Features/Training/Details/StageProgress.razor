@@ -1,5 +1,5 @@
 @* The stages of a training: which map the model learns on, how far it is and how well it does. *@
-<MudSimpleTable Class="mb-4 training-stages" Dense="true" Elevation="0" Outlined="true">
+<MudSimpleTable Class="mb-1 training-stages" Dense="true" Elevation="0" Outlined="true">
     <thead>
         <tr>
             <th scope="col">Map</th>
@@ -44,6 +44,7 @@
         }
     </tbody>
 </MudSimpleTable>
+<MudText Class="mb-4" Typo="Typo.body2">@TrainingTexts.EpisodesRemark</MudText>
 
 @code {
     [Parameter, EditorRequired]

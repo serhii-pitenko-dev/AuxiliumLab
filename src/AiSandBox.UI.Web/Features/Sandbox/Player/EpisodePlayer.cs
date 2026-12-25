@@ -355,19 +355,32 @@ public sealed class EpisodePlayer : IDisposable
     private void MoveTo(int step)
     {
         var moves = new List<(int Id, PositionDto To)>();
+        var newlySeen = new List<CellRunDto>();
+        var isBack = step < Shown;
         while (Shown < step)
         {
             Shown++;
+            newlySeen.AddRange(window[Shown].NewlySeen ?? []);
             moves.AddRange(window[Shown].Changes.Select(change => (change.Id, change.To)));
         }
 
         while (Shown > step)
         {
+            newlySeen.AddRange(window[Shown].NewlySeen ?? []);
             moves.AddRange(window[Shown].Changes.Select(change => (change.Id, change.From)));
             Shown--;
         }
 
-        Map = step == 0 ? initial! : Map!.Move(moves, window[step].Visible);
+        if (step == 0)
+        {
+            Map = initial!;
+        }
+        else
+        {
+            var explored = isBack ? Map!.Explored?.Without(newlySeen) : Map!.Explored?.With(newlySeen);
+            Map = Map.Move(moves, window[step].Visible, explored);
+        }
+
         Trail = Trail.From(window.GetTurnUpTo(step));
         if (IsAtEnd)
         {

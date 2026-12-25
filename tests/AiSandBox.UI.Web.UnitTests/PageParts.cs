@@ -1,25 +1,51 @@
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 
 namespace AiSandBox.UI.Web.UnitTests;
 
 /// <summary>Finds what a user sees on a page.</summary>
 internal static class PageParts
 {
+    extension<T>(IRenderedComponent<T> part)
+        where T : IComponent
+    {
+        /// <summary>The fields with this full label: compact ones show a shorter one, and have it for screen readers.</summary>
+        public IReadOnlyList<IElement> GetInputs(string label)
+        {
+            var ids = part.FindAll("label").Where(item => item.TextContent.Trim() == label)
+                .Select(item => item.GetAttribute("for")).ToHashSet();
+            return
+            [
+                .. part.FindAll("input").Where(input => input.GetAttribute("aria-label") is { } name
+                    ? name == label
+                    : input.Id is { } id && ids.Contains(id)),
+            ];
+        }
+
+        public IElement GetInput(string label) => part.GetInputs(label).Single();
+
+        /// <summary>The hint or error that a screen reader reads with the field.</summary>
+        public IElement GetDescription(string label) =>
+            part.Find($"[id='{part.GetInput(label).GetAttribute("aria-describedby")}']");
+
+        /// <summary>The hint is there for screen readers, but seen only while the field has the focus.</summary>
+        public bool IsHintOnlyWithFocus(string label) =>
+            part.GetDescription(label).Closest(".mud-input-helper-onfocus") is not null;
+
+        /// <summary>By its text, or by the name that an icon button has for screen readers.</summary>
+        public IElement GetButton(string text) =>
+            part.FindAll("button").Single(button => (button.GetAttribute("aria-label") ?? button.TextContent.Trim()) == text);
+    }
+
     extension(IRenderedComponent<MainLayout> page)
     {
-        public IElement GetInput(string label) =>
-            page.Find($"#{page.FindAll("label").Single(item => item.TextContent.Trim() == label).GetAttribute("for")}");
-
         public Task SetAsync(string label, string value) => page.GetInput(label).ChangeAsync(value);
 
         public string? GetValue(string label) => page.GetInput(label).GetAttribute("value");
 
         public bool HasButton(string text) => page.FindAll("button").Any(button => button.TextContent.Trim() == text);
-
-        public IElement GetButton(string text) =>
-            page.FindAll("button").Single(button => button.TextContent.Trim() == text);
 
         /// <summary>Not the asynchronous Click: it waits for the end of the command.</summary>
         public void Click(string text) => page.GetButton(text).Click();

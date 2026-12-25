@@ -38,6 +38,68 @@ public sealed class ModelChoiceTests
         Assert.AreEqual(("TrainedModel", 3L, 7), (sent[0].Brain, sent[0].ModelId, sent[0].VisionRadius));
     }
 
+    /// <summary>AC-3 of spec 0010.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ReasonOfALockedFieldIsAlwaysShownAndConnected(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        context.Api.Presets = _ => throw TestData.NotReady();
+        var page = Render(context, isLiveRun);
+        Assert.IsTrue(page.IsHintOnlyWithFocus("Vision radius"));
+        Assert.AreEqual("-1 to 100, -1: the whole map", page.GetDescription("Vision radius").TextContent.Trim());
+
+        UiTestContext.ChooseBrain(page, page, TestData.Model.Name);
+
+        page.WaitForAssertion(() =>
+            Assert.AreEqual("The one of the model", page.GetDescription("Vision radius").TextContent.Trim()));
+        Assert.IsFalse(page.IsHintOnlyWithFocus("Vision radius"));
+        Assert.StartsWith("Presets are not available", page.GetDescription("Preset").TextContent.Trim());
+        Assert.IsFalse(page.IsHintOnlyWithFocus("Preset"));
+    }
+
+    [TestMethod]
+    public async Task ErrorOfALockedFieldKeepsItsReason()
+    {
+        await using var context = CreateContext();
+        context.Api.StartLiveRun = (_, _) => throw TestData.Refused("visionRadius", "Not seven.");
+        var page = Render(context, isLiveRun: true);
+        UiTestContext.ChooseBrain(page, page, TestData.Model.Name);
+
+        page.Click("Run");
+
+        page.WaitForAssertion(() => Assert.AreEqual(
+            "Not seven. The one of the model", page.GetDescription("Vision radius").TextContent.Trim()));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task EveryFieldAndIconHasItsFullLabel(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        var page = Render(context, isLiveRun);
+
+        string[] labels =
+        [
+            "Preset", "Brain", "Width", "Height", "Block share, %", "Maximum turns", "Actor speed, steps per turn",
+            "Vision radius", .. isLiveRun
+                ? new[] { "Seed", "Steps per second", "Pause between turns, s" }
+                : ["Seed of all series", "Episodes", "Threads"],
+        ];
+        foreach (var label in labels)
+        {
+            Assert.AreEqual(label, page.GetInput(label).GetAttribute("aria-label"));
+            Assert.StartsWith(label, page.GetInput(label).Closest("[title]")!.GetAttribute("title"));
+        }
+
+        foreach (var icon in new[] { "Save as preset", "Delete preset" })
+        {
+            Assert.AreEqual(icon, page.GetButton(icon).Closest("[title]")!.GetAttribute("title"));
+        }
+    }
+
     [TestMethod]
     public async Task OtherBrainUnlocksTheRadiusAndSendsNoModel()
     {

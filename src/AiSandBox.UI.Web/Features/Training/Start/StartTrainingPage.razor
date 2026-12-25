@@ -61,8 +61,8 @@ else
             <MudText Typo="Typo.h6" HtmlTag="h2">Settings</MudText>
             <MudGrid Spacing="4">
                 <MudItem xs="12" sm="8" md="4">
-                    <MudTextField T="string" Label="Name" @bind-Value="form.Name" Placeholder="@form.NameOfHost"
-                                  HelperText="@($"Empty: {form.NameOfHost} with the number of the training")"
+                    <MudTextField @ref="nameField" T="string" Label="Name" Value="form.Name" ValueChanged="SetNameAsync"
+                                  HelperText="@NameHint"
                                   Validation="@(new Func<string?, string?>(form.GetNameError))" />
                 </MudItem>
                 <MudItem xs="6" sm="4" md="2">
@@ -137,6 +137,10 @@ else
                                             "thresholdPercent", sent => sent.ThresholdPercent, value))" />
                 </MudItem>
             </MudGrid>
+            <div class="mt-4" style="max-width: 14rem">
+                <LimitedNumberField Label="Episodes per stage" Limits="form.Options.Episodes" Required="true"
+                                    @bind-Value="form.EpisodesPerStage" Left="form.ApplyEpisodesPerStage" />
+            </div>
             <MudSimpleTable Class="mt-4 new-stages" Dense="true" Elevation="0">
                 <thead>
                     <tr>
@@ -174,6 +178,7 @@ else
                     }
                 </tbody>
             </MudSimpleTable>
+            <MudText Class="mt-2" Typo="Typo.body2">@TrainingTexts.EpisodesRemark</MudText>
         </MudPaper>
     </MudForm>
 }
@@ -181,6 +186,7 @@ else
 @code {
     private TrainingForm? form;
     private MudForm fields = null!;
+    private MudTextField<string> nameField = null!;
     private bool isTrainerOff;
 
     protected override void OnInitialized()
@@ -196,6 +202,10 @@ else
             needsDatabase: false);
     }
 
+    private string NameHint => form!.HasNameOfHost
+        ? "The number of the training is added"
+        : $"Empty: {form.NameOfHost} with the number of the training";
+
     private static string Show(int? value) => value is { } number ? Format.Count(number) : Format.None;
 
     private static string Show(decimal? value) => value is { } number ? Format.ThreeDigits(number) : Format.None;
@@ -203,11 +213,22 @@ else
     private string GetRewardHint(DecimalLimitsDto limits) =>
         $"{LimitTexts.GetHint(limits)}, at most {form!.Options.RewardDecimals} decimals";
 
+    private async Task SetNameAsync(string? name)
+    {
+        form!.Name = name;
+        if (form.Name != name)
+        {
+            // The field was emptied. When it had the name of Host before, its value stays the same, so it would stay empty.
+            await nameField.SetTextAsync(form.Name);
+        }
+    }
+
     private Task ValidateAsync() => fields.ValidateAsync();
 
     private async Task StartAsync()
     {
         form!.DropFailure();
+        form.ApplyEpisodesPerStage();
         await ValidateAsync();
         if (fields.IsValid)
         {

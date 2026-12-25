@@ -13,6 +13,10 @@ namespace AiSandBox.Simulation.Contracts;
 /// The cells that the actor sees after the step, by Y and <see cref="CellRun.From"/>, in runs that are as long as possible.
 /// Null: the whole map.
 /// </param>
+/// <param name="NewlySeen">
+/// Those of the visible cells that the actor has not seen before in the episode, in runs like them, empty when there is none.
+/// Null: the whole map is visible.
+/// </param>
 public sealed record ViewedStep(
     int Number,
     int Turn,
@@ -21,4 +25,5 @@ public sealed record ViewedStep(
     ActorAction Action,
     StepResult Result,
     IReadOnlyList<ObjectShift> Changes,
-    IReadOnlyList<CellRun>? Visible);
+    IReadOnlyList<CellRun>? Visible,
+    IReadOnlyList<CellRun>? NewlySeen);

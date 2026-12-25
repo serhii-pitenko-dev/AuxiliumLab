@@ -22,13 +22,21 @@
     else
     {
         <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
-            <EpisodeSettingsFields @ref="fields" Form="form" Presets="Presets" PresetsChanged="ReadPresetsAgain"
-                                   Models="Models" Disabled="isStarting" />
-            <MudForm @ref="seedForm" Class="mt-2" Disabled="isStarting">
-                <div style="max-width: 24rem">
-                    <SeedField Label="Seed" @bind-Value="seed" />
-                </div>
-            </MudForm>
+            <div class="compact-fields">
+                <EpisodeSettingsFields @ref="fields" Form="form" Presets="Presets" PresetsChanged="ReadPresetsAgain"
+                                       Models="Models" Disabled="isStarting">
+                    <BeforeNumbers>
+                        <MudForm @ref="seedForm" Class="compact-form" Disabled="isStarting">
+                            <SeedField Label="Seed" IsCompact="true" @bind-Value="seed" />
+                        </MudForm>
+                        <div class="compact-break"></div>
+                    </BeforeNumbers>
+                    <AfterNumbers>
+                        @* In no form: an error of the pace does not hinder the start. *@
+                        <PaceFields Pace="pace" IsCompact="true" />
+                    </AfterNumbers>
+                </EpisodeSettingsFields>
+            </div>
         </MudPaper>
     }
 </MudCollapse>
@@ -216,6 +224,8 @@ else if (!isLooking)
                 progress,
                 Time,
                 exception => _ = DispatchExceptionAsync(exception)));
+        // Before it is drawn: a new live run plays at once, and its first step has to wait for the right time already.
+        pace.ApplyTo(live.Player);
         _ = live.Player.OpenAsync();
     }
 

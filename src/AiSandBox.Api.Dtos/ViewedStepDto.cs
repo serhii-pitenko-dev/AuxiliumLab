@@ -15,6 +15,10 @@ namespace AiSandBox.Api.Dtos;
 /// The cells that the actor sees after the step, by <see cref="CellRunDto.Y"/> and <see cref="CellRunDto.From"/>, in runs that
 /// are as long as possible. Null: the whole map.
 /// </param>
+/// <param name="NewlySeen">
+/// Those of the visible cells that the actor has not seen before in the episode, in runs like them, empty when there is none.
+/// Null: the whole map is visible.
+/// </param>
 public sealed record ViewedStepDto(
     int Number,
     int Turn,
@@ -23,4 +27,5 @@ public sealed record ViewedStepDto(
     string Action,
     string Result,
     IReadOnlyList<ObjectShiftDto> Changes,
-    IReadOnlyList<CellRunDto>? Visible = null);
+    IReadOnlyList<CellRunDto>? Visible = null,
+    IReadOnlyList<CellRunDto>? NewlySeen = null);

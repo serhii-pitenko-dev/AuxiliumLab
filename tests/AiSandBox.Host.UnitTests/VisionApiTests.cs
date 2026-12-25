@@ -71,11 +71,27 @@ public sealed class VisionApiTests
         Assert.AreEqual(radius == -1, brain.Seen.All(cells => cells.Count == 20));
         var steps = (await GetAsync(host, $"{path}/steps")).GetProperty("items").EnumerateArray().ToArray();
         Assert.AreSequenceEqual(expected[1..], steps.Select(step => Describe(step.GetProperty("visible"))));
+
+        // The same as a union, without the code of the program. What is new in a step was not there after the one before.
+        var seen = new HashSet<Position>(brain.Seen[0]);
+        for (var step = 1; step < brain.Seen.Count; step++)
+        {
+            HashSet<Position> added = [.. brain.Seen[step].Except(seen)];
+            seen.UnionWith(added);
+            Assert.AreEqual(radius == -1 ? null : Describe(added), Describe(steps[step - 1].GetProperty("newlySeen")));
+            var explored = (await GetAsync(host, $"{path}/state?step={step}")).GetProperty("explored");
+            Assert.AreEqual(radius == -1 ? null : Describe(seen), Describe(explored), $"State {step}");
+        }
+
         Assert.AreEqual("blocked", steps[0].GetProperty("result").GetString());
         for (var step = 0; step < expected.Length; step++)
         {
             var state = await GetAsync(host, $"{path}/state?step={step}");
             Assert.AreEqual(expected[step], Describe(state.GetProperty("visible")), $"State {step}");
+            if (step == 0)
+            {
+                Assert.AreEqual(expected[0], Describe(state.GetProperty("explored")));
+            }
         }
     }
 
@@ -98,6 +114,8 @@ public sealed class VisionApiTests
 
             Assert.AreEqual(expected, Describe(state.GetProperty("visible")), vision.Name);
             Assert.AreEqual(expected, Describe(step.GetProperty("visible")), vision.Name);
+            Assert.AreEqual(expected, Describe(state.GetProperty("explored")), vision.Name);
+            Assert.AreEqual("", Describe(step.GetProperty("newlySeen")), vision.Name);
         }
     }
 

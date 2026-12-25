@@ -176,9 +176,9 @@ public sealed class ResultsApiTests
         await using var host = new SeriesApi(saved.Register);
         const string path = "/api/series/12/recordings/345";
 
-        const string first = """{"number":1,"turn":1,"actor":1,"actorPosition":{"x":0,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":0,"y":0},"to":{"x":1,"y":0}}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}]}""";
-        const string second = """{"number":2,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"up","result":"blocked","changes":[],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}]}""";
-        const string third = """{"number":3,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":1,"y":0},"to":{"x":2,"y":0}}],"visible":[{"y":0,"from":1,"to":2},{"y":1,"from":2,"to":2}]}""";
+        const string first = """{"number":1,"turn":1,"actor":1,"actorPosition":{"x":0,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":0,"y":0},"to":{"x":1,"y":0}}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"newlySeen":[{"y":0,"from":2,"to":2},{"y":1,"from":1,"to":1}]}""";
+        const string second = """{"number":2,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"up","result":"blocked","changes":[],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"newlySeen":[]}""";
+        const string third = """{"number":3,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":1,"y":0},"to":{"x":2,"y":0}}],"visible":[{"y":0,"from":1,"to":2},{"y":1,"from":2,"to":2}],"newlySeen":[{"y":1,"from":2,"to":2}]}""";
         foreach (var (query, items) in new[]
         {
             ("", $"{first},{second},{third}"),
@@ -196,7 +196,7 @@ public sealed class ResultsApiTests
         }
 
         Assert.AreEqual(
-            """{"width":3,"height":2,"objects":[{"id":1,"kind":"actor","x":1,"y":0},{"id":2,"kind":"exit","x":2,"y":0},{"id":3,"kind":"block","x":1,"y":1}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}]}""",
+            """{"width":3,"height":2,"objects":[{"id":1,"kind":"actor","x":1,"y":0},{"id":2,"kind":"exit","x":2,"y":0},{"id":3,"kind":"block","x":1,"y":1}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"explored":[{"y":0,"from":0,"to":2},{"y":1,"from":0,"to":1}]}""",
             await host.GetAsync($"{path}/state?step=2", TestContext.CancellationToken));
         await host.AssertFailedAsync(
             HttpMethod.Get,

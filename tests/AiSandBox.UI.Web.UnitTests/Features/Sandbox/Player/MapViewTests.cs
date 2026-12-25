@@ -46,7 +46,7 @@ public sealed class MapViewTests
         var (thingsBefore, actorsBefore) = (things.RenderCount, actors.RenderCount);
 
         map.Render(parameters => parameters
-            .Add(view => view.Map, state.Move([(1, new(0, 1))], visible: null))
+            .Add(view => view.Map, state.Move([(1, new(0, 1))], visible: null, explored: null))
             .Add(view => view.Trail, Trail.Empty));
 
         Assert.AreEqual("1.5", map.Find(".map-actor").GetAttribute("cy"));
@@ -54,6 +54,7 @@ public sealed class MapViewTests
         Assert.AreEqual(thingsBefore, things.RenderCount);
         Assert.AreEqual(actorsBefore + 1, actors.RenderCount);
         Assert.AreEqual(1, map.FindComponent<MapFloor>().RenderCount);
+        Assert.AreEqual(1, map.FindComponent<MapGrid>().RenderCount);
         Assert.AreEqual(1, map.FindComponent<MapLabels>().RenderCount);
     }
 
@@ -101,6 +102,28 @@ public sealed class MapViewTests
         Assert.IsEmpty(map.FindAll(".map-vision"));
     }
 
+    [TestMethod]
+    public async Task ExploredCellsAreGreyWhereNothingIsTinted()
+    {
+        await using var context = new UiTestContext();
+        IReadOnlyList<CellRunDto> visible = [new(0, 0, 1)];
+        var state = CreateMap(new(0, 0), visible, [new(0, 0, 3), new(2, 1, 1)]);
+        var map = Render(context, state, Trail.Empty);
+        Assert.AreEqual("M2 2h2v1h-2zM1 0h1v1h-1z", map.Find(".map-explored").GetAttribute("d"));
+
+        // The next step shows nothing new, so the layer is not drawn again.
+        var layer = map.FindComponent<MapExplored>();
+        var before = layer.RenderCount;
+        var next = state.Move([(1, new(1, 0))], visible, state.Explored!.With([new(0, 2, 3)]));
+        map.Render(parameters => parameters.Add(view => view.Map, next));
+        Assert.AreEqual(before, layer.RenderCount);
+
+        map.Render(parameters => parameters.Add(view => view.IsVisionShown, false));
+        Assert.AreEqual("M0 2h4v1h-4zM1 0h1v1h-1z", map.Find(".map-explored").GetAttribute("d"));
+        map.Render(parameters => parameters.Add(view => view.IsExploredShown, false));
+        Assert.IsEmpty(map.FindAll(".map-explored"));
+    }
+
     /// <summary>The runs are those of the pictures of the spec, and so are the cells that are read back from the drawing.</summary>
     [TestMethod]
     public async Task CellsOfEveryCaseAreDrawnAsInThePicture()
@@ -113,7 +136,8 @@ public sealed class MapViewTests
                 vision.Width,
                 vision.Height,
                 [new MapObjectDto { Id = 1, Kind = "actor", X = vision.Actor.X, Y = vision.Actor.Y }],
-                [.. vision.Runs.Select(run => new CellRunDto(run.Y, run.From, run.To))]));
+                [.. vision.Runs.Select(run => new CellRunDto(run.Y, run.From, run.To))],
+                Explored: null));
             if (map is null)
             {
                 map = Render(context, state, Trail.Empty);
@@ -159,7 +183,7 @@ public sealed class MapViewTests
     {
         await using var context = new UiTestContext();
         context.Services.AddScoped<IResizeObserverFactory, FixedSizeObserverFactory>();
-        var map = Render(context, CreateMap(Exit, [new(0, 0, 3)]), OneMove);
+        var map = Render(context, CreateMap(Exit, [new(0, 0, 3)], [new(0, 0, 3), new(1, 0, 3)]), OneMove);
         await map.Find(".map-pointer").TriggerEventAsync("onpointermove", new PointerEventArgs { OffsetX = 350, OffsetY = 50 });
 
         // The actor is on the exit, and over it.
@@ -169,7 +193,8 @@ public sealed class MapViewTests
         var all = map.FindAll("*").ToList();
         (int First, int Last)[] layers =
         [
-            GetPlaces(".map-floor", ".map-border"), GetPlaces(".map-block", ".map-exit"),
+            GetPlaces(".map-floor", ".map-floor"), GetPlaces(".map-explored", ".map-explored"),
+            GetPlaces(".map-grid", ".map-border"), GetPlaces(".map-block", ".map-exit"),
             GetPlaces(".map-vision", ".map-vision"), GetPlaces(".map-actor", ".map-actor-id"),
             GetPlaces(".map-trail", ".map-stay"), GetPlaces(".map-label", ".map-label"), GetPlaces(".map-tooltip", ".map-tooltip"),
         ];
@@ -184,7 +209,10 @@ public sealed class MapViewTests
     private static IRenderedComponent<MapView> Render(UiTestContext context, EpisodeMap map, Trail trail) =>
         context.Render<MapView>(parameters => parameters.Add(view => view.Map, map).Add(view => view.Trail, trail));
 
-    private static EpisodeMap CreateMap(PositionDto actor, IReadOnlyList<CellRunDto>? visible = null) => EpisodeMap.From(new(
+    private static EpisodeMap CreateMap(
+        PositionDto actor,
+        IReadOnlyList<CellRunDto>? visible = null,
+        IReadOnlyList<CellRunDto>? explored = null) => EpisodeMap.From(new(
         4,
         3,
         [
@@ -192,7 +220,8 @@ public sealed class MapViewTests
             new MapObjectDto { Id = 2, Kind = "exit", X = Exit.X, Y = Exit.Y },
             new MapObjectDto { Id = 3, Kind = "block", X = 1, Y = 1 },
         ],
-        visible));
+        visible,
+        explored));
 
     /// <summary>Every element is 400 x 300 pixels.</summary>
     private sealed class FixedSizeObserverFactory : IResizeObserverFactory

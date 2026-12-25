@@ -43,7 +43,7 @@ internal sealed class TestEpisode
             var result = action == "stay" ? "stayed" : isFree ? "moved" : "blocked";
             IReadOnlyList<ObjectShiftDto> changes = result == "moved" ? [new ObjectShiftDto(1, from, to)] : [];
             cells.Add(result == "moved" ? to : from);
-            Steps.Add(new ViewedStepDto(number, turn, 1, from, action, result, changes, GetVisible(number)));
+            Steps.Add(new ViewedStepDto(number, turn, 1, from, action, result, changes, GetVisible(number), GetNewlySeen(number)));
             if (++inTurn == speed || action == "stay")
             {
                 turn++;
@@ -66,11 +66,24 @@ internal sealed class TestEpisode
         return [new CellRunDto(y, x, x)];
     }
 
+    /// <summary>All cells of <see cref="GetVisible"/> up to a step: row by row, until every cell was seen.</summary>
+    public static IReadOnlyList<CellRunDto> GetExplored(int step)
+    {
+        var count = Math.Min(step + 1, Width * Height);
+        return
+        [
+            .. from y in Enumerable.Range(0, Height)
+               where count > y * Width
+               select new CellRunDto(y, 0, Math.Min(Width, count - (y * Width)) - 1),
+        ];
+    }
+
     public ViewedMapDto GetMap(int step) => new(
         Width,
         Height,
         [Create(3, "block", Block), Create(2, "exit", Exit), Create(1, "actor", cells[step])],
-        GetVisible(step));
+        GetVisible(step),
+        GetExplored(step));
 
     /// <param name="from">The first step.</param>
     /// <param name="take">The most steps.</param>
@@ -80,6 +93,8 @@ internal sealed class TestEpisode
         var played = Steps.Take(total ?? Steps.Count).ToList();
         return new PagedListDto<ViewedStepDto>([.. played.Skip(from - 1).Take(take)], played.Count);
     }
+
+    private static IReadOnlyList<CellRunDto> GetNewlySeen(int step) => step < Width * Height ? GetVisible(step) : [];
 
     private static MapObjectDto Create(int id, string kind, PositionDto cell) =>
         new() { Id = id, Kind = kind, X = cell.X, Y = cell.Y };

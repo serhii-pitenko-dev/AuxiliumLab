@@ -1,0 +1,109 @@
+@* The speed, the pause between turns and "as fast as possible", at the player and in the settings of Run. Every place with
+   these fields shows the same PlayerPace. *@
+@implements IDisposable
+
+@if (IsCompact)
+{
+    <CompactField Width="8rem" Title="@CompactField.GetTitle(SpeedLabel, GetSpeedError(speed) ?? SpeedHint)">
+        @SpeedField
+    </CompactField>
+    <CompactField Width="10.5rem" Title="@CompactField.GetTitle(PauseLabel, GetPauseError(pause) ?? PauseHint)">
+        @PauseField
+    </CompactField>
+}
+else
+{
+    <div class="ms-4" style="width: 7rem">@SpeedField</div>
+    <div style="width: 10rem">@PauseField</div>
+}
+<MudSwitch T="bool" Class="@(IsCompact ? "compact-switch" : null)" Label="As fast as possible" Color="Color.Primary"
+           Size="Size.Small" Value="Pace.IsFastest" ValueChanged="@(value => Pace.IsFastest = value)" />
+
+@code {
+    private const string SpeedLabel = "Steps per second";
+    private const string PauseLabel = "Pause between turns, s";
+    private const string LockedReason = "Not used: as fast as possible";
+
+    private static readonly LimitsDto SpeedLimits = new(1, 50, null);
+    private static readonly LimitsDto PauseLimits = new(0, 10, null);
+
+    /// <summary>What the field has; <see cref="Pace"/> gets it only when it is right.</summary>
+    private int? speed;
+
+    /// <summary>In seconds. As with <see cref="speed"/>, <see cref="Pace"/> gets it only when it is right.</summary>
+    private decimal? pause;
+
+    /// <summary>Of the page, so it outlives this component.</summary>
+    [Parameter, EditorRequired]
+    public PlayerPace Pace { get; set; } = null!;
+
+    /// <summary>For a form with compact fields, with hints and room for them.</summary>
+    [Parameter]
+    public bool IsCompact { get; set; }
+
+    private string SpeedHint => Pace.IsFastest ? LockedReason : LimitTexts.GetHint(SpeedLimits);
+
+    private string PauseHint =>
+        Pace.IsFastest ? LockedReason : $"{LimitTexts.GetHint(PauseLimits)}, at most 1 decimal";
+
+    private RenderFragment SpeedField =>
+        @<MudNumericField T="int?" Label="@SpeedLabel" aria-label="@SpeedLabel" Value="speed" ValueChanged="SetSpeed"
+                          Immediate="true" Disabled="Pace.IsFastest" Margin="Margin.Dense"
+                          HelperText="@(IsCompact ? SpeedHint : null)" HelperTextOnFocus="@(!Pace.IsFastest)"
+                          Validation="@(new Func<int?, string?>(GetSpeedError))" />;
+
+    private RenderFragment PauseField =>
+        @<MudNumericField T="decimal?" Label="@PauseLabel" aria-label="@PauseLabel" Value="pause" ValueChanged="SetPause"
+                          Step="0.5m" Immediate="true" Disabled="Pace.IsFastest" Margin="Margin.Dense"
+                          Culture="Format.PointOnly" HelperText="@(IsCompact ? PauseHint : null)"
+                          HelperTextOnFocus="@(!Pace.IsFastest)"
+                          Validation="@(new Func<decimal?, string?>(GetPauseError))" />;
+
+    public void Dispose() => Pace.Changed -= OnPaceChanged;
+
+    protected override void OnInitialized()
+    {
+        speed = Pace.StepsPerSecond;
+        pause = Pace.PauseBetweenTurns;
+        Pace.Changed += OnPaceChanged;
+    }
+
+    /// <summary>Here or at the other place. A wrong value is replaced only by a right one of the same field.</summary>
+    private void OnPaceChanged(string name)
+    {
+        switch (name)
+        {
+            case nameof(PlayerPace.StepsPerSecond):
+                speed = Pace.StepsPerSecond;
+                break;
+            case nameof(PlayerPace.PauseBetweenTurns):
+                pause = Pace.PauseBetweenTurns;
+                break;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void SetSpeed(int? value)
+    {
+        speed = value;
+        if (value is { } steps && GetSpeedError(steps) is null)
+        {
+            Pace.StepsPerSecond = steps;
+        }
+    }
+
+    private void SetPause(decimal? value)
+    {
+        pause = value;
+        if (value is { } seconds && GetPauseError(seconds) is null)
+        {
+            Pace.PauseBetweenTurns = seconds;
+        }
+    }
+
+    private static string? GetSpeedError(int? value) => LimitTexts.GetErrorOfRequired(SpeedLimits, value);
+
+    private static string? GetPauseError(decimal? value) =>
+        LimitTexts.GetErrorOfRequired(PauseLimits, value) ?? LimitTexts.GetErrorOfDecimals(1, value);
+}

@@ -8,6 +8,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 
@@ -103,6 +104,234 @@ public sealed class StartTrainingPageTests
             ],
             training.Stages!);
         page.WaitForAssertion(() => Assert.EndsWith("/trainings/7", GetNavigation(context).Uri));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task EpisodesPerStageAreAppliedWhenTheFieldIsLeftOrWithEnter(bool isEnter)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Episodes on 10x10", "300");
+
+        await page.SetAsync("Episodes per stage", "20000");
+        Assert.AreEqual("300", page.GetValue("Episodes on 10x10"));
+        await (isEnter
+            ? page.GetInput("Episodes per stage").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" })
+            : page.GetInput("Episodes per stage").BlurAsync(new FocusEventArgs()));
+        Assert.AreEqual("20000", page.GetValue("Episodes on 10x10"));
+        Assert.AreEqual("20000", page.GetValue("Episodes on 30x30"));
+
+        await page.SetAsync("Episodes on 20x20", "500");
+        await page.GetInput("Episodes per stage").BlurAsync(new FocusEventArgs());
+        Assert.AreEqual("500", page.GetValue("Episodes on 20x20"));
+    }
+
+    [TestMethod]
+    [DataRow("99", 0)]
+    [DataRow("200", 1)]
+    public async Task StartAppliesTheEpisodesPerStageOrRefusesThem(string text, int starts)
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Episodes per stage", text);
+
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.HasCount(starts, sent));
+        Assert.IsTrue(sent.All(start => start.Training.Stages!.All(stage => stage!.Episodes == 200)));
+        Assert.AreEqual(starts == 0 ? "10000" : "200", page.GetValue("Episodes on 10x10"));
+    }
+
+    [TestMethod]
+    public async Task NameFollowsTheSettingsUntilItIsChanged()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        Assert.AreEqual("PPO 30x30 b20 r5", page.GetValue("Name"));
+
+        // Emptied, although its value has not changed since the page was opened.
+        await page.SetAsync("Name", "");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r5", page.GetValue("Name")));
+        await page.SetAsync("Vision radius", "7");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r7", page.GetValue("Name")));
+        await page.SetAsync("Name", "Mine");
+        await page.SetAsync("Vision radius", "8");
+        Assert.AreEqual("Mine", page.GetValue("Name"));
+        await page.SetAsync("Name", "");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r8", page.GetValue("Name")));
+
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.IsNull(sent.Single().Training.Name);
+    }
+
+    [TestMethod]
+    public async Task TypedNameThatMatchesLaterIsSent()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Name", "PPO 30x30 b20 r7");
+        await page.SetAsync("Vision radius", "7");
+
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual("PPO 30x30 b20 r7", sent.Single().Training.Name);
+    }
+
+    /// <summary>AC-10 of spec 0010: a stage that a smaller map hides keeps its own number, but gets a new common one.</summary>
+    [TestMethod]
+    public async Task EpisodesPerStageReachHiddenStagesAndTheTableIsSent()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        await ChooseMapAsync(page, 50);
+        page.WaitForAssertion(() => Assert.HasCount(5, page.GetRows(Stages)));
+        await page.SetAsync("Episodes on 40x40", "700");
+        await HideAndShowAsync();
+        Assert.AreEqual("700", page.GetValue("Episodes on 40x40"));
+
+        await HideAndShowAsync(async () =>
+        {
+            await page.SetAsync("Episodes per stage", "20000");
+            await page.GetInput("Episodes per stage").BlurAsync(new FocusEventArgs());
+        });
+        await page.SetAsync("Episodes on 50x50", "900");
+        await HideAndShowAsync();
+
+        string[] table = GetEpisodes(page, stages: 5);
+        Assert.AreSequenceEqual(["20000", "20000", "20000", "20000", "900"], table);
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreSequenceEqual(table, sent.Single().Training.Stages!.Select(stage => $"{stage!.Episodes}"));
+
+        async Task HideAndShowAsync(Func<Task>? whileHidden = null)
+        {
+            await ChooseMapAsync(page, 20);
+            page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
+            await (whileHidden?.Invoke() ?? Task.CompletedTask);
+            await ChooseMapAsync(page, 50);
+            page.WaitForAssertion(() => Assert.HasCount(5, page.GetRows(Stages)));
+        }
+    }
+
+    [TestMethod]
+    [DataRow("99")]
+    [DataRow("1000001")]
+    [DataRow("")]
+    [DataRow("many")]
+    public async Task WrongEpisodesPerStageChangeNoStage(string wrong)
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Episodes on 20x20", "300");
+
+        await page.SetAsync("Episodes per stage", wrong);
+        await page.GetInput("Episodes per stage").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+        await page.GetInput("Episodes per stage").BlurAsync(new FocusEventArgs());
+
+        Assert.AreEqual("true", page.GetInput("Episodes per stage").GetAttribute("aria-invalid"));
+        Assert.AreSequenceEqual(
+            ["10000", "300", "10000"],
+            GetEpisodes(page, stages: 3));
+        page.Click("Start");
+        await context.AdvanceAsync(page, 2);
+        Assert.IsEmpty(sent);
+    }
+
+    /// <summary>AC-11 of spec 0010.</summary>
+    [TestMethod]
+    public async Task UnchangedNameFollowsEverySettingAndIsNotSent()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+
+        await ChooseMapAsync(page, 50);
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x50 b20 r5", page.GetValue("Name")));
+        await page.SetAsync("Block share, %", "35");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x50 b35 r5", page.GetValue("Name")));
+        await page.SetAsync("Vision radius", "8");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x50 b35 r8", page.GetValue("Name")));
+        Assert.Contains("The number of the training is added", page.Markup);
+
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.IsNull(sent.Single().Training.Name);
+    }
+
+    [TestMethod]
+    public async Task ChangedNameIsKeptWhateverIsSetAndSentAsTyped()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Name", "PPO 30x30 b20 r5 slow");
+
+        await ChooseMapAsync(page, 20);
+        await page.SetAsync("Block share, %", "35");
+        await page.SetAsync("Vision radius", "8");
+
+        Assert.AreEqual("PPO 30x30 b20 r5 slow", page.GetValue("Name"));
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual("PPO 30x30 b20 r5 slow", sent.Single().Training.Name);
+    }
+
+    [TestMethod]
+    public async Task DefaultNameThatIsTypedBackFollowsAgainAndIsNotSent()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Name", "Mine");
+
+        await page.SetAsync("Name", "PPO 30x30 b20 r5");
+        await page.SetAsync("Block share, %", "10");
+
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b10 r5", page.GetValue("Name")));
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.IsNull(sent.Single().Training.Name);
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("Mine")]
+    public async Task ErrorOfTheServerAboutTheNameIsShownAtItsField(string? name)
+    {
+        await using var context = CreateContext();
+        context.Api.StartTraining = (_, _, _) => throw TestData.Refused("name", "Not this name.");
+        var page = context.RenderPage<StartTrainingPage>();
+        if (name is not null)
+        {
+            await page.SetAsync("Name", name);
+        }
+
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.Contains("Not this name.", GetNameField()));
+        await page.SetAsync("Name", "Another");
+        page.WaitForAssertion(() => Assert.DoesNotContain("Not this name.", GetNameField()));
+
+        string GetNameField() => page.FindComponents<MudTextField<string>>().Single(field => field.Instance.Label == "Name").Markup;
+    }
+
+    [TestMethod]
+    public async Task RemarkSaysThatTheEpisodesAreAMinimum()
+    {
+        await using var context = CreateContext();
+
+        var page = context.RenderPage<StartTrainingPage>();
+
+        Assert.Contains("The number of episodes is a minimum: the last rollout is played to its end.", page.Markup);
     }
 
     [TestMethod]
@@ -273,6 +502,10 @@ public sealed class StartTrainingPageTests
 
     private static BunitNavigationManager GetNavigation(UiTestContext context) =>
         (BunitNavigationManager)context.Services.GetRequiredService<NavigationManager>();
+
+    /// <summary>What the table has, in the order of the stages.</summary>
+    private static string[] GetEpisodes(IRenderedComponent<MainLayout> page, int stages) =>
+        [.. Enumerable.Range(1, stages).Select(stage => page.GetValue($"Episodes on {stage * 10}x{stage * 10}")!)];
 
     private static Task ChooseMapAsync(IRenderedComponent<MainLayout> page, int side) =>
         page.InvokeAsync(() => page.FindComponent<MudSelect<int>>().Instance.ValueChanged.InvokeAsync(side));

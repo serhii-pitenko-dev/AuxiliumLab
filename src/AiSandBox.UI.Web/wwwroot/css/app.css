@@ -34,6 +34,61 @@ h1:focus {
     z-index: 100;
 }
 
+/*
+ * Compact fields: all in lines, also those of the forms in it, in the order of the document. A field has a fixed place for its
+ * hint or error of two lines under it, so nothing moves when they come and go. The rest is cut and is in the tooltip.
+ */
+.compact-fields {
+    align-items: flex-start;
+    column-gap: 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.compact-form {
+    display: contents;
+}
+
+.compact-break {
+    flex-basis: 100%;
+}
+
+.compact-field {
+    flex: none;
+    max-width: 100%;
+    padding-bottom: 2.125rem;
+}
+
+.compact-field .mud-input-control-helper-container {
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 100%;
+}
+
+.compact-field .mud-input-helper-text {
+    letter-spacing: normal;
+    line-height: 0.9375rem;
+}
+
+.compact-field .mud-input-helper-text > div {
+    -webkit-box-orient: vertical;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+/* On the line of the values, under that of the labels. */
+.compact-buttons, .compact-fields .compact-switch {
+    margin-top: 1.125rem;
+}
+
+.compact-buttons {
+    display: flex;
+    margin-inline: -0.5rem;
+}
+
 /* The player: the map on the left, the journal next to it, or under it when there is no room. */
 .player {
     display: flex;
@@ -57,7 +112,7 @@ h1:focus {
 
 .player-map {
     display: flex;
-    flex: 3 1 26rem;
+    flex: 1000 1 calc(75% - 1rem - 1px);
     flex-direction: column;
 }
 
@@ -68,10 +123,16 @@ h1:focus {
     min-height: 0;
 }
 
+/*
+ * A quarter of the player. When that is less than 18rem, it does not fit next to the map any more and gets a line of its own;
+ * the map is still much wider than its 26rem then. The basis of the map is without the gap and one more pixel, so that rounding
+ * does not break the line. The map grows 1000 times as fast, so it gets that pixel.
+ */
 .journal {
     display: flex;
-    flex: 2 1 22rem;
+    flex: 1 1 25%;
     flex-direction: column;
+    min-width: min(18rem, 100%);
 }
 
 .journal-end {
@@ -124,6 +185,11 @@ button.journal-line:hover {
 
 .map-floor {
     fill: #ffffff;
+}
+
+/* Seen before, but not now. The lines of the grid are lighter than it, so it is a bit darker than they are. */
+.map-explored {
+    fill: #c8c8c8;
 }
 
 .map-grid {

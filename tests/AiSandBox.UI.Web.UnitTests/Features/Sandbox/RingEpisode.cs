@@ -38,7 +38,8 @@ internal sealed class RingEpisode
                 isBlocked ? "up-right" : GetAction(from, to),
                 isBlocked ? "blocked" : "moved",
                 isBlocked ? [] : [new ObjectShiftDto(1, from, to)],
-                GetRuns(next)));
+                GetRuns(DrawnVision.FromPicture(GetPicture(number), hidden: "?")),
+                GetRuns([.. GetExplored(number).Except(GetExplored(number - 1))])));
         }
     }
 
@@ -46,6 +47,12 @@ internal sealed class RingEpisode
 
     /// <summary>The rows of the drawing after a step, the top one first.</summary>
     public string[] GetPicture(int step) => Pictures[places[step]].Split('/');
+
+    /// <summary>The cells that were visible after any step up to this one, as (Row, Column) of the drawing.</summary>
+    public HashSet<(int Row, int Column)> GetExplored(int step) =>
+    [
+        .. places.Take(step + 1).Distinct().SelectMany(place => DrawnVision.FromPicture(Pictures[place].Split('/'), hidden: "?")),
+    ];
 
     public ViewedMapDto GetMap(int step) => new(
         Width,
@@ -55,7 +62,8 @@ internal sealed class RingEpisode
             new MapObjectDto { Id = 2, Kind = "exit", X = 3, Y = 2 },
             new MapObjectDto { Id = 1, Kind = "actor", X = GetActor(places[step]).X, Y = GetActor(places[step]).Y },
         ],
-        GetRuns(places[step]));
+        GetRuns(DrawnVision.FromPicture(GetPicture(step), hidden: "?")),
+        GetRuns(GetExplored(step)));
 
     /// <inheritdoc cref="TestEpisode.GetSteps"/>
     public PagedListDto<ViewedStepDto> GetSteps(int from, int take, int? total = null)
@@ -78,17 +86,12 @@ internal sealed class RingEpisode
         _ => "down",
     };
 
-    private static CellRunDto[] GetRuns(int place)
-    {
-        var rows = Pictures[place].Split('/');
-        return
-        [
-            .. from y in Enumerable.Range(0, Height)
-               let row = rows[Height - 1 - y]
-               from run in Enumerable.Range(0, Width)
-                   .Where(x => row[x] != '?' && (x == 0 || row[x - 1] == '?'))
-                   .Select(x => (From: x, To: (row + '?').IndexOf('?', x) - 1))
-               select new CellRunDto(y, run.From, run.To),
-        ];
-    }
+    private static CellRunDto[] GetRuns(HashSet<(int Row, int Column)> cells) =>
+    [
+        .. from y in Enumerable.Range(0, Height)
+           let row = Height - 1 - y
+           from x in Enumerable.Range(0, Width)
+           where cells.Contains((row, x)) && !cells.Contains((row, x - 1))
+           select new CellRunDto(y, x, Enumerable.Range(x, Width).First(to => !cells.Contains((row, to + 1)))),
+    ];
 }

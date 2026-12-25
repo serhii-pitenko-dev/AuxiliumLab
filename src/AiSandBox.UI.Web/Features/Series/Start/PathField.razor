@@ -1,0 +1,38 @@
+@* One end of the range of "path / shortest" of the recording: a compact field like LimitedNumberField, with decimals. *@
+<CompactField Width="8rem" Title="@CompactField.GetTitle(Label, GetError(Value) ?? ShownHint)">
+    <MudNumericField T="decimal?" Label="@ShortLabel" aria-label="@Label" Value="Value" ValueChanged="ValueChanged"
+                     Clearable="true" HideSpinButtons="true" Culture="Format.PointOnly" Margin="Margin.Dense"
+                     Disabled="@(Reason is not null)" HelperText="@ShownHint" HelperTextOnFocus="@(Reason is null)"
+                     Validation="@(new Func<decimal?, string?>(GetError))" />
+</CompactField>
+
+@code {
+    /// <summary>The full label: the tooltip and the name for screen readers.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string ShortLabel { get; set; } = "";
+
+    [Parameter]
+    public decimal? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<decimal?> ValueChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = "";
+
+    /// <summary>Why the field is locked, null when it is not. Always shown, also together with an error.</summary>
+    [Parameter]
+    public string? Reason { get; set; }
+
+    /// <summary>What is wrong with a value, null when nothing is.</summary>
+    [Parameter, EditorRequired]
+    public Func<decimal?, string?> Check { get; set; } = null!;
+
+    private string ShownHint => Reason ?? Hint;
+
+    private string? GetError(decimal? value) =>
+        Check(value) is { } error ? $"{error} {Reason}".TrimEnd() : null;
+}
