@@ -81,7 +81,7 @@ OC-1 (AC-11): not touched. My Hosts, containers, volume, databases and image are
 OC-1 (AC-11): **pass**. Host of the commit `fcc4c73` in Release, with a throwaway database in a container of its own (removed). Series with the brain Random on 150x100, 20% blocks, radius 5, seed 7, all three episodes recorded; watched episode 1 (2,679 steps).
 
 - Browser: the built-in browser was hidden during the run and painted no frames, so its time would not count. The check ran in headless Edge over the DevTools protocol, 1700 x 950, about 238 frames per second. Processor load before the start: 6.7% on average over one minute.
-- Whole map: from (24, 205) to (1101, 926) of 1700 x 950 px, the page has no scrolling, a cell is 6.918 x 6.918 px. The screenshots at step 0 and step 300 show all four corners.
+- Whole map: from (24, 205) to (1101, 926) of 1700 x 950 px, the page has no scrolling, a cell is 6.918 x 6.918 px. The screenshot at step 300 shows all four corners.
 - Time, 5 steps per second, no pause, radius 5: from the click on *Play* until step 300 was painted 60.0 seconds (limit 63). All 300 steps were shown one after another; time between two steps 200 ms in the middle, 210 ms at most.
 
 Also looked at in the built-in browser: *New training* opens with 30x30, *Propose stages* for 150x100 gives the four stages of the spec.
