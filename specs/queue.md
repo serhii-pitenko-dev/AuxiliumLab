@@ -21,5 +21,6 @@ Rules:
 | 0013 | Model training: a model learns in a Python container and plays as a brain; training in the UI, one queue with the series | 0009, 0011, 0012 |
 | 0006 | Basic end-to-end tests (Playwright), separate test project | 0005 |
 | 0010 | Small improvements of the UI, collected in one spec (not urgent; the place in the order is decided when the user wants to build it) | 0005, 0009 |
+| 0014 | Enemies: they catch the hero; brains Random, Chaser and trained models; training of the hero, the enemies or both | 0009, 0011, 0012, 0013 |
 
 First batch run: `/architect queue 0002 0003 0004` (user decision, 2026-12-21).

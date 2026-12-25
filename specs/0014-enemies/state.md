@@ -1,7 +1,7 @@
 # State: 0014-enemies
 
 stage: spec            # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- The Architect runs the experiment (two PPO models that learn at the same time in the same games) and writes `spec.md`.
+- The user reads the draft (Russian text in the thread) and answers what is left; then the external review.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -74,3 +74,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: decision 14: GoRight retreats
 - 2026-12-25: decision 15: both areas of vision on the map
 - 2026-12-25: decision 16: threshold 30%; all questions answered, draft started
+- 2026-12-25: experiment with four modes of training (results in `spec.md`); it added the first stage without enemies and more episodes for enemies; draft written
