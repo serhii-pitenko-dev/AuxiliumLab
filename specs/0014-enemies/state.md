@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- The user answers question 12. Then the open questions below, one at a time; then `spec.md`. Before approval: a small experiment with two PPO models that learn at the same time in the same games.
+- The user answers question 13. Then the open questions below, one at a time; then `spec.md`. Before approval: a small experiment with two PPO models that learn at the same time in the same games.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -29,6 +29,7 @@ Decided by the user, 2026-12-25:
 10. Enemies know of each other and of the hero only what each of them sees itself (and remembers); they exchange nothing.
 11. Reward. Hero: exit +1, caught -1. Enemy: caught +1 for all enemies, a little more for the one that caught (wish of the user; the Architect set 0.2, 0 switches it off), exit of the hero -1. Both: -1 in sum for the steps of a whole episode. All numbers can be changed in the form. Without the -1 for being caught the hero would learn to give up early.
 12. A model knows of an opponent that it does not see now the last seen place with a freshness: 1 when visible, down to 0 in 10 turns, dropped when the cell is seen empty. The same for both sides, also for other enemies.
+13. GoRight itself avoids an enemy that it sees, about 2 cells around it (no brain of its own for this). Form of the Architect, stated to the user: all cells up to distance 2 of a visible enemy are closed for its path search and open again when it does not see the enemy; when the exit is within the steps left in the turn, it goes straight there; without enemies it plays exactly as before.
 
 Proposals of the Architect, stated to the user, not confirmed:
 - The number of enemies is a map setting too, from 0; 0 is the game as before.
@@ -45,7 +46,7 @@ Proposals of the Architect, stated to the user, not confirmed:
 Earlier wish of the user: the visible area of an enemy in a light red tint; the cases of `specs/0009-actor-vision/vision-cases.md` again, with an enemy as the target.
 
 ## Open questions
-- 12 (asked): GoRight and a visible enemy: ignores it, takes it for a block only while it is visible (recommended), or keeps away from it. Found in the code: `CellMemory` takes everything not passable for a block and keeps it until the cell is seen again, so an enemy that has left would close the way.
+- 13 (asked): GoRight when there is no way around an enemy: goes back to the cell farthest from the visible enemies (recommended), breaks through, or waits. Found in the code: `CellMemory` takes everything not passable for a block and keeps it until the cell is seen again, so an enemy that has left would close the way.
 - What the map and the statistics show; the rest of the input and the threshold of the models.
 
 ## Findings
@@ -66,3 +67,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: decision 9: the exit is closed for enemies
 - 2026-12-25: decisions 10 and 11: no exchange between enemies, the reward
 - 2026-12-25: decision 12: freshness of the last seen place
+- 2026-12-25: decision 13: GoRight goes around enemies
