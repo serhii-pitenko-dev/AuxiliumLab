@@ -1,8 +1,8 @@
 # State: 0013-model-training
 
-stage: done       # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
-mode: batch            # interactive | batch
+stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+mode: interactive            # interactive | batch
 branch: feature/0013-model-training
 from: batch/2026-12-24-1139
 reviewed commit: 04665c2d1e1324e6d827eb5e4c478546556fa096 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
@@ -13,12 +13,13 @@ baseline: 1864 passed, all green (5 unit test projects)
 updated: 2026-12-25
 
 ## Next step
-- The user runs the manual check AC-26 (table below).
+- Fix TD-2, then test round 2, review round 2, merge into the batch branch, all tests again.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
 | TD-1 | test 1 | minor | The page of a training says *Completed early* also when the last two stages are below the threshold and no stage is left (`TrainingTexts.GetSummary`) | minor-left |
+| TD-2 | all tests of the batch | major | A connection that breaks while a message is written throws a plain `IOException`, which `GrpcTrainerSession.TrySendAsync` does not catch: the training ends as *engine failed* instead of *trainer not available* or *trainer failed* (AC-12), found by `ConnectionThatClosesAtOnceIsNotAvailable` | open |
 | RV-1 | review 1 | minor | ADR 0003: an empty line breaks the table of open decisions | minor-left |
 | RV-2 | review 1 | minor | `SavePreset` returns the name of the model (ADR 0004) | minor-left |
 | RV-3 | review 1 | minor | A model file that loads but fails when it is run gets a general error code instead of `ModelUnreadable` (not proven) | minor-left |
@@ -51,3 +52,4 @@ updated: 2026-12-25
 - 2026-12-25: measurements OC-4, OC-5 not started: the user is using the computer (load 31.7% in one minute, limit 10%). They have no limit to pass, so the review goes first; done only after both. OC-4 runs on 10x10 with 10,000 turns and speed 2: the validator demands every map size up to the largest, and the largest rollout depends only on steps, games and radius
 - 2026-12-25: review round 1 (`reports/review-1.md`): approve, RV-1 to RV-6 minor
 - 2026-12-25: OC-4 reported (8.5 s, 810 MiB), OC-5 pass (11 min 4 s, all stages reached); test round 1 and review round 1 complete: done, AC-26 pending
+- 2026-12-25: the run of all tests on the batch branch failed (`specs/runs/2026-12-24-1139.md`): TD-2. The user decided to fix it now (interactive); back to implement
