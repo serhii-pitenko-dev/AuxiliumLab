@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- The user answers question 7. Then the open questions below, one at a time; then `spec.md`.
+- The user answers question 8. Then the open questions below, one at a time; then `spec.md`.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -23,6 +23,7 @@ Decided by the user, 2026-12-25:
 4. One setting for all enemies (speed, vision, brain), but the architecture must allow groups of enemies later.
 5. Enemies have the brains Random, a chaser and a trained model.
 6. Everything is in this one spec, also the training: the result is ready to test, with the enemy, its characteristics and its brains.
+7. A training has a choice: only the hero learns, only the enemy learns (the other side plays with a chosen ready brain), or both learn together. The user wants to see how they behave together.
 
 Proposals of the Architect, stated to the user, not confirmed:
 - The number of enemies is a map setting too, from 0; 0 is the game as before.
@@ -36,7 +37,7 @@ Proposals of the Architect, stated to the user, not confirmed:
 Earlier wish of the user: the visible area of an enemy in a light red tint; the cases of `specs/0009-actor-vision/vision-cases.md` again, with an enemy as the target.
 
 ## Open questions
-- 7 (asked): one side learns against a chosen ready brain (recommended), or both at once.
+- 8 (asked): both learn in turns inside one training, the other side fixed (recommended), or strictly at the same time. Proposal: a joint training has no threshold, a stage ends by its number of episodes.
 - How enemies treat each other, the exit and blocks; what the map and the statistics show; what GoRight does about enemies; the input, the reward and the threshold of the models; what happens to the models that exist.
 
 ## Findings
@@ -52,3 +53,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 
 ## Log
 - 2026-12-25: created; decisions 1 to 6 of the user
+- 2026-12-25: decision 7: choice of who learns
