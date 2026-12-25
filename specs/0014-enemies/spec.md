@@ -28,7 +28,7 @@ The hero is alone on the map, and both GoRight and the trained model win 1,000 o
 
    | Setting | Default | Limits |
    |---|---|---|
-   | Number of enemies (map) | 0 | 0 to 10 |
+   | Number of enemies (map) | 0 | 0 to 50 |
    | Smallest distance to the hero at the start (map) | 5 | 1 to 100 |
    | Speed of the enemies | 2 | 1 to 10 |
    | Vision radius of the enemies | 5 | -1 to 100, as for the hero |
@@ -98,7 +98,7 @@ The hero is alone on the map, and both GoRight and the trained model win 1,000 o
     - `BothInTurns`: what the side that does not learn has decided is not kept.
 19. **Stages.** Maps, seeds of the episodes and the end of a stage as in spec 0013. A stage always plays all its episodes, also when the threshold is reached earlier (user decision).
     - *Success* of a side is the share of its wins in the last 1,000 episodes: exits for the hero, catches for the enemies. The page shows exits, catches and turn limits.
-    - *Stage without enemies*: in the mode `Hero` with enemies there is a first stage 10x10 without them, with its own number of episodes (default 3,000) and the threshold 80%; the model still gets the input of version 2. It is a switch, on by default. Reason: a hero that starts against the Chaser from nothing did not learn at all (measured, see below).
+    - *Stage without enemies*: in the mode `Hero` with enemies there is a first stage 10x10 without them, with its own number of episodes (default 3,000) and the threshold 80%; the model still gets the input of version 2. It is optional: a switch in the form, on by default. Reason: a hero that started against the Chaser from nothing learned to run away longer, but not to reach the exit (measured, see below).
     - Default episodes per stage: 10,000 as before, in the mode `Enemies` 30,000, because their episodes are short and give few decisions.
     - Threshold: default 80% without enemies, 30% with them (user decision), for the side that learns. The training ends early after two stages one after another below it, as before.
     - A joint training has no threshold and plays all its stages, because one side wins only at the cost of the other.
@@ -109,7 +109,7 @@ The hero is alone on the map, and both GoRight and the trained model win 1,000 o
 21. **Trainer.** The contract is changed so that Host asks for the actions of the actors that decide now, each with its side and place (game, actor), and gives for each the reward since its last decision and whether its episode has ended. Host and the trainer are updated together; there is no compatibility with the old contract. The learning parameters are those of spec 0013 for both sides, each with its own weights and optimizer.
 
 ### Data, API, UI
-22. **Data.** One migration. Existing series, presets, trainings and models get 0 enemies, the side hero and the mode `Hero`; nothing else of them changes. The format of recordings and ready maps gets version 2 with the kind `enemy`; version 1 is still read. A ready map has 0 to 10 enemies, none in the cell of the hero or the exit. With a ready map the number of enemies and the distance are not given (400), as width and height today; speed, radius and brain apply.
+22. **Data.** One migration. Existing series, presets, trainings and models get 0 enemies, the side hero and the mode `Hero`; nothing else of them changes. The format of recordings and ready maps gets version 2 with the kind `enemy`; version 1 is still read. A ready map has 0 to 50 enemies, none in the cell of the hero or the exit. With a ready map the number of enemies and the distance are not given (400), as width and height today; speed, radius and brain apply.
 23. **API.** The settings of requirements 2, 15, 16 and 17 in the existing requests and answers, in a part `enemies`; `GET /api/options` with their limits, defaults and the brains of each side; `GET /api/models` with the side and whether the model sees enemies. A step has the id of its actor, as today. Map and steps of the player also have the cells that at least one enemy sees.
 24. **Statistics.** *Caught* is a reason of a loss of its own; the success rate is calculated as before. *Same conditions*: the settings of the enemies are part of the conditions, and the series may differ in the brain of one side only, not of both. The recording filter gets the outcome *caught*.
 25. **Map.** An enemy is a red actor with its number. Both areas of vision are always drawn (user decision): the light red one of all enemies together, over it the light blue one of the hero, so that the colours mix where they overlap. A hero in a red cell is seen by at least one enemy. A switch for each, both on at first; a side that sees the whole map has no tint. The areas are those after the shown step.
@@ -123,7 +123,7 @@ The hero is alone on the map, and both GoRight and the trained model win 1,000 o
 ## Acceptance criteria
 "Scripted": a decision service of the test that plays given actions per actor. The scripted trainer is that of spec 0013.
 
-- AC-1 [test]: Given 0 enemies, when the stored reference episodes of specs 0011 and 0012 and the maps of the seeds 1 to 1,000 are made, then they are unchanged. Given the same seeds with 1, 3 and 10 enemies, then hero, exit and blocks are the same, and the first enemies are the same in all three.
+- AC-1 [test]: Given 0 enemies, when the stored reference episodes of specs 0011 and 0012 and the maps of the seeds 1 to 1,000 are made, then they are unchanged. Given the same seeds with 1, 3 and 50 enemies, then hero, exit and blocks are the same, and the first enemies are the same in all three.
 - AC-2 [test]: Given maps from 2x1 to 100x100, block shares 0, 20 and 50 and the distances 1, 5 and 100, then every enemy is in a cell of its own that keeps the distance and, by an independent search, has a way to the hero that does not use the exit. There are fewer enemies than set only when there is no candidate left.
 - AC-3 [test]: Given each new setting just outside its limits, a brain of the wrong side, a sum of steps of 100,001, or a ready map together with a number of enemies, then the answer is 400 with the field and nothing is started. Each limit value is accepted.
 - AC-4 [test]: Given a hero with speed 3, two enemies with speed 2 and scripted actions with a *stay* of each, then the actors act in the order hero, enemy 1, enemy 2 in every turn, each with its own steps left and previous result; the turn limit ends the episode after enemy 2.
@@ -161,7 +161,7 @@ The hero is alone on the map, and both GoRight and the trained model win 1,000 o
     |---|---|
     | for comparison: a hero that walks the shortest way and ignores enemies, against the Chaser | 50% exits |
     | hero against Random, 6,000 episodes | 95% exits |
-    | hero against the Chaser from nothing, 15,000 episodes | 0% exits, not better with time |
+    | hero against the Chaser from nothing, 15,000 episodes | 0% exits, not better with time; it survived about four times longer (from about 16 to 72 decisions per episode) |
     | hero, 3,000 episodes without enemies, then 6,000 against the Chaser, two seeds | 38% and 41% exits, still rising |
     | enemy against the shortest-way hero, 6,000 / 20,000 / 40,000 episodes | 11% / 31% / 55% catches |
     | both in turns, 6,000 episodes | 59% exits against each other; hero against the Chaser 17% |
