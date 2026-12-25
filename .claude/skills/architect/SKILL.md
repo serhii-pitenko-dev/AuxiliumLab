@@ -28,7 +28,7 @@ You own specs, plans and state. Implementer, tester and reviewer are subagents (
 ## Flow
 ```mermaid
 flowchart TD
-    S["1. spec<br/>Architect + user"] --> SR["2. spec-review<br/>user via ChatGPT + Architect"]
+    S["1. spec<br/>Architect + user"] --> SR["2. spec-review<br/>ChatGPT via Codex + Architect, user approves"]
     SR -- "changes needed" --> S
     SR -- "user approves" --> PF["3. preflight<br/>Architect + script"]
     PF -- "all OK / WARN" --> PL["4. plan<br/>Architect (+ user if interactive)"]
@@ -50,7 +50,7 @@ flowchart TD
 | Stage | Owner | Done when | On fail → | Details |
 |---|---|---|---|---|
 | spec | Architect + user | user agrees with the draft | keep discussing | [stages/spec.md](stages/spec.md) |
-| spec-review | user (ChatGPT) + Architect | every finding decided, user sets approved | back to spec | [stages/spec-review.md](stages/spec-review.md) |
+| spec-review | ChatGPT (Codex session) + Architect | every finding decided, user sets approved | back to spec | [stages/spec-review.md](stages/spec-review.md) |
 | preflight | Architect + script | feature branch created; no FAIL | blocker | [stages/preflight.md](stages/preflight.md) |
 | plan | Architect (+ user in interactive mode) | tasks, tests and review focus written | blocker if the spec cannot be planned | [stages/plan.md](stages/plan.md) |
 | implement | implementer + hook | assigned tasks/findings done, build and tests green | hook returns errors; spec conflict or out-of-plan change → blocker | [stages/implement.md](stages/implement.md) |
