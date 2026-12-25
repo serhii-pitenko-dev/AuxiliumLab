@@ -26,6 +26,7 @@ Decided by the user, 2026-12-25:
 7. A training has a choice: only the hero learns, only the enemy learns (the other side plays with a chosen ready brain), or both learn together. The user wants to see how they behave together.
 8. When both learn together, the user chooses the mode: in turns (the other side fixed meanwhile), or strictly at the same time. The user wants to test the variants soon, before the token limit is used up.
 9. An enemy cannot enter the cell of the exit.
+10. Enemies know of each other and of the hero only what each of them sees itself (and remembers); they exchange nothing.
 
 Proposals of the Architect, stated to the user, not confirmed:
 - The number of enemies is a map setting too, from 0; 0 is the game as before.
