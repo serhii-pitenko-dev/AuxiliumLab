@@ -8,7 +8,7 @@ internal sealed class SavedPreset
     public SavedPreset(string name, PresetSettings settings)
     {
         Name = name;
-        NormalizedName = Normalize(name);
+        NormalizedName = UserGivenName.Normalize(name);
         Settings = settings;
     }
 
@@ -26,7 +26,4 @@ internal sealed class SavedPreset
     public string NormalizedName { get; private set; } = null!;
 
     public PresetSettings Settings { get; private set; } = null!;
-
-    /// <summary>Keeps the length: every character is replaced by one.</summary>
-    public static string Normalize(string name) => name.ToUpperInvariant();
 }

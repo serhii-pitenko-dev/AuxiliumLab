@@ -1,0 +1,11 @@
+@* What a queued series or training waits for. Nothing in every other state. *@
+@if (Place is not null)
+{
+    <MudText Typo="Typo.caption" HtmlTag="div">@QueueTexts.GetHolder(Place)</MudText>
+    <MudText Typo="Typo.caption" HtmlTag="div">@QueueTexts.GetBefore(Place)</MudText>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public QueuePlaceDto? Place { get; set; }
+}

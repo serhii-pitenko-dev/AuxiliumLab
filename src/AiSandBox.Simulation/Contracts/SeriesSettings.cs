@@ -15,5 +15,11 @@ public sealed record SeriesSettings
     /// <summary>The number of steps in a turn, 1 to 10.</summary>
     public int ActorSpeed { get; init; } = EpisodeSetup.DefaultActorSpeed;
 
+    /// <summary>In cells, 0 to 100, or <see cref="EpisodeLimits.WholeMapVision"/>.</summary>
+    public int VisionRadius { get; init; } = EpisodeSetup.DefaultVisionRadius;
+
     public BrainKind ActorBrain { get; init; } = EpisodeSetup.DefaultActorBrain;
+
+    /// <summary>The id of the training whose model plays. Null with every other brain.</summary>
+    public long? ModelId { get; init; }
 }

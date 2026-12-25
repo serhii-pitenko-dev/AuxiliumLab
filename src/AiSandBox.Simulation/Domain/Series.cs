@@ -69,6 +69,12 @@ internal sealed class Series
     /// <summary>The error code of the last counted failed episode.</summary>
     public string? LastErrorCode { get; private set; }
 
+    /// <summary>The last name of its model. Null as long as the model exists, and without one.</summary>
+    public string? DeletedModelName { get; private set; }
+
+    /// <summary>It will not play any more.</summary>
+    public bool HasEnded => State is SeriesState.Completed or SeriesState.Failed;
+
     /// <summary>Episodes without a saved result that have not failed since the last start or resume.</summary>
     public int Left => Settings.Episodes - Won - Lost - Failed;
 
@@ -77,8 +83,8 @@ internal sealed class Series
     /// <param name="recording">Null: nothing is recorded.</param>
     /// <param name="queuePosition">Behind all other series.</param>
     /// <exception cref="InvalidEpisodeSetupException">
-    /// A setting, the number of threads or the length of the request key is outside its limits, or there is not exactly one
-    /// source of the maps.
+    /// A setting, the number of threads or the length of the request key is outside its limits, there is not exactly one
+    /// source of the maps, or the model does not fit to the brain.
     /// </exception>
     public static Series Create(
         SeriesSettings settings,
@@ -100,8 +106,10 @@ internal sealed class Series
             InitialState = readyMap?.State,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
+            VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
         });
+        ModelChoice.Check(settings.ActorBrain, settings.ModelId);
         if (recording is not null)
         {
             RecordingFilter.Check(recording);
@@ -222,6 +230,13 @@ internal sealed class Series
         Fail(SeriesFailureReason.ReadyMapUnreadable, now);
     }
 
+    /// <summary>The run has started, but the model of the series cannot be loaded.</summary>
+    public void EndByUnreadableModel(DateTimeOffset now)
+    {
+        Require(SeriesState.Running);
+        Fail(SeriesFailureReason.ModelUnreadable, now);
+    }
+
     /// <summary>The saved recordings can be deleted only while no run adds new ones.</summary>
     /// <exception cref="SeriesStateException">The series is running.</exception>
     public void CheckRecordingsCanBeDeleted()
@@ -281,6 +296,17 @@ internal sealed class Series
         UsedThreads = null;
         Failed = 0;
         LastErrorCode = null;
+    }
+
+    /// <summary>The model it was played with is deleted. The series keeps its id and its last name.</summary>
+    public void KeepModelName(string name)
+    {
+        if (!HasEnded || Settings.ModelId is null)
+        {
+            throw new InvalidOperationException($"The model of series {Id} cannot be deleted.");
+        }
+
+        DeletedModelName = name;
     }
 
     private void Fail(SeriesFailureReason reason, DateTimeOffset now)

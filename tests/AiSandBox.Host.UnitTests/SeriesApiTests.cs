@@ -51,11 +51,16 @@ public sealed class SeriesApiTests
     [DataRow("""{"episodes":1,"maxTurns":10001}""", "maxTurns")]
     [DataRow("""{"episodes":1,"actorSpeed":0}""", "actorSpeed")]
     [DataRow("""{"episodes":1,"actorSpeed":11}""", "actorSpeed")]
+    [DataRow("""{"episodes":1,"visionRadius":-2}""", "visionRadius")]
+    [DataRow("""{"episodes":1,"visionRadius":101}""", "visionRadius")]
     [DataRow("""{"episodes":1,"threads":0}""", "threads")]
     [DataRow("""{"episodes":1,"threads":5}""", "threads")]
     [DataRow("""{"episodes":1,"brain":"Clever"}""", "brain")]
     [DataRow("""{"episodes":1,"brain":"1"}""", "brain")]
     [DataRow("""{"episodes":1,"brain":""}""", "brain")]
+    [DataRow("""{"episodes":1,"brain":"TrainedModel"}""", "modelId")]
+    [DataRow("""{"episodes":1,"brain":"GoRight","modelId":1}""", "modelId")]
+    [DataRow("""{"episodes":1,"brain":"TrainedModel","modelId":"x"}""", "modelId")]
     [DataRow("""{"width":0,"height":0}""", "episodes", "height", "width")]
     // Missing.
     [DataRow("{}", "episodes")]
@@ -224,7 +229,7 @@ public sealed class SeriesApiTests
     {
         await using var host = new SeriesApi();
         const string body = """
-            {"episodes":1000000,"width":100,"height":1,"blockSharePercent":50,"maxTurns":10000,"actorSpeed":10,
+            {"episodes":1000000,"width":100,"height":1,"blockSharePercent":50,"maxTurns":10000,"actorSpeed":10,"visionRadius":100,
              "brain":"random","seed":5,"threads":4}
             """;
 
@@ -238,6 +243,7 @@ public sealed class SeriesApiTests
             Map = new MapSettings { Width = 100, Height = 1, BlockSharePercent = 50 },
             MaxTurns = 10_000,
             ActorSpeed = 10,
+            VisionRadius = 100,
             ActorBrain = BrainKind.Random,
         };
         Assert.AreEqual(new StartSeriesCommand(settings, 5, 4), host.Commands.Started);
@@ -278,7 +284,7 @@ public sealed class SeriesApiTests
         await using var factory = new HostFactory();
         var worker = new FailingWorker();
         await using var failing = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<ISeriesWorker>(worker)));
+            services.AddSingleton<IQueueWorker>(worker)));
         using var client = failing.CreateClient();
         await worker.Called.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
 
@@ -287,7 +293,7 @@ public sealed class SeriesApiTests
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
 
-    private sealed class FailingWorker : ISeriesWorker
+    private sealed class FailingWorker : IQueueWorker
     {
         public TaskCompletionSource Called { get; } = new();
 

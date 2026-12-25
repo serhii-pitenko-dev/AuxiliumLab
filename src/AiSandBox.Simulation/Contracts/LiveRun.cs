@@ -10,6 +10,9 @@ public sealed record LiveRun
 
     public required LiveRunSettings Settings { get; init; }
 
+    /// <summary>Only with the brain <see cref="BrainKind.TrainedModel"/>.</summary>
+    public required UsedModel? Model { get; init; }
+
     /// <summary>The given one. The seed of the episode is derived from it as for episode 1 of a series.</summary>
     public required long Seed { get; init; }
 

@@ -22,7 +22,7 @@ public sealed class EpisodeRunnerTests
             TestContext.CancellationToken);
 
         Assert.AreEqual(
-            new EpisodeResult(EpisodeOutcome.ExitReached, Turns: 2, Steps: 5, BlockedSteps: 1, Seed: 7, ShortestPath: 3),
+            new EpisodeResult(EpisodeOutcome.ExitReached, Turns: 2, Steps: 5, BlockedSteps: 1, Seed: 7, ShortestPath: 2),
             result);
         Assert.AreEqual(TextWorld.Describe(world), TextWorld.Describe(listener.InitialStates.Single()));
         string[] expectedSteps =

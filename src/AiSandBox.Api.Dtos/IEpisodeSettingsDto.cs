@@ -18,5 +18,14 @@ public interface IEpisodeSettingsDto
     /// <summary>The number of steps in a turn.</summary>
     int? ActorSpeed { get; }
 
+    /// <summary>How far the actor sees, in cells. -1: the whole map.</summary>
+    int? VisionRadius { get; }
+
     string? Brain { get; }
+
+    /// <summary>
+    /// The id of a <see cref="ModelDto"/>. Given exactly with the brain TrainedModel. The vision radius is then the one of the
+    /// model: omitted it is filled in, another one is refused.
+    /// </summary>
+    long? ModelId { get; }
 }

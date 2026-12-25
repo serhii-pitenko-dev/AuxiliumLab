@@ -48,7 +48,7 @@ public sealed class RecordingsController : ControllerBase
     }
 
     [HttpGet("{number}/state")]
-    public async Task<ActionResult<MapDto>> GetState(
+    public async Task<ActionResult<ViewedMapDto>> GetState(
         long id,
         int number,
         [FromQuery] MapAfterStepDto query,

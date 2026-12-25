@@ -15,7 +15,7 @@ internal sealed class LiveRunSource(IApiClient api, ApiReader reader, Guid id, A
         reader.ReadUntilAvailableAsync(
             token => api.GetLiveRunStepsAsync(id, from, take, token), cancellationToken, needsDatabase: false);
 
-    public Task<MapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
+    public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
         reader.ReadUntilAvailableAsync(
             token => api.GetLiveRunStateAsync(id, step, token), cancellationToken, needsDatabase: false);
 

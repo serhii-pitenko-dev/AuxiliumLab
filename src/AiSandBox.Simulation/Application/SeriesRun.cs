@@ -9,10 +9,9 @@ namespace AiSandBox.Simulation.Application;
 
 /// <summary>
 /// One run of a series that was saved as running: its episodes, the results that are not saved yet, and the saves up to
-/// the last one. Never takes the lock of <see cref="SeriesCoordinator"/>, because a command holds it while it waits for
-/// the end of the run.
+/// the last one.
 /// </summary>
-internal sealed class SeriesRun : IDisposable
+internal sealed class SeriesRun : IQueueRun, IDisposable
 {
     /// <summary>
     /// The most results of one save, and the number of waiting results at which no new episode starts. The bytes of
@@ -33,9 +32,11 @@ internal sealed class SeriesRun : IDisposable
 
     private readonly SeriesSettings settings;
     private readonly long seed;
-    private readonly EpisodeSetup episodeSetup;
     private readonly int threads;
     private readonly int failedEpisodesLimit;
+
+    /// <summary>Gets its model at the start of the run, before any episode.</summary>
+    private EpisodeSetup episodeSetup;
 
     /// <summary>The bytes of the waiting recordings that make a batch full.</summary>
     private readonly long bufferBytes;
@@ -105,6 +106,7 @@ internal sealed class SeriesRun : IDisposable
             InitialState = readyMap,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
+            VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
         };
 
@@ -128,19 +130,24 @@ internal sealed class SeriesRun : IDisposable
         lastSaveTime = timeProvider.GetTimestamp();
     }
 
+    public QueueItemKind Kind => QueueItemKind.Series;
+
+    public long Id => SeriesId;
+
     public long SeriesId { get; }
 
-    /// <summary>
-    /// Ends when no episode runs any more and the end is saved. The only exception is
-    /// <see cref="DatabaseLostException"/>: then everything unsaved was dropped.
-    /// </summary>
-    public Task<SeriesRunEnd> Completion { get; private set; } = null!;
+    /// <summary>Its result is always a <see cref="SeriesRunEnd"/>.</summary>
+    public Task<QueueRunEnd> Completion { get; private set; } = null!;
 
     /// <param name="series">Was just saved as running.</param>
     /// <param name="readyMap">The map of all episodes. Null when they generate their own.</param>
     /// <param name="savedEpisodeNumbers">The episodes that are not run again.</param>
     /// <param name="savedRecordings">
     /// They have taken their places. Counted in the transaction that started the series.
+    /// </param>
+    /// <param name="loadModel">
+    /// Called once, by the run, which disposes the model after its last episode. When it throws a
+    /// <see cref="ModelUnreadableException"/> the series fails. Null with a brain that needs none.
     /// </param>
     public static SeriesRun Start(
         Series series,
@@ -152,7 +159,8 @@ internal sealed class SeriesRun : IDisposable
         SeriesDatabase database,
         IEpisodeRunner episodeRunner,
         TimeProvider timeProvider,
-        ILogger<SeriesRun> logger)
+        ILogger<SeriesRun> logger,
+        Func<ITrainedModel>? loadModel = null)
     {
         var run = new SeriesRun(
             series,
@@ -165,7 +173,7 @@ internal sealed class SeriesRun : IDisposable
             episodeRunner,
             timeProvider,
             logger);
-        run.Completion = Task.Run(run.RunAsync);
+        run.Completion = Task.Run(() => run.RunAsync(loadModel));
         return run;
     }
 
@@ -195,7 +203,6 @@ internal sealed class SeriesRun : IDisposable
         }
     }
 
-    /// <summary>Asks the run to end without another save, because the series will be deleted.</summary>
     public void Cancel()
     {
         lock (gate)
@@ -205,7 +212,6 @@ internal sealed class SeriesRun : IDisposable
         }
     }
 
-    /// <summary>Somebody else noticed that the database is lost.</summary>
     public void LoseDatabase(string reason)
     {
         lock (gate)
@@ -218,14 +224,19 @@ internal sealed class SeriesRun : IDisposable
     /// <summary>The run calls it itself after its end; nobody else has to.</summary>
     public void Dispose() => episodesCancellation.Dispose();
 
-    private async Task<SeriesRunEnd> RunAsync()
+    private async Task<QueueRunEnd> RunAsync(Func<ITrainedModel>? loadModel)
     {
-        // Not Parallel.ForEachAsync: it throws when it is cancelled, while a stop is a normal end of a run. And it takes
-        // the numbers from a source, so the pause while a full batch waits would have to be hidden in that source. Here
-        // both are plain code: a loop pauses or ends in TakeEpisodeAsync.
-        var episodes = Task.WhenAll(Enumerable.Range(0, threads).Select(_ => Task.Run(RunEpisodesAsync)));
+        ITrainedModel? model = null;
+        var episodes = Task.CompletedTask;
         try
         {
+            model = loadModel?.Invoke();
+            episodeSetup = episodeSetup with { Model = model };
+
+            // Not Parallel.ForEachAsync: it throws when it is cancelled, while a stop is a normal end of a run. And it takes
+            // the numbers from a source, so the pause while a full batch waits would have to be hidden in that source. Here
+            // both are plain code: a loop pauses or ends in TakeEpisodeAsync.
+            episodes = Task.WhenAll(Enumerable.Range(0, threads).Select(_ => Task.Run(RunEpisodesAsync)));
             await SaveProgressAsync(episodes);
             return await EndAsync();
         }
@@ -251,6 +262,8 @@ internal sealed class SeriesRun : IDisposable
                 ended = true;
             }
 
+            // On every way to here all episodes have ended.
+            model?.Dispose();
             _ = DisposeAfterCancellationAsync();
         }
     }
@@ -587,7 +600,15 @@ internal sealed class SeriesRun : IDisposable
             var failed = await database.ChangeAsync(async (unitOfWork, token) =>
             {
                 var series = await LoadAsync(unitOfWork, token);
-                series.EndByWorkerFault(now);
+                if (fault is ModelUnreadableException)
+                {
+                    series.EndByUnreadableModel(now);
+                }
+                else
+                {
+                    series.EndByWorkerFault(now);
+                }
+
                 return series;
             });
             logger.RunEnded(failed, fault);

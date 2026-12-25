@@ -3,6 +3,7 @@
     <Project Path="src/AiSandBox.Api.Dtos/AiSandBox.Api.Dtos.csproj" />
     <Project Path="src/AiSandBox.Decision/AiSandBox.Decision.csproj" />
     <Project Path="src/AiSandBox.Host/AiSandBox.Host.csproj" />
+    <Project Path="src/AiSandBox.Integrations.AI/AiSandBox.Integrations.AI.csproj" />
     <Project Path="src/AiSandBox.Migrations/AiSandBox.Migrations.csproj" />
     <Project Path="src/AiSandBox.SharedKernel/AiSandBox.SharedKernel.csproj" />
     <Project Path="src/AiSandBox.Simulation/AiSandBox.Simulation.csproj" />
@@ -13,6 +14,7 @@
     <Project Path="tests/AiSandBox.Decision.UnitTests/AiSandBox.Decision.UnitTests.csproj" />
     <Project Path="tests/AiSandBox.Host.UnitTests/AiSandBox.Host.UnitTests.csproj" />
     <Project Path="tests/AiSandBox.IntegrationTests/AiSandBox.IntegrationTests.csproj" />
+    <Project Path="tests/AiSandBox.Integrations.AI.UnitTests/AiSandBox.Integrations.AI.UnitTests.csproj" />
     <Project Path="tests/AiSandBox.Simulation.UnitTests/AiSandBox.Simulation.UnitTests.csproj" />
     <Project Path="tests/AiSandBox.Statistics.UnitTests/AiSandBox.Statistics.UnitTests.csproj" />
     <Project Path="tests/AiSandBox.UI.Web.UnitTests/AiSandBox.UI.Web.UnitTests.csproj" />

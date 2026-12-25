@@ -3,8 +3,8 @@
     <div class="player-map">
         @ChildContent
         <PlayerStatus Player="Player" />
-        <PlayerControls Player="Player" Pace="Pace" />
-        <PlayerMap Player="Player" />
+        <PlayerControls Player="Player" Pace="Pace" View="View" VisionSwitched="StateHasChanged" />
+        <PlayerMap Player="Player" View="View" />
     </div>
     <JournalList @key="Player" Player="Player" />
 </div>
@@ -16,6 +16,10 @@
     /// <summary>Kept by the page, for the player that comes after this one.</summary>
     [Parameter, EditorRequired]
     public PlayerPace Pace { get; set; } = null!;
+
+    /// <inheritdoc cref="Pace"/>
+    [Parameter, EditorRequired]
+    public PlayerView View { get; set; } = null!;
 
     /// <summary>What the page says about the episode, over the map. The map gets the height that is left.</summary>
     [Parameter]

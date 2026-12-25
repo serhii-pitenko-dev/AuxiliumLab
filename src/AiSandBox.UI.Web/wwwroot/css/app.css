@@ -110,6 +110,7 @@ button.journal-line:hover {
 }
 
 .map {
+    --map-actor-color: #1565c0;
     position: relative;
 }
 
@@ -143,8 +144,14 @@ button.journal-line:hover {
     fill: #43a047;
 }
 
+/* What the actor sees is tinted in the actor's own color. */
+.map-vision {
+    fill: var(--map-actor-color);
+    fill-opacity: 0.22;
+}
+
 .map-actor {
-    fill: #1565c0;
+    fill: var(--map-actor-color);
 }
 
 .map-actor-id {
@@ -188,4 +195,21 @@ button.journal-line:hover {
     pointer-events: none;
     position: absolute;
     white-space: nowrap;
+}
+
+/* What the trainer has written, line by line. It can be long. */
+.trainer-text {
+    font-family: Consolas, monospace;
+    font-size: 0.8125rem;
+    margin: 0;
+    max-height: 24rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+/* The stage that the model learns on now. */
+.training-stage-now {
+    background: var(--mud-palette-action-default-hover);
+    font-weight: 600;
 }

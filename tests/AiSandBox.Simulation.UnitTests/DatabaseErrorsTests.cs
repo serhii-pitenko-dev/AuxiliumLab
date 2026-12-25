@@ -59,6 +59,8 @@ public sealed class DatabaseErrorsTests
     [TestMethod]
     [DataRow("23505", "IX_series_request_key", typeof(RequestKeyTakenException))]
     [DataRow("23505", "IX_presets_normalized_name", typeof(PresetNameTakenException))]
+    [DataRow("23505", "IX_trainings_request_key", typeof(RequestKeyTakenException))]
+    [DataRow("23505", "IX_trainings_normalized_name", typeof(TrainingNameTakenException))]
     [DataRow("23505", "PK_episode_results", typeof(DatabaseLostException))]
     [DataRow("23503", "IX_series_request_key", typeof(DatabaseLostException), DisplayName = "Another error of the constraint")]
     public async Task TakenValueIsALossOnlyWhenAUserCannotRepeatIt(string sqlState, string constraint, Type expected)

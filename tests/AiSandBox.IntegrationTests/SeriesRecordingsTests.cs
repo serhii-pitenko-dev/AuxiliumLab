@@ -43,7 +43,7 @@ public sealed class SeriesRecordingsTests
             observation.VisibleCells.SelectMany(
                 cell => cell.Objects, (cell, item) => (item.Kind.ToString(), cell.Position.X, cell.Position.Y))));
         var series = await scenario.RunSeriesAsync(
-            new StartSeriesDto { Episodes = episodes, Seed = 99, Recording = Everything });
+            new StartSeriesDto { Episodes = episodes, Seed = 99, VisionRadius = -1, Recording = Everything });
         scenario.Brain.Observes = (_, _) => { };
 
         var runner = scenario.Host.Services.GetService(typeof(IEpisodeRunner)) as IEpisodeRunner;
@@ -198,20 +198,23 @@ public sealed class SeriesRecordingsTests
         var fixture = SavedRows.ReadFixture("recording-v1.json");
         const long seed = 77;
         var id = await SavedRows.InsertSeriesAsync(
-            scenario, [.. Enumerable.Repeat(new ResultRow(true, 4, 11, 1, 5), 7)], seed: seed, recordingMaximum: 100);
+            scenario, [.. Enumerable.Repeat(new ResultRow(true, 4, 11, 1, 5), 8)], seed: seed, recordingMaximum: 100);
         (int Version, string Body)[] rows =
         [
             (1, fixture),
-            (2, fixture),
+            (3, fixture),
             (0, fixture),
             (1, fixture.Replace("\"height\": 3,", "", StringComparison.Ordinal)),
             (1, fixture.Replace("\"number\": 5,", "\"number\": 6,", StringComparison.Ordinal)),
             (1, fixture.Replace("[{ \"id\": 7, \"x\": 3,", "[{ \"id\": 8, \"x\": 3,", StringComparison.Ordinal)),
+
+            // Version 1 does not know the diagonal moves.
+            (1, fixture.Replace("\"action\": \"stay\"", "\"action\": \"up-left\"", StringComparison.Ordinal)),
             (1, fixture),
         ];
         for (var index = 0; index < rows.Length; index++)
         {
-            Assert.AreEqual(index is 0 or 1 or 2 or 6, rows[index].Body == fixture);
+            Assert.AreEqual(index is 0 or 1 or 2 or 7, rows[index].Body == fixture);
             await scenario.ExecuteAsync(
                 $"""
                 INSERT INTO simulation.recordings (series_id, number, format_version, saved, body)
@@ -220,7 +223,7 @@ public sealed class SeriesRecordingsTests
         }
 
         // The answer is the content of the file.
-        foreach (var number in new[] { 1, 7 })
+        foreach (var number in new[] { 1, 8 })
         {
             var answer = await scenario.ReadAsync<JsonElement>($"/series/{id}/recordings/{number}");
             var expected = JsonElement.Parse(fixture);
@@ -242,7 +245,7 @@ public sealed class SeriesRecordingsTests
 
         Assert.AreEqual(0, CountErrors());
         var errors = 0;
-        for (var number = 2; number <= 6; number++)
+        for (var number = 2; number <= 7; number++)
         {
             Assert.AreEqual(
                 (HttpStatusCode.InternalServerError, "RecordingUnreadable"),
@@ -257,10 +260,10 @@ public sealed class SeriesRecordingsTests
 
         Assert.AreSequenceEqual(["1"], await scenario.QueryAsync("SELECT count(*)::text FROM simulation.series"));
         var list = await scenario.ReadAsync<RecordingListDto>($"/series/{id}/recordings");
-        Assert.AreSequenceEqual(Enumerable.Range(1, 7), list.Items.Select(item => item.Episode));
+        Assert.AreSequenceEqual(Enumerable.Range(1, 8), list.Items.Select(item => item.Episode));
         Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Delete, $"/{id}/recordings"));
         Assert.IsEmpty(await GetRecordedAsync(scenario, id));
-        Assert.HasCount(7, await scenario.GetSavedNumbersAsync(id));
+        Assert.HasCount(8, await scenario.GetSavedNumbersAsync(id));
 
         // The request line of Serilog is an Error for every 500 too, but it has no exception.
         int CountErrors() =>

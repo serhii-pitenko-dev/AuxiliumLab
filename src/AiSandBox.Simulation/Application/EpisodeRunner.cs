@@ -16,6 +16,7 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
         ArgumentNullException.ThrowIfNull(setup);
         ArgumentNullException.ThrowIfNull(listener);
         var validSetup = EpisodeSetupValidator.Validate(setup);
+        EpisodeSetupValidator.CheckModel(validSetup);
 
         LogStart(validSetup);
         EpisodeResult result;
@@ -45,9 +46,14 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
     {
         cancellationToken.ThrowIfCancellationRequested();
         var initialState = setup.InitialState ?? MapGenerator.Generate(setup.Map!, setup.Seed);
-        var episode = new Episode(new World(initialState), setup);
+        var episode = new Episode(new World(initialState, setup.VisionRadius), setup);
         var session = decisionService.StartEpisode(
-            new DecisionSetup(setup.Seed, [new ActorSetup(episode.ActorId, setup.ActorBrain)]));
+            new DecisionSetup(setup.Seed, [new ActorSetup(episode.ActorId, setup.ActorBrain)])
+            {
+                VisionRadius = setup.VisionRadius,
+                ActorSpeed = setup.ActorSpeed,
+                Model = setup.Model,
+            });
         await listener.OnStartedAsync(initialState);
 
         while (true)
@@ -70,6 +76,11 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
             // Before the token is checked again: an episode whose last step was applied is finished, not cancelled.
             if (episode.Result is { } result)
             {
+                if (listener is ILastObservationListener lastObservationListener)
+                {
+                    await lastObservationListener.OnEndedAsync(episode.Observe());
+                }
+
                 return result;
             }
         }
@@ -120,6 +131,7 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
                 map.BlockSharePercent,
                 setup.MaxTurns,
                 setup.ActorSpeed,
+                setup.VisionRadius,
                 setup.ActorBrain);
         }
         else
@@ -130,6 +142,7 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
                 setup.InitialState.Height,
                 setup.MaxTurns,
                 setup.ActorSpeed,
+                setup.VisionRadius,
                 setup.ActorBrain);
         }
     }
@@ -137,16 +150,18 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
     [LoggerMessage(
         LogLevel.Debug,
         "Episode started: seed {Seed}, generated map {Width}x{Height} with {BlockSharePercent}% blocks, "
-        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, brain {ActorBrain}")]
+        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, vision radius {VisionRadius}, brain {ActorBrain}")]
     private partial void LogStartedOnGeneratedMap(
-        long seed, int width, int height, int blockSharePercent, int maxTurns, int actorSpeed, BrainKind actorBrain);
+        long seed, int width, int height, int blockSharePercent, int maxTurns, int actorSpeed, int visionRadius,
+        BrainKind actorBrain);
 
     [LoggerMessage(
         LogLevel.Debug,
         "Episode started: seed {Seed}, ready state {Width}x{Height}, "
-        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, brain {ActorBrain}")]
+        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, vision radius {VisionRadius}, brain {ActorBrain}")]
     private partial void LogStartedFromReadyState(
-        long seed, int width, int height, int maxTurns, int actorSpeed, BrainKind actorBrain);
+        long seed, int width, int height, int maxTurns, int actorSpeed, int visionRadius,
+        BrainKind actorBrain);
 
     [LoggerMessage(
         LogLevel.Debug,

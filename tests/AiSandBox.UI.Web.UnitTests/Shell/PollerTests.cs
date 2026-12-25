@@ -170,7 +170,28 @@ public sealed class PollerTests
     }
 
     /// <summary>The fake read ignores its token, so that a test sees when a read would overlap another one.</summary>
-    private Poller Create(Action<int>? show = null, bool untilSuccess = false) => new(
+    [TestMethod]
+    public async Task FinalAnswerEndsTheReadsUntilReadNow()
+    {
+        using var poller = Create(isFinal: () => shown[^1] == 2);
+        var run = poller.RunAsync();
+        reads[0].SetResult(1);
+        clock.Advance(Poller.Interval);
+        WaitFor(() => reads.Count == 2);
+        reads[1].SetResult(2);
+        WaitFor(() => shown.Count == 2);
+
+        clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.HasCount(2, reads);
+        poller.ReadNow();
+
+        WaitFor(() => reads.Count == 3);
+        poller.Dispose();
+        reads[2].SetResult(3);
+        await run;
+    }
+
+    private Poller Create(Action<int>? show = null, bool untilSuccess = false, Func<bool>? isFinal = null) => new(
         async _ =>
         {
             Assert.IsTrue(reads.TrueForAll(read => read.Task.IsCompleted), "Two reads at the same time.");
@@ -180,7 +201,8 @@ public sealed class PollerTests
         },
         exception => failures.Add(exception.Code),
         untilSuccess,
-        clock);
+        clock,
+        isFinal);
 
     /// <summary>After the end of a wait by ReadNow the poller goes on in another thread.</summary>
     private static void WaitFor(Func<bool> condition) =>

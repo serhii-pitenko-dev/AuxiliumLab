@@ -13,5 +13,11 @@ public sealed record LiveRunSettings
     /// <summary>The number of steps in a turn, 1 to 10.</summary>
     public int ActorSpeed { get; init; } = EpisodeSetup.DefaultActorSpeed;
 
+    /// <summary>In cells, 0 to 100, or <see cref="EpisodeLimits.WholeMapVision"/>.</summary>
+    public int VisionRadius { get; init; } = EpisodeSetup.DefaultVisionRadius;
+
     public BrainKind ActorBrain { get; init; } = EpisodeSetup.DefaultActorBrain;
+
+    /// <summary>See <see cref="SeriesSettings.ModelId"/>.</summary>
+    public long? ModelId { get; init; }
 }

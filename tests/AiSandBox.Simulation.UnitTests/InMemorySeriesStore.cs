@@ -16,10 +16,10 @@ namespace AiSandBox.Simulation.UnitTests;
 
 /// <summary>
 /// The database of the unit tests. Copies on read and on save, so nothing is shared with the program. A save is one
-/// transaction and fails when a changed series was saved by somebody else since it was read. A test can hold back an
-/// access: release it, let it fail, let it save and then report a loss, or never answer.
+/// transaction and fails when a changed series or training was saved by somebody else since it was read. A test can hold back
+/// an access: release it, let it fail, let it save and then report a loss, or never answer.
 /// </summary>
-internal sealed class InMemorySeriesStore(StateWatch watch)
+internal sealed partial class InMemorySeriesStore(StateWatch watch)
     : ISeriesUnitOfWorkFactory, IGetSeriesReader, IListSeriesReader, IGetSeriesResultsReader, IListRecordingsReader,
         IGetRecordingReader, IListPresetsReader
 {
@@ -195,7 +195,7 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         lock (gate)
         {
             return Task.FromResult(rows.TryGetValue(id, out var row) ? ToSavedSeries(row.Series) : null);
-        }
+        }
     }
 
     public Task<SavedSeriesPage> ListAsync(
@@ -219,7 +219,8 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
             return Task.FromResult<IReadOnlyList<Preset>>(
             [
                 .. presets.OrderBy(preset => preset.NormalizedName, StringComparer.Ordinal)
-                    .Select(preset => new Preset(preset.Id, preset.Name, preset.Settings)),
+                    .Select(preset => new Preset(
+                        preset.Id, preset.Name, preset.Settings, GetModelName(preset.Settings.ModelId))),
             ]);
         }
     }
@@ -274,7 +275,10 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
             found = !rows.ContainsKey(seriesId)
                 ? null
                 : new RecordingLookup(recordings.TryGetValue((seriesId, episode), out var recording)
-                    ? new FoundRecording(ToSummary(recording), new SavedBody(recording.FormatVersion, recording.Body))
+                    ? new FoundRecording(
+                        ToSummary(recording),
+                        rows[seriesId].Series.Settings.VisionRadius,
+                        new SavedBody(recording.FormatVersion, recording.Body))
                     : null);
             heldRecordingReads.TryDequeue(out held);
         }
@@ -322,6 +326,8 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         Id = series.Id,
         State = series.State,
         Settings = series.Settings,
+        ModelName = GetModelName(series.Settings.ModelId),
+        DeletedModelName = series.DeletedModelName,
         ReadyMap = series.ReadyMap,
         Recording = series.Recording,
         Recordings = recordings.Keys.Count(key => key.SeriesId == series.Id),
@@ -339,6 +345,7 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         Ended = series.Ended,
         FailureReason = series.FailureReason,
         LastErrorCode = series.LastErrorCode,
+        Queue = GetQueue().Find(QueueItemKind.Series, series.Id),
     };
 
     private static Series Copy(Series series) =>
@@ -405,7 +412,7 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
 
     private sealed record Row(Series Series, long Version);
 
-    private sealed class UnitOfWork(InMemorySeriesStore store) : ISeriesUnitOfWork
+    private sealed partial class UnitOfWork(InMemorySeriesStore store) : ISeriesUnitOfWork
     {
         private readonly Dictionary<long, (Series Series, Row Read)> loaded = [];
         private readonly List<Series> added = [];
@@ -425,16 +432,22 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
         public Task<Series?> FindByRequestKeyAsync(string requestKey, CancellationToken cancellationToken) =>
             Task.FromResult(Load(rows => rows.Where(row => row.Series.RequestKey == requestKey)).SingleOrDefault());
 
-        public async Task<IReadOnlyList<Series>> GetByStatesAsync(
-            IReadOnlyCollection<SeriesState> states,
-            CancellationToken cancellationToken)
+        public Task<IReadOnlyList<Series>> GetByStatesAsync(
+            IReadOnlyCollection<SeriesState> states, CancellationToken cancellationToken) =>
+            ReadAsync<IReadOnlyList<Series>>(states, () => LoadByStates(states));
+
+        private List<Series> LoadByStates(IReadOnlyCollection<SeriesState> states) =>
+            Load(rows => rows.Where(row => states.Contains(row.Series.State)));
+
+        /// <summary>One read, which a test can hold back before or after.</summary>
+        private async Task<T> ReadAsync<T>(IReadOnlyCollection<SeriesState> states, Func<T> read)
         {
             if (store.TakeHeldRead(states, afterReading: false) is { } held)
             {
                 await held.WaitAsync();
             }
 
-            var found = Load(rows => rows.Where(row => states.Contains(row.Series.State)));
+            var found = read();
             if (store.TakeHeldRead(states, afterReading: true) is { } heldAfterwards)
             {
                 await heldAfterwards.WaitAsync();
@@ -449,7 +462,10 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
             lock (store.gate)
             {
                 return Task.FromResult(
-                    store.rows.Values.Select(row => row.Series.QueuePosition).DefaultIfEmpty().Max() + 1);
+                    store.rows.Values.Select(row => row.Series.QueuePosition)
+                        .Concat(store.trainings.Values.Select(training => training.QueuePosition))
+                        .DefaultIfEmpty()
+                        .Max() + 1);
             }
         }
 
@@ -525,9 +541,14 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
                 addedResults.Count,
                 addedRecordings.Count,
                 removedRecordings.Count,
-                addedPresets.Count + removedPresets.Count);
+                addedPresets.Count + removedPresets.Count)
+            {
+                Trainings = [.. addedTrainings, .. GetChangedTrainings()],
+                RemovedTrainings = [.. removedTrainings.Select(training => training.Id)],
+                Model = addedModel,
+            };
             if (save.Series.Count + save.Removed.Count + save.Results + save.Recordings + save.RemovedRecordings
-                + save.Presets == 0)
+                + save.Presets + save.Trainings.Count + save.RemovedTrainings.Count == 0)
             {
                 return;
             }
@@ -614,6 +635,7 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
                     throw new RequestKeyTakenException();
                 }
 
+                CheckTrainings(save);
                 if (addedPresets.Any(preset => store.presets.Any(other => other.NormalizedName == preset.NormalizedName)))
                 {
                     throw new PresetNameTakenException();
@@ -673,7 +695,12 @@ internal sealed class InMemorySeriesStore(StateWatch watch)
                     }
                 }
 
-                store.saves.Add(save with { Series = [.. save.Series.Select(Copy)] });
+                CommitTrainings(save);
+                store.saves.Add(save with
+                {
+                    Series = [.. save.Series.Select(Copy)],
+                    Trainings = [.. save.Trainings.Select(CopyTraining)],
+                });
             }
         }
     }
@@ -694,6 +721,18 @@ internal sealed record SeriesSave(
     int RemovedRecordings,
     int Presets)
 {
+    /// <summary>New and changed ones.</summary>
+    public IReadOnlyList<Training> Trainings { get; init; } = [];
+
+    /// <summary>The ids of deleted ones.</summary>
+    public IReadOnlyList<long> RemovedTrainings { get; init; } = [];
+
+    /// <summary>Null when no stage is finished.</summary>
+    public SavedModel? Model { get; init; }
+
+    /// <summary>Saves this state of any training.</summary>
+    public bool Has(TrainingState state) => Trainings.Any(training => training.State == state);
+
     /// <summary>Saves this state of any series.</summary>
     public bool Has(SeriesState state) => Series.Any(series => series.State == state);
 }

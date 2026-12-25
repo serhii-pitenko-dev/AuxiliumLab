@@ -28,6 +28,7 @@ internal static class LiveRunTexts
         $"{liveRun.BlockSharePercent}% blocks",
         $"at most {JournalTexts.GetCount(liveRun.MaxTurns, "turn")}",
         $"speed {liveRun.ActorSpeed}",
-        liveRun.Brain,
+        $"vision {SeriesTexts.GetVision(liveRun.VisionRadius)}",
+        SeriesTexts.GetBrain(liveRun.Brain, liveRun.ModelName, liveRun.ModelDeleted),
         $"seed {liveRun.Seed.ToString(Format.Culture)}");
 }

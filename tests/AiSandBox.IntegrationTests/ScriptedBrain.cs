@@ -43,6 +43,9 @@ internal sealed partial class ScriptedBrain
     /// <summary>Gets every observation before the real brain decides.</summary>
     public Action<EpisodeKey, Observation> Observes { get; set; } = (_, _) => { };
 
+    /// <summary>The action of an episode at a step (from 1) instead of that of the real brain. Null: the real one decides.</summary>
+    public Func<EpisodeKey, int, ActorAction?> Plays { get; set; } = (_, _) => null;
+
     /// <summary>In the order of their first decision; an episode that ran twice is there twice.</summary>
     public IReadOnlyList<EpisodeKey> Started => [.. started];
 
@@ -88,6 +91,7 @@ internal sealed partial class ScriptedBrain
         : IEpisodeDecisions
     {
         private bool asked;
+        private int step;
 
         public async ValueTask<IReadOnlyList<ActorDecision>> DecideAsync(
             IReadOnlyList<Observation> observations,
@@ -112,6 +116,11 @@ internal sealed partial class ScriptedBrain
             }
 
             brain.Observes(key, observations.Single());
+            if (brain.Plays(key, ++step) is { } action)
+            {
+                return [new ActorDecision(observations.Single().ActorId, action)];
+            }
+
             return await real.DecideAsync(observations, cancellationToken);
         }
     }

@@ -5,6 +5,9 @@ namespace AiSandBox.UI.Web.Features.Sandbox.Player;
 /// <summary>The shapes of a <see cref="Trail"/>. They leave the id of the actor free.</summary>
 internal static class TrailDrawing
 {
+    /// <summary>Half of the mark on a side of the cell. Across a corner: how far it goes along each of the two sides.</summary>
+    private const double MarkSize = 0.35;
+
     /// <summary>
     /// From the centre of the first cell to the edge of the actor, which is in the last one. Null when nothing has moved.
     /// </summary>
@@ -30,15 +33,25 @@ internal static class TrailDrawing
             $"M{tip.X:0.####} {tip.Y:0.####}L{back.X - (dy * half):0.####} {back.Y + (dx * half):0.####}L{back.X + (dy * half):0.####} {back.Y - (dx * half):0.####}Z");
     }
 
-    /// <summary>A short line on the side of the cell where the actor was blocked.</summary>
+    /// <summary>
+    /// A short line on the side of the cell where the actor was blocked, or across its corner for a diagonal move. It is
+    /// inside the cell with its whole width.
+    /// </summary>
     public static string GetMark(Bump bump, MapGeometry geometry)
     {
         var (x, y) = geometry.GetCenter(bump.Cell);
         var (dx, dy) = MapGeometry.GetDirection(bump.Direction);
         var side = 0.5 - (geometry.TrailWidth / 2);
+        if (dx != 0 && dy != 0)
+        {
+            var near = side - MarkSize;
+            return MapGeometry.Text(
+                $"M{x + (dx * side):0.####} {y + (dy * near):0.####}L{x + (dx * near):0.####} {y + (dy * side):0.####}");
+        }
+
         var (middleX, middleY) = (x + (dx * side), y + (dy * side));
         return MapGeometry.Text(
-            $"M{middleX - (dy * 0.35):0.####} {middleY - (dx * 0.35):0.####}L{middleX + (dy * 0.35):0.####} {middleY + (dx * 0.35):0.####}");
+            $"M{middleX - (dy * MarkSize):0.####} {middleY - (dx * MarkSize):0.####}L{middleX + (dy * MarkSize):0.####} {middleY + (dx * MarkSize):0.####}");
     }
 
     /// <summary>In the upper right corner of the cell.</summary>
@@ -57,10 +70,13 @@ internal static class TrailDrawing
         return (x - (dx * toCenter), y - (dy * toCenter));
     }
 
+    /// <summary>The direction of the last move, with the length 1 also for a diagonal one.</summary>
     private static (double X, double Y) GetLastMove(Trail trail, MapGeometry geometry)
     {
         var from = geometry.GetCenter(trail.Cells[^2]);
         var to = geometry.GetCenter(trail.Cells[^1]);
-        return (to.X - from.X, to.Y - from.Y);
+        var (dx, dy) = (to.X - from.X, to.Y - from.Y);
+        var length = Math.Sqrt((dx * dx) + (dy * dy));
+        return (dx / length, dy / length);
     }
 }

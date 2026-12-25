@@ -33,6 +33,25 @@ public sealed class EpisodeTests
         CollectionAssert.AreEqual(expected.Concat(expected).ToArray(), parallel);
     }
 
+    /// <summary>The Random brain does not read what the actor sees, so the vision changes nothing (spec 0009).</summary>
+    [TestMethod]
+    public async Task EpisodeIsTheSameWithEveryVisionRadius()
+    {
+        await using var factory = new HostFactory();
+        var runner = factory.Services.GetRequiredService<IEpisodeRunner>();
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var setup = new EpisodeSetup { Seed = seed * 7919L, Map = new MapSettings() };
+            var episodes = new HashSet<string>();
+            foreach (var radius in new[] { -1, 0, 1, 5, 100 })
+            {
+                episodes.Add((await RunAsync(runner, setup with { VisionRadius = radius })).Text);
+            }
+
+            Assert.HasCount(1, episodes, $"Seed {setup.Seed}");
+        }
+    }
+
     [TestMethod]
     public async Task DifferentSeedsGiveDifferentActions()
     {
@@ -103,20 +122,51 @@ public sealed class EpisodeTests
             Block 7 at 0,3
             Block 8 at 1,3
             Block 9 at 1,0
-            1: turn 1, actor 1, Down, Moved 1 to 0,1
-            2: turn 1, actor 1, Left, Blocked
-            3: turn 1, actor 1, Right, Moved 1 to 1,1
-            4: turn 2, actor 1, Stay, Stayed
-            5: turn 3, actor 1, Right, Moved 1 to 2,1
-            6: turn 3, actor 1, Down, Blocked
-            7: turn 3, actor 1, Stay, Stayed
-            8: turn 4, actor 1, Up, Moved 1 to 2,2
-            9: turn 4, actor 1, Stay, Stayed
-            10: turn 5, actor 1, Right, Moved 1 to 3,2
-            11: turn 5, actor 1, Stay, Stayed
-            12: turn 6, actor 1, Up, Moved 1 to 3,3
-            13: turn 6, actor 1, Right, Moved 1 to 4,3
-            ExitReached, turns 6, steps 13, blocked 2, seed -398, shortest path 7
+            1: turn 1, actor 1, Left, Blocked
+            2: turn 1, actor 1, UpLeft, Blocked
+            3: turn 1, actor 1, UpRight, Blocked
+            4: turn 2, actor 1, Down, Moved 1 to 0,1
+            5: turn 2, actor 1, UpLeft, Blocked
+            6: turn 2, actor 1, Stay, Stayed
+            7: turn 3, actor 1, Down, Moved 1 to 0,0
+            8: turn 3, actor 1, UpRight, Moved 1 to 1,1
+            9: turn 3, actor 1, DownLeft, Moved 1 to 0,0
+            10: turn 4, actor 1, DownLeft, Blocked
+            11: turn 4, actor 1, DownLeft, Blocked
+            12: turn 4, actor 1, UpRight, Moved 1 to 1,1
+            13: turn 5, actor 1, DownLeft, Moved 1 to 0,0
+            14: turn 5, actor 1, Stay, Stayed
+            15: turn 6, actor 1, Left, Blocked
+            16: turn 6, actor 1, UpRight, Moved 1 to 1,1
+            17: turn 6, actor 1, Stay, Stayed
+            18: turn 7, actor 1, Left, Moved 1 to 0,1
+            19: turn 7, actor 1, Down, Moved 1 to 0,0
+            20: turn 7, actor 1, Up, Moved 1 to 0,1
+            21: turn 8, actor 1, Up, Moved 1 to 0,2
+            22: turn 8, actor 1, Left, Blocked
+            23: turn 8, actor 1, DownLeft, Blocked
+            24: turn 9, actor 1, Stay, Stayed
+            25: turn 10, actor 1, Right, Blocked
+            26: turn 10, actor 1, Left, Blocked
+            27: turn 10, actor 1, Down, Moved 1 to 0,1
+            28: turn 11, actor 1, Down, Moved 1 to 0,0
+            29: turn 11, actor 1, Right, Blocked
+            30: turn 11, actor 1, DownRight, Blocked
+            31: turn 12, actor 1, UpRight, Moved 1 to 1,1
+            32: turn 12, actor 1, DownRight, Blocked
+            33: turn 12, actor 1, Right, Moved 1 to 2,1
+            34: turn 13, actor 1, DownRight, Blocked
+            35: turn 13, actor 1, DownRight, Blocked
+            36: turn 13, actor 1, Right, Moved 1 to 3,1
+            37: turn 14, actor 1, DownLeft, Blocked
+            38: turn 14, actor 1, Up, Moved 1 to 3,2
+            39: turn 14, actor 1, DownLeft, Moved 1 to 2,1
+            40: turn 15, actor 1, Down, Blocked
+            41: turn 15, actor 1, Up, Moved 1 to 2,2
+            42: turn 15, actor 1, Right, Moved 1 to 3,2
+            43: turn 16, actor 1, UpLeft, Blocked
+            44: turn 16, actor 1, UpRight, Moved 1 to 4,3
+            ExitReached, turns 16, steps 44, blocked 19, seed -398, shortest path 4
             """;
         await using var factory = new HostFactory();
         var setup = new EpisodeSetup

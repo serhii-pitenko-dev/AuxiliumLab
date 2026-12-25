@@ -9,7 +9,7 @@ public sealed class OptionsApiTests
     public required TestContext TestContext { get; init; }
 
     /// <summary>
-    /// Written out on purpose: these are the numbers of the specs 0004, 0007 and 0008. That the validators use the same ones
+    /// Written out on purpose: these are the numbers of the specs 0004, 0007, 0008, 0009, 0012 and 0013. That the validators use the same ones
     /// is checked by the tests of the requests, which try both sides of every limit.
     /// </summary>
     [TestMethod]
@@ -22,18 +22,30 @@ public sealed class OptionsApiTests
         var text = await host.GetAsync("/api/options", TestContext.CancellationToken);
 
         var expected = $$$"""
-            {"processors":{{{processors}}},"brains":["Random"],"defaultBrain":"Random",
+            {"processors":{{{processors}}},"brains":["Random","GoRight","TrainedModel"],"defaultBrain":"Random",
             "episodes":{"min":1,"max":1000000,"default":null},
             "width":{"min":2,"max":100,"default":10},
             "height":{"min":1,"max":100,"default":10},
             "blockSharePercent":{"min":0,"max":50,"default":20},
             "maxTurns":{"min":1,"max":10000,"default":200},
             "actorSpeed":{"min":1,"max":10,"default":3},
+            "visionRadius":{"min":-1,"max":100,"default":5},
             "threads":{"min":1,"max":{{{processors}}},"default":{{{threads}}}},
             "recording":{"outcomes":["ExitReached","TurnLimitReached"],
             "steps":{"min":1,"max":100000,"default":null},
             "path":{"min":1,"max":100000,"default":null},"pathDecimals":2,
-            "maximum":{"min":1,"max":1000,"default":100}
+            "maximum":{"min":1,"max":1000,"default":100}},
+            "training":{"largestMap":{"min":10,"max":100,"default":30},"sideStep":10,
+            "blockSharePercent":{"min":0,"max":50,"default":20},
+            "actorSpeed":{"min":1,"max":10,"default":3},
+            "visionRadius":{"min":1,"max":10,"default":5},
+            "exitReward":{"min":0.1,"max":100,"default":1},
+            "penalty":{"min":-100,"max":0,"default":-1},"rewardDecimals":2,
+            "thresholdPercent":{"min":1,"max":100,"default":80},
+            "episodes":{"min":100,"max":1000000,"default":10000},
+            "maxTurns":{"min":1,"max":10000,"default":null},"defaultTurnsPerSide":20,"maxEpisodeSteps":20000,
+            "rollout":{"episodesPerGame":3,"minStepsPerGame":2048,"steps":16384,"minGames":1,"maxGames":8},
+            "maxNameLength":50
             }}
             """;
         Assert.AreEqual(expected.ReplaceLineEndings(""), text);

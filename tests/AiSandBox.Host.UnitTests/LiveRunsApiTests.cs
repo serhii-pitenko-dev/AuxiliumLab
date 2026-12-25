@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Events;
@@ -51,7 +52,11 @@ public sealed class LiveRunsApiTests
                 BlockSharePercent = 40,
                 MaxTurns = 10_000,
                 ActorSpeed = 3,
+                VisionRadius = 5,
                 Brain = "Random",
+                ModelId = null,
+                ModelName = null,
+                ModelDeleted = false,
                 Seed = long.MinValue,
                 Steps = ended.Steps,
                 Turns = ended.Turns,
@@ -79,7 +84,9 @@ public sealed class LiveRunsApiTests
         using var second = await SendAsync(host, HttpMethod.Post, "/api/live-runs");
         Assert.AreEqual(HttpStatusCode.Created, second.StatusCode);
         var other = await WaitForEndAsync(host, (await ReadAsync<LiveRunStartedDto>(second)).Id);
-        Assert.AreEqual((10, 10, 20, 200, 3), (other.Width, other.Height, other.BlockSharePercent, other.MaxTurns, other.ActorSpeed));
+        Assert.AreEqual(
+            (10, 10, 20, 200, 3, 5),
+            (other.Width, other.Height, other.BlockSharePercent, other.MaxTurns, other.ActorSpeed, other.VisionRadius));
         await AssertFailedAsync(host, HttpMethod.Get, path, HttpStatusCode.NotFound, "LiveRunNotFound");
     }
 
@@ -112,11 +119,13 @@ public sealed class LiveRunsApiTests
     [DataRow("GET", Unknown + "/state", null, "step")]
     [DataRow("GET", Unknown + "/state?step=-1", null, "step")]
     [DataRow("GET", Unknown + "/state?step=2147483648", null, "step")]
-    [DataRow("POST", "/api/live-runs", """{"width":1,"height":0,"blockSharePercent":51,"maxTurns":0,"actorSpeed":0}""",
-        "actorSpeed", "blockSharePercent", "height", "maxTurns", "width")]
-    [DataRow("POST", "/api/live-runs", """{"width":101,"height":101,"blockSharePercent":-1,"maxTurns":10001,"actorSpeed":11}""",
-        "actorSpeed", "blockSharePercent", "height", "maxTurns", "width")]
+    [DataRow("POST", "/api/live-runs", """{"width":1,"height":0,"blockSharePercent":51,"maxTurns":0,"actorSpeed":0,"visionRadius":-2}""",
+        "actorSpeed", "blockSharePercent", "height", "maxTurns", "visionRadius", "width")]
+    [DataRow("POST", "/api/live-runs", """{"width":101,"height":101,"blockSharePercent":-1,"maxTurns":10001,"actorSpeed":11,"visionRadius":101}""",
+        "actorSpeed", "blockSharePercent", "height", "maxTurns", "visionRadius", "width")]
     [DataRow("POST", "/api/live-runs", """{"brain":"Clever"}""", "brain")]
+    [DataRow("POST", "/api/live-runs", """{"brain":"trainedModel"}""", "modelId")]
+    [DataRow("POST", "/api/live-runs", """{"modelId":1}""", "modelId")]
     [DataRow("POST", "/api/live-runs", """{"seed":9223372036854775808}""", "seed")]
     [DataRow("POST", "/api/live-runs", "nonsense", "")]
     public async Task RequestThatIsNotValidIsRejected(string method, string path, string? body, params string[] fields)
@@ -232,6 +241,38 @@ public sealed class LiveRunsApiTests
         Assert.AreEqual($"live:{id}", host.Commands.Started?.RequestKey);
     }
 
+    /// <summary>With the whole map visible the GoRight brain takes the shortest path, so the steps show that it has played.</summary>
+    [TestMethod]
+    public async Task ChosenBrainPlays()
+    {
+        await using var host = new SeriesApi();
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            using var response = await SendAsync(
+                host,
+                HttpMethod.Post,
+                "/api/live-runs",
+                $$"""{"width":20,"height":15,"blockSharePercent":30,"visionRadius":-1,"brain":"GoRight","seed":{{seed}}}""");
+            Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+            var id = (await ReadAsync<LiveRunStartedDto>(response)).Id;
+
+            var ended = await WaitForEndAsync(host, id);
+
+            var map = await GetAsync<MapDto>(host, $"/api/live-runs/{id}/state?step=0");
+            var shortestPath = GridPaths.FindShortestPath(new WorldState(map.Width!.Value, map.Height!.Value,
+            [
+                .. map.Objects!.Select(item => new GridObjectState(
+                    Enum.Parse<GridObjectKind>(item!.Kind!, ignoreCase: true),
+                    item.Id!.Value,
+                    new Position(item.X!.Value, item.Y!.Value))),
+            ]));
+            Assert.AreEqual(
+                ("Completed", "GoRight", "ExitReached", shortestPath),
+                (ended.State, ended.Brain, ended.Outcome, ended.Steps),
+                $"Seed {seed}");
+        }
+    }
+
     /// <summary>The steps come in pieces of at most 100, each with the cells before it.</summary>
     [TestMethod]
     public async Task StepsOfALongLiveRunFitTogether()
@@ -277,7 +318,7 @@ public sealed class LiveRunsApiTests
             {
                 var change = step.Changes.Single();
                 Assert.AreEqual((actor.Id, cell), (change.Id, change.From));
-                Assert.AreEqual(1, Math.Abs(change.To.X - cell.X) + Math.Abs(change.To.Y - cell.Y));
+                Assert.AreEqual(1, Math.Max(Math.Abs(change.To.X - cell.X), Math.Abs(change.To.Y - cell.Y)));
                 cell = change.To;
             }
             else
@@ -296,6 +337,39 @@ public sealed class LiveRunsApiTests
 
         // Every kind of step was there.
         Assert.HasCount(3, steps.Select(step => step.Result).Distinct());
+    }
+
+    [TestMethod]
+    public async Task EveryActionHasItsNameInTheSteps()
+    {
+        var actions = new Queue<ActorAction>(EveryMove.Steps.Select(step => step.Action));
+        var brain = new Brain(_ => Task.FromResult(actions.Dequeue()));
+        await using var host = new SeriesApi(brain.Register);
+
+        // With this seed the actor and the exit are where the script needs them.
+        using var response = await SendAsync(
+            host,
+            HttpMethod.Post,
+            "/api/live-runs",
+            $$"""{"width":{{EveryMove.Width}},"height":{{EveryMove.Height}},"blockSharePercent":0,"seed":2}""");
+        var id = (await ReadAsync<LiveRunStartedDto>(response)).Id;
+        var ended = await WaitForEndAsync(host, id);
+        var map = await GetAsync<MapDto>(host, $"/api/live-runs/{id}/state?step=0");
+        Assert.AreSequenceEqual(
+            ["actor 0 0", "exit 3 1"], map.Objects!.Select(item => $"{item!.Kind} {item.X} {item.Y}").Order());
+
+        var steps = await GetAsync<PagedListDto<ViewedStepDto>>(host, $"/api/live-runs/{id}/steps");
+
+        Assert.AreEqual(("Completed", "ExitReached", EveryMove.Steps.Length), (ended.State, ended.Outcome, steps.Total));
+        var cell = new PositionDto(0, 0);
+        foreach (var (expected, step) in EveryMove.Steps.Zip(steps.Items))
+        {
+            Assert.AreEqual((expected.Name, expected.Result, cell), (step.Action, step.Result, step.ActorPosition), $"{step.Number}");
+            var next = new PositionDto(expected.X, expected.Y);
+            Assert.AreSequenceEqual(
+                expected.Result == "moved" ? [(cell, next)] : [], step.Changes.Select(change => (change.From, change.To)));
+            cell = next;
+        }
     }
 
     [TestMethod]

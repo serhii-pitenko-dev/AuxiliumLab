@@ -16,5 +16,11 @@ public sealed record SavePresetDto : IEpisodeSettingsDto
 
     public int? ActorSpeed { get; init; }
 
+    /// <summary>In cells. -1: the whole map.</summary>
+    public int? VisionRadius { get; init; }
+
     public string? Brain { get; init; }
+
+    /// <inheritdoc/>
+    public long? ModelId { get; init; }
 }

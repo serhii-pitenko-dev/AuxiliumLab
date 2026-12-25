@@ -47,12 +47,20 @@
                                 @bind-Value="Form.Settings.ActorSpeed"
                                 Check="@(value => Form.GetRefusal("actorSpeed", sent => sent.ActorSpeed, value))" />
         </MudItem>
+        @* A new field when it is locked, so that a text that is no number does not stay in it. *@
+        <MudItem @key="@($"radius {Form.IsVisionRadiusFixed}")" xs="6" sm="4" md="2">
+            <LimitedNumberField Label="Vision radius" Limits="Form.Options.VisionRadius" Required="true"
+                                Disabled="Form.IsVisionRadiusFixed" Hint="@RadiusHint"
+                                @bind-Value="Form.Settings.VisionRadius"
+                                Check="@(value => Form.GetRefusal("visionRadius", sent => sent.VisionRadius, value))" />
+        </MudItem>
         <MudItem xs="6" sm="4" md="2">
-            <MudSelect T="string" Label="Brain" @bind-Value="Form.Settings.Brain"
-                       Validation="@(new Func<string?, string?>(Form.GetBrainError))">
-                @foreach (var brain in Form.Options.Brains)
+            <MudSelect T="BrainChoice" Label="Brain" Value="Form.Brain" ValueChanged="ChooseBrain"
+                       ToStringFunc="@(choice => Form.GetBrainLabel(choice, Models))" HelperText="@Models.Hint"
+                       Validation="@(new Func<BrainChoice?, string?>(choice => Form.GetBrainError(choice, Models)))">
+                @foreach (var brain in Form.GetBrains(Models))
                 {
-                    <MudSelectItem @key="brain" T="string" Value="brain" />
+                    <MudSelectItem @key="brain" T="BrainChoice" Value="brain" />
                 }
             </MudSelect>
         </MudItem>
@@ -70,6 +78,9 @@
     [Parameter, EditorRequired]
     public PresetList Presets { get; set; } = null!;
 
+    [Parameter, EditorRequired]
+    public ModelList Models { get; set; } = null!;
+
     /// <summary>A preset was saved or deleted, or it is not known whether it was: read them again.</summary>
     [Parameter, EditorRequired]
     public EventCallback PresetsChanged { get; set; }
@@ -79,6 +90,10 @@
 
     /// <summary>Not a preset that was deleted meanwhile, also from another form of the page.</summary>
     private PresetDto? Chosen => Presets.Items.Contains(Form.Preset) ? Form.Preset : null;
+
+    private string RadiusHint => Form.IsVisionRadiusFixed
+        ? "The one of the model"
+        : $"{LimitTexts.GetHint(Form.Options.VisionRadius)}, -1: the whole map";
 
     /// <summary>Shows the errors of all fields. False when there is one: then nothing may be sent.</summary>
     public async Task<bool> ValidateAsync()
@@ -107,6 +122,14 @@
         }
     }
 
+    private void ChooseBrain(BrainChoice? choice)
+    {
+        if (choice is not null)
+        {
+            Form.Choose(choice, Models);
+        }
+    }
+
     private async Task SaveAsync()
     {
         Form.Refusal = null;
@@ -115,10 +138,7 @@
             return;
         }
 
-        var parameters = new DialogParameters<SavePresetDialog> { { dialog => dialog.Send, SendAsync } };
-        // The dialog shows the error of the name, so it stays until the command has been answered.
-        var options = new DialogOptions { BackdropClick = false, CloseOnEscapeKey = false };
-        await Dialogs.ShowAsync<SavePresetDialog>("Save as preset", parameters, options);
+        await NameDialog.OpenAsync(Dialogs, "Save as preset", "Save", SendAsync);
     }
 
     /// <returns>What is wrong with the name, null when the dialog is done.</returns>

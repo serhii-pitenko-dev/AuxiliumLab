@@ -1,10 +1,15 @@
 using AiSandBox.Simulation.Application;
+using AiSandBox.Simulation.Application.Commands.StartLiveRun;
+using AiSandBox.Simulation.Application.Commands.StartTraining;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
+using AiSandBox.Simulation.Application.Queries.GetTraining;
+using AiSandBox.Simulation.Application.Queries.ListModels;
 using AiSandBox.Simulation.Application.Queries.ListPresets;
 using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
+using AiSandBox.Simulation.Application.Queries.ListTrainings;
 using AiSandBox.Simulation.Application.Recordings;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.Extensions.Configuration;
@@ -13,7 +18,9 @@ using Microsoft.Extensions.Logging;
 
 namespace AiSandBox.Simulation.UnitTests;
 
-/// <summary>Simulation as its module registers it, with a database in memory, a clock of the test and its brain.</summary>
+/// <summary>
+/// Simulation as its module registers it, with a database in memory, a clock of the test, its brain and its trainer.
+/// </summary>
 internal sealed class SeriesTestHost : IAsyncDisposable
 {
     private readonly ServiceProvider services;
@@ -36,6 +43,8 @@ internal sealed class SeriesTestHost : IAsyncDisposable
         Clock = before?.Clock ?? new TestClock(Watch);
         Store = before?.Store ?? new InMemorySeriesStore(Watch);
         Brain = new SeriesBrain(Watch);
+        Trainer = new TestTrainer(Watch);
+        Models = new TestModelLoader(Watch);
         Log = new CollectingLog(Watch);
         var configuration = new TestConfiguration(Settings);
         services = new ServiceCollection()
@@ -44,6 +53,9 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             .AddSingleton(new RecordingBuffer(bufferBytes))
             .AddSingleton<IConfiguration>(configuration)
             .AddSingleton(decisions ?? Brain)
+            .AddSingleton<ITrainer>(Trainer)
+            .AddSingleton<IModelInputs>(new TestModelInputs())
+            .AddSingleton<ITrainedModelLoader>(Models)
             .AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Log))
             .AddSimulation(configuration)
             .AddSingleton<ISeriesUnitOfWorkFactory>(Store)
@@ -53,6 +65,11 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             .AddSingleton<IListRecordingsReader>(Store)
             .AddSingleton<IGetRecordingReader>(Store)
             .AddSingleton<IListPresetsReader>(Store)
+            .AddSingleton<IGetTrainingReader>(Store)
+            .AddSingleton<IListTrainingsReader>(Store)
+            .AddSingleton<IListModelsReader>(Store)
+            .AddSingleton<IStartedTrainingReader>(Store)
+            .AddSingleton<IModelToPlayReader>(Store)
             .AddSingleton(provider =>
             {
                 IEpisodeRunner real = ActivatorUtilities.CreateInstance<EpisodeRunner>(provider);
@@ -69,18 +86,22 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     public SeriesBrain Brain { get; }
 
+    public TestTrainer Trainer { get; }
+
+    public TestModelLoader Models { get; }
+
     public CollectingLog Log { get; }
 
     /// <summary>Keys as in <c>Series:Threads</c>. A change is read at the next start of a series.</summary>
     public Dictionary<string, string?> Settings { get; } = [];
 
-    public void StartWorker() => worker = Task.Run(() => Get<ISeriesWorker>().RunAsync(stopping.Token));
+    public void StartWorker() => worker = Task.Run(() => Get<IQueueWorker>().RunAsync(stopping.Token));
 
     /// <summary>Starts the worker and waits until commands are accepted. Only with an empty queue.</summary>
     public async Task StartReadyWorkerAsync()
     {
         StartWorker();
-        await Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await Clock.UntilTimerAsync(QueueWorker.IdleInterval);
     }
 
     /// <summary>Asks for a normal shutdown. When it returns, a run has got the request.</summary>
@@ -107,6 +128,26 @@ internal sealed class SeriesTestHost : IAsyncDisposable
         Brain.Know(command.Seed, command.Settings.Episodes);
         return Limit(Get<IStartSeries>().ExecuteAsync(command, CancellationToken.None));
     }
+
+    public async Task<long> StartTrainingAsync(StartTrainingCommand command) =>
+        (await StartTrainingForAnswerAsync(command)).Id;
+
+    public Task<StartedTraining> StartTrainingForAnswerAsync(StartTrainingCommand command) =>
+        Limit(Get<IStartTraining>().ExecuteAsync(command, CancellationToken.None));
+
+    public Task RenameTrainingAsync(long id, string name) =>
+        Limit(Get<IRenameTraining>().ExecuteAsync(id, name, CancellationToken.None));
+
+    public Task CancelTrainingAsync(long id) => Limit(Get<ICancelTraining>().ExecuteAsync(id, CancellationToken.None));
+
+    public Task<TrainingProgress> GetTrainingAsync(long id) =>
+        Limit(Get<IGetTraining>().ExecuteAsync(id, CancellationToken.None));
+
+    public Task<TrainingList> ListTrainingsAsync(int skip = 0, int take = 100) =>
+        Limit(Get<IListTrainings>().ExecuteAsync(skip, take, CancellationToken.None));
+
+    public Task<IReadOnlyList<ModelSummary>> ListModelsAsync() =>
+        Limit(Get<IListModels>().ExecuteAsync(CancellationToken.None));
 
     public Task StopAsync(long id) => Limit(Get<IStopSeries>().ExecuteAsync(id, CancellationToken.None));
 
@@ -138,20 +179,32 @@ internal sealed class SeriesTestHost : IAsyncDisposable
     public Task<StepPage> GetRecordingStepsAsync(long id, int episode, int from = 1, int take = 100) =>
         Limit(Get<IGetRecordingSteps>().ExecuteAsync(id, episode, from, take, CancellationToken.None));
 
-    public Task<WorldState> GetRecordingStateAsync(long id, int episode, int step) =>
+    public Task<ViewedState> GetRecordingStateAsync(long id, int episode, int step) =>
         Limit(Get<IGetRecordingState>().ExecuteAsync(new RecordingStep(id, episode, step), CancellationToken.None));
 
     public Task<IReadOnlyList<Preset>> ListPresetsAsync() => Limit(Get<IListPresets>().ExecuteAsync(CancellationToken.None));
 
-    public Task<long> SavePresetAsync(string name, PresetSettings? settings = null) =>
-        Limit(Get<ISavePreset>().ExecuteAsync(name, settings ?? new PresetSettings(), CancellationToken.None));
+    public async Task<long> SavePresetAsync(string name, PresetSettings? settings = null) =>
+        (await SavePresetForAnswerAsync(name, settings ?? new PresetSettings())).Id;
+
+    public Task<AddedPreset> SavePresetForAnswerAsync(string name, PresetSettings settings, bool useRadiusOfModel = false) =>
+        Limit(Get<ISavePreset>().ExecuteAsync(name, settings, useRadiusOfModel, CancellationToken.None));
 
     public Task DeletePresetAsync(long id) => Limit(Get<IDeletePreset>().ExecuteAsync(id, CancellationToken.None));
 
+    /// <summary>Without a model: this needs no database, so it never waits.</summary>
     public Guid StartLiveRun(LiveRunSettings settings, long seed)
     {
+        Assert.IsNull(settings.ModelId);
+        var start = StartLiveRunAsync(settings, seed);
+        Assert.IsTrue(start.IsCompleted);
+        return start.GetAwaiter().GetResult();
+    }
+
+    public Task<Guid> StartLiveRunAsync(LiveRunSettings settings, long seed, bool useRadiusOfModel = false)
+    {
         Brain.Know(seed, episodes: 1);
-        return Get<IStartLiveRun>().Execute(settings, seed);
+        return Limit(Get<IStartLiveRun>().ExecuteAsync(settings, seed, useRadiusOfModel, CancellationToken.None));
     }
 
     public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken = default) =>
@@ -170,7 +223,7 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     public StepPage GetLiveRunSteps(Guid id, int from = 1, int take = 100) => Get<IGetLiveRunSteps>().Execute(id, from, take);
 
-    public WorldState GetLiveRunState(Guid id, int step) => Get<IGetLiveRunState>().Execute(id, step);
+    public ViewedState GetLiveRunState(Guid id, int step) => Get<IGetLiveRunState>().Execute(id, step);
 
     public int GetDefaultThreads() => Get<IGetDefaultThreads>().Execute();
 

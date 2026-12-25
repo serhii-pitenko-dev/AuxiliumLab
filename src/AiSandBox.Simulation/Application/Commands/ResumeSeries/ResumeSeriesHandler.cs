@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace AiSandBox.Simulation.Application.Commands.ResumeSeries;
 
 internal sealed class ResumeSeriesHandler(
-    SeriesCoordinator coordinator,
+    QueueCoordinator coordinator,
     SeriesDatabase database,
     ProcessorCount processors,
     ILogger<ResumeSeriesHandler> logger) : IResumeSeries

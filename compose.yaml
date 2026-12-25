@@ -1,4 +1,4 @@
-# Local development database. The user name and password come from the git-ignored .env, which engineering/setup-local-db.ps1 creates.
+# Local development: the database and the trainer. The user name and password of the database come from the git-ignored .env, which engineering/setup-local-db.ps1 creates.
 name: aisandbox
 
 services:
@@ -19,6 +19,24 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 60s
+      start_interval: 1s
+
+  # The trainer of the models (ml/). It keeps nothing: everything about a training is in the database.
+  # "up" builds the image only when there is none. After a change in ml/ or contracts/: docker compose build trainer
+  trainer:
+    image: aisandbox-trainer
+    container_name: aisandbox-trainer
+    build:
+      context: .
+      dockerfile: ml/Dockerfile
+    ports:
+      - "127.0.0.1:15451:50051"
+    healthcheck:
+      test: ["CMD", "python", "-m", "trainer.healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
       start_period: 60s
       start_interval: 1s
 

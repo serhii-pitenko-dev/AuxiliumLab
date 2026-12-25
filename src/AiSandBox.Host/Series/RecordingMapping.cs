@@ -31,8 +31,8 @@ internal static class RecordingMapping
         Outcome = settings.Outcome?.ToString(),
         StepsFrom = settings.StepsFrom,
         StepsTo = settings.StepsTo,
-        PathFrom = WithoutZerosAtTheEnd(settings.PathFrom),
-        PathTo = WithoutZerosAtTheEnd(settings.PathTo),
+        PathFrom = settings.PathFrom is { } from ? WithoutZerosAtTheEnd(from) : null,
+        PathTo = settings.PathTo is { } to ? WithoutZerosAtTheEnd(to) : null,
         Maximum = settings.Maximum,
     };
 
@@ -71,35 +71,51 @@ internal static class RecordingMapping
         Saved = summary.Saved,
     };
 
-    public static MapDto ToDto(this WorldState state) => new()
+    private static MapDto ToDto(this WorldState state) => new()
     {
         Width = state.Width,
         Height = state.Height,
-        Objects =
-        [
-            .. state.Objects.Select(item => new MapObjectDto
-            {
-                Id = item.Id,
-                Kind = ToLowerCase(item.Kind),
-                X = item.Position.X,
-                Y = item.Position.Y,
-            }),
-        ],
+        Objects = state.Objects.ToDto(),
     };
+
+    public static MapObjectDto[] ToDto(this IReadOnlyList<GridObjectState> objects) =>
+    [
+        .. objects.Select(item => new MapObjectDto
+        {
+            Id = item.Id,
+            Kind = ToLowerCase(item.Kind),
+            X = item.Position.X,
+            Y = item.Position.Y,
+        }),
+    ];
 
     private static RecordedStepDto ToDto(EpisodeStep step) => new(
         step.Number,
         step.Turn,
         step.ActorId.Value,
-        ToLowerCase(step.Action),
+        ToName(step.Action),
         ToLowerCase(step.Result),
         [.. step.Changes.Select(change => new ObjectChangeDto(change.ObjectId, change.Position.X, change.Position.Y))]);
+
+    /// <summary>The name of an action in the API.</summary>
+    public static string ToName(ActorAction action) => action switch
+    {
+        ActorAction.Up => "up",
+        ActorAction.Down => "down",
+        ActorAction.Left => "left",
+        ActorAction.Right => "right",
+        ActorAction.Stay => "stay",
+        ActorAction.UpLeft => "up-left",
+        ActorAction.UpRight => "up-right",
+        ActorAction.DownLeft => "down-left",
+        ActorAction.DownRight => "down-right",
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "The action has no name."),
+    };
 
     public static string ToLowerCase<T>(T value)
         where T : struct, Enum => value.ToString().ToLowerInvariant();
 
     /// <summary>The database gives back 1.5 as 1.50, and JSON would show it.</summary>
-    private static decimal? WithoutZerosAtTheEnd(decimal? limit) => limit is { } value
-        ? decimal.Parse(value.ToString("0.##", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
-        : null;
+    public static decimal WithoutZerosAtTheEnd(decimal value) =>
+        decimal.Parse(value.ToString("0.##", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 }

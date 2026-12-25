@@ -12,6 +12,6 @@ internal sealed class GetRecordingHandler(IGetRecordingReader reader, SeriesData
             ?? throw new SeriesNotFoundException(seriesId);
         var found = lookup.Found ?? throw new RecordingNotFoundException(seriesId, episode);
         var recorded = RecordingFormat.ReadRecording(found.Body.FormatVersion, found.Body.Json);
-        return new Recording(found.Summary, recorded.InitialState, recorded.Steps);
+        return new Recording(found.Summary, found.VisionRadius, recorded.InitialState, recorded.Steps);
     }
 }

@@ -8,7 +8,8 @@ public interface IStartSeries
     /// </summary>
     /// <exception cref="InvalidEpisodeSetupException">
     /// A setting, the number of threads or the length of the request key is outside its limits, there is not exactly one
-    /// source of the maps, or no episode can start from the given state.
+    /// source of the maps, no episode can start from the given state, or the model cannot be chosen or has another vision
+    /// radius.
     /// </exception>
     /// <exception cref="SeriesNotFoundException">There is no series to start from.</exception>
     /// <exception cref="RecordingNotFoundException">There is no recording to start from.</exception>

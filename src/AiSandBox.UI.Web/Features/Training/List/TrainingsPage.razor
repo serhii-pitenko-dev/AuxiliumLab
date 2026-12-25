@@ -1,0 +1,81 @@
+@attribute [Route(Routes.Trainings)]
+@inherits PollingComponent
+@inject NavigationManager Navigation
+
+<PageHeader Title="Trainings">
+    <MudLink Href="@Routes.StartTraining">New training</MudLink>
+</PageHeader>
+
+<MudTable Items="@(table.Rows ?? [])" Loading="@(table.Rows is null)" Hover="true" Dense="true"
+          Breakpoint="Breakpoint.None" T="TrainingRow" OnRowClick="@(click => Open(click.Item))"
+          RowStyle="cursor: pointer">
+    <HeaderContent>
+        <MudTh>Name</MudTh>
+        <MudTh>State</MudTh>
+        <MudTh>Current stage</MudTh>
+        <MudTh Style="text-align: right">Found exits</MudTh>
+        <MudTh>Created</MudTh>
+        <MudTh Style="text-align: right">Running time</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd>
+            @* A link too, for the keyboard. The click of the row would open the page a second time. *@
+            <span @onclick:stopPropagation="true">
+                <MudLink Href="@Routes.GetTraining(context.Training.Id)">@context.Training.Name</MudLink>
+            </span>
+        </MudTd>
+        <MudTd>
+            @context.Training.State
+            <QueuePlace Place="context.Training.Queue" />
+        </MudTd>
+        <MudTd>
+            @(context.Training.CurrentStage is { } stage ? TrainingTexts.GetMap(stage.Side) : Format.None)
+        </MudTd>
+        <MudTd Style="text-align: right">
+            @TrainingTexts.GetFoundExits(context.Training.CurrentStage?.FoundExitRate)
+        </MudTd>
+        <MudTd>@Format.LocalTime(context.Training.Created, Time.LocalTimeZone)</MudTd>
+        <MudTd Style="text-align: right">@Format.Duration(context.Training.RunningSeconds)</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>There are no trainings yet. <MudLink Href="@Routes.StartTraining">Start one</MudLink></MudText>
+    </NoRecordsContent>
+    <LoadingContent>
+        <MudText>Loading...</MudText>
+    </LoadingContent>
+</MudTable>
+
+@if (table.Paging.PageCount > 1)
+{
+    <MudPagination Class="mt-4" Count="table.Paging.PageCount" Selected="table.Paging.Page" SelectedChanged="GoTo" />
+}
+
+@code {
+    private readonly TrainingTable table = new();
+    private Poller trainings = null!;
+
+    protected override void OnInitialized() =>
+        trainings = Poll(token => Api.GetTrainingsAsync(table.Paging.Skip, table.Paging.Size, token), Show);
+
+    private void Show(PagedListDto<TrainingSummaryDto> answer)
+    {
+        if (!table.Show(answer))
+        {
+            trainings.ReadNow();
+        }
+    }
+
+    private void GoTo(int page)
+    {
+        table.Paging.GoTo(page);
+        trainings.ReadNow();
+    }
+
+    private void Open(TrainingRow? row)
+    {
+        if (row is not null)
+        {
+            Navigation.NavigateTo(Routes.GetTraining(row.Training.Id));
+        }
+    }
+}

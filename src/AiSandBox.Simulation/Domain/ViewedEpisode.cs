@@ -8,9 +8,16 @@ namespace AiSandBox.Simulation.Domain;
 /// read: a reader sees the steps that were there when it asked.
 /// </summary>
 /// <param name="initialState">A valid one.</param>
-internal sealed class ViewedEpisode(WorldState initialState)
+/// <param name="visionRadius">See <see cref="EpisodeSetup.VisionRadius"/>.</param>
+internal sealed class ViewedEpisode(WorldState initialState, int visionRadius)
 {
     private const int FirstCapacity = 64;
+
+    private readonly GridSize size = new(initialState.Width, initialState.Height);
+
+    /// <summary>The same after every step: only actors move, and they can be seen through.</summary>
+    private readonly bool[] opaque = FieldOfView.FindOpaqueCells(
+        new GridSize(initialState.Width, initialState.Height), initialState.Objects.Select(GridObject.Create));
 
     /// <summary>By object id: the index in the list of objects. Never changes.</summary>
     private readonly Dictionary<int, int> objectIndexes = initialState.Objects
@@ -24,7 +31,10 @@ internal sealed class ViewedEpisode(WorldState initialState)
     /// <summary>Protects the two fields below. Held only for a moment.</summary>
     private readonly Lock gate = new();
 
-    /// <summary>What is before <see cref="count"/> never changes, also when a longer array takes the place of this one.</summary>
+    /// <summary>
+    /// What is before <see cref="count"/> never changes, also when a longer array takes the place of this one. Without the
+    /// visible cells: they are calculated only for the steps that somebody reads.
+    /// </summary>
     private ViewedStep[] steps = new ViewedStep[FirstCapacity];
 
     private int count;
@@ -51,7 +61,8 @@ internal sealed class ViewedEpisode(WorldState initialState)
             positions[step.ActorId.Value],
             step.Action,
             step.Result,
-            [.. step.Changes.Select(change => new ObjectShift(change.ObjectId, positions[change.ObjectId], change.Position))]);
+            [.. step.Changes.Select(change => new ObjectShift(change.ObjectId, positions[change.ObjectId], change.Position))],
+            Visible: null);
         foreach (var change in step.Changes)
         {
             positions[change.ObjectId] = change.Position;
@@ -81,13 +92,13 @@ internal sealed class ViewedEpisode(WorldState initialState)
         ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
         var existing = GetExisting();
         var skipped = Math.Min(from - 1, existing.Length);
-        return new StepPage(
-            existing.Slice(skipped, Math.Min(take, existing.Length - skipped)).ToArray(), existing.Length);
+        var page = existing.Slice(skipped, Math.Min(take, existing.Length - skipped)).ToArray();
+        return new StepPage([.. page.Select(WithVisible)], existing.Length);
     }
 
-    /// <summary>The state after a step, null when this step does not exist (yet).</summary>
+    /// <summary>The state after a step with what the actor sees in it, null when this step does not exist (yet).</summary>
     /// <param name="step">0 for the initial state.</param>
-    public WorldState? FindStateAfter(int step)
+    public ViewedState? FindStateAfter(int step)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(step);
         var existing = GetExisting();
@@ -106,8 +117,28 @@ internal sealed class ViewedEpisode(WorldState initialState)
             }
         }
 
-        return InitialState with { Objects = Array.AsReadOnly(objects) };
+        var actor = Array.Find(objects, item => item.Kind == GridObjectKind.Actor);
+        return new ViewedState(InitialState with { Objects = Array.AsReadOnly(objects) }, FindVisible(actor.Position));
     }
+
+    private ViewedStep WithVisible(ViewedStep step)
+    {
+        var position = step.ActorPosition;
+        foreach (var change in step.Changes)
+        {
+            if (change.ObjectId == step.ActorId.Value)
+            {
+                position = change.To;
+            }
+        }
+
+        return step with { Visible = FindVisible(position) };
+    }
+
+    /// <summary>What an actor in this cell sees. Null: the whole map.</summary>
+    private IReadOnlyList<CellRun>? FindVisible(Position actor) => visionRadius == EpisodeLimits.WholeMapVision
+        ? null
+        : FieldOfView.ToRuns(size, FieldOfView.FindVisibleCells(size, opaque, actor, visionRadius));
 
     private ReadOnlyMemory<ViewedStep> GetExisting()
     {

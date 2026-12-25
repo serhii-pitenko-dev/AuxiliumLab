@@ -170,7 +170,8 @@ public sealed class ExecutionsPageTests
         page.FindAll("button").Single(button => GetText(button) == "Stop all").Click();
 
         Assert.Contains(
-            "Stop all running, interrupted and queued series? This includes series runs and live runs.",
+            "Stop all running, interrupted and queued series? This includes series runs and live runs. "
+            + "Trainings go on: a training can only be cancelled, on its page.",
             GetDialog(page).TextContent);
         Assert.DoesNotContain("stop all", context.Api.Calls);
         ClickDialog(page, isConfirmed ? "Stop all" : "Back");
@@ -202,6 +203,21 @@ public sealed class ExecutionsPageTests
 
         await GetRow(page, 16).ClickAsync();
         Assert.IsEmpty(page.FindComponents<SeriesCard>());
+    }
+
+    [TestMethod]
+    [DataRow(5, "5 cells")]
+    [DataRow(0, "own cell only")]
+    [DataRow(-1, "whole map")]
+    public async Task CardHasTheVisionRadiusInWords(int radius, string text)
+    {
+        await using var context = CreateContext(
+            TestData.CreateSeries(16, SeriesStates.Completed) with { VisionRadius = radius });
+        var page = context.RenderPage<ExecutionsPage>();
+
+        await GetRow(page, 16).ClickAsync();
+
+        Assert.Contains(text, page.FindComponent<SeriesCard>().Markup);
     }
 
     [TestMethod]
@@ -354,6 +370,38 @@ public sealed class ExecutionsPageTests
             },
             page.FindComponent<MudTable<SeriesRow>>().FindComponents<MudTooltip>()
                 .Select(tooltip => tooltip.Instance.Text).ToList());
+    }
+
+    [TestMethod]
+    [DataRow(QueueHolderDto.Training, "Mine", "Running", "Waiting for training Mine")]
+    [DataRow(QueueHolderDto.Series, null, "Running", "Waiting for series 3")]
+    [DataRow(QueueHolderDto.Series, null, "Interrupted", "Waiting for series 3: it is interrupted")]
+    public async Task QueuedSeriesShowsWhatItWaitsFor(string kind, string? name, string state, string expected)
+    {
+        await using var context = CreateContext(TestData.CreateSeries(16, SeriesStates.Queued) with
+        {
+            Queue = new QueuePlaceDto(2, new QueueHolderDto(kind, 3, name, state)),
+        });
+
+        var page = context.RenderPage<ExecutionsPage>();
+
+        Assert.Contains(expected, GetRow(page, 16).TextContent);
+        Assert.Contains("2 before it in the queue", GetRow(page, 16).TextContent);
+    }
+
+    [TestMethod]
+    [DataRow(false, "PPO 30x30 b20 r5 #3")]
+    [DataRow(true, "PPO 30x30 b20 r5 #3 (deleted)")]
+    public async Task SeriesOfAModelShowsItsName(bool isDeleted, string expected)
+    {
+        await using var context = CreateContext(TestData.CreateSeries(16, SeriesStates.Completed) with
+        {
+            Brain = "TrainedModel", ModelId = 3, ModelName = "PPO 30x30 b20 r5 #3", ModelDeleted = isDeleted,
+        });
+
+        var page = context.RenderPage<ExecutionsPage>();
+
+        Assert.AreEqual(expected, GetRow(page, 16).QuerySelectorAll("td")[2].TextContent.Trim());
     }
 
     [TestMethod]

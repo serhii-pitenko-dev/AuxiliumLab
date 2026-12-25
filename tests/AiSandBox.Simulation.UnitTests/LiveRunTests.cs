@@ -52,6 +52,7 @@ public sealed class LiveRunTests
                 Id = id,
                 State = LiveRunState.Completed,
                 Settings = Large,
+                Model = null,
                 Seed = Seed,
                 Steps = result.Steps,
                 Turns = result.Turns,
@@ -61,7 +62,7 @@ public sealed class LiveRunTests
             ended);
         Assert.AreEqual(ended, host.GetCurrentLiveRun());
         var state = expected.InitialStates.Single();
-        Assert.AreEqual(TextWorld.Describe(state), TextWorld.Describe(host.GetLiveRunState(id, 0)));
+        Assert.AreEqual(TextWorld.Describe(state), TextWorld.Describe(host.GetLiveRunState(id, 0).State));
         var page = host.GetLiveRunSteps(id);
         Assert.AreEqual((result.Steps, result.Steps), (page.Total, page.Items.Count));
         foreach (var (played, viewed) in expected.Steps.Zip(page.Items))
@@ -71,7 +72,7 @@ public sealed class LiveRunTests
                 (viewed.Number, viewed.Turn, viewed.ActorId, viewed.Action, viewed.Result));
             Assert.AreEqual(state.Objects.Single(item => item.Id == 1).Position, viewed.ActorPosition);
             state = TextWorld.Apply(state, played);
-            Assert.AreEqual(TextWorld.Describe(state), TextWorld.Describe(host.GetLiveRunState(id, played.Number)));
+            Assert.AreEqual(TextWorld.Describe(state), TextWorld.Describe(host.GetLiveRunState(id, played.Number).State));
         }
 
         var missing = Assert.ThrowsExactly<StepNotPlayedException>(() => host.GetLiveRunState(id, result.Steps + 1));
@@ -383,7 +384,7 @@ public sealed class LiveRunTests
         await Assert.ThrowsExactlyAsync<DatabaseNotReadyException>(() => host.SaveLiveRunAsync(id));
         Assert.IsEmpty(host.Store.Saves);
         host.StartWorker();
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
 
         Assert.IsTrue((await host.SaveLiveRunAsync(id)).Created);
     }

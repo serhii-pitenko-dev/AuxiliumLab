@@ -40,7 +40,7 @@
             </div>
         </MudTd>
         <MudTd>@context.Series.Id</MudTd>
-        <MudTd>@context.Series.Brain</MudTd>
+        <MudTd>@SeriesTexts.GetBrain(context.Series)</MudTd>
         <MudTd Style="text-align: right">@Format.Count(context.Series.Episodes)</MudTd>
         <MudTd Style="text-align: right"><FigureValue Figure="FigureTexts.GetSuccessRate(context.Figures)" /></MudTd>
         <MudTd Style="text-align: right">

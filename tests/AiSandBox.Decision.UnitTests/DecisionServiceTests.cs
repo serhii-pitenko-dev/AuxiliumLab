@@ -28,14 +28,14 @@ public sealed class DecisionServiceTests
     [TestMethod]
     public async Task RandomBrainChoosesEveryActionWithEqualProbability()
     {
-        const int count = 100_000;
+        const int count = 90_000;
 
         var actions = await PlayAsync(Start(Seed, First), First, count);
 
         foreach (var action in Enum.GetValues<ActorAction>())
         {
             var share = (double)actions.Count(item => item == action) / count;
-            Assert.IsInRange(0.19, 0.21, share, $"Share of {action}");
+            Assert.IsInRange(0.105, 0.117, share, $"Share of {action}");
         }
     }
 

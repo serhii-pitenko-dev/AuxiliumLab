@@ -10,15 +10,22 @@ public sealed class ShortestPathTests
     private const int Unknown = int.MaxValue;
 
     private static readonly (ActorAction Action, int X, int Y)[] Moves =
-        [(ActorAction.Up, 0, 1), (ActorAction.Down, 0, -1), (ActorAction.Left, -1, 0), (ActorAction.Right, 1, 0)];
+    [
+        (ActorAction.Up, 0, 1), (ActorAction.Down, 0, -1), (ActorAction.Left, -1, 0), (ActorAction.Right, 1, 0),
+        (ActorAction.UpLeft, -1, 1), (ActorAction.UpRight, 1, 1),
+        (ActorAction.DownLeft, -1, -1), (ActorAction.DownRight, 1, -1),
+    ];
 
     public required TestContext TestContext { get; init; }
 
     [TestMethod]
     [DataRow("AE", 1, DisplayName = "Exit next to the actor")]
-    [DataRow("...E/..../A...", 5, DisplayName = "Free grid")]
-    [DataRow("A#E/.#./...", 6, DisplayName = "Detour around blocks")]
-    [DataRow("E#.../.#.#./...#A", 10, DisplayName = "Only way, with turns back")]
+    [DataRow("...E/..../A...", 3, DisplayName = "Free grid")]
+    [DataRow("A#E/.#./...", 4, DisplayName = "Detour around blocks")]
+    [DataRow("E#.../.#.#./...#A", 6, DisplayName = "Only way, with turns back")]
+    [DataRow("#E/A#", 1, DisplayName = "Only a diagonal way between two blocks")]
+    [DataRow("..#.E/A.#../.#.../#....", 4, DisplayName = "Only a diagonal way, through a wall of corners")]
+    [DataRow("A#../.#.E/....", 4, DisplayName = "The diagonal way is shorter than the straight one of 6")]
     public async Task ResultHasTheKnownShortestPath(string world, int expected)
     {
         var setup = new EpisodeSetup { Seed = 1, InitialState = TextWorld.Parse(world), MaxTurns = 1 };
@@ -68,6 +75,7 @@ public sealed class ShortestPathTests
                         Seed = seed,
                         Map = new MapSettings { Width = width, Height = height, BlockSharePercent = share },
                         MaxTurns = 10_000,
+                        VisionRadius = EpisodeLimits.WholeMapVision,
                     },
                     listener,
                     TestContext.CancellationToken);
@@ -77,7 +85,7 @@ public sealed class ShortestPathTests
                 Assert.AreEqual((EpisodeOutcome.ExitReached, expected, 0), (result.Outcome, result.Steps, result.BlockedSteps), map);
                 var ends = listener.InitialStates.Single().Objects.Where(item => item.Kind != GridObjectKind.Block)
                     .Select(item => item.Position).ToArray();
-                detours += expected > Math.Abs(ends[0].X - ends[1].X) + Math.Abs(ends[0].Y - ends[1].Y) ? 1 : 0;
+                detours += expected > Math.Max(Math.Abs(ends[0].X - ends[1].X), Math.Abs(ends[0].Y - ends[1].Y)) ? 1 : 0;
             }
         }
 

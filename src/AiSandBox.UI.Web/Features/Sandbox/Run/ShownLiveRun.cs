@@ -40,7 +40,13 @@ public sealed class ShownLiveRun : IDisposable
 
     internal bool IsRunning => !IsGone && State.State == LiveRunStates.Running;
 
-    internal bool CanSave => !IsGone && State.State == LiveRunStates.Completed;
+    internal bool CanSave =>
+        !IsGone && State.State == LiveRunStates.Completed && !IsSaveLostWithModel;
+
+    /// <summary>
+    /// The saved series would need the model. One that was saved before stays as it is, and a save answers with it.
+    /// </summary>
+    internal bool IsSaveLostWithModel => State.ModelDeleted && SavedAs is null;
 
     public void Dispose() => Player.Dispose();
 
@@ -53,7 +59,8 @@ public sealed class ShownLiveRun : IDisposable
     /// <summary>The state of a live run that Host has just started.</summary>
     /// <param name="start">With all its settings.</param>
     /// <param name="started">The answer.</param>
-    internal static LiveRunDto CreateState(StartLiveRunDto start, LiveRunStartedDto started) => new()
+    /// <param name="modelName">Of its model, null when it has none or its name is not known.</param>
+    internal static LiveRunDto CreateState(StartLiveRunDto start, LiveRunStartedDto started, string? modelName) => new()
     {
         Id = started.Id,
         State = LiveRunStates.Running,
@@ -62,7 +69,11 @@ public sealed class ShownLiveRun : IDisposable
         BlockSharePercent = start.BlockSharePercent!.Value,
         MaxTurns = start.MaxTurns!.Value,
         ActorSpeed = start.ActorSpeed!.Value,
+        VisionRadius = start.VisionRadius!.Value,
         Brain = start.Brain!,
+        ModelId = start.ModelId,
+        ModelName = modelName,
+        ModelDeleted = false,
         Seed = started.Seed,
         Steps = 0,
         Turns = null,
@@ -73,12 +84,21 @@ public sealed class ShownLiveRun : IDisposable
     /// <summary>The page and the player both read the state, so an older answer can come after a newer one.</summary>
     internal void Accept(LiveRunDto state)
     {
+        if (state.Id != State.Id)
+        {
+            return;
+        }
+
+        // Also after the end, and it never comes back.
+        var isModelDeleted = State.ModelDeleted || state.ModelDeleted;
         var isOlder = state.State == LiveRunStates.Running && state.Steps < State.Steps;
-        if (state.Id == State.Id && State.State == LiveRunStates.Running && !isOlder)
+        if (State.State == LiveRunStates.Running && !isOlder)
         {
             State = state;
             Player.Report(GetProgress(state));
         }
+
+        State = State with { ModelDeleted = isModelDeleted };
     }
 
     internal void MarkGone(ApiException exception)

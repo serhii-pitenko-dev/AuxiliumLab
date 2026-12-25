@@ -19,6 +19,7 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
         // Many series can have none: nulls are not equal for a unique index.
         builder.HasIndex(series => series.RequestKey).IsUnique().HasDatabaseName(RequestKeyIndex);
         builder.Ignore(series => series.Left);
+        builder.Ignore(series => series.HasEnded);
 
         builder.Property(series => series.Id).HasColumnName("id");
         builder.Property(series => series.RequestKey)
@@ -34,7 +35,11 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
             });
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
             settings.Property(item => item.ActorSpeed).HasColumnName("actor_speed");
+            settings.Property(item => item.VisionRadius).HasColumnName("vision_radius");
             settings.Property(item => item.ActorBrain).HasColumnName("actor_brain");
+
+            // Not a foreign key: a series that has ended keeps the id when the training is deleted.
+            settings.Property(item => item.ModelId).HasColumnName("model_id");
         });
 
         // Optional groups: all their columns are null when the group is.
@@ -74,6 +79,8 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
         builder.Property(series => series.Ended).HasColumnName("ended");
         builder.Property(series => series.FailureReason).HasColumnName("failure_reason");
         builder.Property(series => series.LastErrorCode).HasColumnName("last_error_code");
+        builder.Property(series => series.DeletedModelName)
+            .HasColumnName("deleted_model_name").HasMaxLength(TrainingLimits.MaxNameLength);
 
         // A save that was given up can still be committed later. With the token, either the recovery sees it or it fails
         // as a whole. Npgsql maps it to the system column xmin, so the table has no column for it.

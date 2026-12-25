@@ -73,6 +73,31 @@ public sealed class SeriesRecordingChoiceTests
             Map: TextWorld.Parse("A.E"));
     }
 
+    /// <summary>The shortest path is the diagonal one of 2 steps, so 3 steps are 1.5 times the path.</summary>
+    [TestMethod]
+    [DataRow("1.5", 1)]
+    [DataRow("1.49", 0)]
+    public async Task PathOfTheFilterIsTheOneWithDiagonals(string pathTo, int expected)
+    {
+        ActorAction[] actions = [ActorAction.Right, ActorAction.Up, ActorAction.UpRight];
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        host.Brain.Plays = (_, step) => actions[step - 1];
+
+        var id = await host.StartAsync(new StartSeriesCommand(
+            new SeriesSettings { Episodes = 1, Map = null, MaxTurns = 6, ActorSpeed = 1 },
+            Seed,
+            Threads: 1,
+            new RecordingSettings { PathTo = decimal.Parse(pathTo, System.Globalization.CultureInfo.InvariantCulture) },
+            Map: TextWorld.Parse("..E/.../A..")));
+        await host.Store.UntilStateAsync(id, SeriesState.Completed);
+
+        var result = host.Store.GetResults(id).Single();
+        Assert.AreEqual((Won, 3, 2), (result.Outcome, result.Steps, result.ShortestPath));
+        Assert.HasCount(expected, GetRecorded(host, id));
+        Assert.AreEqual(expected, (await host.ListRecordingsAsync(id, 0, 10)).Matching);
+    }
+
     [TestMethod]
     public async Task FirstHundredAreRecordedByDefaultAndNoMessageTellsIt()
     {
@@ -135,7 +160,7 @@ public sealed class SeriesRecordingChoiceTests
         Assert.AreSequenceEqual([1], GetRecorded(host, id));
         host.AssertResults(id, [1]);
 
-        await host.Clock.UntilTimerAsync(SeriesWorker.IdleInterval);
+        await host.Clock.UntilTimerAsync(QueueWorker.IdleInterval);
         await host.ResumeAsync(id);
         await host.Store.UntilStateAsync(id, SeriesState.Completed);
         Assert.HasCount(3, GetRecorded(host, id));

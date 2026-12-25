@@ -4,9 +4,9 @@ using AiSandBox.Simulation.Domain;
 namespace AiSandBox.Simulation.Application;
 
 /// <summary>
-/// One transaction on the series or the presets: load, change through the domain, save once. Every method throws
-/// <see cref="DatabaseLostException"/> when the database fails, also when a loaded series was changed by somebody else
-/// before <see cref="SaveAsync"/>. After an exception the unit is only disposed. Not for several threads.
+/// One transaction on the series, the trainings or the presets: load, change through the domain, save once. Every method throws
+/// <see cref="DatabaseLostException"/> when the database fails, also when a loaded series or training was changed by somebody
+/// else before <see cref="SaveAsync"/>. After an exception the unit is only disposed. Not for several threads.
 /// </summary>
 internal interface ISeriesUnitOfWork : IAsyncDisposable
 {
@@ -23,7 +23,16 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
         IReadOnlyCollection<SeriesState> states,
         CancellationToken cancellationToken);
 
-    /// <summary>The position behind all saved series, whatever their state is.</summary>
+    /// <summary>
+    /// All series and trainings that run, are interrupted or wait. Both tables are seen at the same moment. Called before
+    /// anything else.
+    /// </summary>
+    Task<QueueContent> GetOpenAsync(CancellationToken cancellationToken);
+
+    /// <summary><see cref="GetOpenAsync"/>, but only those that are saved as running.</summary>
+    Task<QueueContent> GetRunningAsync(CancellationToken cancellationToken);
+
+    /// <summary>The position behind all saved series and trainings, whatever their state is.</summary>
     Task<long> GetEndOfQueueAsync(CancellationToken cancellationToken);
 
     /// <summary>The numbers of the episodes that have a saved result, in no particular order.</summary>
@@ -69,9 +78,49 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
 
     void Remove(SavedPreset preset);
 
+    Task<Training?> FindTrainingAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The training of a model that something added in this unit will use. Until the unit is disposed nobody can delete it, also
+    /// when its save is given up and committed late.
+    /// </summary>
+    Task<Training?> FindModelToUseAsync(long trainingId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The training that this unit will delete. Waits for every unit that has called <see cref="FindModelToUseAsync"/> for it, so
+    /// what these have added is seen afterwards.
+    /// </summary>
+    Task<Training?> FindTrainingToDeleteAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>The file of a model, null when there is none.</summary>
+    Task<SavedModel?> FindModelAsync(long trainingId, CancellationToken cancellationToken);
+
+    /// <summary>The training that was started with this key, null when there is none.</summary>
+    Task<Training?> FindTrainingByRequestKeyAsync(string requestKey, CancellationToken cancellationToken);
+
+    /// <summary>Whether another training than the given one has its name, ignoring case.</summary>
+    Task<bool> IsNameTakenAsync(Training training, CancellationToken cancellationToken);
+
+    /// <summary>An id for a new training. It is used up, also when nothing is saved.</summary>
+    Task<long> GetNextTrainingIdAsync(CancellationToken cancellationToken);
+
+    /// <summary>All series that were started with this model, whatever their state is, in the order of their ids.</summary>
+    Task<IReadOnlyList<Series>> GetByModelAsync(long modelId, CancellationToken cancellationToken);
+
+    void Add(Training training);
+
+    /// <summary>Deletes the training with its stages and its model.</summary>
+    void Remove(Training training);
+
+    /// <summary>The model of a stage that is finished in the same unit. Replaces the one of the stage before.</summary>
+    void SetModel(SavedModel model);
+
     /// <summary>Saves all changes of this unit in one transaction. Called at most once.</summary>
     /// <exception cref="RequestKeyTakenException">
-    /// Another series was saved with the key of the added one. Nothing was saved.
+    /// Another series or training was saved with the key of the added one. Nothing was saved.
+    /// </exception>
+    /// <exception cref="TrainingNameTakenException">
+    /// Another training was saved with the name. Nothing was saved.
     /// </exception>
     /// <exception cref="PresetNameTakenException">Another preset was saved with the name. Nothing was saved.</exception>
     Task SaveAsync(CancellationToken cancellationToken);

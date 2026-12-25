@@ -228,7 +228,7 @@ public sealed class RecordingKeeperTests : IDisposable
         public bool WasCancelled(int load) => Get(load).Token.IsCancellationRequested;
 
         public void Answer(int load) => Get(load).Answer.SetResult(new Recording(
-            new RecordingSummary(1, EpisodeOutcome.ExitReached, 1, 0, 0, 2, 1, default), TextWorld.Parse("A.E"), []));
+            new RecordingSummary(1, EpisodeOutcome.ExitReached, 1, 0, 0, 2, 1, default), VisionRadius: 5, TextWorld.Parse("A.E"), []));
 
         public void Fail(int load, Exception exception) => Get(load).Answer.SetException(exception);
 

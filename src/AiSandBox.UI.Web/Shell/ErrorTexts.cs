@@ -17,6 +17,28 @@ internal static class ErrorTexts
         "Could not confirm whether the series was created. "
         + "It is safe to press Try again in its row: that never makes a second series.";
 
+    /// <summary>The same for the start of a training.</summary>
+    public const string UnconfirmedTrainingStart =
+        "Could not confirm whether the training was created. "
+        + "It is safe to press Try again on the page: that never makes a second training.";
+
+    /// <summary>The text of the code, with the series and presets that the answer names.</summary>
+    public static string Get(ApiException exception)
+    {
+        string?[] users =
+        [
+            exception.SeriesIds.Count == 0 ? null : $"series {string.Join(", ", exception.SeriesIds)}",
+            exception.PresetNames.Count switch
+            {
+                0 => null,
+                1 => $"preset {exception.PresetNames[0]}",
+                _ => $"presets {string.Join(", ", exception.PresetNames)}",
+            },
+        ];
+        var named = string.Join("; ", users.OfType<string>());
+        return named is "" ? Get(exception.Code) : $"{Get(exception.Code)} Used by: {named}.";
+    }
+
     public static string Get(string code) => code switch
     {
         ErrorCodes.Unexpected => "Something unexpected went wrong. The details are in the log of Host.",
@@ -36,6 +58,13 @@ internal static class ErrorTexts
             "The live run is gone: it was cancelled, replaced, not read for a while, or Host was restarted.",
         ErrorCodes.LiveRunStateConflict => "The state of the live run does not allow this, or another one is running.",
         ErrorCodes.StepNotPlayed => "The live run has not played this step.",
+        ErrorCodes.TrainerNotAvailable => "The trainer cannot be reached, or it is busy.",
+        ErrorCodes.TrainerFailed => "The trainer has failed.",
+        ErrorCodes.TrainingNotFound => "The training does not exist, or no longer.",
+        ErrorCodes.TrainingNameTaken => "Another training has this name already.",
+        ErrorCodes.ModelInUse => "The model is still used by a preset or by a series that has not ended.",
+        ErrorCodes.ModelDeleted => "The model of the live run is deleted, so it cannot be saved any more.",
+        ErrorCodes.ModelUnreadable => "The model is damaged or does not fit.",
         ErrorCodes.DatabaseNotReady => "The database cannot be used now. Nothing changed.",
         ErrorCodes.DatabaseLost =>
             "Could not confirm whether it was done: the database was lost meanwhile. Check before you try again.",

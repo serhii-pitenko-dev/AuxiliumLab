@@ -29,9 +29,7 @@ internal sealed class RecordingSettingsDtoValidator : AbstractValidator<Recordin
         RuleFor(dto => dto.Maximum).InclusiveBetween(RecordingLimits.MinMaximum, RecordingLimits.MaxMaximum);
     }
 
-    private static string TooManyDecimals => $"Must have at most {RecordingLimits.PathDecimals} decimals.";
+    private static string TooManyDecimals => DecimalRules.GetMessage(RecordingLimits.PathDecimals);
 
-    /// <summary>Zeros at the end do not count.</summary>
-    private static bool HasFewDecimals(decimal? path) =>
-        path is not { } value || decimal.Round(value, RecordingLimits.PathDecimals) == value;
+    private static bool HasFewDecimals(decimal? path) => DecimalRules.HasAtMost(path, RecordingLimits.PathDecimals);
 }

@@ -17,11 +17,19 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\EveryMove.cs" Link="Shared\EveryMove.cs" />
+    <Compile Include="..\Shared\VisionCases.cs" Link="Shared\VisionCases.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="AiSandBox.Tests.Shared" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\Shared\Fixtures\*.json" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Shared\Fixtures\*.txt" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\specs\0009-actor-vision\vision-cases.md" Link="Fixtures\vision-cases.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

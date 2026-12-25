@@ -20,6 +20,30 @@ internal interface IApiClient
 
     Task DeletePresetAsync(long id, CancellationToken cancellationToken);
 
+    // Trainings and models
+
+    /// <summary>Highest id first.</summary>
+    Task<PagedListDto<TrainingSummaryDto>> GetTrainingsAsync(int skip, int take, CancellationToken cancellationToken);
+
+    Task<TrainingDto> GetTrainingAsync(long id, CancellationToken cancellationToken);
+
+    /// <param name="training">The new training.</param>
+    /// <param name="requestKey">As for <see cref="StartSeriesAsync"/>.</param>
+    /// <param name="cancellationToken">Ends the request.</param>
+    Task<TrainingStartedDto> StartTrainingAsync(
+        StartTrainingDto training, string requestKey, CancellationToken cancellationToken);
+
+    Task RenameTrainingAsync(long id, string? name, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the training with its model. The answer comes when a running one has ended.</summary>
+    Task CancelTrainingAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>All that can be chosen as a brain, highest id first.</summary>
+    Task<IReadOnlyList<ModelDto>> GetModelsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Whether Host can reach the trainer. Needs no database.</summary>
+    Task<HealthDto> GetTrainerHealthAsync(CancellationToken cancellationToken);
+
     // Live run
 
     Task<LiveRunStartedDto> StartLiveRunAsync(StartLiveRunDto liveRun, CancellationToken cancellationToken);
@@ -37,7 +61,7 @@ internal interface IApiClient
         Guid id, int from, int take, CancellationToken cancellationToken);
 
     /// <summary>The map after a step, 0 for the initial state.</summary>
-    Task<MapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken);
+    Task<ViewedMapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken);
 
     Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken);
 
@@ -85,7 +109,7 @@ internal interface IApiClient
         long seriesId, int episode, int from, int take, CancellationToken cancellationToken);
 
     /// <inheritdoc cref="GetLiveRunStateAsync"/>
-    Task<MapDto> GetRecordingStateAsync(long seriesId, int episode, int step, CancellationToken cancellationToken);
+    Task<ViewedMapDto> GetRecordingStateAsync(long seriesId, int episode, int step, CancellationToken cancellationToken);
 
     /// <summary>All of the series.</summary>
     Task DeleteRecordingsAsync(long seriesId, CancellationToken cancellationToken);

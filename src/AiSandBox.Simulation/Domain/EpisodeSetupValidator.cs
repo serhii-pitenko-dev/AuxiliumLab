@@ -14,6 +14,7 @@ internal static class EpisodeSetupValidator
     {
         CheckLimits(nameof(EpisodeSetup.MaxTurns), setup.MaxTurns, MinTurns, MaxTurns);
         CheckLimits(nameof(EpisodeSetup.ActorSpeed), setup.ActorSpeed, MinActorSpeed, MaxActorSpeed);
+        CheckLimits(nameof(EpisodeSetup.VisionRadius), setup.VisionRadius, MinVisionRadius, MaxVisionRadius);
         if (!Enum.IsDefined(setup.ActorBrain))
         {
             throw new InvalidEpisodeSetupException(
@@ -38,6 +39,27 @@ internal static class EpisodeSetupValidator
                 throw new InvalidEpisodeSetupException(
                     nameof(EpisodeSetup.Map),
                     $"Exactly one of Map and InitialState must be given, but {(setup.Map is null ? "none is" : "both are")}.");
+        }
+    }
+
+    /// <summary>
+    /// Not a part of <see cref="Validate"/>: that also checks settings to be saved, and a model is loaded only to be played with.
+    /// </summary>
+    /// <exception cref="InvalidEpisodeSetupException">The model is missing, or does not fit to the other settings.</exception>
+    public static void CheckModel(EpisodeSetup setup)
+    {
+        if ((setup.ActorBrain == BrainKind.TrainedModel) != (setup.Model is not null))
+        {
+            throw new InvalidEpisodeSetupException(
+                nameof(EpisodeSetup.Model),
+                $"Model must be given exactly with the brain {BrainKind.TrainedModel}, but the brain is {setup.ActorBrain}.");
+        }
+
+        if (setup.Model is { } model && model.VisionRadius != setup.VisionRadius)
+        {
+            throw new InvalidEpisodeSetupException(
+                nameof(EpisodeSetup.VisionRadius),
+                $"VisionRadius is {setup.VisionRadius}, but the model was trained with {model.VisionRadius}.");
         }
     }
 
@@ -77,7 +99,7 @@ internal static class EpisodeSetupValidator
             throw InvalidState(setting, "the actor is already on the exit");
         }
 
-        if (PathSearch.FindPath(size, closed, actor.Position, exit.Position) is null)
+        if (PathSearch.FindPath(size, closed, actor.Position, exit.Position, Movement.All) is null)
         {
             throw InvalidState(setting, "there is no path from the actor to the exit");
         }

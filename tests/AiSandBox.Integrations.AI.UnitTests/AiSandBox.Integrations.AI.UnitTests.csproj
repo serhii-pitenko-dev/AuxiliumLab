@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Both are needed by dotnet test in Microsoft.Testing.Platform mode (global.json). -->
+    <OutputType>Exe</OutputType>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Kestrel, for the scripted trainer. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="MSTest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AiSandBox.Decision\AiSandBox.Decision.csproj" />
+    <ProjectReference Include="..\..\src\AiSandBox.Integrations.AI\AiSandBox.Integrations.AI.csproj" />
+    <ProjectReference Include="..\..\src\AiSandBox.SharedKernel\AiSandBox.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\src\AiSandBox.Simulation\AiSandBox.Simulation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\ScriptedTrainer.cs" Link="Shared\ScriptedTrainer.cs" />
+    <Compile Include="..\Shared\ScriptedCall.cs" Link="Shared\ScriptedCall.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\Shared\Fixtures\model-r*" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="AiSandBox.Tests.Shared" />
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+</Project>

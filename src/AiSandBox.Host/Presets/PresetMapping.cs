@@ -16,7 +16,9 @@ internal static class PresetMapping
             Map = dto.ToMap(),
             MaxTurns = dto.MaxTurns ?? defaults.MaxTurns,
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
+            VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
             ActorBrain = dto.ToBrain() ?? defaults.ActorBrain,
+            ModelId = dto.ModelId,
         };
     }
 
@@ -29,6 +31,9 @@ internal static class PresetMapping
         BlockSharePercent = preset.Settings.Map.BlockSharePercent,
         MaxTurns = preset.Settings.MaxTurns,
         ActorSpeed = preset.Settings.ActorSpeed,
+        VisionRadius = preset.Settings.VisionRadius,
         Brain = preset.Settings.ActorBrain.ToString(),
+        ModelId = preset.Settings.ModelId,
+        ModelName = preset.ModelName,
     };
 }

@@ -22,6 +22,30 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     public Task DeletePresetAsync(long id, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Delete, $"api/presets/{id}", body: null, cancellationToken);
 
+    public Task<PagedListDto<TrainingSummaryDto>> GetTrainingsAsync(
+        int skip, int take, CancellationToken cancellationToken) =>
+        GetAsync<PagedListDto<TrainingSummaryDto>>($"api/trainings?skip={skip}&take={take}", cancellationToken);
+
+    public Task<TrainingDto> GetTrainingAsync(long id, CancellationToken cancellationToken) =>
+        GetAsync<TrainingDto>($"api/trainings/{id}", cancellationToken);
+
+    public Task<TrainingStartedDto> StartTrainingAsync(
+        StartTrainingDto training, string requestKey, CancellationToken cancellationToken) =>
+        StartAsync<TrainingStartedDto>("api/trainings", training, requestKey, cancellationToken);
+
+    public Task RenameTrainingAsync(long id, string? name, CancellationToken cancellationToken) =>
+        SendAsync(
+            HttpMethod.Put, $"api/trainings/{id}/name", new RenameTrainingDto { Name = name }, cancellationToken);
+
+    public Task CancelTrainingAsync(long id, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Delete, $"api/trainings/{id}", body: null, cancellationToken);
+
+    public Task<IReadOnlyList<ModelDto>> GetModelsAsync(CancellationToken cancellationToken) =>
+        GetAsync<IReadOnlyList<ModelDto>>("api/models", cancellationToken);
+
+    public Task<HealthDto> GetTrainerHealthAsync(CancellationToken cancellationToken) =>
+        GetAsync<HealthDto>("api/health/trainer", cancellationToken);
+
     public Task<LiveRunStartedDto> StartLiveRunAsync(StartLiveRunDto liveRun, CancellationToken cancellationToken) =>
         PostAsync<LiveRunStartedDto>("api/live-runs", liveRun, cancellationToken);
 
@@ -41,8 +65,8 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         Guid id, int from, int take, CancellationToken cancellationToken) =>
         GetAsync<PagedListDto<ViewedStepDto>>($"api/live-runs/{id}/steps?from={from}&take={take}", cancellationToken);
 
-    public Task<MapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
-        GetAsync<MapDto>($"api/live-runs/{id}/state?step={step}", cancellationToken);
+    public Task<ViewedMapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
+        GetAsync<ViewedMapDto>($"api/live-runs/{id}/state?step={step}", cancellationToken);
 
     public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Post, $"api/live-runs/{id}/stop", body: null, cancellationToken);
@@ -65,14 +89,9 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     public Task<SeriesDto> GetSeriesAsync(long id, CancellationToken cancellationToken) =>
         GetAsync<SeriesDto>($"api/series/{id}", cancellationToken);
 
-    public async Task<SeriesStartedDto> StartSeriesAsync(
-        StartSeriesDto series, string requestKey, CancellationToken cancellationToken)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "api/series") { Content = JsonContent.Create(series) };
-        request.Headers.Add(RequestKeyHeader, requestKey);
-        using var response = await GetAnswerAsync(request, cancellationToken);
-        return await ReadBodyAsync<SeriesStartedDto>(response, cancellationToken);
-    }
+    public Task<SeriesStartedDto> StartSeriesAsync(
+        StartSeriesDto series, string requestKey, CancellationToken cancellationToken) =>
+        StartAsync<SeriesStartedDto>("api/series", series, requestKey, cancellationToken);
 
     public Task StopSeriesAsync(long id, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Post, $"api/series/{id}/stop", body: null, cancellationToken);
@@ -96,9 +115,9 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         GetAsync<PagedListDto<ViewedStepDto>>(
             $"api/series/{seriesId}/recordings/{episode}/steps?from={from}&take={take}", cancellationToken);
 
-    public Task<MapDto> GetRecordingStateAsync(
+    public Task<ViewedMapDto> GetRecordingStateAsync(
         long seriesId, int episode, int step, CancellationToken cancellationToken) =>
-        GetAsync<MapDto>($"api/series/{seriesId}/recordings/{episode}/state?step={step}", cancellationToken);
+        GetAsync<ViewedMapDto>($"api/series/{seriesId}/recordings/{episode}/state?step={step}", cancellationToken);
 
     public Task DeleteRecordingsAsync(long seriesId, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Delete, $"api/series/{seriesId}/recordings", body: null, cancellationToken);
@@ -122,6 +141,15 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     private async Task<T> PostAsync<T>(string address, object? body, CancellationToken cancellationToken)
     {
         using var request = CreateRequest(HttpMethod.Post, address, body);
+        using var response = await GetAnswerAsync(request, cancellationToken);
+        return await ReadBodyAsync<T>(response, cancellationToken);
+    }
+
+    private async Task<T> StartAsync<T>(
+        string address, object body, string requestKey, CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Post, address, body);
+        request.Headers.Add(RequestKeyHeader, requestKey);
         using var response = await GetAnswerAsync(request, cancellationToken);
         return await ReadBodyAsync<T>(response, cancellationToken);
     }
@@ -193,7 +221,11 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
             problem?.Code ?? ErrorCodes.Unexpected,
             (int)response.StatusCode,
             GetLogTraceId(problem?.TraceId),
-            problem?.Errors?.ToDictionary(error => error.Key, IReadOnlyList<string> (error) => error.Value));
+            problem?.Errors?.ToDictionary(error => error.Key, IReadOnlyList<string> (error) => error.Value))
+        {
+            SeriesIds = problem?.SeriesIds ?? [],
+            PresetNames = problem?.PresetNames ?? [],
+        };
     }
 
     /// <summary>
@@ -202,5 +234,10 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     private static string? GetLogTraceId(string? traceId) => traceId?.Split('-') is [_, { Length: 32 } id, ..] ? id : null;
 
     /// <summary>What the UI needs of a <c>ProblemDetails</c>.</summary>
-    private sealed record Problem(string? Code, string? TraceId, IReadOnlyDictionary<string, string[]>? Errors);
+    private sealed record Problem(
+        string? Code,
+        string? TraceId,
+        IReadOnlyDictionary<string, string[]>? Errors,
+        IReadOnlyList<long>? SeriesIds,
+        IReadOnlyList<string>? PresetNames);
 }

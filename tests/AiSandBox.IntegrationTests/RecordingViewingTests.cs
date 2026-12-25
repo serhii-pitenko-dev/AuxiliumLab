@@ -216,11 +216,11 @@ public sealed class RecordingViewingTests
                     await scenario.ExecuteAsync(
                         $"""
                         INSERT INTO simulation.recordings (series_id, number, format_version, saved, body)
-                        SELECT {id}, number, 1, now(), '{walk.ToJson()}' FROM generate_series(2, 41) number;
+                        SELECT {id}, number, 2, now(), '{walk.ToJson()}' FROM generate_series(2, 41) number;
                         INSERT INTO simulation.series (seed, state, queue_position, won, lost, failed, running_time,
-                            latest_run_episodes, latest_run_time, created, actor_brain, actor_speed, episodes, max_turns,
-                            map_block_share_percent, map_height, map_width)
-                        SELECT 1, 3, 5, 0, 0, 0, '0', 0, '0', now(), 1, 3, 1, 200, 20, 10, 10 FROM generate_series(1, 40);
+                            latest_run_episodes, latest_run_time, created, actor_brain, actor_speed, vision_radius,
+                            episodes, max_turns, map_block_share_percent, map_height, map_width)
+                        SELECT 1, 3, 5, 0, 0, 0, '0', 0, '0', now(), 1, 3, 5, 1, 200, 20, 10, 10 FROM generate_series(1, 40);
                         """);
                     await scenario.ExecuteAsync(
                         $"DELETE FROM simulation.recordings WHERE number > 1; DELETE FROM simulation.series WHERE id <> {id}");
@@ -272,7 +272,7 @@ public sealed class RecordingViewingTests
     private static Task InsertRecordingAsync(SeriesScenario scenario, long id, Walk walk) => scenario.ExecuteAsync(
         $"""
         INSERT INTO simulation.recordings (series_id, number, format_version, saved, body)
-        VALUES ({id}, 1, 1, now(), '{walk.ToJson()}')
+        VALUES ({id}, 1, 2, now(), '{walk.ToJson()}')
         """);
 
     private static string Describe(MapDto map) => string.Join(
@@ -307,12 +307,16 @@ public sealed class RecordingViewingTests
             var random = new Random(total);
             while (actions.Count < total)
             {
-                var (action, x, y) = random.Next(5) switch
+                var (action, x, y) = random.Next(9) switch
                 {
                     0 => ("up", 0, 1),
                     1 => ("down", 0, -1),
                     2 => ("left", -1, 0),
                     3 => ("right", 1, 0),
+                    4 => ("up-left", -1, 1),
+                    5 => ("up-right", 1, 1),
+                    6 => ("down-left", -1, -1),
+                    7 => ("down-right", 1, -1),
                     _ => ("stay", 0, 0),
                 };
                 var from = cells[^1];
@@ -341,7 +345,7 @@ public sealed class RecordingViewingTests
                 + (from == to ? "" : $" {Actor} ({from.X},{from.Y})-({to.X},{to.Y})");
         }
 
-        /// <summary>The format of a saved recording, version 1.</summary>
+        /// <summary>The format of a saved recording, version 2.</summary>
         public string ToJson() => new JsonObject
         {
             ["initialState"] = new JsonObject

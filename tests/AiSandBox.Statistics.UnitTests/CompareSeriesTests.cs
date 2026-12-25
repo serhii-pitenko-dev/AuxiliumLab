@@ -131,7 +131,7 @@ public sealed class CompareSeriesTests
         var one = Generated();
 
         await AssertSameAsync(true, one, one);
-        await AssertSameAsync(true, one, WithSettings(one, settings => settings with { ActorBrain = (BrainKind)99 }));
+        await AssertSameAsync(true, one, WithSettings(one, settings => settings with { ActorBrain = BrainKind.GoRight }));
         await AssertSameAsync(true, one, one with
         {
             Progress = one.Progress with { Threads = 7, Recording = new RecordingSettings(), State = SeriesState.Stopped },
@@ -140,6 +140,11 @@ public sealed class CompareSeriesTests
         await AssertSameAsync(false, one, WithSettings(one, settings => settings with { Episodes = 11 }));
         await AssertSameAsync(false, one, WithSettings(one, settings => settings with { MaxTurns = 11 }));
         await AssertSameAsync(false, one, WithSettings(one, settings => settings with { ActorSpeed = 1 }));
+        await AssertSameAsync(false, one, WithSettings(one, settings => settings with { VisionRadius = 7 }));
+        await AssertSameAsync(
+            true,
+            WithSettings(one, settings => settings with { VisionRadius = 7 }),
+            WithSettings(one, settings => settings with { VisionRadius = 7 }));
         await AssertSameAsync(false, one, WithSettings(one, settings => settings with { Map = new MapSettings { Width = 11 } }));
     }
 
@@ -176,6 +181,18 @@ public sealed class CompareSeriesTests
         await AssertSameAsync(false, missing, Ready(Map));
         await AssertSameAsync(false, missing, Generated());
         Assert.IsTrue((await CompareAsync(missing)).SameConditions);
+    }
+
+    /// <summary>The model belongs to the brain, and only the brain may differ.</summary>
+    [TestMethod]
+    public async Task ModelIsNotACondition()
+    {
+        var model = WithSettings(
+            Generated(), settings => settings with { ActorBrain = BrainKind.TrainedModel, ModelId = 1 });
+
+        await AssertSameAsync(true, model, Generated());
+        await AssertSameAsync(true, model, WithSettings(model, settings => settings with { ModelId = 2 }));
+        await AssertSameAsync(false, model, WithSettings(model, settings => settings with { ModelId = 2, VisionRadius = 3 }));
     }
 
     [TestMethod]

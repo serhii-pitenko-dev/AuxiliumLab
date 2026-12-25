@@ -1,0 +1,17 @@
+namespace AiSandBox.Simulation.Contracts;
+
+public interface IStartTraining
+{
+    /// <summary>
+    /// Puts a new training at the end of the queue, or returns the one that an earlier start with the same
+    /// <see cref="StartTrainingCommand.RequestKey"/> has created. That one is found before anything else is checked.
+    /// </summary>
+    /// <exception cref="InvalidEpisodeSetupException">
+    /// A setting, the name or the length of the request key is not valid, or the stages do not fit to the largest map.
+    /// </exception>
+    /// <exception cref="TrainerNotAvailableException">The trainer cannot be reached. A busy one is no obstacle.</exception>
+    /// <exception cref="TrainingNameTakenException">Another training has the name.</exception>
+    /// <exception cref="DatabaseNotReadyException">The database cannot be used now; nothing was changed.</exception>
+    /// <exception cref="DatabaseLostException">Lost while saving; whether the command has happened is unknown.</exception>
+    Task<StartedTraining> ExecuteAsync(StartTrainingCommand command, CancellationToken cancellationToken);
+}

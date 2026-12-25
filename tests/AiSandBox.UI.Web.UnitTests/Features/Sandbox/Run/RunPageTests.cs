@@ -36,7 +36,8 @@ public sealed class RunPageTests
 
         Assert.AreEqual(new StartLiveRunDto
         {
-            Width = 10, Height = 10, BlockSharePercent = 20, MaxTurns = 100, ActorSpeed = 3, Brain = "Random", Seed = null,
+            Width = 10, Height = 10, BlockSharePercent = 20, MaxTurns = 100, ActorSpeed = 3, VisionRadius = 5,
+            Brain = "Random", Seed = null,
         }, starts.Single());
         page.WaitForAssertion(() => Assert.Contains("seed 77", page.Markup));
         Assert.IsTrue(IsDisabled(page, "Run"));
@@ -247,6 +248,122 @@ public sealed class RunPageTests
         Assert.AreEqual(20, player.StepsPerSecond);
         Assert.AreEqual(TimeSpan.FromSeconds(1.5), player.PauseBetweenTurns);
         Assert.AreEqual("20", GetInput(page, "Steps per second").GetAttribute("value"));
+    }
+
+    [TestMethod]
+    [DataRow("-1", -1, "vision whole map")]
+    [DataRow("0", 0, "vision own cell only")]
+    [DataRow("7", 7, "vision 7 cells")]
+    public async Task VisionRadiusOfTheFormIsSentAndShown(string text, int radius, string shown)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        Assert.Contains("-1 to 100, -1: the whole map", page.Markup);
+        Assert.AreEqual("5", GetInput(page, "Vision radius").GetAttribute("value"));
+
+        await GetInput(page, "Vision radius").ChangeAsync(text);
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.Contains(shown, page.Markup));
+        Assert.AreEqual(radius, starts.Single().VisionRadius);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task LiveRunCannotBeSavedAfterItsModelIsDeletedUnlessItWasSaved(bool wasSaved)
+    {
+        await using var context = CreateContext();
+        context.Api.SaveLiveRun = (_, _) => Task.FromResult(new SeriesStartedDto(16, 77));
+        kept = Create(FirstId, LiveRunStates.Completed) with { Brain = "TrainedModel", ModelId = 3, ModelName = "Mine" };
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, "Save")));
+        if (wasSaved)
+        {
+            Click(page, "Save");
+            page.WaitForAssertion(() => Assert.Contains("Saved as series 16", page.Markup));
+        }
+
+        // It has ended long ago: only the deletion is new.
+        kept = kept with { ModelDeleted = true };
+        await AdvanceAsync(context, page, 5);
+
+        page.WaitForAssertion(() => Assert.Contains("Mine (deleted)", page.Markup));
+        Assert.AreEqual(!wasSaved, IsDisabled(page, "Save"));
+    }
+
+    [TestMethod]
+    [DataRow("GoRight")]
+    [DataRow("Random")]
+    public async Task ChosenBrainIsSent(string brain)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+
+        // The other one first, so that the default alone is not enough.
+        UiTestContext.ChooseBrain(page, page, brain == "Random" ? "GoRight" : "Random");
+        Assert.AreSequenceEqual(["Random", "GoRight"], UiTestContext.ChooseBrain(page, page, brain));
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, starts));
+        Assert.AreEqual(brain, starts.Single().Brain);
+    }
+
+    [TestMethod]
+    public async Task VisionRadiusOfThePresetIsSentAndAWrongOneIsNot()
+    {
+        await using var context = CreateContext();
+        context.Api.Presets = _ => Task.FromResult<IReadOnlyList<PresetDto>>([TestData.DefaultPreset with { VisionRadius = 8 }]);
+        var page = context.RenderPage<RunPage>();
+        page.WaitForAssertion(() => Assert.AreEqual("8", GetInput(page, "Vision radius").GetAttribute("value")));
+
+        await GetInput(page, "Vision radius").ChangeAsync("101");
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.Contains("Must be -1 to 100.", page.Markup));
+        Assert.IsEmpty(starts);
+
+        await GetInput(page, "Vision radius").ChangeAsync("8");
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, starts));
+        Assert.AreEqual(8, starts.Single().VisionRadius);
+    }
+
+    [TestMethod]
+    public async Task SwitchTakesTheTintAwayAlsoForTheNextLiveRun()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<RunPage>();
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, page.FindAll(".map-vision")));
+
+        await GetSwitch(page).ChangeAsync(false);
+        Assert.IsEmpty(page.FindAll(".map-vision"));
+        Assert.HasCount(1, page.FindAll(".map-actor"));
+        await AdvanceAsync(context, page, 1);
+        Assert.IsEmpty(page.FindAll(".map-vision"));
+        kept = null;
+        Click(page, "Cancel");
+        page.WaitForAssertion(() => AssertHasNoLiveRun(page));
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, page.FindAll(".map-actor")));
+        Assert.IsEmpty(page.FindAll(".map-vision"));
+
+        await GetSwitch(page).ChangeAsync(true);
+        Assert.HasCount(1, page.FindAll(".map-vision"));
+        Assert.IsFalse(GetSwitch(page).IsDisabled());
+    }
+
+    [TestMethod]
+    public async Task SwitchIsDisabledWhenTheActorSeesTheWholeMap()
+    {
+        await using var context = CreateContext();
+        context.Api.Map = (step, _) => Task.FromResult(episode.GetMap(step) with { Visible = null });
+        kept = Create(FirstId, LiveRunStates.Completed);
+
+        var page = context.RenderPage<RunPage>();
+
+        page.WaitForAssertion(() => Assert.IsTrue(GetSwitch(page).IsDisabled()));
+        Assert.IsEmpty(page.FindAll(".map-vision"));
     }
 
     [TestMethod]
@@ -685,7 +802,7 @@ public sealed class RunPageTests
         context.Api.StartLiveRun = (start, _) =>
         {
             starts.Add(start);
-            kept = Create(SecondId, LiveRunStates.Running);
+            kept = Create(SecondId, LiveRunStates.Running) with { VisionRadius = start.VisionRadius!.Value };
             return Task.FromResult(new LiveRunStartedDto(SecondId, 77));
         };
         context.Api.Steps = (from, take, _) =>
@@ -705,7 +822,11 @@ public sealed class RunPageTests
         BlockSharePercent = 20,
         MaxTurns = 100,
         ActorSpeed = 3,
+        VisionRadius = 5,
         Brain = "Random",
+        ModelId = null,
+        ModelName = null,
+        ModelDeleted = false,
         Seed = 77,
         Steps = episode.Steps.Count,
         Turns = state == LiveRunStates.Running ? null : 20,
@@ -750,6 +871,9 @@ public sealed class RunPageTests
 
     private static IElement GetInput(IRenderedComponent<MainLayout> page, string label) =>
         page.Find($"#{page.FindAll("label").First(item => item.TextContent.Trim() == label).GetAttribute("for")}");
+
+    private static IElement GetSwitch(IRenderedComponent<MainLayout> page) =>
+        page.FindAll("label").Single(label => label.TextContent.Trim() == "Show vision").QuerySelector("input")!;
 
     private static int CountCalls(UiTestContext context, string call) => context.Api.Calls.Count(made => made == call);
 

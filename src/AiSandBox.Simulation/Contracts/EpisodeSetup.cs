@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AiSandBox.Simulation.Contracts;
 
 /// <summary>
@@ -8,6 +10,7 @@ public sealed record EpisodeSetup
 {
     internal const int DefaultMaxTurns = 200;
     internal const int DefaultActorSpeed = 3;
+    internal const int DefaultVisionRadius = 5;
     internal const BrainKind DefaultActorBrain = BrainKind.Random;
 
     public required long Seed { get; init; }
@@ -22,5 +25,15 @@ public sealed record EpisodeSetup
     /// <summary>The number of steps in a turn, 1 to 10.</summary>
     public int ActorSpeed { get; init; } = DefaultActorSpeed;
 
+    /// <summary>In cells, 0 to 100, or <see cref="EpisodeLimits.WholeMapVision"/>.</summary>
+    public int VisionRadius { get; init; } = DefaultVisionRadius;
+
     public BrainKind ActorBrain { get; init; } = DefaultActorBrain;
+
+    /// <summary>
+    /// Given exactly with the brain <see cref="BrainKind.TrainedModel"/>, and with its <see cref="VisionRadius"/>. The episode
+    /// does not dispose it.
+    /// </summary>
+    [JsonIgnore]
+    public ITrainedModel? Model { get; init; }
 }

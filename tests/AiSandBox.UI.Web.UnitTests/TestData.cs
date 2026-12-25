@@ -11,7 +11,7 @@ internal static class TestData
     public static readonly OptionsDto Options = new()
     {
         Processors = 24,
-        Brains = ["Random"],
+        Brains = ["Random", "GoRight", "TrainedModel"],
         DefaultBrain = "Random",
         Episodes = new LimitsDto(1, 1_000_000, null),
         Width = new LimitsDto(2, 100, 10),
@@ -19,6 +19,7 @@ internal static class TestData
         BlockSharePercent = new LimitsDto(0, 90, 20),
         MaxTurns = new LimitsDto(1, 10_000, 100),
         ActorSpeed = new LimitsDto(1, 10, 3),
+        VisionRadius = new LimitsDto(-1, 100, 5),
         Threads = new LimitsDto(1, 24, 12),
         Recording = new RecordingOptionsDto
         {
@@ -27,6 +28,24 @@ internal static class TestData
             Path = new LimitsDto(1, 1_000, null),
             PathDecimals = 2,
             Maximum = new LimitsDto(1, 1_000, 100),
+        },
+        Training = new TrainingOptionsDto
+        {
+            LargestMap = new LimitsDto(10, 100, 30),
+            SideStep = 10,
+            BlockSharePercent = new LimitsDto(0, 50, 20),
+            ActorSpeed = new LimitsDto(1, 10, 3),
+            VisionRadius = new LimitsDto(1, 10, 5),
+            ExitReward = new DecimalLimitsDto(0.1m, 100m, 1m),
+            Penalty = new DecimalLimitsDto(-100m, 0m, -1m),
+            RewardDecimals = 2,
+            ThresholdPercent = new LimitsDto(1, 100, 80),
+            Episodes = new LimitsDto(100, 1_000_000, 10_000),
+            MaxTurns = new LimitsDto(1, 10_000, null),
+            DefaultTurnsPerSide = 20,
+            MaxEpisodeSteps = 20_000,
+            Rollout = new RolloutRulesDto(3, 2048, 16_384, 1, 8),
+            MaxNameLength = 50,
         },
     };
 
@@ -43,7 +62,11 @@ internal static class TestData
         Recordings = 12,
         MaxTurns = 5000,
         ActorSpeed = 3,
+        VisionRadius = 5,
         Brain = "Random",
+        ModelId = null,
+        ModelName = null,
+        ModelDeleted = false,
         Seed = long.MinValue,
         Threads = null,
         Done = 250,
@@ -59,6 +82,7 @@ internal static class TestData
         Ended = null,
         FailureReason = null,
         LastErrorCode = null,
+        Queue = null,
     };
 
     public static readonly PresetDto DefaultPreset = new()
@@ -70,7 +94,10 @@ internal static class TestData
         BlockSharePercent = 20,
         MaxTurns = 100,
         ActorSpeed = 3,
+        VisionRadius = 5,
         Brain = "Random",
+        ModelId = null,
+        ModelName = null,
     };
 
     /// <summary>Figures of a series with won episodes. The average of the steps depends on the id.</summary>
@@ -83,6 +110,52 @@ internal static class TestData
         WonTurns = new ValueSpreadDto(33.33, 30, 3, 1441),
         BlockedStepShare = 0.12345,
         PathRatio = 1.2367,
+    };
+
+    public static readonly ModelDto Model = new(3, "PPO 30x30 b20 r7 #3", VisionRadius: 7, TrainingFailed: false);
+
+    /// <summary>A training with three stages of 10,000 episodes. Of a queued one all stages are waiting.</summary>
+    public static TrainingDto CreateTraining(long id, string state, params TrainingStageDto[] stages) => new()
+    {
+        Id = id,
+        Name = $"PPO 30x30 b20 r5 #{id}",
+        State = state,
+        LargestMap = 30,
+        BlockSharePercent = 20,
+        ActorSpeed = 3,
+        VisionRadius = 5,
+        ExitReward = 1,
+        Penalty = -1,
+        ThresholdPercent = 80,
+        Seed = long.MaxValue,
+        Stages = stages is [] ? [CreateStage(1), CreateStage(2), CreateStage(3)] : stages,
+        LearningParameters = null,
+        Versions = null,
+        Created = Now,
+        Started = null,
+        Ended = null,
+        RunningSeconds = 125,
+        ThresholdNotReached = false,
+        Failure = null,
+        HasUsableModel = false,
+        Queue = null,
+    };
+
+    /// <summary>On a map of 10 x its number.</summary>
+    public static TrainingStageDto CreateStage(
+        int number, string state = TrainingStageStates.Waiting, long episodes = 0, double? found = null) => new()
+    {
+        Number = number,
+        Side = number * 10,
+        EpisodesToPlay = 10_000,
+        MaxTurns = number * 200,
+        Games = 8,
+        StepsPerGame = 2048,
+        State = state,
+        Episodes = episodes,
+        FoundExitRate = found,
+        AverageWonSteps = found is null ? null : 12.34,
+        RunningSeconds = 60,
     };
 
     /// <summary>What the client throws when a series does not exist.</summary>

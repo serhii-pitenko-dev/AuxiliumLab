@@ -43,5 +43,5 @@ public sealed record Trail(IReadOnlyList<PositionDto> Cells, IReadOnlyList<Bump>
 }
 
 /// <param name="Cell">Where the actor was.</param>
-/// <param name="Direction">The side on which it was blocked: up, down, left or right.</param>
+/// <param name="Direction">The move that was blocked, one of <see cref="StepActions"/>.</param>
 public sealed record Bump(PositionDto Cell, string Direction);

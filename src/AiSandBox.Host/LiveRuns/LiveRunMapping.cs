@@ -16,7 +16,9 @@ internal static class LiveRunMapping
             Map = dto.ToMap(),
             MaxTurns = dto.MaxTurns ?? defaults.MaxTurns,
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
+            VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
             ActorBrain = dto.ToBrain() ?? defaults.ActorBrain,
+            ModelId = dto.ModelId,
         };
     }
 
@@ -29,7 +31,11 @@ internal static class LiveRunMapping
         BlockSharePercent = liveRun.Settings.Map.BlockSharePercent,
         MaxTurns = liveRun.Settings.MaxTurns,
         ActorSpeed = liveRun.Settings.ActorSpeed,
+        VisionRadius = liveRun.Settings.VisionRadius,
         Brain = liveRun.Settings.ActorBrain.ToString(),
+        ModelId = liveRun.Settings.ModelId,
+        ModelName = liveRun.Model?.Name,
+        ModelDeleted = liveRun.Model?.IsDeleted is true,
         Seed = liveRun.Seed,
         Steps = liveRun.Steps,
         Turns = liveRun.Turns,

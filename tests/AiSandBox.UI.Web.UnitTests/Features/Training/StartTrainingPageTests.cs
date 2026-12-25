@@ -1,0 +1,282 @@
+using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
+using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.Training.Start;
+using AiSandBox.UI.Web.Shell;
+using AngleSharp.Dom;
+using Bunit;
+using Bunit.TestDoubles;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
+
+namespace AiSandBox.UI.Web.UnitTests.Features.Training;
+
+/// <summary>AC-20 of spec 0013.</summary>
+[TestClass]
+public sealed class StartTrainingPageTests
+{
+    private const string Stages = ".new-stages";
+    private const string Command = "docker compose up -d --wait";
+
+    private readonly List<(StartTrainingDto Training, string Key)> sent = [];
+
+    [TestMethod]
+    public async Task TableFollowsTheLargestMapAndKeepsTypedNumbers()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        Assert.HasCount(3, page.GetRows(Stages));
+
+        await ChooseMapAsync(page, 50);
+        page.WaitForAssertion(() => Assert.HasCount(5, page.GetRows(Stages)));
+        await page.SetAsync("Episodes on 20x20", "500");
+        await page.SetAsync("Turns on 50x50", "1234");
+        await ChooseMapAsync(page, 20);
+        page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
+        Assert.AreEqual("500", page.GetValue("Episodes on 20x20"));
+        await ChooseMapAsync(page, 50);
+
+        page.WaitForAssertion(() => Assert.HasCount(5, page.GetRows(Stages)));
+        Assert.AreEqual("500", page.GetValue("Episodes on 20x20"));
+        Assert.AreEqual("1234", page.GetValue("Turns on 50x50"));
+    }
+
+    [TestMethod]
+    public async Task CalculatedValuesFollowEveryField()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        AssertCalculated(page, 0, "600", "-0.00167", "2,048", "8");
+        AssertCalculated(page, 2, "1,800", "-0.000556", "5,400", "3");
+
+        await page.SetAsync("Turns on 10x10", "1000");
+        AssertCalculated(page, 0, "3,000", "-0.000333", "9,000", "1");
+        await page.SetAsync("Actor speed, steps per turn", "1");
+        AssertCalculated(page, 0, "1,000", "-0.001", "3,000", "5");
+        await page.SetAsync("Minus: whole episode without the exit", "-2");
+        AssertCalculated(page, 0, "1,000", "-0.002", "3,000", "5");
+        Assert.AreEqual("0", page.Find(".halfway-reward").TextContent);
+        await page.SetAsync("Plus: reward for the exit", "4.5");
+        Assert.AreEqual("3.5", page.Find(".halfway-reward").TextContent);
+    }
+
+    [TestMethod]
+    public async Task SpeedCanMakeTheTurnsOfAStageWrong()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Turns on 10x10", "5000");
+        Assert.DoesNotContain("Turns x speed must be", page.Markup);
+
+        await page.SetAsync("Actor speed, steps per turn", "5");
+
+        page.WaitForAssertion(() => Assert.Contains("Turns x speed must be at most 20,000.", page.Markup));
+        page.Click("Start");
+        Assert.IsEmpty(sent);
+    }
+
+    [TestMethod]
+    public async Task StartSendsTheFieldsAndOpensTheTraining()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        await ChooseMapAsync(page, 20);
+        await page.SetAsync("Name", "Mine");
+        await page.SetAsync("Episodes on 20x20", "300");
+
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        var training = sent.Single().Training;
+        Assert.AreEqual(("Mine", 20, 20, 3, 5), (
+            training.Name, training.LargestMap, training.BlockSharePercent, training.ActorSpeed, training.VisionRadius));
+        Assert.AreEqual((1m, -1m, 80, null), (
+            training.ExitReward, training.Penalty, training.ThresholdPercent, training.Seed));
+        Assert.AreSequenceEqual(
+            [
+                new StartTrainingStageDto { Side = 10, Episodes = 10_000, MaxTurns = 200 },
+                new StartTrainingStageDto { Side = 20, Episodes = 300, MaxTurns = 400 },
+            ],
+            training.Stages!);
+        page.WaitForAssertion(() => Assert.EndsWith("/trainings/7", GetNavigation(context).Uri));
+    }
+
+    [TestMethod]
+    public async Task WithoutTheTrainerItsCommandIsShownAndTheRefusalIsSaid()
+    {
+        await using var context = CreateContext();
+        var status = HealthDto.Unhealthy;
+        context.Api.TrainerHealth = _ => Task.FromResult(new HealthDto(status));
+        context.Api.StartTraining = (training, key, _) =>
+        {
+            sent.Add((training, key));
+            throw new ApiException(ErrorCodes.TrainerNotAvailable, 503);
+        };
+        var page = context.RenderPage<StartTrainingPage>();
+        page.WaitForAssertion(() => Assert.Contains(Command, page.Markup));
+
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.Contains("Refused: The trainer cannot be reached", page.Markup));
+        await context.AdvanceAsync(page, 4);
+        Assert.HasCount(1, sent);
+        // Host itself is there.
+        Assert.IsEmpty(page.FindAll(".unavailable-bar"));
+
+        status = HealthDto.Healthy;
+        await context.AdvanceAsync(page, 5);
+        page.WaitForAssertion(() => Assert.DoesNotContain(Command, page.Markup));
+        Assert.IsFalse(page.GetButton("Start").IsDisabled());
+    }
+
+    [TestMethod]
+    public async Task StartWithoutAnAnswerIsRepeatedWithItsKeyAndNeverChanged()
+    {
+        await using var context = CreateContext();
+        context.Api.StartTraining = (training, key, _) =>
+        {
+            sent.Add((training, key));
+            throw TestData.Lost();
+        };
+        var page = context.RenderPage<StartTrainingPage>();
+
+        page.Click("Start");
+        for (var tries = 1; tries < 4; tries++)
+        {
+            var made = tries;
+            Assert.IsTrue(SpinWait.SpinUntil(() => sent.Count >= made, TimeSpan.FromSeconds(30)));
+            await page.InvokeAsync(() => context.Clock.Advance(TimeSpan.FromSeconds(4)));
+        }
+
+        page.WaitForAssertion(() => Assert.IsTrue(page.HasButton("Try again")));
+        Assert.HasCount(4, sent);
+        Assert.IsTrue(page.GetButton("Start").IsDisabled());
+        Assert.IsTrue(page.GetInput("Name").IsDisabled());
+
+        StartAll(context);
+        page.Click("Try again");
+
+        page.WaitForAssertion(() => Assert.HasCount(5, sent));
+        Assert.HasCount(1, sent.Select(start => start.Key).Distinct().ToList());
+        Assert.HasCount(1, sent.Select(start => start.Training).Distinct().ToList());
+        page.WaitForAssertion(() => Assert.EndsWith("/trainings/7", GetNavigation(context).Uri));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task LeavingAsksWhileTheStartIsNotConfirmed(bool isConfirmed)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        Assert.IsFalse(page.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation);
+        context.Api.StartTraining = (training, key, _) =>
+        {
+            sent.Add((training, key));
+            throw TestData.Lost();
+        };
+        page.Click("Start");
+        for (var tries = 1; tries < 4; tries++)
+        {
+            var made = tries;
+            Assert.IsTrue(SpinWait.SpinUntil(() => sent.Count >= made, TimeSpan.FromSeconds(30)));
+            await page.InvokeAsync(() => context.Clock.Advance(TimeSpan.FromSeconds(4)));
+        }
+
+        page.WaitForAssertion(() => Assert.IsTrue(page.HasButton("Try again")));
+        Assert.IsTrue(page.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation);
+
+        await page.InvokeAsync(() => GetNavigation(context).NavigateTo(Routes.Trainings));
+        page.WaitForElement(".mud-dialog");
+        page.ClickDialog(isConfirmed ? "Leave" : "Back");
+
+        page.WaitForAssertion(() => Assert.IsEmpty(page.FindAll(".mud-dialog")));
+        // Not LocationChanged: the test double raises it on another thread, where a component of MudBlazor throws.
+        var history = GetNavigation(context).History;
+        Assert.IsTrue(SpinWait.SpinUntil(() => history.Count == 1, TimeSpan.FromSeconds(30)));
+        Assert.AreEqual(isConfirmed ? NavigationState.Succeeded : NavigationState.Prevented, history.Single().State);
+    }
+
+    [TestMethod]
+    public async Task GivenUpStartUnlocksTheFormAndTheNextOneHasANewKey()
+    {
+        await using var context = CreateContext();
+        // The second answer is no retry any more, but the first one stays unknown.
+        context.Api.StartTraining = (training, key, _) =>
+        {
+            sent.Add((training, key));
+            throw sent.Count == 1 ? TestData.Lost() : TestData.Refused("seed", "No.");
+        };
+        var page = context.RenderPage<StartTrainingPage>();
+        page.Click("Start");
+        Assert.IsTrue(SpinWait.SpinUntil(() => sent.Count == 1, TimeSpan.FromSeconds(30)));
+        await page.InvokeAsync(() => context.Clock.Advance(TimeSpan.FromSeconds(1)));
+        page.WaitForAssertion(() => Assert.IsTrue(page.HasButton("Give up")));
+
+        page.Click("Give up");
+        page.WaitForAssertion(() => Assert.IsFalse(page.GetButton("Start").IsDisabled()));
+        StartAll(context);
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.HasCount(3, sent));
+        Assert.AreEqual(sent[0].Key, sent[1].Key);
+        Assert.AreNotEqual(sent[0].Key, sent[2].Key);
+    }
+
+    [TestMethod]
+    public async Task ErrorOfTheServerIsShownUnderItsFieldUntilItIsChanged()
+    {
+        await using var context = CreateContext();
+        context.Api.StartTraining = (_, _, _) => throw TestData.Refused("stages[1].maxTurns", "Not this one.");
+        var page = context.RenderPage<StartTrainingPage>();
+
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.Contains("Not this one.", page.GetRows(Stages)[1][2]));
+        Assert.DoesNotContain("Not this one.", page.GetRows(Stages)[0][2]);
+
+        await page.SetAsync("Turns on 20x20", "399");
+        page.WaitForAssertion(() => Assert.DoesNotContain("Not this one.", page.Markup));
+    }
+
+    [TestMethod]
+    public async Task TakenNameIsAnErrorOfItsField()
+    {
+        await using var context = CreateContext();
+        context.Api.StartTraining = (_, _, _) => throw new ApiException(ErrorCodes.TrainingNameTaken, 409);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Name", "Mine");
+
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.Contains(
+            ErrorTexts.Get(ErrorCodes.TrainingNameTaken),
+            page.FindComponents<MudTextField<string>>().Single(field => field.Instance.Label == "Name").Markup));
+    }
+
+    private static UiTestContext CreateContext()
+    {
+        var context = new UiTestContext();
+        context.Api.Options = _ => Task.FromResult(TestData.Options);
+        return context;
+    }
+
+    private void StartAll(UiTestContext context) =>
+        context.Api.StartTraining = (training, key, _) =>
+        {
+            sent.Add((training, key));
+            return Task.FromResult(new TrainingStartedDto(7, "PPO", 5));
+        };
+
+    private static BunitNavigationManager GetNavigation(UiTestContext context) =>
+        (BunitNavigationManager)context.Services.GetRequiredService<NavigationManager>();
+
+    private static Task ChooseMapAsync(IRenderedComponent<MainLayout> page, int side) =>
+        page.InvokeAsync(() => page.FindComponent<MudSelect<int>>().Instance.ValueChanged.InvokeAsync(side));
+
+    private static void AssertCalculated(IRenderedComponent<MainLayout> page, int row, params string[] expected) =>
+        page.WaitForAssertion(() => Assert.AreSequenceEqual(expected, page.GetRows(Stages)[row][3..]));
+}

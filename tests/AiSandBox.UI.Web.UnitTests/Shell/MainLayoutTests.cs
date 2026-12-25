@@ -25,6 +25,22 @@ public sealed class MainLayoutTests
         layout.WaitForAssertion(() => Assert.IsEmpty(layout.FindAll(".unavailable-bar")));
     }
 
+    /// <summary>Spec 0013, requirement 18.</summary>
+    [TestMethod]
+    public async Task TrainingIsInTheMenuBetweenSeriesAndStatistics()
+    {
+        await using var context = new UiTestContext();
+        var layout = context.RenderPage<NotFoundPage>();
+        var menus = layout.FindComponent<TopMenu>().FindComponents<MudMenu>();
+        Assert.AreSequenceEqual(["Sandbox", "Series", "Training", "Statistics"], menus.Select(menu => menu.Instance.Label));
+
+        await menus[2].Find("button").ClickAsync();
+
+        layout.WaitForAssertion(() => Assert.AreSequenceEqual(
+            [("New training", Routes.StartTraining), ("Trainings", Routes.Trainings)],
+            layout.FindAll(".mud-popover-open a").Select(item => (item.TextContent.Trim(), item.GetAttribute("href")))));
+    }
+
     [TestMethod]
     public async Task OnlyErrorsAndWarningsAreKeptAndOpeningTheBellReadsThem()
     {

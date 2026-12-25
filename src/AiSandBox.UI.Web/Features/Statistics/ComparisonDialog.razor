@@ -24,7 +24,7 @@
                         {
                             <th @key="figures.Series.Id" scope="col" style="text-align: right">
                                 <div>Series @figures.Series.Id</div>
-                                <div>@figures.Series.Brain</div>
+                                <div>@SeriesTexts.GetBrain(figures.Series)</div>
                                 <div>@figures.Series.State</div>
                             </th>
                         }

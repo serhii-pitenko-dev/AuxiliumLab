@@ -18,7 +18,19 @@ public sealed record LiveRunDto
 
     public required int ActorSpeed { get; init; }
 
+    /// <summary>In cells. -1: the whole map.</summary>
+    public required int VisionRadius { get; init; }
+
     public required string Brain { get; init; }
+
+    /// <summary>Only with the brain TrainedModel.</summary>
+    public required long? ModelId { get; init; }
+
+    /// <summary>The one at the start of the live run. Only with a model.</summary>
+    public required string? ModelName { get; init; }
+
+    /// <summary>The live run cannot be saved any more, unless it was saved before.</summary>
+    public required bool ModelDeleted { get; init; }
 
     /// <summary>The given or the random one, as in <see cref="LiveRunStartedDto"/>.</summary>
     public required long Seed { get; init; }

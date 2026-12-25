@@ -8,6 +8,15 @@ public sealed class MapGenerationTests
 {
     private static readonly long[] SpecialSeeds = [0, -1, long.MinValue, long.MaxValue];
 
+    /// <summary>The settings and seeds of the file with the stored maps, in its order.</summary>
+    private static readonly (int Width, int Height, int Share, long Seed)[] StoredMaps =
+    [
+        .. from size in new (int Width, int Height)[] { (2, 10), (10, 2), (3, 3), (4, 4), (10, 10), (30, 30) }
+           from share in new[] { 20, 50 }
+           from seed in new[] { 1, 2, 3, -1, long.MaxValue }
+           select (size.Width, size.Height, share, seed),
+    ];
+
     public required TestContext TestContext { get; init; }
 
     [TestMethod]
@@ -109,6 +118,47 @@ public sealed class MapGenerationTests
         int[] Rows(GridObjectKind kind) => [.. maps.Select(map => Find(map, kind).Position.Y).Distinct()];
     }
 
+    /// <summary>
+    /// The maps in the file were generated before the engine knew diagonal moves (feature 0011). The file is never written
+    /// again from newer code: a map that differs means that an old seed has another map now.
+    /// </summary>
+    [TestMethod]
+    public async Task StoredMapsAreGeneratedAgain()
+    {
+        var stored = await File.ReadAllLinesAsync(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "generated-maps.txt"), TestContext.CancellationToken);
+
+        Assert.HasCount(StoredMaps.Length, stored);
+        foreach (var ((width, height, share, seed), expected) in StoredMaps.Zip(stored))
+        {
+            var state = await GenerateAsync(width, height, share, seed);
+
+            Assert.AreEqual(expected, $"{share}%, seed {seed}, {TextWorld.Describe(state)}");
+        }
+    }
+
+    /// <summary>
+    /// Two of the stored maps would be others if a diagonal way were enough. They have fewer blocks than the target, so
+    /// every cell was tried, and one was skipped although a diagonal way would have been left.
+    /// </summary>
+    [TestMethod]
+    [DataRow(10, 2, 1)]
+    [DataRow(2, 10, 3)]
+    public async Task BlockThatLeavesOnlyADiagonalWayIsSkipped(int width, int height, long seed)
+    {
+        const int share = 50;
+        Assert.Contains((width, height, share, seed), StoredMaps);
+
+        var state = await GenerateAsync(width, height, share, seed);
+
+        var blocked = BlockedCells(state);
+        Assert.IsLessThan(((width * height) - 2) * share / 100, blocked.Count);
+        var taken = state.Objects.Select(item => item.Position).ToHashSet();
+        var skipped = Cells(state).Where(cell => !taken.Contains(cell)).ToArray();
+        Assert.IsTrue(skipped.All(cell => !HasPath(state, [.. blocked, cell])));
+        Assert.IsTrue(skipped.Any(cell => HasPath(state, [.. blocked, cell], diagonals: true)));
+    }
+
     private static IEnumerable<long> Seeds(int count) => SpecialSeeds
         .Concat(Enumerable.Range(1, count).Select(number => number % 2 == 0 ? number : -number * 1_000_003L))
         .Take(count);
@@ -131,7 +181,7 @@ public sealed class MapGenerationTests
         cell.X >= 0 && cell.X < state.Width && cell.Y >= 0 && cell.Y < state.Height;
 
     /// <summary>Written for the tests, independent of the engine: fills the free cells from the actor on.</summary>
-    private static bool HasPath(WorldState state, HashSet<Position> blocked)
+    private static bool HasPath(WorldState state, HashSet<Position> blocked, bool diagonals = false)
     {
         var goal = Find(state, GridObjectKind.Exit).Position;
         var open = new Stack<Position>([Find(state, GridObjectKind.Actor).Position]);
@@ -144,7 +194,9 @@ public sealed class MapGenerationTests
             }
 
             var (x, y) = cell;
-            foreach (var next in new Position[] { new(x, y + 1), new(x, y - 1), new(x - 1, y), new(x + 1, y) })
+            Position[] straight = [new(x, y + 1), new(x, y - 1), new(x - 1, y), new(x + 1, y)];
+            Position[] diagonal = [new(x - 1, y + 1), new(x + 1, y + 1), new(x - 1, y - 1), new(x + 1, y - 1)];
+            foreach (var next in diagonals ? [.. straight, .. diagonal] : straight)
             {
                 if (IsInside(state, next) && !blocked.Contains(next) && seen.Add(next))
                 {

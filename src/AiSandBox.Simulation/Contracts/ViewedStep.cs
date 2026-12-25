@@ -9,6 +9,10 @@ namespace AiSandBox.Simulation.Contracts;
 /// <param name="Turn">From 1.</param>
 /// <param name="ActorPosition">The cell of the actor before the step.</param>
 /// <param name="Changes">Empty when nothing has moved.</param>
+/// <param name="Visible">
+/// The cells that the actor sees after the step, by Y and <see cref="CellRun.From"/>, in runs that are as long as possible.
+/// Null: the whole map.
+/// </param>
 public sealed record ViewedStep(
     int Number,
     int Turn,
@@ -16,4 +20,5 @@ public sealed record ViewedStep(
     Position ActorPosition,
     ActorAction Action,
     StepResult Result,
-    IReadOnlyList<ObjectShift> Changes);
+    IReadOnlyList<ObjectShift> Changes,
+    IReadOnlyList<CellRun>? Visible);

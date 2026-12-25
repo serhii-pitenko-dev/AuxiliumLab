@@ -31,7 +31,19 @@ public sealed record SeriesDto
 
     public required int ActorSpeed { get; init; }
 
+    /// <summary>In cells. -1: the whole map.</summary>
+    public required int VisionRadius { get; init; }
+
     public required string Brain { get; init; }
+
+    /// <summary>Only with the brain TrainedModel.</summary>
+    public required long? ModelId { get; init; }
+
+    /// <summary>The current one, or the last one of a deleted model. Only with a model.</summary>
+    public required string? ModelName { get; init; }
+
+    /// <summary>Only an ended series can have a model that is deleted.</summary>
+    public required bool ModelDeleted { get; init; }
 
     public required long Seed { get; init; }
 
@@ -69,10 +81,13 @@ public sealed record SeriesDto
     public required DateTimeOffset? Ended { get; init; }
 
     /// <summary>
-    /// Only of a failed series: FailedEpisodesLimitReached, NoValidResult, WorkerFault or ReadyMapUnreadable.
+    /// Only of a failed series: FailedEpisodesLimitReached, NoValidResult, WorkerFault, ReadyMapUnreadable or ModelUnreadable.
     /// </summary>
     public required string? FailureReason { get; init; }
 
     /// <summary>The error code of the last failed episode.</summary>
     public required string? LastErrorCode { get; init; }
+
+    /// <summary>Only while the series is queued.</summary>
+    public required QueuePlaceDto? Queue { get; init; }
 }

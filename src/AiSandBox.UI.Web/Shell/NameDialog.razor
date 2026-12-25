@@ -1,0 +1,80 @@
+@* Asks for a name and sends it. It stays open until the name was accepted. Open it with OpenAsync. *@
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="form">
+            <MudTextField T="string" @bind-Value="name" Label="Name" AutoFocus="true" Disabled="isSending"
+                          Validation="@(new Func<string?, string?>(GetError))" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Disabled="isSending" OnClick="@(() => Dialog.Cancel())">Back</MudButton>
+        <BusyButton Text="@ConfirmText" Variant="Variant.Filled" Size="Size.Medium" Busy="isSending"
+                    OnClick="SaveAsync" />
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudForm form = null!;
+    private string? name;
+    private bool isSending;
+
+    /// <summary>What the server said about a name, shown as long as the field has this name.</summary>
+    private (string? Name, string Error)? refused;
+
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = null!;
+
+    /// <summary>Sends the name. Returns what is wrong with it, or null when the dialog is done.</summary>
+    [Parameter]
+    public Func<string?, Task<string?>> Send { get; set; } = null!;
+
+    [Parameter]
+    public string ConfirmText { get; set; } = "";
+
+    /// <summary>What the field has at the beginning.</summary>
+    [Parameter]
+    public string? InitialName { get; set; }
+
+    /// <param name="dialogs">Shows it.</param>
+    /// <param name="title">Of the dialog.</param>
+    /// <param name="confirmText">Of the button that sends the name.</param>
+    /// <param name="send">See <see cref="Send"/>.</param>
+    /// <param name="initialName">See <see cref="InitialName"/>.</param>
+    public static Task OpenAsync(
+        IDialogService dialogs,
+        string title,
+        string confirmText,
+        Func<string?, Task<string?>> send,
+        string? initialName = null)
+    {
+        var parameters = new DialogParameters<NameDialog>
+        {
+            { dialog => dialog.Send, send },
+            { dialog => dialog.ConfirmText, confirmText },
+            { dialog => dialog.InitialName, initialName },
+        };
+        // The dialog shows the error of the name, so it stays until the command has been answered.
+        var options = new DialogOptions { BackdropClick = false, CloseOnEscapeKey = false };
+        return dialogs.ShowAsync<NameDialog>(title, parameters, options);
+    }
+
+    protected override void OnInitialized() => name = InitialName;
+
+    // The rules for a name are only in Host.
+    private string? GetError(string? value) => refused?.Name == value ? refused?.Error : null;
+
+    private async Task SaveAsync()
+    {
+        isSending = true;
+        var error = await Send(name);
+        isSending = false;
+        if (error is null)
+        {
+            Dialog.Close(DialogResult.Ok(true));
+            return;
+        }
+
+        refused = (name, error);
+        await form.ValidateAsync();
+    }
+}

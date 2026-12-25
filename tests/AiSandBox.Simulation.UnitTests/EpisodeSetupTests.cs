@@ -46,7 +46,7 @@ public sealed class EpisodeSetupTests
             yield return Case("Block on the exit", new(3, 2, [actor, exit, block with { Position = new(2, 1) }]));
             yield return Case("Actor on the exit", TextWorld.Parse("..X/.#."));
             yield return Case("Wall before the exit", TextWorld.Parse(".#E/A#."));
-            yield return Case("Only a diagonal way to the exit", TextWorld.Parse("#E/A#"));
+            yield return Case("Wall before the exit, also for a diagonal way", TextWorld.Parse(".#E/.#./A#."));
 
             static TestDataRow<WorldState> Case(string name, WorldState state) => new(state) { DisplayName = name };
         }
@@ -59,7 +59,8 @@ public sealed class EpisodeSetupTests
         var setup = new EpisodeSetup { Seed = 1 };
 
         Assert.AreEqual((10, 10, 20), (map.Width, map.Height, map.BlockSharePercent));
-        Assert.AreEqual((200, 3, BrainKind.Random), (setup.MaxTurns, setup.ActorSpeed, setup.ActorBrain));
+        Assert.AreEqual(
+            (200, 3, 5, BrainKind.Random), (setup.MaxTurns, setup.ActorSpeed, setup.VisionRadius, setup.ActorBrain));
     }
 
     [TestMethod]
@@ -77,6 +78,8 @@ public sealed class EpisodeSetupTests
     [DataRow("MaxTurns", 10_001)]
     [DataRow("ActorSpeed", 0)]
     [DataRow("ActorSpeed", 11)]
+    [DataRow("VisionRadius", -2)]
+    [DataRow("VisionRadius", 101)]
     [DataRow("ActorBrain", 0)]
     [DataRow("ActorBrain", 99)]
     public async Task EpisodeSettingOutsideItsLimitsIsRejectedForBothSources(string setting, int value)
@@ -86,6 +89,22 @@ public sealed class EpisodeSetupTests
 
         await AssertRejectedAsync(With(generated, setting, value), setting);
         await AssertRejectedAsync(With(ready, setting, value), setting);
+    }
+
+    [TestMethod]
+    public async Task ModelIsGivenExactlyWithItsBrainAndItsRadius()
+    {
+        using var model = new FakeModel { VisionRadius = 5 };
+        var random = new EpisodeSetup { Seed = 1, Map = SmallMap };
+        var trained = random with { ActorBrain = BrainKind.TrainedModel, Model = model, VisionRadius = 5, MaxTurns = 1 };
+
+        await AssertRejectedAsync(trained with { Model = null }, "Model");
+        await AssertRejectedAsync(random with { Model = model }, "Model");
+        await AssertRejectedAsync(trained with { VisionRadius = 4 }, "VisionRadius");
+
+        var decisions = await RunStayingAsync(trained);
+        Assert.AreSame(model, decisions.Setups.Single().Model);
+        Assert.IsFalse(model.IsDisposed);
     }
 
     [TestMethod]
@@ -132,11 +151,13 @@ public sealed class EpisodeSetupTests
     [DataRow("AE", DisplayName = "Smallest size")]
     [DataRow(".#.../.E.A./#..#.", DisplayName = "Actor right of the exit, both in middle columns")]
     [DataRow("..#../..A../..E..", DisplayName = "Actor and exit in one column")]
+    [DataRow("#E/A#", DisplayName = "Only a diagonal way to the exit")]
     public async Task ValidReadyStateIsPlayedWithItsLayout(string world)
     {
         var state = TextWorld.Parse(world);
 
-        var decisions = await RunStayingAsync(new EpisodeSetup { Seed = 1, InitialState = state, MaxTurns = 1 });
+        var decisions = await RunStayingAsync(
+            new EpisodeSetup { Seed = 1, InitialState = state, MaxTurns = 1, VisionRadius = EpisodeLimits.WholeMapVision });
 
         Assert.AreEqual(TextWorld.Describe(state), TextWorld.Describe(listener.InitialStates.Single()));
         Assert.AreEqual(world, TextWorld.Draw(decisions.Observations.Single()));
@@ -164,6 +185,7 @@ public sealed class EpisodeSetupTests
     {
         "MaxTurns" => setup with { MaxTurns = value },
         "ActorSpeed" => setup with { ActorSpeed = value },
+        "VisionRadius" => setup with { VisionRadius = value },
         "ActorBrain" => setup with { ActorBrain = (BrainKind)value },
         _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "Unknown setting."),
     };
@@ -189,5 +211,14 @@ public sealed class EpisodeSetupTests
         Assert.IsEmpty(decisions.Setups);
         Assert.IsEmpty(listener.InitialStates);
         Assert.IsEmpty(listener.Steps);
+    }
+
+    private sealed class FakeModel : ITrainedModel
+    {
+        public required int VisionRadius { get; init; }
+
+        public bool IsDisposed { get; private set; }
+
+        public void Dispose() => IsDisposed = true;
     }
 }

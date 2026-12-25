@@ -16,15 +16,18 @@ internal sealed class PresetList(IEnumerable<SavedPreset> saved)
     /// <exception cref="PresetLimitException">There is no place for another one.</exception>
     public SavedPreset Add(string name, PresetSettings settings)
     {
-        CheckName(name);
+        UserGivenName.Check(
+            name, nameof(Preset.Name), "preset", PresetLimits.MinNameLength, PresetLimits.MaxNameLength);
         EpisodeSetupValidator.Validate(new EpisodeSetup
         {
             Seed = 0,
             Map = settings.Map,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
+            VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
         });
+        ModelChoice.Check(settings.ActorBrain, settings.ModelId);
 
         var added = new SavedPreset(name, settings);
         if (presets.Any(preset => preset.NormalizedName == added.NormalizedName))
@@ -56,26 +59,11 @@ internal sealed class PresetList(IEnumerable<SavedPreset> saved)
         return removed;
     }
 
-    private static void CheckName(string name)
-    {
-        if (name.Length is < PresetLimits.MinNameLength or > PresetLimits.MaxNameLength)
-        {
-            throw InvalidName(
-                $"has {name.Length} characters, but must have from {PresetLimits.MinNameLength} to {PresetLimits.MaxNameLength}");
-        }
-
-        if (char.IsWhiteSpace(name[0]) || char.IsWhiteSpace(name[^1]))
-        {
-            throw InvalidName("has a space at one of its ends");
-        }
-
-        // PostgreSQL has no text with it, and its refusal would look like a lost database.
-        if (name.Contains('\0', StringComparison.Ordinal))
-        {
-            throw InvalidName("has a character with the code 0");
-        }
-    }
-
-    private static InvalidEpisodeSetupException InvalidName(string problem) =>
-        new(nameof(Preset.Name), $"The name of the preset {problem}.");
+    /// <summary>The names of the presets that use this model, in their order.</summary>
+    public IReadOnlyList<string> GetNamesWithModel(long modelId) =>
+    [
+        .. presets.Where(preset => preset.Settings.ModelId == modelId)
+            .OrderBy(preset => preset.NormalizedName, StringComparer.Ordinal)
+            .Select(preset => preset.Name),
+    ];
 }

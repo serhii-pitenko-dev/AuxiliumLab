@@ -8,4 +8,8 @@ internal static class StepActions
     public const string Left = "left";
     public const string Right = "right";
     public const string Stay = "stay";
+    public const string UpLeft = "up-left";
+    public const string UpRight = "up-right";
+    public const string DownLeft = "down-left";
+    public const string DownRight = "down-right";
 }

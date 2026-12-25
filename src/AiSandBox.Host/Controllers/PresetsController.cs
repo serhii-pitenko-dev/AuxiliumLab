@@ -1,5 +1,6 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.Host.Presets;
+using AiSandBox.Host.Series;
 using AiSandBox.Simulation.Contracts;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
@@ -30,10 +31,13 @@ public sealed class PresetsController : ControllerBase
         validator.ValidateAndThrow(dto);
 
         var settings = dto.ToSettings();
-        var id = await savePreset.ExecuteAsync(dto.Name!, settings, cancellationToken);
+        var added = await savePreset.ExecuteAsync(
+            dto.Name!, settings, dto.UsesRadiusOfModel(), cancellationToken);
 
         // Without a location: a preset has no address of its own.
-        return StatusCode(StatusCodes.Status201Created, new Preset(id, dto.Name!, settings).ToDto());
+        var preset = new Preset(
+            added.Id, dto.Name!, settings with { VisionRadius = added.VisionRadius }, added.ModelName);
+        return StatusCode(StatusCodes.Status201Created, preset.ToDto());
     }
 
     [HttpDelete("{id}")]

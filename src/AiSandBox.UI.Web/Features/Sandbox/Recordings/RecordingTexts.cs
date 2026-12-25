@@ -9,7 +9,8 @@ internal static class RecordingTexts
 {
     /// <summary><c>16 · Random · 12 recordings</c>, or <c>no recording</c> for a series that does not record.</summary>
     public static string GetChoice(SeriesDto series) =>
-        $"{series.Id} · {series.Brain} · {(series.Recording is null ? "no recording" : GetCount(series.Recordings))}";
+        $"{series.Id} · {SeriesTexts.GetBrain(series)} · "
+        + (series.Recording is null ? "no recording" : GetCount(series.Recordings));
 
     /// <summary><c>12 of 100 recorded, 3,540 matching</c></summary>
     public static string GetTotals(RecordingListDto recordings) =>

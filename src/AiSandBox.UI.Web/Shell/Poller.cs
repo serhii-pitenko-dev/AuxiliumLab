@@ -14,6 +14,7 @@ internal sealed class Poller : IDisposable
     private readonly Action<ApiException> fail;
     private readonly bool untilSuccess;
     private readonly TimeProvider time;
+    private readonly Func<bool>? isFinal;
     private readonly Lock gate = new();
 
     /// <summary>One read and the wait after it. Cancelled to begin the next one now.</summary>
@@ -30,13 +31,22 @@ internal sealed class Poller : IDisposable
     /// </param>
     /// <param name="untilSuccess">Repeat only failed reads; after a success read again only on <see cref="ReadNow"/>.</param>
     /// <param name="time">The clock.</param>
+    /// <param name="isFinal">
+    /// Asked after a success: true when what is shown cannot change any more. Then it goes on as with
+    /// <paramref name="untilSuccess"/>.
+    /// </param>
     public Poller(
-        Func<CancellationToken, Task<Action>> read, Action<ApiException> fail, bool untilSuccess, TimeProvider time)
+        Func<CancellationToken, Task<Action>> read,
+        Action<ApiException> fail,
+        bool untilSuccess,
+        TimeProvider time,
+        Func<bool>? isFinal = null)
     {
         this.read = read;
         this.fail = fail;
         this.untilSuccess = untilSuccess;
         this.time = time;
+        this.isFinal = isFinal;
     }
 
     /// <summary>Runs until <see cref="Dispose"/>.</summary>
@@ -45,7 +55,8 @@ internal sealed class Poller : IDisposable
         while (GetRound() is { } token)
         {
             var succeeded = await ReadAsync(token);
-            var wait = succeeded && untilSuccess ? Timeout.InfiniteTimeSpan : Interval;
+            var isDone = succeeded && (untilSuccess || isFinal?.Invoke() == true);
+            var wait = isDone ? Timeout.InfiniteTimeSpan : Interval;
             await Task.Delay(wait, time, token)
                 .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         }

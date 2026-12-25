@@ -19,7 +19,7 @@ public sealed class RecordingViewTests
         var reads = host.Store.RecordingReads;
 
         // In memory, so the database is needed only for the first one.
-        var state = await host.GetRecordingStateAsync(id, 1, 0);
+        var state = (await host.GetRecordingStateAsync(id, 1, 0)).State;
         host.Store.Available = false;
         Assert.AreEqual(TextWorld.Describe(recording.InitialState), TextWorld.Describe(state));
         var page = await host.GetRecordingStepsAsync(id, 1);
@@ -33,7 +33,7 @@ public sealed class RecordingViewTests
             Assert.AreEqual(state.Objects.Single(item => item.Id == 1).Position, viewed.ActorPosition);
             state = TextWorld.Apply(state, saved);
             Assert.AreEqual(
-                TextWorld.Describe(state), TextWorld.Describe(await host.GetRecordingStateAsync(id, 1, number)));
+                TextWorld.Describe(state), TextWorld.Describe((await host.GetRecordingStateAsync(id, 1, number)).State));
         }
 
         var missing = await Assert.ThrowsExactlyAsync<RecordingStepNotFoundException>(
@@ -43,6 +43,62 @@ public sealed class RecordingViewTests
 
         host.Clock.Advance(RecordingKeeper.KeepTime);
         await Assert.ThrowsExactlyAsync<DatabaseNotReadyException>(() => host.GetRecordingStepsAsync(id, 1));
+    }
+
+    /// <summary>
+    /// Two series on the same map, so only the radius of the series tells their recordings apart: when they are viewed in
+    /// turn, without the database, and when they are read again.
+    /// </summary>
+    [TestMethod]
+    public async Task RecordingIsViewedWithTheVisionOfItsSeries()
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        host.Brain.Plays = (_, _) => ActorAction.Right;
+        var limited = await RecordAsync(visionRadius: 2, seed: 1);
+        var whole = await RecordAsync(EpisodeLimits.WholeMapVision, seed: 2);
+        for (var turn = 0; turn < 3; turn++)
+        {
+            await AssertViewAsync(limited, "0-2", "0-3", "0-4", "1-5", "2-6");
+            await AssertViewAsync(whole, null, null, null, null, null);
+        }
+
+        var reads = host.Store.RecordingReads;
+        await AssertViewAsync(limited, "0-2", "0-3", "0-4", "1-5", "2-6");
+        Assert.AreEqual(reads + 1, host.Store.RecordingReads);
+        host.Store.Available = false;
+        await AssertViewAsync(limited, "0-2", "0-3", "0-4", "1-5", "2-6");
+        host.Store.Available = true;
+        Assert.AreEqual(reads + 1, host.Store.RecordingReads);
+
+        host.Clock.Advance(RecordingKeeper.KeepTime);
+        await AssertViewAsync(limited, "0-2", "0-3", "0-4", "1-5", "2-6");
+        Assert.AreEqual(reads + 2, host.Store.RecordingReads);
+
+        async Task<long> RecordAsync(int visionRadius, long seed)
+        {
+            var id = await host.StartAsync(new StartSeriesCommand(
+                new SeriesSettings { Episodes = 1, Map = null, MaxTurns = 2, ActorSpeed = 2, VisionRadius = visionRadius },
+                seed,
+                Threads: null,
+                new RecordingSettings(),
+                Map: TextWorld.Parse("A.....E")));
+            await host.Store.UntilStateAsync(id, SeriesState.Completed);
+            return id;
+        }
+
+        // What is seen at the start and after each of the four steps.
+        async Task AssertViewAsync(long id, params string?[] expected)
+        {
+            var steps = await host.GetRecordingStepsAsync(id, 1);
+            Assert.AreSequenceEqual(expected[1..], steps.Items.Select(step => Describe(step.Visible)));
+            for (var step = 0; step < expected.Length; step++)
+            {
+                Assert.AreEqual(expected[step], Describe((await host.GetRecordingStateAsync(id, 1, step)).Visible));
+            }
+        }
+
+        static string? Describe(IReadOnlyList<CellRun>? visible) => visible is null ? null : $"{visible.Single().From}-{visible.Single().To}";
     }
 
     [TestMethod]
@@ -70,11 +126,14 @@ public sealed class RecordingViewTests
         var held = host.Store.HoldRecordingRead();
         var read = host.GetRecordingStepsAsync(id, 1);
         await held.Reached;
+        var state = host.GetRecordingStateAsync(id, 1, 0);
 
         await DeleteAsync(host, id, cancel);
         held.Release();
 
         await AssertGoneAsync(() => read, cancel);
+        await AssertGoneAsync(() => state, cancel);
+        await AssertGoneAsync(() => host.GetRecordingStateAsync(id, 1, 0), cancel);
     }
 
     /// <summary>The deletion was done, but the program only knows that the database was lost.</summary>

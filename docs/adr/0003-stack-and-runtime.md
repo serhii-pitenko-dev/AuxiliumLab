@@ -33,7 +33,7 @@ ADR 0002 fixed the module structure and left the stack and runtime open. Before 
 ### Logging and observability
 - **Serilog + OpenTelemetry.** Full logs go to Serilog sinks, not to the database.
 - **Errors go to the log (file and console), never to the database**, in full (exception, stack trace, TraceId). There are no error records in the database: with millions of episodes they would grow without limit, and a log file is limited in size and removed automatically. Internal exceptions are not shown in the UI.
-- **The result of a series is application data, not logging:** the series itself stores its status and why it failed, and the UI shows that. A series stores a reason code and the error code of the last failed episode, never the text of an exception (spec 0007).
+- **The result of a series is application data, not logging:** the series itself stores its status and why it failed, and the UI shows that. A series stores a reason code and the error code of the last failed episode, never the text of an exception (spec 0007). One exception: a training keeps the end of what the trainer reported (ADR 0006).
 - **Details for debugging are our own `Debug` messages**, not framework tracing. The level is switched in `appsettings.json` without a restart: feature 0003 (log file, switch, and a skill that lets the agent enable it, read the log and restore the level). Old log files are removed by Serilog's own limit. Feature 0007 adds the series and episode ids to the log lines.
 
 ### Randomness and reruns
@@ -58,7 +58,7 @@ Series: decided in spec 0007 (2026-12-21).
 - **A failed episode does not stop its series.** It has no result and is counted; at a limit (10 by default) the series becomes `Failed`.
 - **Commands take effect one after another,** together with the worker's choice of the next series. A command has happened when its transaction is saved.
 - **No per-step database writes.** The steps of a series are kept only for a recording: in memory until the episode has ended, then saved with its result.
-- **A training run is a non-resumable batch:** `Running -> Completed | Failed`. How a user cancels one is decided with the first training feature. A training run trains an ML model (see glossary); unlike a series it is never resumed. When the worker starts, every training run still `Running` is marked `Failed` ("interrupted") and reported to the UI.
+- **A training is never resumed** (amended by ADR 0006, which has its states, its cancel and the one queue of series and trainings). When the worker starts, a training still `Running` becomes `Failed` ("interrupted").
 - Worker mechanism (hosted service type, queue) is an implementation detail.
 
 ### Results, statistics and recordings
@@ -101,11 +101,8 @@ The single list of open decisions; every TBD in `.claude/rules/` and the docs mu
 
 | Open decision | When | TBD marker in |
 |---|---|---|
-| ML inference: in-process ONNX vs model service in Docker | before the first AI brain | `rules/ml.md` |
-| ML training language and frameworks (Python, Stable-Baselines3 proposed) | before the first training feature | `rules/ml.md` |
-| How `Integrations.AI` plugs into Decision (`IDecisionMaker` is internal to Decision) | before the first AI brain | `rules/integrations.md`, `rules/decision.md` |
-| Integration protocol policy (when HTTP, when gRPC) | before the first integration | `rules/integrations.md`, `stages/plan.md` |
+
 | App under test and base URL for e2e tests | feature 0006 | `rules/tests.md` |
 | Event bus semantics: ordering per episode, whether publishers wait, handler failure, bounds and backpressure | with the first feature that needs the bus | - |
 
-Decided since: UI architecture and the live view of an episode (ADR 0005).
+Decided since: UI architecture and the live view of an episode (ADR 0005); training stack, inference of a model, how `Integrations.AI` plugs into Decision, and when HTTP and when gRPC (ADR 0006).

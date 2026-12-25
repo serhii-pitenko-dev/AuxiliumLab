@@ -4,7 +4,7 @@ namespace AiSandBox.UI.Web.Api;
 
 /// <summary>
 /// Every command of the UI. A command is sent once, because its outcome can be unknown when the answer is lost. Leaving the
-/// page does not end it. Only the start of a series is repeated: it has a request key.
+/// page does not end it. Only a <see cref="RepeatableStart"/> is repeated: it has a request key.
 /// </summary>
 internal sealed class CommandSender(IApiClient api, TimeProvider time)
 {
@@ -34,14 +34,20 @@ internal sealed class CommandSender(IApiClient api, TimeProvider time)
     /// The start was refused, or its outcome is unknown (<see cref="ApiException.IsUnconfirmed"/>). It is also unknown when
     /// only an earlier try with the same key left it open.
     /// </exception>
-    public async Task<SeriesStartedDto> StartSeriesAsync(SeriesStart start)
+    public Task<SeriesStartedDto> StartSeriesAsync(SeriesStart start) =>
+        StartAsync(start, token => api.StartSeriesAsync(start.Series, start.RequestKey, token));
+
+    /// <inheritdoc cref="StartSeriesAsync"/>
+    public Task<TrainingStartedDto> StartTrainingAsync(TrainingStart start) =>
+        StartAsync(start, token => api.StartTrainingAsync(start.Training, start.RequestKey, token));
+
+    private async Task<T> StartAsync<T>(RepeatableStart start, Func<CancellationToken, Task<T>> send)
     {
         for (var retry = 0; ; retry++)
         {
             try
             {
-                var started = await SendAsync(
-                    cancellationToken => api.StartSeriesAsync(start.Series, start.RequestKey, cancellationToken));
+                var started = await SendAsync(send);
                 start.Unconfirmed = null;
                 return started;
             }

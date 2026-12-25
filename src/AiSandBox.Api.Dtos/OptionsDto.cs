@@ -6,7 +6,7 @@ public sealed record OptionsDto
     /// <summary>The number of logical processors of Host's computer.</summary>
     public required int Processors { get; init; }
 
-    /// <summary>The known brains.</summary>
+    /// <summary>The known brains. TrainedModel needs a model, see <see cref="ModelDto"/>.</summary>
     public required IReadOnlyList<string> Brains { get; init; }
 
     public required string DefaultBrain { get; init; }
@@ -24,8 +24,13 @@ public sealed record OptionsDto
 
     public required LimitsDto ActorSpeed { get; init; }
 
+    /// <summary>The minimum -1 is the whole map.</summary>
+    public required LimitsDto VisionRadius { get; init; }
+
     /// <summary>The default is what a series without a number of its own would get now.</summary>
     public required LimitsDto Threads { get; init; }
 
     public required RecordingOptionsDto Recording { get; init; }
+
+    public required TrainingOptionsDto Training { get; init; }
 }
