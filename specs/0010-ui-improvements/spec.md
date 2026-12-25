@@ -5,50 +5,81 @@ approved:              # date, set by the architect only after the user's explic
 ---
 # Small improvements of the UI
 
-**This draft collects wishes.** New ones are added to the table until the user decides to build them; only then the requirements and the acceptance criteria are written and agreed.
-
 ## Problem
-The user has tried the UI of 0005 and likes it. Some places can be more convenient. They are not important enough to reopen 0005, and too small for a spec each.
-
-## Wishes
-| Id | Date | Page | Wish of the user | Now (0005) |
-|---|---|---|---|---|
-| W-1 | 2026-12-23 | Run | The speed can be set before the start | *Steps per second* and *Pause between turns* are over the map, so they are there only after *Run* |
-| W-2 | 2026-12-23 | Series figures | The series of *Compare selected* go by id, from the earliest to the latest | The highest id is first (series 9, then series 6) |
-| W-3 | 2026-12-23 | Start series | The rows are more compact: four of them already do not fit on the screen. Perhaps one line per row, or less space between the lines; the inputs for width, height, block share and so on do not need to be so wide | At 1700 x 950 one row is 280 px high, and the page with four rows 1,511 px. A row has a title, a line with the preset and two lines of fields |
-| W-4 | 2026-12-24 | Map of the player | The map shows the cells that the actor has already explored: every cell it has seen so far in the episode, apart from the ones it sees now | Not shown. Builds on 0009, which tints only the cells that are visible at the shown step and leaves explored ones out |
-| W-5 | 2026-12-25 | Run | All settings fit in two lines | Four lines on a wide screen (about 2,575 px in the screenshot of the user): the preset with its buttons; six number fields; the brain alone; the seed alone. The number fields are about 400 px wide for values of up to five digits |
-| W-6 | 2026-12-25 | New training | Width and height of the largest map and free stages | Moved to spec 0015 |
-| W-7 | 2026-12-25 | New training | The number of episodes is set once for all stages, e.g. 20,000, and can still be changed for a single stage | Every stage has its own field *Episodes* (default 10,000), so the same number is typed once per stage |
-| W-8 | 2026-12-25 | New training, page of a training | A very short remark on both pages: the number of episodes is a minimum, and how many more are played depends on the size of the rollout | The page of a training shows 10,177 / 10,000 without a reason. A stage ends with the rollout in which its number is reached (0013, requirement 3) |
-| W-9 | 2026-12-25 | New training | The default name stands in the field as real text that can be edited | The name is only a grey placeholder (*PPO 30x30 b20 r5*): it disappears when the user types, so a small change means typing the whole name |
-| W-10 | 2026-12-25 | Every page with a map size | Maps up to 150x100 | Moved to spec 0015 |
-| W-11 | 2026-12-25 | Run, journal of the player | The journal is narrower, at least by a third | On a wide screen it takes about 40% of the width (`.journal` in `app.css`: 2 parts, the map 3 parts) |
-| W-12 | 2026-12-25 | Every page | The header and the buttons have a blue like the one of Microsoft Azure | The violet that MudBlazor uses as its default primary color |
+The user has tried the UI of 0005 to 0013 and likes it, but some places waste space or clicks: settings that need four lines on a wide screen, a journal that is too wide, the same number typed for every stage. And on a large map nobody can see where the actor has already looked.
 
 ## Scope
-- In scope: the wishes above; only the UI.
-- Out of scope: changes of the API, the database or the simulation. A wish that needs one gets its own spec.
+- In scope: the wishes of the user, collected from 2026-12-23 to 2026-12-25:
+
+  | Id | Wish | Requirement |
+  |---|---|---|
+  | W-1 | Run: the speed can be set before the start | 3 |
+  | W-2 | Compare series: from the earliest to the latest | 6 |
+  | W-3 | Start series: rows are so compact that four fit on the screen | 4 |
+  | W-4 | The map shows the cells that the actor has explored | 7, 8 |
+  | W-5 | Run: all settings in two lines | 2 |
+  | W-7 | New training: episodes for all stages at once | 9 |
+  | W-8 | Training: a remark that the number of episodes is a minimum | 10 |
+  | W-9 | New training: the default name is real text | 11 |
+  | W-11 | The journal of the player is narrower | 5 |
+  | W-12 | The blue of Microsoft Azure | 12 |
+- Out of scope:
+  - Maps up to 150x100 and free stages (W-6, W-10): spec 0015.
+  - Explored cells of enemies (spec 0014): too many colours on one map.
+  - A dark theme; layouts for phones. Narrow windows only have to stay usable: the fields go on in the next line.
 
 ## Requirements
-Not written yet. Proposals of the Architect, not agreed:
-1. W-1: both fields and *As fast as possible* are also next to the settings before the start; the player begins with these values, and they stay changeable while it plays.
-2. W-2: the columns of the comparison are in ascending order of the id; the table of the page keeps the newest first.
-3. W-3: the settings of a row in one line on a wide screen, with inputs as wide as their numbers need; the range of a value is shown in the field that has the focus or an error, not under every field. The goal could be: four rows without scrolling at 1700 x 950.
-4. W-5: line 1 has the preset with its buttons, the brain and the seed; line 2 has the six number fields. The compact form of the fields is the same as for W-3, because both pages use the same component.
-5. W-7: one field *Episodes per stage* over the table. A new value there goes into every stage, also into those changed by hand before; after that a single stage can be changed again.
-6. W-8: the form has under *Episodes* the text "Minimum; the last rollout is played to its end", the page of a training has the same remark at the column *Episodes*. The word is *rollout*, as in the form and the glossary: *series* and *batch* already mean something else.
-7. W-9: while the user has not changed the text, it follows the settings (another largest map gives another name) and Host adds the number of the training as today, e.g. *#17*, because the number is not known before the start. A changed text is taken as it is and no longer follows the settings; an emptied field gives the default again.
-8. W-11: the journal takes about a quarter of the width, and the map gets the rest. A line that does not fit is cut as today, with its whole text as a tooltip.
-9. W-12: the theme of the application (`UiTheme.cs`) gets the primary color #0078D4 (the blue of the Azure portal) for the header, the buttons, the links and the progress bars; no colors in the pages themselves. Red stays for *Delete* and *Cancel*. Check that the marks and the tint on the map can still be told apart from it.
+Sizes are measured in a browser window with 1700 x 950 pixels for the page and 100% zoom.
+
+### Forms of an episode
+1. **Compact fields** in Run and Start series. A field is as wide as its largest value and its label need, labels are short (*Speed* for *Actor speed, steps per turn*), and the full label is the tooltip and the name for screen readers. The range of a value, or another hint, is shown only while the field has the focus; an error is always shown. Neither moves another field. *Save as preset* and *Delete preset* are icons with a tooltip.
+2. **Run.** The settings have two lines: preset with its buttons, brain, seed; then the six numbers and the fields of requirement 3.
+3. **Speed before the start.** *Steps per second*, *Pause between turns* and *As fast as possible* are also in the settings of Run, there also without a live run. They are the same values as at the player: a change in one place is shown in the other, and the next live run begins with them. The defaults stay.
+4. **Start series.** A row has all its fields in one line: preset, brain, the six numbers, episodes, threads and, when it is not common, the seed. Four rows, with *Record episodes* off and without messages, fit in the window without scrolling, with the button *Add a row*.
+
+### Player and comparison
+5. **Journal.** It takes a quarter of the width of the player, the map gets the rest. A line that does not fit is cut as today and has its whole text as the tooltip. When the journal does not fit next to the map, it goes under it, as today.
+6. **Comparison.** The columns are in ascending order of the id of the series. The table of *Series figures* stays newest first.
+7. **Explored cells.** The map marks every cell that the actor has seen in the episode up to the shown step and does not see now. The episode begins with its initial state, also when that is a step of a recording.
+   - They are light grey: darker than cells that were never seen, clearly lighter than a block, and not blue. Cells that are visible now look as today.
+   - It works at every step, also after a jump and backwards, in live runs and recordings, also in old recordings.
+   - A switch *Show explored* next to *Show vision*, on at first, kept by the page like that one. The two do not depend on each other: with vision off, all cells seen so far are grey. When the actor sees the whole map, the switch is disabled and nothing is marked.
+   - It is only for the viewer. No brain gets anything new, and nothing of it is stored.
+8. **API of the explored cells.** The answer with the map after a step gets `explored`: all cells seen from the initial state up to this step, those visible now included. A step gets `newlySeen`: the cells that were seen for the first time in this step. Both in runs like `visible`, both null when the actor sees the whole map. So the browser can go forward and back without asking again.
+   - Host calculates them only when somebody reads, each step at most once per opened episode; the play itself does not get slower.
+
+### Training
+9. **Episodes per stage.** A field over the table of the stages, with the limits of the field in the table and the same default. When it is left or *Enter* is pressed with a valid new value, the value goes into all stages, also into those changed by hand before. After that a single stage can be changed again. Stages that appear later, with a larger map, have this value too.
+10. **Remark.** Under the table of New training and of the page of a training: *The number of episodes is a minimum: the last rollout is played to its end.*
+11. **Name.** The field has the default name as text (*PPO 30x30 b20 r5*). While the user has not changed it, it follows the settings, and Host makes the name with the number of the training as today; the hint says that the number is added. A changed text is sent as it is and no longer follows. An empty field, when it is left, or the default typed again is the default again.
+
+### Look
+12. **Colour.** The primary colour of the theme and the bar at the top are #0078D4, set in one place (`UiTheme`), so that buttons, links, switches, progress bars and the bar follow. Red stays for *Delete* and *Cancel*, yellow for warnings. The colours of the map do not change.
 
 ## Acceptance criteria
-Not written yet.
+"In the browser": with the window of the requirements.
+
+- AC-1 [one-off]: Given Run in the browser, then all settings are in two lines; a field in focus shows its range, a wrong value its error, and no other field moves.
+- AC-2 [one-off]: Given Start series in the browser with four rows and the defaults, then every row has its fields in one line, and the four rows and *Add a row* are visible without scrolling. At a width of 1000 px every field can be reached and read.
+- AC-3 [test]: Given the forms (bUnit), then a field shows its range only with the focus and its error always, also one from the server; every field and icon button has its full label for screen readers.
+- AC-4 [test]: Given Run without a live run (bUnit), when speed, pause or *as fast as possible* is set and a run is started, then the player begins with it. A change at the player is in the settings, and the other way round; a value outside its limits is an error and changes neither.
+- AC-5 [one-off]: Given the player in the browser with 1700 and 2560 px, then the journal has 23% to 27% of the width of the player. A cut line shows its whole text as a tooltip.
+- AC-6 [test]: Given the series 9, 6 and 12 ticked in this order, when they are compared, then the columns are 6, 9, 12, each with its own figures; the table stays newest first.
+- AC-7 [test]: Given hand-written episodes with blocks, a blocked step, a *stay* and a return to seen cells, then `newlySeen` of every step and `explored` after every step are those calculated by an independent union of the visible cells, for the radii 0, 1, 5 and -1 (null), whatever part is read first and also by several readers at once. A page of steps from the middle is equal to the same steps read from the start. An episode that begins from a step of a recording begins without explored cells of before.
+- AC-8 [test]: Given the player (bUnit), when it goes forward, back and jumps, then the grey cells are exactly `explored` without those visible now; with *Show vision* off all of `explored`; with *Show explored* off none; with the whole map visible none and the switch is disabled. A jump that an older answer overtakes shows the cells of its own step.
+- AC-9 [one-off]: Given a recorded episode of at least 10,000 steps on 100x100 with radius 100, when the map after its last step is asked for first, then the answer takes less than 1 second. Given 1,000 episodes of a series before and after the change, then no code of this feature runs in them (checked in the diff).
+- AC-10 [test]: Given the form of a training (bUnit), when *Episodes per stage* is changed to 20,000, then all stages have it, also one changed by hand before; then one stage can be changed alone; a stage that appears later has 20,000; an invalid value changes no stage. The numbers that are sent are those of the table.
+- AC-11 [test]: Given the form of a training (bUnit), then the name follows map, block share and radius until it is changed; unchanged it is not sent, so that the training gets its number; changed it is sent as typed and does not follow; emptied or typed back it is the default again. An error of the server about the name is shown at the field.
+- AC-12 [test]: Given both pages of a training (bUnit), then the remark of requirement 10 is there.
+- AC-13 [one-off]: Given every page in the browser, then nothing is violet; *Delete* and *Cancel* are red; white text on #0078D4 has a contrast of at least 4.5 to 1.
+- AC-14 [manual]: Given the player on a 30x30 map, when the user watches an episode, then explored, visible and unknown cells can be told apart at a glance, and the pages look good in the new layout and colour.
 
 ## Constraints and assumptions
-- Constraints: the UI rules of ADR 0005 (MudBlazor first, logic outside of `.razor` files).
+- Constraints: the UI rules of ADR 0005 (MudBlazor first, logic outside of `.razor` files). No new packages, no migration.
 - Trial build (only for architecture changes, see `stages/spec.md`): not needed.
+- Verified in the code, 2026-12-25: the browser keeps at most 1,000 steps, so it cannot know the explored cells after a jump (requirement 8). The visible cells depend only on the cell of the actor, because blocks do not move; so an episode needs at most one calculation per cell of the map, about 50 µs each at radius 100 (spec 0009, AC-7): 0.5 seconds on 100x100 in the worst case.
+- Assumption: the fields of a row of Start series fit in one line at 1700 px (estimate 1,500 px with short labels and icon buttons).
+- Feasibility checks for the plan stage: none.
 
 ## Open questions
-- W-3: which screen size counts for "fits on the screen"?
-- W-4: can the UI get the explored cells of any shown step, also after a jump, from what the API of 0009 gives? If it needs a change of the API, the scope above gives the wish its own spec.
+- None.
