@@ -167,6 +167,7 @@ The hero is alone on the map, and both GoRight and the trained model win 1,000 o
     | both in turns, 6,000 episodes | 59% exits against each other; hero against the Chaser 17% |
     | both at once, 6,000 episodes | 66% exits against each other; hero against the Chaser 29% |
     | both at once, 2 enemies, 6,000 episodes | 34% exits against each other; enemies against the shortest-way hero 54% catches |
+  - A greater reward for the exit does not help a hero that has learned without enemies first (3,000 and 6,000 episodes, seeds 1 and 2): 38% and 41% exits with the reward 1, 36% and 43% with 3, 27% and 28% with 10. From nothing, 6,000 episodes, one seed: 0% with 1, 5% with 3, 9% with 10. So the default stays 1.
   - A rollout of 2,048 instead of 8,192 decisions gave the enemy almost the same result after 40,000 episodes (57%).
 - Assumptions, not measured: the defaults speed 2 and distance 5 of the enemies, 10 turns of freshness, 3 rollouts per phase, the threshold 30%. All but the freshness are settings.
 - Feasibility checks for the plan stage (a failed check is a blocker: the spec goes back to the user):
