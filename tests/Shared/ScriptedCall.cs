@@ -145,6 +145,29 @@ internal sealed class ScriptedCall
         await BreakConnectionAsync();
     }
 
+    /// <summary>
+    /// Waits until Host cannot go on writing, because it has sent all that it can without a reader. Only for a script that
+    /// has read nothing and has sent enough answers in advance.
+    /// </summary>
+    public async Task WaitForFullWindowAsync()
+    {
+        while (true)
+        {
+            if (context.Request.BodyReader.TryRead(out var result))
+            {
+                // Nothing counts as read, so Host gets no room for more.
+                var length = result.Buffer.Length;
+                context.Request.BodyReader.AdvanceTo(result.Buffer.Start);
+                if (length >= ScriptedTrainer.WindowSize)
+                {
+                    return;
+                }
+            }
+
+            await Task.Delay(10, CancellationToken);
+        }
+    }
+
     internal void SetCancelled() => ended.TrySetResult(ScriptedCallEnd.Cancelled);
 
     internal void SetEnded() =>

@@ -272,6 +272,48 @@ public sealed class TrainingOverGrpcTests
     }
 
     /// <summary>
+    /// The messages of a training are small, so the script answers in advance and does not read: the window of the call is
+    /// full in the middle of a message, and Host is certainly writing when the connection breaks.
+    /// </summary>
+    [TestMethod]
+    public async Task ConnectionThatBreaksWhileHostWritesIsAFailureOfTheTrainer()
+    {
+        const int answers = 500;
+        var trainings = 0;
+        var isFull = false;
+        await using var trainer = await ScriptedTrainer.StartAsync(async call =>
+        {
+            if (++trainings > 1)
+            {
+                await call.PlayAsync(Model, ChooseMove);
+                return;
+            }
+
+            await call.SendStartedAsync();
+            for (var decision = 0; decision < answers; decision++)
+            {
+                await call.SendActionsAsync([.. Enumerable.Range(0, 8).Select(game => ChooseMove(decision, game))]);
+            }
+
+            await call.WaitForFullWindowAsync();
+            isFull = true;
+            await call.BreakConnectionAsync();
+        });
+        await using var scenario = await StartAsync(trainer.Address);
+        var id = (await StartTrainingAsync(scenario, Create(stages: 1))).Id;
+        var next = (await StartTrainingAsync(scenario, Create(stages: 1))).Id;
+
+        var training = await WaitForEndAsync(scenario, id);
+
+        Assert.IsTrue(isFull);
+        Assert.AreEqual(("Failed", false), (training.State, training.HasUsableModel));
+        var failure = training.Failure!;
+        Assert.AreEqual(("TrainerFailed", 1, 0L, null), (failure.Code, failure.Stage, failure.Episodes, failure.TrainerText));
+        Assert.HasCount(32, failure.TraceId!);
+        Assert.AreEqual("Completed", (await WaitForEndAsync(scenario, next)).State);
+    }
+
+    /// <summary>
     /// The trainer goes off in the first stage of the first training. The second one waits a minute for it, the third one finds
     /// it back at its address.
     /// </summary>

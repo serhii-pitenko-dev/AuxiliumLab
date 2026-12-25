@@ -1,6 +1,6 @@
 # State: 0013-model-training
 
-stage: test       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review       # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive            # interactive | batch
 branch: feature/0013-model-training
@@ -8,12 +8,12 @@ from: batch/2026-12-24-1139
 reviewed commit: 04665c2d1e1324e6d827eb5e4c478546556fa096 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 08aa81a39396bef034ee4d458b55f68fed7f8dfc
 test round: 2          # max 6
-review round: 1        # max 6
+review round: 2        # max 6
 baseline: 1864 passed, all green (5 unit test projects)
 updated: 2026-12-25
 
 ## Next step
-- Fix TD-2, then test round 2, review round 2, merge into the batch branch, all tests again.
+- Review round 2 (changes since 04665c2), merge into the batch branch, all tests again.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -55,3 +55,4 @@ updated: 2026-12-25
 - 2026-12-25: OC-4 reported (8.5 s, 810 MiB), OC-5 pass (11 min 4 s, all stages reached); test round 1 and review round 1 complete: done, AC-26 pending
 - 2026-12-25: the run of all tests on the batch branch failed (`specs/runs/2026-12-24-1139.md`): TD-2. The user decided to fix it now (interactive); back to implement
 - 2026-12-25: TD-2 fixed (`reports/implement-6.md`), 2,203 unit tests green (checked by the Architect); test round 2: OC-3 is repeated, because the fix changes how a lost trainer is handled
+- 2026-12-25: test round 2 (`reports/test-2.md`): TD-2 confirmed as fixed, no new defects, 2,203 unit and 157 integration tests green, OC-3 repeated and passed
