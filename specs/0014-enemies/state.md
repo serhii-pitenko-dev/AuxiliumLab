@@ -1,7 +1,7 @@
 # State: 0014-enemies
 
-stage: spec-review            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: preflight            # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- Checked against the draft of 0015 on 2026-12-25 (stages, sizes, divisor of the input stays 100). Ask the user to approve after the review of 0015.
+- Preflight in the batch run `/architect queue 0010 0015 0014`, in a new session.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -79,3 +79,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: external review round 1 requested. Written by Claude claude-opus-5-6 (effort of the session not known); review session gpt-6.3-astra, effort high
 - 2026-12-25: external review round 1: 15 findings, 14 accepted, 1 partly; spec changed. Comparisons of brains and models dropped (user)
 - 2026-12-25: the user wants 0010, 0015 and 0014 approved and then built in one queue
+- 2026-12-25: approved by the user

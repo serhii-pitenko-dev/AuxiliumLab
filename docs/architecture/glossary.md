@@ -12,10 +12,18 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Coordinates | Zero-based cell position. X grows from left to right, Y from bottom to top; (0, 0) is the bottom left cell. The same everywhere; only the code that draws the grid flips Y. | Screen coordinates (Y grows down) |
 | State | The grid size and all grid objects at one moment. No counters, seed, speed or brain. | The state of a series |
 | Actor | A body in the world (hero, enemy). Only executes actions; does not decide. | "Agent" is not used for in-world entities. |
+| Hero | The actor that looks for the exit. Without enemies it is the only actor. | Enemy |
+| Enemy | An actor that catches the hero by being in the same cell. | |
+| Side | Hero or enemies. A brain and a trained model belong to one side. | |
+| Caught | The end of an episode in which the hero and an enemy are in the same cell: a loss. | |
 | DecisionMaker ("brain") | Chooses the next action for an actor: Random, GoRight (goes right, around blocks, to the exit when it has seen it), A*, Scripted, a trained model. | "Policy" is not used for this in .NET code. |
 | Observation | What an actor knows before a step: its position, the steps left, its previous result, the grid size and the visible cells; input to a DecisionMaker. | |
 | Vision radius | How far an actor sees, in cells; a setting of the episode. -1: the whole map, also behind blocks; 0: only its own cell. | |
-| Visible cell | A cell that an actor sees: within its vision radius and not hidden behind an object that is not transparent. | Explored cell (seen earlier; the world does not remember it) |
+| Visible cell | A cell that an actor sees: within its vision radius and not hidden behind an object that is not transparent. | Explored cell |
+| Explored cell | A cell that the hero has seen in the episode up to the shown step. Only for the viewer. | Visible cell; the memory of a brain |
+| Freshness | How long ago an actor was last seen in a cell, as a number for a model: 1 now, 0 after 10 turns. | |
+| Chaser | The simple brain of an enemy: goes to the hero, or to where it saw the hero last, otherwise at random. | |
+| Closed zone | For GoRight: the cells within 2 of a visible enemy, which it avoids. | |
 | Open cell | For the GoRight brain: a free cell that it remembers and can reach, with at least one unknown neighbour. The brain goes to the rightmost one until it has seen the exit. | Visible cell |
 | Action | What an actor does at a step: one of eight moves (up, down, left, right and the four diagonals up-left, up-right, down-left, down-right) or stay; output of a DecisionMaker. In code `ActorAction`, because `System.Action` is imported everywhere. | |
 | Episode | One run of the world from start to an end condition. | |
@@ -37,8 +45,11 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Preset | A named set of episode settings of a generated map, stored in the database, that fills a form. | The limits and defaults of the settings, which are in code |
 | Journal | The list of the steps of an episode in words, next to the map in the UI. | The log of Host |
 | Executions | The page of the UI with all series, their states and commands. It shows either the *series runs* or the *live runs* (series made by saving a live run). | |
-| Training | One model learns by playing episodes, in stages on growing maps. Waits in the same queue as the series. `Queued`, `Running`, `Completed`, `Failed`; never resumed: an interrupted one becomes `Failed`. The user can only cancel it. | Series |
-| Stage | The part of a training on one map size, with its own number of episodes and turn limit. The model goes on from stage to stage. | |
+| Training | One model learns by playing episodes, in stages. Waits in the same queue as the series. `Queued`, `Running`, `Completed`, `Failed`; never resumed: an interrupted one becomes `Failed`. The user can only cancel it. | Series |
+| Stage | A row in the list of a training: one map size with its own number of episodes and turn limit. Sizes can repeat. The model goes on from stage to stage. | |
+| Largest stage | The stage with the most cells, the first of several; it gives a training its default name. | The last stage |
+| Joint training | A training in which the hero and the enemies both learn, in turns or at once; it makes two models. | |
+| Phase | In a joint training in turns: the time in which one side learns and the other only plays. | Stage |
 | Rollout | All steps that the trainer has collected since the last learning. The model learns from it once, then it is dropped. | Journal; recording |
 | Found exits | The share of episodes that reached the exit among the last 1,000 ended ones of a stage. A stage has *reached* the threshold when this share is not below it. | Success rate (of all episodes of a series) |
 | Trained model | The result of a training, saved in the database under a name; a brain that can be chosen for live runs, series and presets. Host runs it itself, without the trainer. | Trainer |

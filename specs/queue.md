@@ -25,3 +25,4 @@ Rules:
 | 0014 | Enemies: they catch the hero; brains Random, Chaser and trained models; training of the hero, the enemies or both | 0009, 0011, 0012, 0013, 0015 |
 
 First batch run: `/architect queue 0002 0003 0004` (user decision, 2026-12-21).
+Next batch run: `/architect queue 0010 0015 0014`, in this order (user decision, 2026-12-25).
