@@ -6,17 +6,20 @@ namespace AiSandBox.IntegrationTests;
 
 /// <summary>
 /// Trainings in the real database: mappings, the choice from two tables, and every end of a run. The trainer is in memory; it
-/// says "up" to every game and never learns.
+/// says "stay" to every game and never learns.
 /// </summary>
 [TestClass]
 [DoNotParallelize]
 public sealed class TrainingStorageTests
 {
-    /// <summary>One turn for an episode on 10x10, so nearly every one is lost at once: 2,048 of them in each of 8 games.</summary>
+    /// <summary>
+    /// An actor that only stays loses every episode after exactly 150 steps. A rollout has 2,048 steps in each of 8 games, so
+    /// 13 whole episodes in each, 104 in all. The 14th ones are dropped at the end of the stage.
+    /// </summary>
     private static readonly StartTrainingCommand Short = new(
         new TrainingSettings { LargestMap = 20, BlockSharePercent = 10, ExitReward = 2.25m, Penalty = -0.5m, ActorSpeed = 1 },
         Seed: -7,
-        [new(10, 100, 1), new(20, 100, 1)]);
+        [new(10, 100, 150), new(20, 100, 150)]);
 
     private static PostgresServer server = null!;
 
@@ -55,7 +58,7 @@ public sealed class TrainingStorageTests
         Assert.AreSequenceEqual(Short.Stages!, progress.Stages.Select(stage => stage.Settings));
         Assert.IsTrue(progress.Stages.All(stage => stage is
         {
-            State: TrainingStageState.NotReached, Episodes: 16_384, Games: 8, StepsPerGame: 2048,
+            State: TrainingStageState.NotReached, Episodes: 104, Games: 8, StepsPerGame: 2048, FoundExitRate: 0, AverageWonSteps: null,
         }));
         Assert.AreSequenceEqual(
             ["1 2 3000000 02"],
@@ -205,7 +208,7 @@ public sealed class TrainingStorageTests
             public async Task<IReadOnlyList<ActorAction>> StartStageAsync(
                 TrainerStage stage, ReadOnlyMemory<float> inputs, CancellationToken cancellationToken)
             {
-                actions = [.. Enumerable.Repeat(ActorAction.Up, stage.Games)];
+                actions = [.. Enumerable.Repeat(ActorAction.Stay, stage.Games)];
                 if (++number == trainer.HoldsStage)
                 {
                     trainer.held.TrySetResult();

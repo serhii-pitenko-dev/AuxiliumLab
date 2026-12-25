@@ -175,12 +175,17 @@ public sealed class SeriesRestartTests
         Assert.AreSequenceEqual(Enumerable.Range(1, episodes), await scenario.GetSavedNumbersAsync(series.Id));
     }
 
-    /// <summary>Spec 0013: the training has no resume, so it has failed; what it had saved stays.</summary>
+    /// <summary>
+    /// Spec 0013: the training has no resume, so it has failed; what it had saved stays. The actor only stays, so an episode
+    /// always has 150 steps and a stage 13 whole ones in each of its 8 games with 2,048 steps.
+    /// </summary>
     [TestMethod]
     [DataRow(1)]
     [DataRow(2)]
     public async Task LossOfTheDatabaseFailsTheTrainingAndTheNextOneRuns(int stage)
     {
+        const int stay = 5;
+        const long episodesOfAStage = 8 * 13;
         var model = await File.ReadAllBytesAsync(
             Path.Combine(AppContext.BaseDirectory, "Fixtures", "model-r3.onnx"), TestContext.CancellationToken);
         var trainings = 0;
@@ -190,7 +195,7 @@ public sealed class SeriesRestartTests
         {
             var isFirst = ++trainings == 1;
             var stages = 0;
-            return call.PlayAsync(model, (_, _) => 1, async message =>
+            return call.PlayAsync(model, (_, _) => stay, async message =>
             {
                 stages += message.StartStage is null ? 0 : 1;
                 if (isFirst && stages == stage)
@@ -204,22 +209,25 @@ public sealed class SeriesRestartTests
         });
         await using var scenario = await SeriesScenario.StartAsync(
             server, TestContext.CancellationToken, new Dictionary<string, string?> { ["Trainer:Address"] = trainer.Address });
-        var training = new StartTrainingDto
+        foreach (var stages in new[] { 2, 1 })
         {
-            LargestMap = 20, VisionRadius = 3, ActorSpeed = 1,
-            Stages =
-            [
-                new StartTrainingStageDto { Side = 10, Episodes = 100, MaxTurns = 1 },
-                new StartTrainingStageDto { Side = 20, Episodes = 100, MaxTurns = 1 },
-            ],
-        };
-        for (var id = 1; id <= 2; id++)
-        {
+            var training = new StartTrainingDto
+            {
+                LargestMap = 10 * stages,
+                VisionRadius = 3,
+                ActorSpeed = 1,
+                Stages =
+                [
+                    .. Enumerable.Range(1, stages).Select(
+                        number => new StartTrainingStageDto { Side = 10 * number, Episodes = 100, MaxTurns = 150 }),
+                ],
+            };
             Assert.AreEqual(HttpStatusCode.Created, (await scenario.PostAsync("/trainings", training)).Status);
         }
 
         await isHeld.Task.WaitAsync(TestContext.CancellationToken);
-        var before = await scenario.ReadAsync<TrainingDto>("/trainings/1");
+        Assert.AreEqual("Running", (await scenario.ReadAsync<TrainingDto>("/trainings/1")).State);
+        Assert.AreEqual("Queued", (await scenario.ReadAsync<TrainingDto>("/trainings/2")).State);
         await server.StopAsync(TestContext.CancellationToken);
         try
         {
@@ -242,13 +250,13 @@ public sealed class SeriesRestartTests
                 return (next.Ended is not null, $"Last seen: {next}");
             },
             TestContext.CancellationToken);
-        Assert.AreEqual("Completed", next!.State);
+        Assert.AreEqual(("Completed", episodesOfAStage), (next!.State, next.Stages[0].Episodes));
         var failed = await scenario.ReadAsync<TrainingDto>("/trainings/1");
         Assert.AreEqual(
             ("Failed", "Interrupted", stage, stage == 2),
             (failed.State, failed.Failure!.Code, failed.Failure.Stage, failed.HasUsableModel));
         Assert.AreEqual(
-            (before.Stages[0].State, before.Stages[0].Episodes, before.Stages[1].Episodes),
+            stage == 1 ? ("Running", 0L, 0L) : ("NotReached", episodesOfAStage, 0L),
             (failed.Stages[0].State, failed.Stages[0].Episodes, failed.Stages[1].Episodes));
     }
 

@@ -121,7 +121,12 @@ public sealed class TrainingOverGrpcTests
             const int episodes = 30;
             var settings = new StartSeriesDto
             {
-                Episodes = episodes, Seed = 12, Width = 12, MaxTurns = 40, Brain = Brain, ModelId = id,
+                Episodes = episodes,
+                Seed = 12,
+                Width = 12,
+                MaxTurns = 40,
+                Brain = Brain,
+                ModelId = id,
                 Recording = new RecordingSettingsDto(),
             };
             var all = new List<(SeriesDto Series, string[] Episodes)>();
@@ -175,7 +180,13 @@ public sealed class TrainingOverGrpcTests
         scenario.Brain.Know(SeedOfTheMaps, 1);
         var liveRun = Read<LiveRunStartedDto>(await scenario.PostAsync("/live-runs", new StartLiveRunDto
         {
-            Seed = SeedOfTheMaps, Width = 10, Height = 10, BlockSharePercent = 30, MaxTurns = MaxTurns, Brain = Brain, ModelId = id,
+            Seed = SeedOfTheMaps,
+            Width = 10,
+            Height = 10,
+            BlockSharePercent = 30,
+            MaxTurns = MaxTurns,
+            Brain = Brain,
+            ModelId = id,
         }));
         var played = await WaitForLiveRunAsync(scenario, liveRun.Id);
 

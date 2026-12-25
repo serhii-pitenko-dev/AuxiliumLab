@@ -41,3 +41,4 @@ updated: 2026-12-24
 - 2026-12-24: round D done (`reports/implement-4.md`): models in series, live runs and presets, API; 2,090 unit tests green (checked by the Architect), 142 integration tests green (output of the implementer's run read). New error code `ModelDeleted` (409)
 - 2026-12-24: round E done (`reports/implement-5.md`): UI, ADR 0006, docs, rules; 2,166 unit tests green (checked by the Architect). Implementation complete, test round 1 started
 - 2026-12-25: test round 1 (`reports/test-1.md`): every `test` criterion passes, 2,190 unit and 156 integration tests green, OC-1, OC-2, OC-3 pass, TD-1 minor. The tester shortens the long new integration tests before the measurements
+- 2026-12-25: the long new integration tests shortened, all 156 green in 10 min 26 s (before 19 min)

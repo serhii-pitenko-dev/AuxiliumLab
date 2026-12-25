@@ -2,7 +2,7 @@
 
 Result: every `test` criterion passes. One minor defect in a text of the UI (D-1), no blocker, no major. The last full run is green: 2,190 unit tests and 156 integration tests.
 
-The integration run is from 2026-12-24, 22:10 to 22:29. It was not repeated on 2026-12-25, because Docker did not answer (see Environment problems). No source or test file has changed since its build.
+All numbers are from 2026-12-25. After the first version of this report three integration classes were made shorter (see "Shorter trainings in the tests"); the integration run is from after that, 11:19 to 11:29.
 
 ## Coverage
 New tests are marked with *. "gRPC" is the new integration class `TrainingOverGrpcTests`: whole trainings with the real API, database, games, gRPC client and ONNX runtime; only the trainer is scripted.
@@ -35,10 +35,10 @@ New tests are marked with *. "gRPC" is the new integration class `TrainingOverGr
 | AC-22, AC-23, AC-24, AC-29 | one-off | OC-1, OC-3, OC-4, OC-5 | for the Architect |
 | AC-26 | manual | See below | for the user |
 
-**Repeated:** `TrainingQueueTests` 8 times (5 on 2026-12-24, 3 on 2026-12-25) and `TrainingOverGrpcTests` twice, always green. Each integration class I changed was also green alone.
+**Repeated:** `TrainingQueueTests` 8 times (5 on 2026-12-24, 3 on 2026-12-25) and `TrainingOverGrpcTests` three times, always green. Each integration class I changed was also green alone.
 
 ## Full test run
-Commit 6b801a8 plus the test files below. `dotnet build AiSandBox.slnx --no-incremental` (0 warnings, 0 errors), then for each project `dotnet test --no-build --project tests/<project>`, no filter. The unit projects ran at the same time, the integration tests alone.
+Unit projects: the test files that are now in commit c208fbf. Integration tests: c208fbf plus the changes of `SeriesRestartTests`, `TrainingStorageTests` and `TrainingOverGrpcTests`, which are not committed and which no unit project uses. For both: `dotnet build AiSandBox.slnx --no-incremental` (0 warnings, 0 errors), then for each project `dotnet test --no-build --project tests/<project>`, no filter. The unit projects ran at the same time, the integration tests alone.
 
 | Project | Passed | Failed | Skipped | Exit code | Date |
 |---|---|---|---|---|---|
@@ -48,15 +48,15 @@ Commit 6b801a8 plus the test files below. `dotnet build AiSandBox.slnx --no-incr
 | Simulation.UnitTests | 1218 | 0 | 0 | 0 | 2026-12-25 |
 | Statistics.UnitTests | 15 | 0 | 0 | 0 | 2026-12-25 |
 | UI.Web.UnitTests | 501 | 0 | 0 | 0 | 2026-12-25 |
-| IntegrationTests | 156 | 0 | 0 | 0 | 2026-12-24 |
+| IntegrationTests | 156 | 0 | 0 | 0 | 2026-12-25 |
 
-The unit projects were also green on 2026-12-24, right before the integration run.
+Both were also green on 2026-12-24, before the last changes.
 
 New files: `tests/Shared/ScriptedModel.cs`, `tests/AiSandBox.Host.UnitTests/ModelInputCasesTests.cs`, `tests/AiSandBox.IntegrationTests/TrainingOverGrpcTests.cs`, `tests/AiSandBox.IntegrationTests/Fixtures/schema-0012.sql`.
 
-Changed files: both `.csproj` of Host.UnitTests and IntegrationTests (links to shared files), `TrainingsApiTests`, `TrainingQueueTests`, `OldSeriesTests`, `SeriesRestartTests`, `TrainedModelTests`, and in UI.Web.UnitTests `ModelChoiceTests`, `RecordingsPageTests`, `SeriesFiguresPageTests`, `StartTrainingPageTests`, `TrainingPageTests`, `MainLayoutTests`.
+Changed files: both `.csproj` of Host.UnitTests and IntegrationTests (links to shared files), `TrainingsApiTests`, `TrainingQueueTests`, `OldSeriesTests`, `SeriesRestartTests`, `TrainedModelTests`, `TrainingStorageTests`, and in UI.Web.UnitTests `ModelChoiceTests`, `RecordingsPageTests`, `SeriesFiguresPageTests`, `StartTrainingPageTests`, `TrainingPageTests`, `MainLayoutTests`.
 
-`dotnet format whitespace --verify-no-changes` reports line breaks in initializers with several values on a line, one of them in a new file (`TrainingOverGrpcTests.cs`, line 178). It reports the same in lines that were there before, so I left it.
+`dotnet format whitespace --verify-no-changes` finds nothing in the three classes changed last. I corrected line 178 of `TrainingOverGrpcTests.cs` and a second place of the same kind.
 
 ## Open findings from earlier rounds
 None, this is the first round.
@@ -69,26 +69,55 @@ None, this is the first round.
 - Actual: "Completed early, threshold not reached: two stages one after another have found fewer than 100% of the exits.", although no stage is left. The API answer is right (`Completed`, `thresholdNotReached` true, both stages `NotReached`; seen in the gRPC test). The text comes from `TrainingTexts.GetSummary`, which does not look for waiting stages. I read this in the code and did not see it in a browser.
 
 ## Environment problems
-- Docker did not answer on 2026-12-25 (the pipe `dockerDesktopLinuxEngine` does not exist). As told, I did not start it. It blocks no criterion, but the integration and Python tests could not be repeated that day.
+- Docker did not answer in the morning of 2026-12-25; since it is back the integration tests were repeated. The Python tests were not, nothing of the trainer has changed.
 - No command was denied.
 
-## Time of the integration tests
-The full run took 19 min 10 s, much more than the 7 to 8 minutes of the task. The same classes took about half as long alone: `SeriesRestartTests` 68 s against 150 s, `TrainingOverGrpcTests` 40 s against 66 s, `TrainedModelTests` 26 s against 46 s. A probable reason is other work on the computer at that time (one-off checks of the Architect); I did not measure the load.
+## Shorter trainings in the tests
+Before, an episode had one turn, so one stage needed 16,384 maps. Now the actor only stays and an episode has 150 turns with speed 1, so it always has exactly 150 steps. By hand: 2,048 steps per game / 150 = 13 whole episodes, x 8 games = 104, more than the 100 of the settings, so a stage is still one rollout. The unfinished 14th episodes are dropped. In `SeriesRestartTests` the second training has one stage.
 
-| Class | Tests | Time in this run | Avoidable without weakening a test |
+| Test | Time before | Time now | What fails when the behavior breaks |
 |---|---|---|---|
-| `GoRightLongWayTests` | 1 | 172 s | Not by the test: it is calculation, every step searches 10,000 cells (spec 0012). It needs no database and waits for nothing |
-| `SeriesRestartTests` | 8 | 150 s | 114 s are the two new cases. Most of it probably is the generation of maps: with episodes of one turn a stage has 16,384 of them. Longer episodes and one stage for the second training would test the same |
-| `TrainingStorageTests` | 3 | 110 s | The same reason: three trainings of two stages with episodes of one turn. Longer episodes need new expected numbers in one test |
-| `SeriesCommandTests` | 21 | 95 s | Partly: every test migrates a database of its own in a new process |
-| `TrainingOverGrpcTests` (new) | 10 | 66 s | Little: more than 1,000 episodes in a rollout are part of AC-14 |
+| `LossOfTheDatabaseFailsTheTrainingAndTheNextOneRuns (1)` | 44.8 s | 5.2 s | The training that lost the database stays `Running` or gets another reason; it has a model without a finished stage; the next one does not run to its end with 104 episodes |
+| the same `(2)` | 68.9 s | 4.5 s | As above; also when the result of the finished stage (`NotReached`, 104 episodes) is lost or the model cannot be chosen |
+| `TrainingStorageTests.TrainingIsSavedFromItsStartToItsDeletion` | 22.1 s | in the class: 7.6 s | A setting, the name, the size of the rollout, the counts (104, no found exit, no average) or the model of the last stage is not saved or read right; the deletion leaves a row |
+| `TrainingStorageTests.StartsAtTheSameTimeShareKeysNamesAndTheQueue` | 61.3 s | | A key or a name gives two trainings; the places or the holder of the queue are wrong; the series behind them does not run |
+| `TrainingStorageTests.FailureAndRestartKeepTheModelOfTheFirstStage` | 26.5 s | | Reason, stage or text of a failure are wrong, or the model of the first stage is not in the list |
 
-- Copying one migrated database (`CREATE DATABASE ... TEMPLATE`) instead of running the migration for every test would help nearly all classes. I did not measure how much.
-- **Risk:** the waits of the tests have a limit of 60 s. `LossOfTheDatabaseFailsTheTrainingAndTheNextOneRuns (2)`, which is mine, took 69 s in all in this run. It has several waits, so none reached the limit, but on an even busier computer it could fail without a defect. I saw this only after the run and did not change the test, because without Docker I could not have run it again.
+"Before" is the busy run of 2026-12-24.
+
+**Do they find errors?** Seven errors were planted one at a time in a copy outside the repository, and these five cases were run:
+
+| Planted error | Failed cases |
+|---|---|
+| The recovery skips trainings | loss (1) and (2), failure and restart |
+| The recovery saves another reason | loss (1) and (2), failure and restart |
+| One episode too many is saved | loss (1) and (2), start to deletion |
+| A failed training has no usable model in its answer | loss (2) |
+| A failed training is not in the list of models | failure and restart |
+| The one that holds the queue is not counted | starts at the same time |
+| `Training.ModelRadius` without failed trainings | none: only the starts of series and presets use it, and these cases start none with a model. `ModelInPlayTests.ModelOfAFailedTrainingCanBeChosen` is the test for it; I did not run it against this error |
+
+Not planted: errors of the request key, the unique name and the deletion.
+
+These tests no longer save a stage with more than 1,000 episodes. `TrainingOverGrpcTests.FiguresAreThoseOfTheMessagesAlsoAfterARestart` does this with the real database.
+
+## Time of the integration tests
+The full run took 10 min 26 s with nothing else of the Architect running, against 19 min 10 s on 2026-12-24. This is still more than the 7 to 8 minutes of the task. No test with a wait came near its limit of 60 s; the longest one took 13 s in all.
+
+| Class | Tests | Time | Avoidable without weakening a test |
+|---|---|---|---|
+| `GoRightLongWayTests` | 1 | 100 s | Not by the test: it is calculation, every step searches 10,000 cells (spec 0012). It needs no database and waits for nothing |
+| `SeriesCommandTests` | 21 | 67 s | Partly: every test migrates a database of its own in a new process |
+| `SeriesRecordingsTests` | 9 | 49 s | The same |
+| `SeriesRestartTests` | 8 | 38 s | Little: it stops and starts the database. It was 150 s |
+| `TrainingOverGrpcTests` (new) | 10 | 34 s | Little: more than 1,000 episodes in a rollout are part of AC-14 |
+| `TrainingStorageTests` | 3 | 8 s | Done. It was 110 s |
+
+Copying one migrated database (`CREATE DATABASE ... TEMPLATE`) instead of running the migration for every test would help nearly all classes. I did not measure how much, and it was not wanted in this step.
 
 ## Not covered, and why
 - The real trainer together with Host: OC-1, OC-3 and OC-5 of the Architect.
-- `SeriesRestartTests` once failed as a whole at its start for the implementer. It did not happen again in my two runs, so the cause is still unknown. One possible cause, not proven: `PostgresServer.GetFreePort` releases the port before Docker takes it.
+- `SeriesRestartTests` once failed as a whole at its start for the implementer. It did not happen again in my runs, so the cause is still unknown. One possible cause, not proven: `PostgresServer.GetFreePort` releases the port before Docker takes it.
 - Known limit named by the implementer, not a defect: found exits are shown with one decimal, so "80.0%" can stand beside "not reached". The spec wants the share not rounded for the decision.
 - Also named by the implementer: after the page is opened again, *Save* of a live run whose model is deleted stays disabled, also when it was saved before. The API answers with the existing series, as requirement 11 says, and the spec also wants *Save* disabled.
 
