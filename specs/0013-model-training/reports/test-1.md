@@ -154,3 +154,26 @@ A copy of Host (Debug, outside the repository) with the real container and the C
 - Series with a model, 500 episodes, seed 7, 8 threads and 1 thread: 149 won each.
 
 Not part of this feature: a Host from `dotnet publish -c Debug` answers `/` and the client routes with 404, because the endpoints of the published static files have no `index.html`. The normal build has them. The project files concerned were not changed here.
+
+### OC-4 (AC-29), 2026-12-25: reported, no limit
+- Release build of Host, real container. One stage of 10x10 with 10,000 turns, speed 2, radius 10: one game, 20,000 steps per episode, 60,000 steps per rollout, input of 2,211 numbers. The plan names a stage of 100x100, but a training needs a stage for every size up to its largest map; the size of the rollout and the load of the trainer do not depend on the map.
+- Played in 99.0 s, **learned in 8.5 s**. Memory of the container: 195 MiB before, **peak 810 MiB** (438 readings of `docker stats`), 310 MiB afterwards.
+
+### OC-5 (AC-22), 2026-12-25: pass
+- Load of the processor in the minute before: 11.2% (the rule is below 10%; these figures have no limit, so they are marked and not repeated).
+- Training with all defaults, started from the form in the browser: `Completed` after 11 min 4 s, threshold reached in all stages. The page showed the end by itself (the hidden browser pane polls less often).
+
+| Stage | Episodes | Found exits | Average steps of won episodes | Time |
+|---|---|---|---|---|
+| 10x10 | 10,845 | 99.9% | 13.9 | 2 min 6 s |
+| 20x20 | 10,403 | 99.9% | 28.5 | 3 min 31 s |
+| 30x30 | 10,079 | 100.0% | 44.2 | 5 min 26 s |
+
+- A live run (30x30, GoRight) during the training: 54 steps, finished 97 ms after its start was sent.
+- Afterwards the model was chosen in a live run (exit after 10 steps) and in series. Series of 1,000 episodes, seed 20261225, turns 200, 400 and 600, for information:
+
+| Map | Model | Random | GoRight |
+|---|---|---|---|
+| 10x10 | 1,000 won | 647 | 1,000 |
+| 20x20 | 1,000 won | 316 | 1,000 |
+| 30x30 | 1,000 won | 175 | 1,000 |

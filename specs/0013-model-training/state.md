@@ -1,7 +1,7 @@
 # State: 0013-model-training
 
-stage: review       # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: done       # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for user    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: batch            # interactive | batch
 branch: feature/0013-model-training
 from: batch/2026-12-24-1139
@@ -10,10 +10,10 @@ base commit: 08aa81a39396bef034ee4d458b55f68fed7f8dfc
 test round: 1          # max 6
 review round: 1        # max 6
 baseline: 1864 passed, all green (5 unit test projects)
-updated: 2026-12-24
+updated: 2026-12-25
 
 ## Next step
-- Measurements OC-4 and OC-5 of test round 1 on a quiet computer, then done and merge into the batch branch.
+- The user runs the manual check AC-26 (table below).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -50,3 +50,4 @@ updated: 2026-12-24
 - 2026-12-25: the long new integration tests shortened, all 156 green in 10 min 26 s (before 19 min)
 - 2026-12-25: measurements OC-4, OC-5 not started: the user is using the computer (load 31.7% in one minute, limit 10%). They have no limit to pass, so the review goes first; done only after both. OC-4 runs on 10x10 with 10,000 turns and speed 2: the validator demands every map size up to the largest, and the largest rollout depends only on steps, games and radius
 - 2026-12-25: review round 1 (`reports/review-1.md`): approve, RV-1 to RV-6 minor
+- 2026-12-25: OC-4 reported (8.5 s, 810 MiB), OC-5 pass (11 min 4 s, all stages reached); test round 1 and review round 1 complete: done, AC-26 pending
