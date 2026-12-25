@@ -23,7 +23,7 @@ public sealed class EpisodeSetupTests
             var block = new GridObjectState(GridObjectKind.Block, 3, new(1, 0));
 
             yield return Case("Width below the limit", new(1, 2, [actor, exit with { Position = new(0, 1) }]));
-            yield return Case("Width above the limit", new(101, 2, [actor, exit]));
+            yield return Case("Width above the limit", new(151, 2, [actor, exit]));
             yield return Case("Height below the limit", new(3, 0, [actor, exit]));
             yield return Case("Height above the limit", new(3, 101, [actor, exit]));
             yield return Case("No objects", new(3, 2, []));
@@ -65,7 +65,7 @@ public sealed class EpisodeSetupTests
 
     [TestMethod]
     [DataRow("Width", 1)]
-    [DataRow("Width", 101)]
+    [DataRow("Width", 151)]
     [DataRow("Height", 0)]
     [DataRow("Height", 101)]
     [DataRow("BlockSharePercent", -1)]

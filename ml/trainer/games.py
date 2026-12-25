@@ -14,6 +14,11 @@ ACTION_COUNT = 9
 # The model numbers the actions from 0, ActorAction from 1.
 FIRST_ACTION = 1
 
+# The range of the numbers of an input. Host divides the size of the map by 100, and the widest map has 150 cells; all other
+# numbers are at most 1. It is only declared: nothing clips or scales the numbers.
+MIN_INPUT = 0.0
+MAX_INPUT = 1.5
+
 
 class Link(Protocol):
     """What the games need of HostLink."""
@@ -29,7 +34,7 @@ class HostGames(VecEnv):
     def __init__(self, link: Link, games: int, steps_per_game: int, input_size: int, first_inputs: Sequence[float]):
         super().__init__(
             games,
-            gymnasium.spaces.Box(0.0, 1.0, (input_size,), np.float32),
+            gymnasium.spaces.Box(MIN_INPUT, MAX_INPUT, (input_size,), np.float32),
             gymnasium.spaces.Discrete(ACTION_COUNT),
         )
         self.steps_per_game = steps_per_game

@@ -1,8 +1,8 @@
-@* The stages of a training: which map the model learns on, how far it is and how well it does. *@
+@* The stages of a training: which one the model learns on, how far it is and how well it does. *@
 <MudSimpleTable Class="mb-1 training-stages" Dense="true" Elevation="0" Outlined="true">
     <thead>
         <tr>
-            <th scope="col">Map</th>
+            <th scope="col">Stage</th>
             <th scope="col" style="width: 40%">Episodes</th>
             <th scope="col" style="text-align: right">Found exits</th>
             <th scope="col" style="text-align: right">Average steps of won episodes</th>
@@ -16,12 +16,12 @@
             var isBelow = stage.State == TrainingStageStates.NotReached;
             <tr @key="stage.Number" class="@(stage == Current ? "training-stage-now" : null)"
                 aria-current="@(stage == Current ? "step" : null)">
-                <th scope="row">@TrainingTexts.GetMap(stage.Side)</th>
+                <th scope="row">@TrainingTexts.GetStage(stage)</th>
                 <td>
                     <div>@TrainingTexts.GetEpisodes(stage)</div>
                     <MudProgressLinear Value="TrainingTexts.GetDonePercent(stage)" Size="Size.Medium"
                                        Color="@(isBelow ? Color.Warning : Color.Primary)"
-                                       aria-label="@($"Episodes on {TrainingTexts.GetMap(stage.Side)}")" />
+                                       aria-label="@($"Episodes of stage {TrainingTexts.GetStage(stage)}")" />
                 </td>
                 <td style="text-align: right">@TrainingTexts.GetFoundExits(stage.FoundExitRate)</td>
                 <td style="text-align: right">

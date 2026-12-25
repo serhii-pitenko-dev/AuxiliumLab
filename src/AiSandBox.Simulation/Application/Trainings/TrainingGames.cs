@@ -43,8 +43,8 @@ internal sealed class TrainingGames : IAsyncDisposable
             Seed = 0,
             Map = new MapSettings
             {
-                Width = stage.Settings.Side,
-                Height = stage.Settings.Side,
+                Width = stage.Settings.Width,
+                Height = stage.Settings.Height,
                 BlockSharePercent = settings.BlockSharePercent,
             },
             MaxTurns = stage.Settings.MaxTurns,

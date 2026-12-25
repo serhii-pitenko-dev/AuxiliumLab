@@ -6,10 +6,20 @@ namespace AiSandBox.Simulation.Contracts;
 /// </summary>
 public static class TrainingLimits
 {
-    /// <summary>The side of the first map, the difference to the next one, and the smallest largest map.</summary>
-    public const int SideStep = 10;
+    public const int MinStages = 1;
+    public const int MaxStages = 10;
 
-    public const int MaxSide = 100;
+    /// <summary>Of the map of a stage, as the three below.</summary>
+    public const int MinWidth = 10;
+
+    public const int MaxWidth = EpisodeLimits.MaxWidth;
+    public const int MinHeight = 10;
+    public const int MaxHeight = EpisodeLimits.MaxHeight;
+
+    /// <summary>The stages of a training without its own are those proposed for a map of this size.</summary>
+    public const int DefaultWidth = 30;
+
+    public const int DefaultHeight = 30;
 
     /// <summary>The input of the model has one size, so there is no radius for the whole map.</summary>
     public const int MinVisionRadius = 1;

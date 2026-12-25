@@ -14,7 +14,7 @@ internal static class TestData
         Brains = ["Random", "GoRight", "TrainedModel"],
         DefaultBrain = "Random",
         Episodes = new LimitsDto(1, 1_000_000, null),
-        Width = new LimitsDto(2, 100, 10),
+        Width = new LimitsDto(2, 150, 10),
         Height = new LimitsDto(2, 100, 10),
         BlockSharePercent = new LimitsDto(0, 90, 20),
         MaxTurns = new LimitsDto(1, 10_000, 100),
@@ -31,8 +31,9 @@ internal static class TestData
         },
         Training = new TrainingOptionsDto
         {
-            LargestMap = new LimitsDto(10, 100, 30),
-            SideStep = 10,
+            Width = new LimitsDto(10, 150, 30),
+            Height = new LimitsDto(10, 100, 30),
+            Stages = new LimitsDto(1, 10, null),
             BlockSharePercent = new LimitsDto(0, 50, 20),
             ActorSpeed = new LimitsDto(1, 10, 3),
             VisionRadius = new LimitsDto(1, 10, 5),
@@ -42,12 +43,15 @@ internal static class TestData
             ThresholdPercent = new LimitsDto(1, 100, 80),
             Episodes = new LimitsDto(100, 1_000_000, 10_000),
             MaxTurns = new LimitsDto(1, 10_000, null),
-            DefaultTurnsPerSide = 20,
             MaxEpisodeSteps = 20_000,
             Rollout = new RolloutRulesDto(3, 2048, 16_384, 1, 8),
             MaxNameLength = 50,
         },
     };
+
+    /// <summary>What Host proposes for 30x30.</summary>
+    public static readonly IReadOnlyList<ProposedStageDto> ProposedStages =
+        [new(10, 10, 10_000, 200), new(20, 20, 10_000, 400), new(30, 30, 10_000, 600)];
 
     public static SeriesDto CreateSeries(long id, string state) => new()
     {
@@ -120,7 +124,6 @@ internal static class TestData
         Id = id,
         Name = $"PPO 30x30 b20 r5 #{id}",
         State = state,
-        LargestMap = 30,
         BlockSharePercent = 20,
         ActorSpeed = 3,
         VisionRadius = 5,
@@ -146,7 +149,8 @@ internal static class TestData
         int number, string state = TrainingStageStates.Waiting, long episodes = 0, double? found = null) => new()
     {
         Number = number,
-        Side = number * 10,
+        Width = number * 10,
+        Height = number * 10,
         EpisodesToPlay = 10_000,
         MaxTurns = number * 200,
         Games = 8,

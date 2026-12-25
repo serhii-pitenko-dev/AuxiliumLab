@@ -224,7 +224,7 @@ public sealed class StartSeriesPageTests
     }
 
     [TestMethod]
-    [DataRow("Width", "101", "Must be 2 to 100.")]
+    [DataRow("Width", "151", "Must be 2 to 150.")]
     [DataRow("Height", "", "Must be 2 to 100.")]
     [DataRow("Threads", "25", "Must be 1 to 24.")]
     [DataRow("Episodes", "many", "Not a valid number")]
@@ -495,7 +495,7 @@ public sealed class StartSeriesPageTests
 
         await ChooseAsync(page, 0, Large with { Width = 200 });
 
-        page.WaitForAssertion(() => Assert.Contains("Must be 2 to 100.", GetRow(page, 0).Markup));
+        page.WaitForAssertion(() => Assert.Contains("Must be 2 to 150.", GetRow(page, 0).Markup));
         Assert.AreEqual("200", GetValue(GetRow(page, 0), "Width"));
         Click(page, "Run");
         ClickIn(GetRow(page, 0), "Save as preset");

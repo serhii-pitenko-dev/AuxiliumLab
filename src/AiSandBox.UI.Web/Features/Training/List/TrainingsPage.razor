@@ -29,7 +29,7 @@
             <QueuePlace Place="context.Training.Queue" />
         </MudTd>
         <MudTd>
-            @(context.Training.CurrentStage is { } stage ? TrainingTexts.GetMap(stage.Side) : Format.None)
+            @(context.Training.CurrentStage is { } stage ? TrainingTexts.GetStage(stage) : Format.None)
         </MudTd>
         <MudTd Style="text-align: right">
             @TrainingTexts.GetFoundExits(context.Training.CurrentStage?.FoundExitRate)

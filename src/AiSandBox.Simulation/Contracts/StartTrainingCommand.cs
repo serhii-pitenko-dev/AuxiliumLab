@@ -2,7 +2,8 @@ namespace AiSandBox.Simulation.Contracts;
 
 /// <param name="Seed">The seeds of all episodes are derived from it.</param>
 /// <param name="Stages">
-/// Exactly one for every side from 10 up to <see cref="TrainingSettings.LargestMap"/>, in this order. Null: the defaults.
+/// 1 to 10, played in this order. Sizes can be repeated. Null: those that <see cref="ProposedStages"/> has for the default
+/// size.
 /// </param>
 /// <param name="Name">Unique, ignoring case. Null: made from the main settings and the id.</param>
 /// <param name="RequestKey">As in <see cref="StartSeriesCommand"/>. Its length is limited by <see cref="TrainingLimits"/>.</param>

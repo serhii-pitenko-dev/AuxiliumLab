@@ -82,7 +82,7 @@ public sealed class OldSeriesTests
 
         var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
 
-        Assert.AreEqual((0, 2), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 3), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(presets, await QueryAsync(EarlierPresets));
         Assert.AreSequenceEqual(series, await QueryAsync(EarlierSeries));
         foreach (var (rows, expected) in others.Zip(before))
@@ -186,7 +186,7 @@ public sealed class OldSeriesTests
 
         var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
 
-        Assert.AreEqual((0, 1), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 2), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(series, await ReadAsync("series"));
         Assert.AreSequenceEqual(presets, await ReadAsync("presets"));
         Assert.AreSequenceEqual(results.Order(), (await QueryAsync(Results)).Order());
@@ -247,9 +247,9 @@ public sealed class OldSeriesTests
     /// and 4 waits in the queue.
     /// </summary>
     [TestMethod]
-    [DataRow("0007", 5)]
-    [DataRow("0008", 4)]
-    [DataRow("0005", 3, DisplayName = "0005, the last one before the diagonal moves")]
+    [DataRow("0007", 6)]
+    [DataRow("0008", 5)]
+    [DataRow("0005", 4, DisplayName = "0005, the last one before the diagonal moves")]
     public async Task EarlierSeriesAreDeletedAndPresetsStay(string feature, int migrations)
     {
         var database = await server.CreateDatabaseAsync(TestContext.CancellationToken);

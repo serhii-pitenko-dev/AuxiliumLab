@@ -152,12 +152,12 @@ public sealed class SeriesMapsApiTests
         var messages = await host.AssertInvalidAsync(
             HttpMethod.Post,
             "/api/series",
-            Json(ManyObjects(item, 10_001)),
+            Json(ManyObjects(item, 15_001)),
             "ValidationFailed",
             ["map.objects"],
             TestContext.CancellationToken);
 
-        Assert.AreSequenceEqual(["Must have at most 10000 objects."], messages);
+        Assert.AreSequenceEqual(["Must have at most 15000 objects."], messages);
         Assert.IsNull(host.Commands.Started);
     }
 
@@ -166,10 +166,10 @@ public sealed class SeriesMapsApiTests
     {
         await using var host = new SeriesApi();
 
-        await AssertInvalidStartAsync(host, ManyObjects("null", 10_000), "map.objects[0]");
-        await StartAsync(host, ManyObjects("""{"id":1,"kind":"block","x":0,"y":0}""", 10_000));
+        await AssertInvalidStartAsync(host, ManyObjects("null", 15_000), "map.objects[0]");
+        await StartAsync(host, ManyObjects("""{"id":1,"kind":"block","x":0,"y":0}""", 15_000));
 
-        Assert.HasCount(10_000, host.Commands.Started!.Map!.Objects);
+        Assert.HasCount(15_000, host.Commands.Started!.Map!.Objects);
     }
 
     [TestMethod]

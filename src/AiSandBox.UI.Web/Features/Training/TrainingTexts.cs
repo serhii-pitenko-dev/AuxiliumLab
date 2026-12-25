@@ -12,8 +12,12 @@ internal static class TrainingTexts
     public const string EpisodesRemark =
         "The number of episodes is a minimum: the last rollout is played to its end.";
 
-    /// <summary>30x30</summary>
-    public static string GetMap(int side) => $"{side}x{side}";
+    /// <summary>50x10</summary>
+    public static string GetSize(int? width, int? height) => $"{width}x{height}";
+
+    /// <summary>2. 50x10: a training can have the same size twice.</summary>
+    public static string GetStage(TrainingStageDto stage) =>
+        $"{stage.Number}. {GetSize(stage.Width, stage.Height)}";
 
     /// <summary>99.8%</summary>
     public static string GetFoundExits(double? share) => share is { } value ? Format.Percent(value) : Format.None;
@@ -47,7 +51,7 @@ internal static class TrainingTexts
     {
         TrainingStates.Queued => "Queued.",
         TrainingStates.Running => GetCurrentStage(training) is { } stage
-            ? $"Running: the model learns on {GetMap(stage.Side)} now, stage {stage.Number} of {training.Stages.Count}."
+            ? $"Running: the model learns in stage {GetStage(stage)} now. The training has {training.Stages.Count} stages."
             : "Running: the next stage is about to start.",
         TrainingStates.Completed when training.ThresholdNotReached =>
             "Completed early, threshold not reached: two stages one after another have found fewer than "
@@ -80,7 +84,7 @@ internal static class TrainingTexts
         [
             ("Code", failure.Code),
             ("Time", Format.LocalTime(failure.Time, zone)),
-            ("Stage", stage is null ? "before the first one" : $"{stage.Number}, {GetMap(stage.Side)}"),
+            ("Stage", stage is null ? "before the first one" : GetStage(stage)),
             ("Saved episodes of the stage", failure.Episodes is { } episodes ? Format.Count(episodes) : Format.None),
         ];
     }
@@ -89,7 +93,6 @@ internal static class TrainingTexts
     public static IReadOnlyList<(string Label, string Value)> GetSettings(TrainingDto training, TimeZoneInfo zone) =>
     [
         ("Id", training.Id.ToString(Format.Culture)),
-        ("Largest map", GetMap(training.LargestMap)),
         ("Block share", $"{training.BlockSharePercent}%"),
         ("Actor speed", $"{training.ActorSpeed} steps per turn"),
         ("Vision radius", SeriesTexts.GetVision(training.VisionRadius)),

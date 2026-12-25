@@ -160,7 +160,7 @@ Cancel is possible in every state and deletes the series with its results and re
 ## Flow: train a model
 Exists since feature 0013. Decisions and reasons: ADR 0006; details: `specs/0013-model-training/spec.md`.
 
-One model learns with PPO in stages: maps of 10x10, 20x20 and so on up to the largest one. A stage has several games at the same time. They play until the trainer has collected a rollout, then wait while it learns from it. A training ends early after two stages one after another that have not reached the threshold of found exits.
+One model learns with PPO in stages. The user makes the list of 1 to 10 stages, each with its own map size of 10x10 to 150x100, in any order; Host proposes one for a map (`ProposedStages`, the one calculation for the form, the defaults and the API, spec 0015). A stage has several games at the same time. They play until the trainer has collected a rollout, then wait while it learns from it. A training ends early after two stages one after another that have not reached the threshold of found exits.
 
 ```mermaid
 sequenceDiagram

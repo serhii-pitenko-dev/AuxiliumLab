@@ -14,19 +14,19 @@ internal static class TrainingMapping
     public static StartTrainingCommand ToCommand(this StartTrainingDto dto, long seed, string? requestKey)
     {
         var defaults = new TrainingSettings();
+        var settings = new TrainingSettings
+        {
+            BlockSharePercent = dto.BlockSharePercent ?? defaults.BlockSharePercent,
+            ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
+            VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
+            ExitReward = dto.ExitReward ?? defaults.ExitReward,
+            Penalty = dto.Penalty ?? defaults.Penalty,
+            ThresholdPercent = dto.ThresholdPercent ?? defaults.ThresholdPercent,
+        };
         return new StartTrainingCommand(
-            new TrainingSettings
-            {
-                LargestMap = dto.LargestMap ?? defaults.LargestMap,
-                BlockSharePercent = dto.BlockSharePercent ?? defaults.BlockSharePercent,
-                ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
-                VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
-                ExitReward = dto.ExitReward ?? defaults.ExitReward,
-                Penalty = dto.Penalty ?? defaults.Penalty,
-                ThresholdPercent = dto.ThresholdPercent ?? defaults.ThresholdPercent,
-            },
+            settings,
             seed,
-            dto.Stages is null ? null : [.. dto.Stages.Select(stage => ToSettings(stage!))],
+            dto.Stages is null ? null : [.. dto.Stages.Select(stage => ToSettings(stage!, settings.ActorSpeed))],
             dto.Name,
             requestKey);
     }
@@ -36,7 +36,6 @@ internal static class TrainingMapping
         Id = training.Id,
         Name = training.Name,
         State = training.State.ToString(),
-        LargestMap = training.Settings.LargestMap,
         BlockSharePercent = training.Settings.BlockSharePercent,
         ActorSpeed = training.Settings.ActorSpeed,
         VisionRadius = training.Settings.VisionRadius,
@@ -76,19 +75,24 @@ internal static class TrainingMapping
         Queue = training.Queue?.ToDto(),
     };
 
-    private static TrainingStageSettings ToSettings(StartTrainingStageDto dto)
+    public static ProposedStageDto ToDto(this TrainingStageSettings stage) =>
+        new(stage.Width, stage.Height, stage.Episodes, stage.MaxTurns);
+
+    private static TrainingStageSettings ToSettings(StartTrainingStageDto dto, int actorSpeed)
     {
-        var side = dto.Side!.Value;
+        var (width, height) = (dto.Width!.Value, dto.Height!.Value);
         return new TrainingStageSettings(
-            side,
-            dto.Episodes ?? TrainingStageSettings.DefaultEpisodes,
-            dto.MaxTurns ?? TrainingStageSettings.DefaultTurnsPerSide * side);
+            width,
+            height,
+            dto.Episodes ?? ProposedStages.DefaultEpisodes,
+            dto.MaxTurns ?? ProposedStages.GetDefaultTurns(width, height, actorSpeed));
     }
 
     private static TrainingStageDto ToDto(TrainingStageProgress stage) => new()
     {
         Number = stage.Number,
-        Side = stage.Settings.Side,
+        Width = stage.Settings.Width,
+        Height = stage.Settings.Height,
         EpisodesToPlay = stage.Settings.Episodes,
         MaxTurns = stage.Settings.MaxTurns,
         Games = stage.Games,

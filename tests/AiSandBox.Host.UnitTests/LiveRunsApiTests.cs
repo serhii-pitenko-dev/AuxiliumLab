@@ -121,7 +121,7 @@ public sealed class LiveRunsApiTests
     [DataRow("GET", Unknown + "/state?step=2147483648", null, "step")]
     [DataRow("POST", "/api/live-runs", """{"width":1,"height":0,"blockSharePercent":51,"maxTurns":0,"actorSpeed":0,"visionRadius":-2}""",
         "actorSpeed", "blockSharePercent", "height", "maxTurns", "visionRadius", "width")]
-    [DataRow("POST", "/api/live-runs", """{"width":101,"height":101,"blockSharePercent":-1,"maxTurns":10001,"actorSpeed":11,"visionRadius":101}""",
+    [DataRow("POST", "/api/live-runs", """{"width":151,"height":101,"blockSharePercent":-1,"maxTurns":10001,"actorSpeed":11,"visionRadius":101}""",
         "actorSpeed", "blockSharePercent", "height", "maxTurns", "visionRadius", "width")]
     [DataRow("POST", "/api/live-runs", """{"brain":"Clever"}""", "brain")]
     [DataRow("POST", "/api/live-runs", """{"brain":"trainedModel"}""", "modelId")]

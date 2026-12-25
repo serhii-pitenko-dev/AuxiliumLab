@@ -42,7 +42,6 @@ internal sealed class TrainingMapping : IEntityTypeConfiguration<Training>
             .HasColumnName("normalized_name").HasMaxLength(TrainingLimits.MaxNameLength);
         builder.ComplexProperty(training => training.Settings, settings =>
         {
-            settings.Property(item => item.LargestMap).HasColumnName("largest_map");
             settings.Property(item => item.BlockSharePercent).HasColumnName("block_share_percent");
             settings.Property(item => item.ActorSpeed).HasColumnName("actor_speed");
             settings.Property(item => item.VisionRadius).HasColumnName("vision_radius");

@@ -6,9 +6,6 @@ public sealed record StartTrainingDto
     /// <summary>1 to 50 characters without spaces at its ends. Unique, ignoring case. Omitted: made from the settings.</summary>
     public string? Name { get; init; }
 
-    /// <summary>The side of the largest map: 10 to 100, in steps of 10.</summary>
-    public int? LargestMap { get; init; }
-
     /// <summary>Whole percent of the cells without the actor's and the exit's.</summary>
     public int? BlockSharePercent { get; init; }
 
@@ -31,7 +28,7 @@ public sealed record StartTrainingDto
     public long? Seed { get; init; }
 
     /// <summary>
-    /// Exactly one for every side from 10 up to the largest map, in this order. Omitted: all of them with the defaults.
+    /// 1 to 10, played in this order. Sizes can be repeated. Omitted: those that are proposed for a map of the default size.
     /// </summary>
     public IReadOnlyList<StartTrainingStageDto?>? Stages { get; init; }
 }

@@ -349,9 +349,9 @@ public sealed class TrainingRunTests
     }
 
     internal static StartTrainingCommand Create(int maxTurns, int stages) => new(
-        new TrainingSettings { LargestMap = 10 * stages, BlockSharePercent = 0, ActorSpeed = 1, VisionRadius = 10 },
+        new TrainingSettings { BlockSharePercent = 0, ActorSpeed = 1, VisionRadius = 10 },
         Seed: 5,
-        [.. Enumerable.Range(1, stages).Select(number => new TrainingStageSettings(10 * number, 100, maxTurns))]);
+        [.. Enumerable.Range(1, stages).Select(number => new TrainingStageSettings(10 * number, 10 * number, 100, maxTurns))]);
 
     internal static async Task<SeriesTestHost> StartHostAsync()
     {

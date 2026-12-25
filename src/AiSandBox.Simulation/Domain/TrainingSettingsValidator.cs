@@ -3,19 +3,13 @@ using static AiSandBox.Simulation.Contracts.TrainingLimits;
 
 namespace AiSandBox.Simulation.Domain;
 
-/// <summary>Checks <see cref="TrainingLimits"/> and that the stages fit to the largest map.</summary>
+/// <summary>Checks <see cref="TrainingLimits"/>.</summary>
 internal static class TrainingSettingsValidator
 {
+    /// <summary>What all stages have in common.</summary>
     /// <exception cref="InvalidEpisodeSetupException">A setting is not valid.</exception>
-    public static void Check(TrainingSettings settings, IReadOnlyList<TrainingStageSettings> stages)
+    public static void CheckCommon(TrainingSettings settings)
     {
-        CheckLimits(nameof(TrainingSettings.LargestMap), settings.LargestMap, SideStep, MaxSide);
-        if (settings.LargestMap % SideStep != 0)
-        {
-            throw Invalid(
-                nameof(TrainingSettings.LargestMap), $"is {settings.LargestMap}, but must be a multiple of {SideStep}");
-        }
-
         CheckLimits(
             nameof(TrainingSettings.BlockSharePercent),
             settings.BlockSharePercent,
@@ -35,40 +29,42 @@ internal static class TrainingSettingsValidator
             settings.ThresholdPercent,
             MinThresholdPercent,
             MaxThresholdPercent);
-        CheckStages(settings, stages);
     }
 
-    private static void CheckStages(TrainingSettings settings, IReadOnlyList<TrainingStageSettings> stages)
+    /// <param name="settings">Valid ones.</param>
+    /// <param name="stages">In their order.</param>
+    /// <exception cref="InvalidEpisodeSetupException">The number of stages or one of them is not valid.</exception>
+    public static void CheckStages(TrainingSettings settings, IReadOnlyList<TrainingStageSettings> stages)
     {
-        var expected = settings.LargestMap / SideStep;
-        if (stages.Count != expected)
+        if (stages.Count is < MinStages or > MaxStages)
         {
             throw Invalid(
                 nameof(StartTrainingCommand.Stages),
-                $"has {stages.Count} stages, but the largest map {settings.LargestMap} needs {expected}");
+                $"has {stages.Count} stages, but must have from {MinStages} to {MaxStages}");
         }
 
         for (var index = 0; index < stages.Count; index++)
         {
             var stage = stages[index];
-            var prefix = $"{nameof(StartTrainingCommand.Stages)}[{index}].";
-            var side = (index + 1) * SideStep;
-            if (stage.Side != side)
-            {
-                throw Invalid(prefix + nameof(stage.Side), $"is {stage.Side}, but must be {side}");
-            }
+            CheckLimits(GetPath(index, nameof(stage.Width)), stage.Width, MinWidth, MaxWidth);
+            CheckLimits(GetPath(index, nameof(stage.Height)), stage.Height, MinHeight, MaxHeight);
+            CheckLimits(GetPath(index, nameof(stage.Episodes)), stage.Episodes, MinEpisodes, MaxEpisodes);
+            CheckLimits(GetPath(index, nameof(stage.MaxTurns)), stage.MaxTurns, MinTurns, MaxTurns);
+        }
 
-            CheckLimits(prefix + nameof(stage.Episodes), stage.Episodes, MinEpisodes, MaxEpisodes);
-            CheckLimits(prefix + nameof(stage.MaxTurns), stage.MaxTurns, MinTurns, MaxTurns);
-            var steps = stage.MaxTurns * settings.ActorSpeed;
+        for (var index = 0; index < stages.Count; index++)
+        {
+            var steps = stages[index].MaxTurns * settings.ActorSpeed;
             if (steps > MaxEpisodeSteps)
             {
                 throw Invalid(
-                    prefix + nameof(stage.MaxTurns),
+                    GetPath(index, nameof(TrainingStageSettings.MaxTurns)),
                     $"x the speed is {steps} steps, but at most {MaxEpisodeSteps} are possible");
             }
         }
     }
+
+    private static string GetPath(int index, string setting) => $"{nameof(StartTrainingCommand.Stages)}[{index}].{setting}";
 
     private static void CheckReward(string setting, decimal value, decimal min, decimal max)
     {

@@ -14,7 +14,7 @@ using MudBlazor;
 
 namespace AiSandBox.UI.Web.UnitTests.Features.Training;
 
-/// <summary>AC-20 of spec 0013.</summary>
+/// <summary>AC-20 of spec 0013, and what spec 0015 changes: the user makes the list of the stages.</summary>
 [TestClass]
 public sealed class StartTrainingPageTests
 {
@@ -23,25 +23,129 @@ public sealed class StartTrainingPageTests
 
     private readonly List<(StartTrainingDto Training, string Key)> sent = [];
 
+    /// <summary>AC-9 of spec 0015.</summary>
     [TestMethod]
-    public async Task TableFollowsTheLargestMapAndKeepsTypedNumbers()
+    public async Task RowsAreAddedRemovedAndSentInTheirOrder()
     {
         await using var context = CreateContext();
+        StartAll(context);
         var page = context.RenderPage<StartTrainingPage>();
         Assert.HasCount(3, page.GetRows(Stages));
 
-        await ChooseMapAsync(page, 50);
-        page.WaitForAssertion(() => Assert.HasCount(5, page.GetRows(Stages)));
-        await page.SetAsync("Episodes on 20x20", "500");
-        await page.SetAsync("Turns on 50x50", "1234");
-        await ChooseMapAsync(page, 20);
-        page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
-        Assert.AreEqual("500", page.GetValue("Episodes on 20x20"));
-        await ChooseMapAsync(page, 50);
+        page.Click("Add below stage 1");
+        page.WaitForAssertion(() => Assert.HasCount(4, page.GetRows(Stages)));
+        await page.SetAsync("Width of stage 2", "55");
+        Assert.AreEqual("10", page.GetValue("Width of stage 1"));
+        page.Click("Remove stage 1");
+        page.WaitForAssertion(() => Assert.HasCount(3, page.GetRows(Stages)));
+        Assert.AreEqual("55", page.GetValue("Width of stage 1"));
 
-        page.WaitForAssertion(() => Assert.HasCount(5, page.GetRows(Stages)));
-        Assert.AreEqual("500", page.GetValue("Episodes on 20x20"));
-        Assert.AreEqual("1234", page.GetValue("Turns on 50x50"));
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreSequenceEqual(
+            ["55x10 200", "20x20 400", "30x30 600"],
+            sent.Single().Training.Stages!.Select(stage => $"{stage!.Width}x{stage.Height} {stage.MaxTurns}"));
+    }
+
+    [TestMethod]
+    public async Task ButtonsAreDisabledAtTheLimitsOfTheList()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        for (var count = 3; count < 10; count++)
+        {
+            Assert.IsFalse(page.GetButton("Add below stage 1").IsDisabled());
+            page.Click("Add below stage 1");
+        }
+
+        Assert.HasCount(10, page.GetRows(Stages));
+        Assert.IsTrue(page.GetButton("Add below stage 10").IsDisabled());
+        for (var count = 10; count > 1; count--)
+        {
+            Assert.IsFalse(page.GetButton("Remove stage 1").IsDisabled());
+            page.Click("Remove stage 1");
+        }
+
+        Assert.AreEqual("30", page.GetValue("Width of stage 1"));
+        Assert.IsTrue(page.GetButton("Remove stage 1").IsDisabled());
+    }
+
+    /// <summary>A row that was removed with its errors, and a wrong size for the proposal, do not hinder the start.</summary>
+    [TestMethod]
+    public async Task OnlyTheRowsThatAreThereAreChecked()
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Width of stage 2", "9");
+        await page.SetAsync("Width", "151");
+        Assert.IsTrue(page.GetButton("Propose stages").IsDisabled());
+        page.Click("Start");
+        Assert.IsEmpty(sent);
+
+        page.Click("Remove stage 2");
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+    }
+
+    [TestMethod]
+    public async Task ProposalReplacesTheRowsAndLocksTheFormUntilThen()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        var answer = new TaskCompletionSource<IReadOnlyList<ProposedStageDto>>();
+        context.Api.ProposedStages = (_, _, _, _) => answer.Task;
+        await page.SetAsync("Width", "50");
+        await page.SetAsync("Height", "10");
+        await page.SetAsync("Actor speed, steps per turn", "4");
+        await page.SetAsync("Episodes per stage", "500");
+        Assert.HasCount(3, page.GetRows(Stages));
+        Assert.AreEqual("PPO 30x30 b20 r5", page.GetValue("Name"));
+
+        page.Click("Propose stages");
+
+        page.WaitForAssertion(() => Assert.IsTrue(page.GetButton("Start").IsDisabled()));
+        Assert.IsTrue(page.GetInput("Width of stage 1").IsDisabled());
+        Assert.IsTrue(page.GetInput("Width").IsDisabled());
+        Assert.IsTrue(page.GetButton("Add below stage 1").IsDisabled());
+        Assert.AreEqual("propose 50x10 4", context.Api.Calls[^1]);
+        await page.InvokeAsync(() => answer.SetResult([new(25, 10, 10_000, 500), new(50, 10, 10_000, 1000)]));
+
+        page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
+        Assert.AreEqual(("50", "500"), (page.GetValue("Width of stage 2"), page.GetValue("Episodes of stage 2")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x10 b20 r5", page.GetValue("Name")));
+        Assert.IsFalse(page.GetButton("Start").IsDisabled());
+    }
+
+    [TestMethod]
+    public async Task FailedProposalKeepsTheRowsAndIsShown()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Turns of stage 2", "77");
+        context.Api.ProposedStages = (_, _, _, _) => throw new ApiException(ErrorCodes.Unexpected, 500);
+
+        page.Click("Propose stages");
+
+        page.WaitForAssertion(() => Assert.Contains("No stages were proposed:", page.Markup));
+        Assert.AreEqual("77", page.GetValue("Turns of stage 2"));
+        Assert.IsFalse(page.GetButton("Start").IsDisabled());
+    }
+
+    [TestMethod]
+    public async Task FirstStagesAreAskedForUntilTheyAreThere()
+    {
+        await using var context = CreateContext();
+        context.Api.ProposedStages = (_, _, _, _) => throw new ApiException(ErrorCodes.Unexpected, 500);
+        var page = context.RenderPage<StartTrainingPage>();
+        Assert.IsTrue(page.GetButton("Start").IsDisabled());
+
+        context.Api.ProposedStages = (_, _, _, _) => Task.FromResult(TestData.ProposedStages);
+        await context.AdvanceAsync(page, 5);
+
+        page.WaitForAssertion(() => Assert.HasCount(3, page.GetRows(Stages)));
+        Assert.HasCount(1, context.Api.Calls.Where(call => call == "options").ToList());
     }
 
     [TestMethod]
@@ -52,7 +156,7 @@ public sealed class StartTrainingPageTests
         AssertCalculated(page, 0, "600", "-0.00167", "2,048", "8");
         AssertCalculated(page, 2, "1,800", "-0.000556", "5,400", "3");
 
-        await page.SetAsync("Turns on 10x10", "1000");
+        await page.SetAsync("Turns of stage 1", "1000");
         AssertCalculated(page, 0, "3,000", "-0.000333", "9,000", "1");
         await page.SetAsync("Actor speed, steps per turn", "1");
         AssertCalculated(page, 0, "1,000", "-0.001", "3,000", "5");
@@ -69,7 +173,7 @@ public sealed class StartTrainingPageTests
         await using var context = CreateContext();
         StartAll(context);
         var page = context.RenderPage<StartTrainingPage>();
-        await page.SetAsync("Turns on 10x10", "5000");
+        await page.SetAsync("Turns of stage 1", "5000");
         Assert.DoesNotContain("Turns x speed must be", page.Markup);
 
         await page.SetAsync("Actor speed, steps per turn", "5");
@@ -85,22 +189,22 @@ public sealed class StartTrainingPageTests
         await using var context = CreateContext();
         StartAll(context);
         var page = context.RenderPage<StartTrainingPage>();
-        await ChooseMapAsync(page, 20);
+        page.Click("Remove stage 3");
         await page.SetAsync("Name", "Mine");
-        await page.SetAsync("Episodes on 20x20", "300");
+        await page.SetAsync("Episodes of stage 2", "300");
 
         page.Click("Start");
 
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
         var training = sent.Single().Training;
-        Assert.AreEqual(("Mine", 20, 20, 3, 5), (
-            training.Name, training.LargestMap, training.BlockSharePercent, training.ActorSpeed, training.VisionRadius));
+        Assert.AreEqual(("Mine", 20, 3, 5), (
+            training.Name, training.BlockSharePercent, training.ActorSpeed, training.VisionRadius));
         Assert.AreEqual((1m, -1m, 80, null), (
             training.ExitReward, training.Penalty, training.ThresholdPercent, training.Seed));
         Assert.AreSequenceEqual(
             [
-                new StartTrainingStageDto { Side = 10, Episodes = 10_000, MaxTurns = 200 },
-                new StartTrainingStageDto { Side = 20, Episodes = 300, MaxTurns = 400 },
+                new StartTrainingStageDto { Width = 10, Height = 10, Episodes = 10_000, MaxTurns = 200 },
+                new StartTrainingStageDto { Width = 20, Height = 20, Episodes = 300, MaxTurns = 400 },
             ],
             training.Stages!);
         page.WaitForAssertion(() => Assert.EndsWith("/trainings/7", GetNavigation(context).Uri));
@@ -113,19 +217,19 @@ public sealed class StartTrainingPageTests
     {
         await using var context = CreateContext();
         var page = context.RenderPage<StartTrainingPage>();
-        await page.SetAsync("Episodes on 10x10", "300");
+        await page.SetAsync("Episodes of stage 1", "300");
 
         await page.SetAsync("Episodes per stage", "20000");
-        Assert.AreEqual("300", page.GetValue("Episodes on 10x10"));
+        Assert.AreEqual("300", page.GetValue("Episodes of stage 1"));
         await (isEnter
             ? page.GetInput("Episodes per stage").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" })
             : page.GetInput("Episodes per stage").BlurAsync(new FocusEventArgs()));
-        Assert.AreEqual("20000", page.GetValue("Episodes on 10x10"));
-        Assert.AreEqual("20000", page.GetValue("Episodes on 30x30"));
+        Assert.AreEqual("20000", page.GetValue("Episodes of stage 1"));
+        Assert.AreEqual("20000", page.GetValue("Episodes of stage 3"));
 
-        await page.SetAsync("Episodes on 20x20", "500");
+        await page.SetAsync("Episodes of stage 2", "500");
         await page.GetInput("Episodes per stage").BlurAsync(new FocusEventArgs());
-        Assert.AreEqual("500", page.GetValue("Episodes on 20x20"));
+        Assert.AreEqual("500", page.GetValue("Episodes of stage 2"));
     }
 
     [TestMethod]
@@ -142,7 +246,7 @@ public sealed class StartTrainingPageTests
 
         page.WaitForAssertion(() => Assert.HasCount(starts, sent));
         Assert.IsTrue(sent.All(start => start.Training.Stages!.All(stage => stage!.Episodes == 200)));
-        Assert.AreEqual(starts == 0 ? "10000" : "200", page.GetValue("Episodes on 10x10"));
+        Assert.AreEqual(starts == 0 ? "10000" : "200", page.GetValue("Episodes of stage 1"));
     }
 
     [TestMethod]
@@ -184,43 +288,6 @@ public sealed class StartTrainingPageTests
         Assert.AreEqual("PPO 30x30 b20 r7", sent.Single().Training.Name);
     }
 
-    /// <summary>AC-10 of spec 0010: a stage that a smaller map hides keeps its own number, but gets a new common one.</summary>
-    [TestMethod]
-    public async Task EpisodesPerStageReachHiddenStagesAndTheTableIsSent()
-    {
-        await using var context = CreateContext();
-        StartAll(context);
-        var page = context.RenderPage<StartTrainingPage>();
-        await ChooseMapAsync(page, 50);
-        page.WaitForAssertion(() => Assert.HasCount(5, page.GetRows(Stages)));
-        await page.SetAsync("Episodes on 40x40", "700");
-        await HideAndShowAsync();
-        Assert.AreEqual("700", page.GetValue("Episodes on 40x40"));
-
-        await HideAndShowAsync(async () =>
-        {
-            await page.SetAsync("Episodes per stage", "20000");
-            await page.GetInput("Episodes per stage").BlurAsync(new FocusEventArgs());
-        });
-        await page.SetAsync("Episodes on 50x50", "900");
-        await HideAndShowAsync();
-
-        string[] table = GetEpisodes(page, stages: 5);
-        Assert.AreSequenceEqual(["20000", "20000", "20000", "20000", "900"], table);
-        page.Click("Start");
-        page.WaitForAssertion(() => Assert.HasCount(1, sent));
-        Assert.AreSequenceEqual(table, sent.Single().Training.Stages!.Select(stage => $"{stage!.Episodes}"));
-
-        async Task HideAndShowAsync(Func<Task>? whileHidden = null)
-        {
-            await ChooseMapAsync(page, 20);
-            page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
-            await (whileHidden?.Invoke() ?? Task.CompletedTask);
-            await ChooseMapAsync(page, 50);
-            page.WaitForAssertion(() => Assert.HasCount(5, page.GetRows(Stages)));
-        }
-    }
-
     [TestMethod]
     [DataRow("99")]
     [DataRow("1000001")]
@@ -231,7 +298,7 @@ public sealed class StartTrainingPageTests
         await using var context = CreateContext();
         StartAll(context);
         var page = context.RenderPage<StartTrainingPage>();
-        await page.SetAsync("Episodes on 20x20", "300");
+        await page.SetAsync("Episodes of stage 2", "300");
 
         await page.SetAsync("Episodes per stage", wrong);
         await page.GetInput("Episodes per stage").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
@@ -254,12 +321,13 @@ public sealed class StartTrainingPageTests
         StartAll(context);
         var page = context.RenderPage<StartTrainingPage>();
 
-        await ChooseMapAsync(page, 50);
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x50 b20 r5", page.GetValue("Name")));
+        await page.SetAsync("Width of stage 1", "50");
+        await page.SetAsync("Height of stage 1", "20");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x20 b20 r5", page.GetValue("Name")));
         await page.SetAsync("Block share, %", "35");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x50 b35 r5", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x20 b35 r5", page.GetValue("Name")));
         await page.SetAsync("Vision radius", "8");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x50 b35 r8", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x20 b35 r8", page.GetValue("Name")));
         Assert.Contains("The number of the training is added", page.Markup);
 
         page.Click("Start");
@@ -275,7 +343,7 @@ public sealed class StartTrainingPageTests
         var page = context.RenderPage<StartTrainingPage>();
         await page.SetAsync("Name", "PPO 30x30 b20 r5 slow");
 
-        await ChooseMapAsync(page, 20);
+        await page.SetAsync("Width of stage 1", "50");
         await page.SetAsync("Block share, %", "35");
         await page.SetAsync("Vision radius", "8");
 
@@ -464,11 +532,148 @@ public sealed class StartTrainingPageTests
         var page = context.RenderPage<StartTrainingPage>();
 
         page.Click("Start");
-        page.WaitForAssertion(() => Assert.Contains("Not this one.", page.GetRows(Stages)[1][2]));
-        Assert.DoesNotContain("Not this one.", page.GetRows(Stages)[0][2]);
+        page.WaitForAssertion(() => Assert.Contains("Not this one.", page.GetRows(Stages)[1][4]));
+        Assert.DoesNotContain("Not this one.", page.GetRows(Stages)[0][4]);
 
-        await page.SetAsync("Turns on 20x20", "399");
+        await page.SetAsync("Turns of stage 2", "399");
         page.WaitForAssertion(() => Assert.DoesNotContain("Not this one.", page.Markup));
+    }
+
+    /// <summary>AC-9 of spec 0015: of two equal rows only the second is changed and refused, then the first is removed.</summary>
+    [TestMethod]
+    public async Task ValueAndErrorStayWithTheirRow()
+    {
+        await using var context = CreateContext();
+        context.Api.StartTraining = (training, key, _) =>
+        {
+            sent.Add((training, key));
+            throw TestData.Refused("stages[1].maxTurns", "Not this one.");
+        };
+        var page = context.RenderPage<StartTrainingPage>();
+        page.Click("Add below stage 1");
+        page.WaitForAssertion(() => Assert.HasCount(4, page.GetRows(Stages)));
+        await page.SetAsync("Turns of stage 2", "150");
+        Assert.AreEqual("200", page.GetValue("Turns of stage 1"));
+
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.AreSequenceEqual([1], FindRefused()));
+        Assert.AreSequenceEqual(["10x10 200", "10x10 150", "20x20 400", "30x30 600"], GetSent(0));
+        page.Click("Remove stage 1");
+
+        page.WaitForAssertion(() => Assert.HasCount(3, page.GetRows(Stages)));
+        Assert.AreSequenceEqual([0], FindRefused());
+        Assert.AreSequenceEqual(["150", "400", "600"], GetTurns());
+
+        // A row that is new above or below it changes nothing about it either.
+        page.Click("Add below stage 1");
+        page.WaitForAssertion(() => Assert.HasCount(4, page.GetRows(Stages)));
+        Assert.AreSequenceEqual([0], FindRefused());
+        Assert.AreSequenceEqual(["150", "150", "400", "600"], GetTurns());
+        page.Click("Remove stage 2");
+        StartAll(context);
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.HasCount(2, sent));
+        Assert.AreSequenceEqual(["10x10 150", "20x20 400", "30x30 600"], GetSent(1));
+
+        int[] FindRefused() =>
+        [
+            .. page.GetRows(Stages).Index()
+                .Where(row => row.Item.Any(cell => cell.Contains("Not this one.", StringComparison.Ordinal)))
+                .Select(row => row.Index),
+        ];
+
+        string[] GetTurns() =>
+            [.. Enumerable.Range(1, page.GetRows(Stages).Length).Select(stage => page.GetValue($"Turns of stage {stage}")!)];
+
+        string[] GetSent(int start) =>
+            [.. sent[start].Training.Stages!.Select(stage => $"{stage!.Width}x{stage.Height} {stage.MaxTurns}")];
+    }
+
+    [TestMethod]
+    public async Task ProposalRemovesTheErrorOfTheServer()
+    {
+        await using var context = CreateContext();
+        context.Api.StartTraining = (_, _, _) => throw TestData.Refused("stages[1].maxTurns", "Not this one.");
+        var page = context.RenderPage<StartTrainingPage>();
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.Contains("Not this one.", page.Markup));
+
+        page.Click("Propose stages");
+
+        page.WaitForAssertion(() => Assert.DoesNotContain("Not this one.", page.Markup));
+        Assert.HasCount(3, page.GetRows(Stages));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task EverythingIsLockedDuringARequestAndTheRowsStayAfterAnError(bool isStart)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        page.Click("Add below stage 2");
+        page.WaitForAssertion(() => Assert.HasCount(4, page.GetRows(Stages)));
+        await page.SetAsync("Height of stage 3", "44");
+        var values = GetValues();
+        var answer = new TaskCompletionSource();
+        context.Api.StartTraining = async (_, _, _) =>
+        {
+            await answer.Task;
+            throw new ApiException(ErrorCodes.TrainerNotAvailable, 503);
+        };
+        context.Api.ProposedStages = async (_, _, _, _) =>
+        {
+            await answer.Task;
+            throw new ApiException(ErrorCodes.Unexpected, 500);
+        };
+        string[] buttons = ["Start", "Propose stages", "Add below stage 1", "Remove stage 1", "Add below stage 4", "Remove stage 4"];
+        Assert.IsTrue(buttons.All(button => !page.GetButton(button).IsDisabled()));
+
+        page.Click(isStart ? "Start" : "Propose stages");
+
+        page.WaitForAssertion(() => Assert.IsTrue(page.GetButton("Start").IsDisabled()));
+        Assert.IsEmpty(buttons.Where(button => !page.GetButton(button).IsDisabled()));
+        // 4 rows with 4 fields, the size of the proposal, the episodes per stage, the name and the settings.
+        Assert.IsGreaterThan(20, page.FindAll("input").Count);
+        Assert.IsEmpty(page.FindAll("input").Where(input => !input.IsDisabled()).Select(input => input.OuterHtml));
+
+        await page.InvokeAsync(answer.SetResult);
+
+        page.WaitForAssertion(() => Assert.IsEmpty(buttons.Where(button => page.GetButton(button).IsDisabled())));
+        Assert.AreSequenceEqual(values, GetValues());
+
+        string[] GetValues() => [.. page.FindAll("input").Select(input => input.GetAttribute("value") ?? "")];
+    }
+
+    /// <summary>The largest row is the third one at first.</summary>
+    [TestMethod]
+    public async Task DefaultNameFollowsAChangedOrRemovedLargestRow()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+
+        await page.SetAsync("Width of stage 3", "40");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 40x30 b20 r5", page.GetValue("Name")));
+        page.Click("Remove stage 3");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 20x20 b20 r5", page.GetValue("Name")));
+        await page.SetAsync("Width of stage 2", "10");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 10x20 b20 r5", page.GetValue("Name")));
+        await page.SetAsync("Height of stage 2", "10");
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 10x10 b20 r5", page.GetValue("Name")));
+    }
+
+    [TestMethod]
+    public async Task NothingIsProposedForAWrongSpeed()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+
+        await page.SetAsync("Actor speed, steps per turn", "11");
+        page.WaitForAssertion(() => Assert.IsTrue(page.GetButton("Propose stages").IsDisabled()));
+        Assert.IsFalse(page.GetButton("Add below stage 1").IsDisabled());
+        await page.SetAsync("Actor speed, steps per turn", "10");
+
+        page.WaitForAssertion(() => Assert.IsFalse(page.GetButton("Propose stages").IsDisabled()));
     }
 
     [TestMethod]
@@ -505,11 +710,8 @@ public sealed class StartTrainingPageTests
 
     /// <summary>What the table has, in the order of the stages.</summary>
     private static string[] GetEpisodes(IRenderedComponent<MainLayout> page, int stages) =>
-        [.. Enumerable.Range(1, stages).Select(stage => page.GetValue($"Episodes on {stage * 10}x{stage * 10}")!)];
-
-    private static Task ChooseMapAsync(IRenderedComponent<MainLayout> page, int side) =>
-        page.InvokeAsync(() => page.FindComponent<MudSelect<int>>().Instance.ValueChanged.InvokeAsync(side));
+        [.. Enumerable.Range(1, stages).Select(stage => page.GetValue($"Episodes of stage {stage}")!)];
 
     private static void AssertCalculated(IRenderedComponent<MainLayout> page, int row, params string[] expected) =>
-        page.WaitForAssertion(() => Assert.AreSequenceEqual(expected, page.GetRows(Stages)[row][3..]));
+        page.WaitForAssertion(() => Assert.AreSequenceEqual(expected, page.GetRows(Stages)[row][5..9]));
 }

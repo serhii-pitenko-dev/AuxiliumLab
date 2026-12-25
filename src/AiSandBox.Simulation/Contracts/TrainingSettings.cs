@@ -3,9 +3,6 @@ namespace AiSandBox.Simulation.Contracts;
 /// <summary>What all stages of a training have in common. The limits are <see cref="TrainingLimits"/>.</summary>
 public sealed record TrainingSettings
 {
-    /// <summary>The side of the largest map: 10 to 100, in steps of 10. There is a stage for every side up to it.</summary>
-    public int LargestMap { get; init; } = 30;
-
     /// <summary>Whole percent, see <see cref="MapSettings.BlockSharePercent"/>.</summary>
     public int BlockSharePercent { get; init; } = 20;
 

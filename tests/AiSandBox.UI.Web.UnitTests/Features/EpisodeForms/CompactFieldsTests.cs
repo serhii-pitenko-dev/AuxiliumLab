@@ -20,7 +20,7 @@ public sealed class CompactFieldsTests
     private const string Pause = "Pause between turns, s";
 
     [TestMethod]
-    [DataRow(true, "Width", "2 to 100", "101", "Must be 2 to 100.")]
+    [DataRow(true, "Width", "2 to 150", "151", "Must be 2 to 150.")]
     [DataRow(true, "Height", "2 to 100", "1", "Must be 2 to 100.")]
     [DataRow(true, "Block share, %", "0 to 90", "91", "Must be 0 to 90.")]
     [DataRow(true, "Maximum turns", "1 to 10,000", "", "Must be 1 to 10,000.")]
@@ -30,7 +30,7 @@ public sealed class CompactFieldsTests
     [DataRow(true, Speed, "1 to 50", "51", "Must be 1 to 50.")]
     [DataRow(true, Pause, "0 to 10, at most 1 decimal", "10.5", "Must be 0 to 10.")]
     [DataRow(true, Pause, "0 to 10, at most 1 decimal", "0.25", "Must have at most 1 decimal.")]
-    [DataRow(false, "Width", "2 to 100", "101", "Must be 2 to 100.")]
+    [DataRow(false, "Width", "2 to 150", "151", "Must be 2 to 150.")]
     [DataRow(false, "Height", "2 to 100", "1", "Must be 2 to 100.")]
     [DataRow(false, "Block share, %", "0 to 90", "91", "Must be 0 to 90.")]
     [DataRow(false, "Maximum turns", "1 to 10,000", "", "Must be 1 to 10,000.")]

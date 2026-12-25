@@ -7,7 +7,7 @@ public interface IStartTraining
     /// <see cref="StartTrainingCommand.RequestKey"/> has created. That one is found before anything else is checked.
     /// </summary>
     /// <exception cref="InvalidEpisodeSetupException">
-    /// A setting, the name or the length of the request key is not valid, or the stages do not fit to the largest map.
+    /// A setting, a stage, the number of stages, the name or the length of the request key is not valid.
     /// </exception>
     /// <exception cref="TrainerNotAvailableException">The trainer cannot be reached. A busy one is no obstacle.</exception>
     /// <exception cref="TrainingNameTakenException">Another training has the name.</exception>

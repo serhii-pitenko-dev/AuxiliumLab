@@ -16,10 +16,6 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
     public StartTrainingDtoValidator()
     {
         RuleFor(dto => dto.Name).MustBeAName(TrainingLimits.MinNameLength, TrainingLimits.MaxNameLength);
-        RuleFor(dto => dto.LargestMap)
-            .InclusiveBetween(TrainingLimits.SideStep, TrainingLimits.MaxSide)
-            .Must(side => side is null || side % TrainingLimits.SideStep == 0)
-            .WithMessage($"Must be a multiple of {TrainingLimits.SideStep}.");
         RuleFor(dto => dto.BlockSharePercent)
             .InclusiveBetween(EpisodeLimits.MinBlockSharePercent, EpisodeLimits.MaxBlockSharePercent);
         RuleFor(dto => dto.ActorSpeed).InclusiveBetween(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed);
@@ -35,12 +31,13 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
 
         // The number of stages is checked first, so a long list is one error.
         RuleFor(dto => dto.Stages)
-            .Must((dto, stages) => stages is null || stages.Count == GetStageCount(dto))
-            .WithMessage(dto => $"Must have {GetStageCount(dto)} stages, one for every map up to the largest one.");
-        When(dto => dto.Stages?.Count == GetStageCount(dto), () =>
+            .Must(HasValidCount)
+            .WithMessage($"Must have {TrainingLimits.MinStages} to {TrainingLimits.MaxStages} stages.");
+        When(dto => HasValidCount(dto.Stages), () =>
         {
-            RuleForEach(dto => dto.Stages).Cascade(CascadeMode.Stop).NotNull().SetValidator(new StageDtoValidator()!);
-            RuleFor(dto => dto.Stages).Custom(CheckStagesTogether);
+            // The validator of a stage passes over null. With Cascade Stop only the first wrong stage would be named.
+            RuleForEach(dto => dto.Stages).NotNull().SetValidator(new StageDtoValidator()!);
+            RuleFor(dto => dto.Stages).Custom(CheckEpisodeLengths);
         });
     }
 
@@ -48,33 +45,29 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
 
     private static bool HasFewDecimals(decimal? reward) => DecimalRules.HasAtMost(reward, TrainingLimits.MaxRewardDecimals);
 
-    private static int GetStageCount(StartTrainingDto dto) =>
-        (dto.LargestMap ?? Defaults.LargestMap) / TrainingLimits.SideStep;
+    private static bool HasValidCount(IReadOnlyList<StartTrainingStageDto?>? stages) =>
+        stages is null or { Count: >= TrainingLimits.MinStages and <= TrainingLimits.MaxStages };
 
-    /// <summary>The order of the sides, and the length of an episode with the speed of all stages.</summary>
-    private static void CheckStagesTogether(
+    /// <summary>
+    /// The length of an episode with the speed of all stages. Only of values within their own limits; the turns that Host
+    /// fills in always fit.
+    /// </summary>
+    private static void CheckEpisodeLengths(
         IReadOnlyList<StartTrainingStageDto?>? stages, ValidationContext<StartTrainingDto> context)
     {
-        long speed = context.InstanceToValidate.ActorSpeed ?? Defaults.ActorSpeed;
-        for (var index = 0; index < stages!.Count; index++)
+        var speed = context.InstanceToValidate.ActorSpeed ?? Defaults.ActorSpeed;
+        if (stages is null || speed is < EpisodeLimits.MinActorSpeed or > EpisodeLimits.MaxActorSpeed)
         {
-            if (stages[index] is not { } stage)
-            {
-                continue;
-            }
+            return;
+        }
 
-            var path = $"{nameof(StartTrainingDto.Stages)}[{index}].";
-            var side = (index + 1) * TrainingLimits.SideStep;
-            if (stage.Side is not null && stage.Side != side)
-            {
-                context.AddFailure(path + nameof(stage.Side), $"Must be {side}.");
-            }
-
-            var turns = stage.MaxTurns ?? TrainingStageSettings.DefaultTurnsPerSide * side;
-            if (turns * speed > TrainingLimits.MaxEpisodeSteps)
+        for (var index = 0; index < stages.Count; index++)
+        {
+            if (stages[index]?.MaxTurns is { } turns and >= TrainingLimits.MinTurns and <= TrainingLimits.MaxTurns
+                && turns * speed > TrainingLimits.MaxEpisodeSteps)
             {
                 context.AddFailure(
-                    path + nameof(stage.MaxTurns),
+                    $"{nameof(StartTrainingDto.Stages)}[{index}].{nameof(StartTrainingStageDto.MaxTurns)}",
                     $"Turns x speed must be at most {TrainingLimits.MaxEpisodeSteps}, but is {turns * speed}.");
             }
         }
@@ -84,7 +77,8 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
     {
         public StageDtoValidator()
         {
-            RuleFor(dto => dto.Side).NotNull();
+            RuleFor(dto => dto.Width).NotNull().InclusiveBetween(TrainingLimits.MinWidth, TrainingLimits.MaxWidth);
+            RuleFor(dto => dto.Height).NotNull().InclusiveBetween(TrainingLimits.MinHeight, TrainingLimits.MaxHeight);
             RuleFor(dto => dto.Episodes).InclusiveBetween(TrainingLimits.MinEpisodes, TrainingLimits.MaxEpisodes);
             RuleFor(dto => dto.MaxTurns).InclusiveBetween(TrainingLimits.MinTurns, TrainingLimits.MaxTurns);
         }

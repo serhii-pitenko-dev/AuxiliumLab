@@ -46,7 +46,7 @@ else
         <MudSimpleTable Class="mt-4" Dense="true" Elevation="0">
             <thead>
                 <tr>
-                    <th scope="col">Map</th>
+                    <th scope="col">Stage</th>
                     <th scope="col" style="text-align: right">Episodes</th>
                     <th scope="col" style="text-align: right">Maximum turns</th>
                     <th scope="col" style="text-align: right">Steps per game in a rollout</th>
@@ -57,7 +57,7 @@ else
                 @foreach (var stage in training.Stages)
                 {
                     <tr @key="stage.Number">
-                        <th scope="row">@TrainingTexts.GetMap(stage.Side)</th>
+                        <th scope="row">@TrainingTexts.GetStage(stage)</th>
                         <td style="text-align: right">@Format.Count(stage.EpisodesToPlay)</td>
                         <td style="text-align: right">@Format.Count(stage.MaxTurns)</td>
                         <td style="text-align: right">@Format.Count(stage.StepsPerGame)</td>

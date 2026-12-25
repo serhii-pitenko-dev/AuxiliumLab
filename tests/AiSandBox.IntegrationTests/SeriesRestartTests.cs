@@ -213,13 +213,12 @@ public sealed class SeriesRestartTests
         {
             var training = new StartTrainingDto
             {
-                LargestMap = 10 * stages,
                 VisionRadius = 3,
                 ActorSpeed = 1,
                 Stages =
                 [
                     .. Enumerable.Range(1, stages).Select(
-                        number => new StartTrainingStageDto { Side = 10 * number, Episodes = 100, MaxTurns = 150 }),
+                        number => new StartTrainingStageDto { Width = 10 * number, Height = 10 * number, Episodes = 100, MaxTurns = 150 }),
                 ],
             };
             Assert.AreEqual(HttpStatusCode.Created, (await scenario.PostAsync("/trainings", training)).Status);

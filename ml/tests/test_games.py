@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 import trainer_pb2 as pb
-from trainer.games import HostGames
+from trainer.games import MAX_INPUT, HostGames
 from trainer.known_warnings import hide_known_warnings
 from trainer.learner import Learner
 from trainer.link import MessageError
@@ -124,6 +124,57 @@ class EndsOfEpisodesTests(unittest.TestCase):
         self.learner.play_rollout()
         self.assertEqual([0, 0], self.buffer.episode_starts[0].tolist())
         np.testing.assert_array_equal(np.float32(input_of(STEPS, 0)), self.buffer.observations[0, 0])
+
+    def test_the_width_of_a_map_above_100_reaches_the_library_unchanged(self):
+        first = [1.01, 1.5, 0, 1] * 2
+        steps = prepared_steps(STEPS)
+        steps[1].inputs[:] = [1.5, 1.01, 0, 1] * 2
+        steps[2].last_inputs[:] = [1.5] * INPUT_SIZE
+        games = HostGames(PreparedHost(steps), 2, STEPS, INPUT_SIZE, first)
+        self.assertEqual(1.5, MAX_INPUT)
+        for number in (1.01, 1.5):
+            self.assertTrue(games.observation_space.contains(np.full(INPUT_SIZE, number, dtype=np.float32)))
+
+        learner = Learner(games, seed=1)
+        learner.play_rollout()
+        observations = learner.model.rollout_buffer.observations
+        np.testing.assert_array_equal(np.float32(first[:INPUT_SIZE]), observations[0, 0])
+        np.testing.assert_array_equal(np.float32([1.5, 1.01, 0, 1]), observations[2, 1])
+
+    def test_a_width_above_1_is_the_same_number_for_the_model_in_every_place_of_an_episode(self):
+        """Spec 0015, AC-13: maps with the widths 101 and 150, as the first, a middle and the last input."""
+        for width in (1.01, 1.5):
+            with self.subTest(width=width):
+                wide = [0.5, 0.25, width, 1]
+                steps = prepared_steps(STEPS)
+                steps[1].inputs[:INPUT_SIZE] = wide
+                steps[2].last_inputs[:] = wide
+                # Game 1 is still in its first episode here, and game 0 starts its second one with it.
+                steps[2].inputs[:] = wide * 2
+                games = HostGames(PreparedHost(steps), 2, STEPS, INPUT_SIZE, wide * 2)
+                self.assertTrue(games.observation_space.contains(np.float32(wide)))
+                self.assertFalse(games.observation_space.contains(np.float32([0.5, 0.25, 1.51, 1])))
+                infos = []
+                step_wait = games.step_wait
+
+                def keep_infos():
+                    result = step_wait()
+                    infos.append(result[3])
+                    return result
+
+                games.step_wait = keep_infos
+                learner = Learner(games, seed=1)
+                seen = []
+                learner.model.policy.register_forward_pre_hook(lambda _, given: seen.append(given[0].numpy().copy()))
+
+                learner.play_rollout()
+
+                expected = np.float32(wide)
+                for step, game in ((0, 0), (0, 1), (2, 0), (3, 0), (3, 1)):
+                    np.testing.assert_array_equal(expected, seen[step][game])
+                    np.testing.assert_array_equal(expected, learner.model.rollout_buffer.observations[step, game])
+                np.testing.assert_array_equal(expected, infos[2][0]["terminal_observation"])
+                learner.learn()
 
     def test_actions_have_the_numbers_of_actor_action(self):
         games = games_of(self.host)

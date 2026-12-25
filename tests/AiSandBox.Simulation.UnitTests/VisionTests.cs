@@ -154,6 +154,23 @@ public sealed class VisionTests
             [.. Enumerable.Range(0, count).Select(x => new Position(x, 0))], decisions.Observations.Single().VisibleCells);
     }
 
+    /// <summary>Spec 0015, AC-4: the largest radius does not reach to the end of the widest map, -1 does.</summary>
+    [TestMethod]
+    [DataRow(100, 101)]
+    [DataRow(-1, 150)]
+    public async Task LargestRadiusIsNotTheWholeOfTheWidestMap(int radius, int count)
+    {
+        var decisions = new ScriptedDecisionService(ActorAction.Stay);
+
+        await RunAsync(decisions, TextWorld.Parse($"A{new string('.', 148)}E"), radius, maxTurns: 1);
+
+        var observation = decisions.Observations.Single();
+        Assert.AreEqual((150, 1), (observation.GridWidth, observation.GridHeight));
+        AssertCells([.. Enumerable.Range(0, count).Select(x => new Position(x, 0))], observation.VisibleCells);
+        Assert.AreEqual(
+            radius == -1, observation.VisibleCells.Any(cell => cell.Objects.Any(item => item.Kind == GridObjectKind.Exit)));
+    }
+
     [TestMethod]
     public async Task WholeMapHasAlsoTheCellsBehindBlocks()
     {

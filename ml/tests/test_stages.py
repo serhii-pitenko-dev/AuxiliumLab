@@ -20,8 +20,9 @@ from trainer.known_warnings import hide_known_warnings
 from trainer.learner import BATCH_SIZE, Learner
 
 INPUT_SIZE = 5 * 7 * 7 + 6
-# Games and steps per game. The last batches have 256, 144, 88, 1 and 44 steps.
-STAGES = ((8, 64), (4, 100), (3, 200), (1, 257), (1, 300))
+# Games and steps per game, with fewer games and again with more of them (spec 0015). The last batches have 256, 144, 88, 1, 44,
+# 88 and 256 steps.
+STAGES = ((8, 64), (4, 100), (3, 200), (1, 257), (1, 300), (3, 200), (8, 64))
 
 
 def numbers_of(learner: Learner, inputs: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -111,6 +112,25 @@ class ModelFileTests(unittest.TestCase):
             logits, = evaluator.run(None, {"input": inputs})
             self.assertEqual((count, 9), logits.shape)
             np.testing.assert_allclose(numbers_of(learner, inputs)[0], logits, atol=1e-5)
+
+    def test_model_file_gives_the_numbers_of_the_model_for_maps_wider_than_100(self):
+        """Spec 0015, AC-13. The third of the last six numbers is the width."""
+        toy = ToyGame(2, INPUT_SIZE, np.random.default_rng(3))
+        learner = Learner(HostGames(toy, 2, 128, INPUT_SIZE, toy.first_inputs), seed=3)
+        learner.play_rollout()
+        learner.learn()
+        evaluator = ReferenceEvaluator(onnx.load_from_string(to_onnx(learner.model.policy)))
+        narrow = toy.new_inputs(64)
+        narrow[:, -4] = 1
+        numbers = [evaluator.run(None, {"input": narrow})[0]]
+        for width in (1.01, 1.5):
+            inputs = narrow.copy()
+            inputs[:, -4] = width
+            logits, = evaluator.run(None, {"input": inputs})
+            np.testing.assert_allclose(numbers_of(learner, inputs)[0], logits, atol=1e-5)
+            # Not cut to 1 on the way.
+            self.assertFalse(np.allclose(numbers[-1], logits, atol=1e-6))
+            numbers.append(logits)
 
     def test_script_writes_a_model_with_examples(self):
         hide_known_warnings()
