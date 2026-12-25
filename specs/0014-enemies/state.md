@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-25
 
 ## Next step
-- The user answers question 9. Then the open questions below, one at a time; then `spec.md`. Before approval: a small experiment with two PPO models that learn at the same time in the same games.
+- The user answers question 10. Then the open questions below, one at a time; then `spec.md`. Before approval: a small experiment with two PPO models that learn at the same time in the same games.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -25,6 +25,7 @@ Decided by the user, 2026-12-25:
 6. Everything is in this one spec, also the training: the result is ready to test, with the enemy, its characteristics and its brains.
 7. A training has a choice: only the hero learns, only the enemy learns (the other side plays with a chosen ready brain), or both learn together. The user wants to see how they behave together.
 8. When both learn together, the user chooses the mode: in turns (the other side fixed meanwhile), or strictly at the same time. The user wants to test the variants soon, before the token limit is used up.
+9. An enemy cannot enter the cell of the exit.
 
 Proposals of the Architect, stated to the user, not confirmed:
 - The number of enemies is a map setting too, from 0; 0 is the game as before.
@@ -40,8 +41,8 @@ Proposals of the Architect, stated to the user, not confirmed:
 Earlier wish of the user: the visible area of an enemy in a light red tint; the cases of `specs/0009-actor-vision/vision-cases.md` again, with an enemy as the target.
 
 ## Open questions
-- 9 (asked): enemies cannot enter the cell of the exit (recommended; otherwise a trained enemy can stand on it for ever), or they can.
-- What the map and the statistics show; what GoRight does about enemies; the input, the reward and the threshold of the models; what happens to the models that exist.
+- 10 (asked): the reward. Hero: exit +1, caught -1; enemy: caught +1, exit of the hero -1; both: -1 in sum for the steps of a whole episode. Without the -1 for being caught the hero would learn to give up early. A catch rewards all enemies. All numbers can be changed in the form.
+- What the map and the statistics show; what GoRight does about enemies; the input and the threshold of the models; what happens to the models that exist.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -58,3 +59,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: created; decisions 1 to 6 of the user
 - 2026-12-25: decision 7: choice of who learns
 - 2026-12-25: decision 8: both modes of the joint training
+- 2026-12-25: decision 9: the exit is closed for enemies
