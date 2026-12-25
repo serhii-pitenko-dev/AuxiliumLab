@@ -5,7 +5,7 @@ status: in progress    # in progress | waiting for user | waiting for external r
 mode: batch            # interactive | batch
 branch: feature/0013-model-training
 from: batch/2026-12-24-1139
-reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: 04665c2d1e1324e6d827eb5e4c478546556fa096 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 08aa81a39396bef034ee4d458b55f68fed7f8dfc
 test round: 1          # max 6
 review round: 1        # max 6
@@ -13,12 +13,18 @@ baseline: 1864 passed, all green (5 unit test projects)
 updated: 2026-12-24
 
 ## Next step
-- Review round 1. Then the measurements OC-4 and OC-5 of test round 1 on a quiet computer, then done.
+- Measurements OC-4 and OC-5 of test round 1 on a quiet computer, then done and merge into the batch branch.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
 | TD-1 | test 1 | minor | The page of a training says *Completed early* also when the last two stages are below the threshold and no stage is left (`TrainingTexts.GetSummary`) | minor-left |
+| RV-1 | review 1 | minor | ADR 0003: an empty line breaks the table of open decisions | minor-left |
+| RV-2 | review 1 | minor | `SavePreset` returns the name of the model (ADR 0004) | minor-left |
+| RV-3 | review 1 | minor | A model file that loads but fails when it is run gets a general error code instead of `ModelUnreadable` (not proven) | minor-left |
+| RV-4 | review 1 | minor | After a deletion whose answer was lost, *Save* of a live run stays enabled until its 409 | minor-left |
+| RV-5 | review 1 | minor | `TrainingStage.IsFinished` is not used | minor-left |
+| RV-6 | review 1 | minor | `InMemorySeriesStore.cs` has Windows line ends in Git | minor-left |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -43,3 +49,4 @@ updated: 2026-12-24
 - 2026-12-25: test round 1 (`reports/test-1.md`): every `test` criterion passes, 2,190 unit and 156 integration tests green, OC-1, OC-2, OC-3 pass, TD-1 minor. The tester shortens the long new integration tests before the measurements
 - 2026-12-25: the long new integration tests shortened, all 156 green in 10 min 26 s (before 19 min)
 - 2026-12-25: measurements OC-4, OC-5 not started: the user is using the computer (load 31.7% in one minute, limit 10%). They have no limit to pass, so the review goes first; done only after both. OC-4 runs on 10x10 with 10,000 turns and speed 2: the validator demands every map size up to the largest, and the largest rollout depends only on steps, games and radius
+- 2026-12-25: review round 1 (`reports/review-1.md`): approve, RV-1 to RV-6 minor
