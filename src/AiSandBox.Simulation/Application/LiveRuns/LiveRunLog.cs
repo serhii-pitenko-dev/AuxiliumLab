@@ -15,9 +15,17 @@ internal static partial class LiveRunLog
     [LoggerMessage(LogLevel.Information, "Live run {LiveRunId} started: settings {Settings}, seed {Seed}")]
     public static partial void LiveRunStarted(this ILogger logger, Guid liveRunId, LiveRunSettings settings, long seed);
 
-    [LoggerMessage(LogLevel.Information, "Live run {LiveRunId} completed: {Outcome}, {Turns} turns, {Steps} steps")]
+    /// <param name="logger">Of the live run.</param>
+    /// <param name="liveRunId">Of the live run.</param>
+    /// <param name="outcome">Of its episode.</param>
+    /// <param name="turns">Of its episode.</param>
+    /// <param name="steps">Of the hero.</param>
+    /// <param name="allSteps">Of all actors.</param>
+    [LoggerMessage(
+        LogLevel.Information,
+        "Live run {LiveRunId} completed: {Outcome}, {Turns} turns, {Steps} steps, {AllSteps} of all actors")]
     public static partial void LiveRunCompleted(
-        this ILogger logger, Guid liveRunId, EpisodeOutcome outcome, int turns, int steps);
+        this ILogger logger, Guid liveRunId, EpisodeOutcome outcome, int turns, int steps, int allSteps);
 
     [LoggerMessage(LogLevel.Information, "Live run {LiveRunId} stopped after {Steps} steps")]
     public static partial void LiveRunStopped(this ILogger logger, Guid liveRunId, int steps);

@@ -22,4 +22,7 @@ public sealed record EpisodeResult(
     /// <see cref="EpisodeOutcome.Caught"/>.
     /// </summary>
     public ActorId? CaughtBy { get; init; }
+
+    /// <summary>The number of this enemy: its place among the enemies in the order of their ids, from 1.</summary>
+    public int? CaughtByNumber { get; init; }
 }

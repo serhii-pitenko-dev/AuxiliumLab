@@ -237,8 +237,10 @@ public sealed class VisionPagesTests
                 {
                     Episode = 1,
                     Outcome = "TurnLimitReached",
+                    CaughtBy = null,
                     Turns = Length / 3,
                     Steps = Length,
+                    AllSteps = Length,
                     BlockedSteps = 3,
                     ShortestPath = 3,
                     Seed = 5,
@@ -277,9 +279,12 @@ public sealed class VisionPagesTests
         ModelName = null,
         ModelDeleted = false,
         Seed = 77,
+        Enemies = TestData.NoEnemies,
         Steps = played,
+        AllSteps = played,
         Turns = null,
         Outcome = null,
+        CaughtBy = null,
         Failure = null,
     };
 

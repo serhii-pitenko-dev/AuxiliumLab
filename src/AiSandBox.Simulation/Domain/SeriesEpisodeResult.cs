@@ -7,8 +7,10 @@ internal sealed class SeriesEpisodeResult(
     long seriesId,
     int number,
     EpisodeOutcome outcome,
+    int? caughtBy,
     int turns,
     int steps,
+    int allSteps,
     int blockedSteps,
     int? shortestPath)
 {
@@ -19,9 +21,16 @@ internal sealed class SeriesEpisodeResult(
 
     public EpisodeOutcome Outcome { get; } = outcome;
 
+    /// <summary>The number of the enemy that has caught the hero, from 1. Null with every other outcome.</summary>
+    public int? CaughtBy { get; } = caughtBy;
+
     public int Turns { get; } = turns;
 
+    /// <summary>Of the hero, like the blocked ones.</summary>
     public int Steps { get; } = steps;
+
+    /// <summary>Of all actors.</summary>
+    public int AllSteps { get; } = allSteps;
 
     public int BlockedSteps { get; } = blockedSteps;
 

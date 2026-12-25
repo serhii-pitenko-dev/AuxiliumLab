@@ -212,10 +212,10 @@ public sealed class ViewedEpisodeTests
     [TestMethod]
     public void WholeMapWithinTheRadiusIsStillAList()
     {
-        var viewed = new ViewedEpisode(TextWorld.Parse(".AE"), visionRadius: 1);
+        var viewed = new ViewedEpisode(TextWorld.Parse(".AE"), visionRadius: 1, enemyVisionRadius: 5);
         Assert.AreEqual("0: 0-2", Describe(viewed.FindStateAfter(0)!.Explored));
 
-        var unlimited = new ViewedEpisode(TextWorld.Parse("A.E"), EpisodeLimits.WholeMapVision);
+        var unlimited = new ViewedEpisode(TextWorld.Parse("A.E"), EpisodeLimits.WholeMapVision, enemyVisionRadius: 5);
         unlimited.Append(Step(1));
         Assert.IsNull(unlimited.Explored);
         Assert.IsNull(unlimited.FindStateAfter(1)!.Explored);
@@ -230,7 +230,7 @@ public sealed class ViewedEpisodeTests
         var (explored, newlySeen) = Unite(View(listener, radius));
         for (var round = 0; round < 20; round++)
         {
-            var viewed = new ViewedEpisode(listener.InitialStates.Single(), radius);
+            var viewed = new ViewedEpisode(listener.InitialStates.Single(), radius, enemyVisionRadius: 5);
             using var start = new Barrier(5);
             var readers = Enumerable.Range(0, 4).Select(reader => Task.Run(() =>
             {
@@ -310,7 +310,7 @@ public sealed class ViewedEpisodeTests
 
     private static ViewedEpisode View(RecordingListener listener, int visionRadius = 5)
     {
-        var viewed = new ViewedEpisode(listener.InitialStates.Single(), visionRadius);
+        var viewed = new ViewedEpisode(listener.InitialStates.Single(), visionRadius, enemyVisionRadius: 5);
         listener.Steps.ForEach(viewed.Append);
         return viewed;
     }
@@ -318,7 +318,7 @@ public sealed class ViewedEpisodeTests
     /// <summary>The actor goes to and fro between two cells.</summary>
     private static ViewedEpisode Walk(int steps)
     {
-        var viewed = new ViewedEpisode(TextWorld.Parse("A.E"), visionRadius: 5);
+        var viewed = new ViewedEpisode(TextWorld.Parse("A.E"), visionRadius: 5, enemyVisionRadius: 5);
         for (var number = 1; number <= steps; number++)
         {
             viewed.Append(Step(number));

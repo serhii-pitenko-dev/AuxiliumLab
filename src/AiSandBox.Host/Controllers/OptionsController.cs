@@ -30,10 +30,11 @@ public sealed class OptionsController : ControllerBase
             VisionRadius = new LimitsDto(
                 EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius, defaults.VisionRadius),
             Threads = new LimitsDto(SeriesLimits.MinThreads, processors.Value, getDefaultThreads.Execute()),
+            Enemies = GetEnemyOptions(defaults),
+            MaxEpisodeSteps = EpisodeLimits.MaxEpisodeSteps,
             Recording = new RecordingOptionsDto
             {
-                // Without Caught: no request can have enemies yet.
-                Outcomes = [nameof(EpisodeOutcome.ExitReached), nameof(EpisodeOutcome.TurnLimitReached)],
+                Outcomes = Enum.GetNames<EpisodeOutcome>(),
                 Steps = new LimitsDto(RecordingLimits.MinSteps, RecordingLimits.MaxSteps, Default: null),
                 Path = new LimitsDto(RecordingLimits.MinPath, RecordingLimits.MaxPath, Default: null),
                 PathDecimals = RecordingLimits.PathDecimals,
@@ -43,6 +44,18 @@ public sealed class OptionsController : ControllerBase
             Training = GetTrainingOptions(),
         };
     }
+
+    private static EnemyOptionsDto GetEnemyOptions(LiveRunSettings defaults) => new()
+    {
+        Count = new LimitsDto(EpisodeLimits.MinEnemies, EpisodeLimits.MaxEnemies, defaults.Map.EnemyCount),
+        Distance = new LimitsDto(
+            EpisodeLimits.MinEnemyDistance, EpisodeLimits.MaxEnemyDistance, defaults.Map.EnemyDistance),
+        Speed = new LimitsDto(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed, defaults.Enemies.Speed),
+        VisionRadius = new LimitsDto(
+            EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius, defaults.Enemies.VisionRadius),
+        Brains = [.. SideBrains.Get(ActorSide.Enemy).Select(brain => brain.ToString())],
+        DefaultBrain = defaults.Enemies.Brain.ToString(),
+    };
 
     private static TrainingOptionsDto GetTrainingOptions()
     {

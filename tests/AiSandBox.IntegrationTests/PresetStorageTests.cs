@@ -16,6 +16,9 @@ public sealed class PresetStorageTests
     private const string HostLock = "LOCK TABLE simulation.presets";
     private const string AnyLock = "LOCK TABLE simulation.presets IN SHARE ROW EXCLUSIVE MODE";
 
+    private static readonly EnemiesDto NoEnemies =
+        new() { Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
+
     /// <summary>The defaults of the settings, written a second time on purpose.</summary>
     private static readonly PresetDto Default = new()
     {
@@ -30,6 +33,7 @@ public sealed class PresetStorageTests
         Brain = "Random",
         ModelId = null,
         ModelName = null,
+        Enemies = NoEnemies,
     };
 
     private static PostgresServer server = null!;
@@ -84,6 +88,7 @@ public sealed class PresetStorageTests
                 Brain = "Random",
                 ModelId = null,
                 ModelName = null,
+                Enemies = NoEnemies,
             },
             zebra);
         Assert.AreEqual(Default with { Id = apple.Id, Name = "apple" }, apple);
@@ -267,8 +272,9 @@ public sealed class PresetStorageTests
     private static string GetInsert(string names, string from = "(SELECT 1)") =>
         $"""
         INSERT INTO simulation.presets (name, normalized_name, actor_brain, actor_speed, vision_radius, max_turns,
-            map_block_share_percent, map_height, map_width)
-        SELECT {names}, 1, 3, 5, 200, 20, 10, 10 FROM {from}
+            map_block_share_percent, map_height, map_width,
+            map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain)
+        SELECT {names}, 1, 3, 5, 200, 20, 10, 10, 0, 5, 2, 5, 4 FROM {from}
         """;
 
     private static async Task<PresetDto> SaveAsync(SeriesScenario scenario, SavePresetDto preset)

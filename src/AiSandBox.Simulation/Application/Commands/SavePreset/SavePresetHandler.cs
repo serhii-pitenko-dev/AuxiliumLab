@@ -31,6 +31,6 @@ internal sealed class SavePresetHandler(SeriesDatabase database) : ISavePreset
                 return (added, model?.Name);
             },
             cancellationToken);
-        return new AddedPreset(preset.Id, preset.Settings.VisionRadius, modelName);
+        return new AddedPreset(preset.Id, preset.Settings, modelName);
     }
 }

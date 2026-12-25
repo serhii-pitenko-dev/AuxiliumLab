@@ -153,7 +153,7 @@ public sealed class LargerMapsApiTests
             string name, PresetSettings settings, bool useRadiusOfModel, CancellationToken cancellationToken)
         {
             Saved = settings;
-            return Task.FromResult(new AddedPreset(5, settings.VisionRadius, null));
+            return Task.FromResult(new AddedPreset(5, settings, null));
         }
     }
 }

@@ -43,8 +43,7 @@ public sealed class RecordingsController : ControllerBase
     {
         validator.ValidateAndThrow(query);
 
-        var (from, take) = query.ToRange();
-        return (await getSteps.ExecuteAsync(id, number, from, take, cancellationToken)).ToDto();
+        return (await getSteps.ExecuteAsync(id, number, query.ToRange(), cancellationToken)).ToDto();
     }
 
     [HttpGet("{number}/state")]

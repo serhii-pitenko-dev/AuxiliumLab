@@ -28,4 +28,7 @@ public interface IEpisodeSettingsDto
     /// model: omitted it is filled in, another one is refused.
     /// </summary>
     long? ModelId { get; }
+
+    /// <summary>Omitted: no enemies.</summary>
+    EnemySettingsDto? Enemies { get; }
 }

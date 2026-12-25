@@ -112,7 +112,8 @@ public sealed class RecordingFilterTests
 
     private static bool Matches(RecordingSettings settings, EpisodeOutcome outcome, int steps, int? shortestPath) =>
         RecordingFilter.ToExpression(settings).Compile()(
-            new SeriesEpisodeResult(1, 1, outcome, turns: 1, steps, blockedSteps: 0, shortestPath));
+            new SeriesEpisodeResult(
+                1, 1, outcome, caughtBy: null, turns: 1, steps, allSteps: 1_000 + steps, blockedSteps: 0, shortestPath));
 
     private static void AssertRejected(RecordingSettings settings, string setting) => Assert.AreEqual(
         setting, Assert.ThrowsExactly<InvalidEpisodeSetupException>(() => RecordingFilter.Check(settings)).Setting);

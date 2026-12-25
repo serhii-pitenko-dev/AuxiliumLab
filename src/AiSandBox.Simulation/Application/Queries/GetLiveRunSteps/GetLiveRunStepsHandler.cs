@@ -5,6 +5,6 @@ namespace AiSandBox.Simulation.Application.Queries.GetLiveRunSteps;
 
 internal sealed class GetLiveRunStepsHandler(LiveRunKeeper liveRuns) : IGetLiveRunSteps
 {
-    public StepPage Execute(Guid id, int from, int take) =>
-        liveRuns.FindEpisode(id)?.GetSteps(from, take) ?? new StepPage([], Total: 0);
+    public StepPage Execute(Guid id, StepRange range) =>
+        liveRuns.FindEpisode(id)?.GetSteps(range) ?? new StepPage([], Total: 0);
 }

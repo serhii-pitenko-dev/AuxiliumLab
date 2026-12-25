@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225172327_TrainingStageSize";
+    public override string LastMigrationId => "20261225204249_Enemies";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -98,6 +98,23 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                             .HasColumnType("integer")
                             .HasColumnName("vision_radius");
 
+                        b1.ComplexProperty(typeof(Dictionary<string, object>), "Enemies", "AiSandBox.Simulation.Domain.SavedPreset.Settings#PresetSettings.Enemies#EnemySettings", b2 =>
+                            {
+                                b2.IsRequired();
+
+                                b2.Property<int>("Brain")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("enemy_brain");
+
+                                b2.Property<int>("Speed")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("enemy_speed");
+
+                                b2.Property<int>("VisionRadius")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("enemy_vision_radius");
+                            });
+
                         b1.ComplexProperty(typeof(Dictionary<string, object>), "Map", "AiSandBox.Simulation.Domain.SavedPreset.Settings#PresetSettings.Map#MapSettings", b2 =>
                             {
                                 b2.IsRequired();
@@ -105,6 +122,14 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                                 b2.Property<int>("BlockSharePercent")
                                     .HasColumnType("integer")
                                     .HasColumnName("map_block_share_percent");
+
+                                b2.Property<int>("EnemyCount")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("map_enemy_count");
+
+                                b2.Property<int>("EnemyDistance")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("map_enemy_distance");
 
                                 b2.Property<int>("Height")
                                     .HasColumnType("integer")
@@ -264,6 +289,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "ReadyMap", "AiSandBox.Simulation.Domain.Series.ReadyMap#ReadyMapSource", b1 =>
                     {
+                        b1.Property<int>("EnemyCount")
+                            .HasColumnType("integer")
+                            .HasColumnName("ready_map_enemy_count");
+
                         b1.Property<int>("Height")
                             .HasColumnType("integer")
                             .HasColumnName("ready_map_height");
@@ -345,11 +374,36 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                             .HasColumnType("integer")
                             .HasColumnName("vision_radius");
 
+                        b1.ComplexProperty(typeof(Dictionary<string, object>), "Enemies", "AiSandBox.Simulation.Domain.Series.Settings#SeriesSettings.Enemies#EnemySettings", b2 =>
+                            {
+                                b2.IsRequired();
+
+                                b2.Property<int>("Brain")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("enemy_brain");
+
+                                b2.Property<int>("Speed")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("enemy_speed");
+
+                                b2.Property<int>("VisionRadius")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("enemy_vision_radius");
+                            });
+
                         b1.ComplexProperty(typeof(Dictionary<string, object>), "Map", "AiSandBox.Simulation.Domain.Series.Settings#SeriesSettings.Map#MapSettings", b2 =>
                             {
                                 b2.Property<int>("BlockSharePercent")
                                     .HasColumnType("integer")
                                     .HasColumnName("map_block_share_percent");
+
+                                b2.Property<int>("EnemyCount")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("map_enemy_count");
+
+                                b2.Property<int>("EnemyDistance")
+                                    .HasColumnType("integer")
+                                    .HasColumnName("map_enemy_distance");
 
                                 b2.Property<int>("Height")
                                     .HasColumnType("integer")
@@ -382,9 +436,17 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("number");
 
+                b.Property<int>("AllSteps")
+                    .HasColumnType("integer")
+                    .HasColumnName("all_steps");
+
                 b.Property<int>("BlockedSteps")
                     .HasColumnType("integer")
                     .HasColumnName("blocked_steps");
+
+                b.Property<int?>("CaughtBy")
+                    .HasColumnType("integer")
+                    .HasColumnName("caught_by");
 
                 b.Property<int>("Outcome")
                     .HasColumnType("integer")

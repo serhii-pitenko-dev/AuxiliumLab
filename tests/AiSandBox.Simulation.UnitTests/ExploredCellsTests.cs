@@ -233,7 +233,7 @@ public sealed class ExploredCellsTests
 
     private static ViewedEpisode View(RecordingListener listener, int visionRadius)
     {
-        var viewed = new ViewedEpisode(listener.InitialStates.Single(), visionRadius);
+        var viewed = new ViewedEpisode(listener.InitialStates.Single(), visionRadius, enemyVisionRadius: 5);
         listener.Steps.ForEach(viewed.Append);
         return viewed;
     }

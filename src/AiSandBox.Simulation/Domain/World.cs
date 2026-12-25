@@ -74,9 +74,11 @@ internal sealed class World
 
     public bool HeroIsOnExit => actors[Hero].Position == exit.Position;
 
-    /// <summary>The enemy in the cell of the hero, whoever of the two entered it. Null when there is none.</summary>
-    public ActorId? CaughtBy =>
-        enemyInCell?[actorCells[Hero]] is { } enemy and not 0 ? GetId(enemy) : null;
+    /// <summary>
+    /// The enemy in the cell of the hero, whoever of the two entered it, as its place in the list of the actors. This is also
+    /// its number, because the hero has the place 0. Null when there is none.
+    /// </summary>
+    public int? CaughtBy => enemyInCell?[actorCells[Hero]] is { } enemy and not 0 ? enemy : null;
 
     /// <param name="actor">The place in the list: <see cref="Hero"/>, then the enemies.</param>
     public ActorId GetId(int actor) => new(actors[actor].Id);

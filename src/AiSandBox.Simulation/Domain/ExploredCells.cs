@@ -4,14 +4,15 @@ using AiSandBox.Simulation.Contracts;
 namespace AiSandBox.Simulation.Domain;
 
 /// <summary>
-/// Which cells the actor of an episode has seen up to a step, for viewing. It goes through the steps only as far as somebody
+/// Which cells the hero of an episode has seen up to a step, for viewing. It goes through the steps only as far as somebody
 /// reads, and only once. Its size depends on the grid, not on the number of steps. Any number of threads can read; they wait
 /// for each other, but never the one that adds steps to the episode.
 /// </summary>
 /// <param name="opaque">See <see cref="FieldOfView.FindOpaqueCells"/>. Never changes.</param>
-/// <param name="start">The cell of the actor in the initial state.</param>
-/// <param name="visionRadius">At least 0: who sees the whole map explores nothing.</param>
-internal sealed class ExploredCells(GridSize size, bool[] opaque, Position start, int visionRadius)
+/// <param name="hero">
+/// With a radius of at least 0: who sees the whole map explores nothing. Only its steps count: an enemy explores nothing.
+/// </param>
+internal sealed class ExploredCells(GridSize size, bool[] opaque, ViewedActor hero)
 {
     private const int NotSeen = int.MaxValue;
 
@@ -24,7 +25,7 @@ internal sealed class ExploredCells(GridSize size, bool[] opaque, Position start
     /// </summary>
     private int[]? firstSeen;
 
-    /// <summary>For each cell whether the actor has stood in it: from there it always sees the same.</summary>
+    /// <summary>For each cell whether the hero has stood in it: from there it always sees the same.</summary>
     private bool[] stood = [];
 
     /// <summary>The last step that <see cref="firstSeen"/> knows.</summary>
@@ -84,13 +85,18 @@ internal sealed class ExploredCells(GridSize size, bool[] opaque, Position start
             stood = new bool[size.CellCount];
             firstSeen = new int[size.CellCount];
             Array.Fill(firstSeen, NotSeen);
-            LookFrom(start, 0, firstSeen);
+            LookFrom(hero.Start, 0, firstSeen);
         }
 
         while (lastStep < step)
         {
             // The step with the number n is at the index n - 1.
-            LookFrom(ViewedEpisode.GetActorCellAfter(steps[lastStep]), lastStep + 1, firstSeen);
+            var next = steps[lastStep];
+            if (next.ActorId.Value == hero.Id)
+            {
+                LookFrom(ViewedEpisode.GetActorCellAfter(next), lastStep + 1, firstSeen);
+            }
+
             lastStep++;
         }
 
@@ -105,7 +111,7 @@ internal sealed class ExploredCells(GridSize size, bool[] opaque, Position start
             return;
         }
 
-        foreach (var cell in FieldOfView.FindVisibleCells(size, opaque, actor, visionRadius))
+        foreach (var cell in FieldOfView.FindVisibleCells(size, opaque, actor, hero.VisionRadius))
         {
             seen[cell] = Math.Min(seen[cell], step);
         }

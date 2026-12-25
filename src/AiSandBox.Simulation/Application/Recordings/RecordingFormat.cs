@@ -16,8 +16,8 @@ namespace AiSandBox.Simulation.Application.Recordings;
 /// </remarks>
 internal static class RecordingFormat
 {
-    public const int RecordingVersion = 2;
-    public const int ReadyMapVersion = 1;
+    public const int RecordingVersion = 3;
+    public const int ReadyMapVersion = 2;
 
     /// <summary>A missing field, null and a wrong type are errors, not defaults.</summary>
     private static readonly JsonSerializerOptions Options = new()
@@ -27,10 +27,18 @@ internal static class RecordingFormat
         RespectRequiredConstructorParameters = true,
     };
 
-    private static readonly SavedNames<GridObjectKind> Kinds = new(
+    private static readonly (GridObjectKind Value, string Text)[] FirstKinds =
+    [
         (GridObjectKind.Actor, "actor"),
         (GridObjectKind.Exit, "exit"),
-        (GridObjectKind.Block, "block"));
+        (GridObjectKind.Block, "block"),
+    ];
+
+    /// <summary>Of the recordings up to version 2 and the ready maps of version 1.</summary>
+    private static readonly SavedNames<GridObjectKind> KindsBeforeEnemies = new(FirstKinds);
+
+    /// <summary>Recordings of version 3 and ready maps of version 2 differ from the version before only in the enemies.</summary>
+    private static readonly SavedNames<GridObjectKind> Kinds = new([.. FirstKinds, (GridObjectKind.Enemy, "enemy")]);
 
     private static readonly (ActorAction Value, string Text)[] FirstActions =
     [
@@ -68,27 +76,29 @@ internal static class RecordingFormat
     /// <exception cref="RecordingUnreadableException">The version is unknown or the body is damaged.</exception>
     public static RecordedEpisode ReadRecording(int version, byte[] body)
     {
-        var actions = version switch
+        var (kinds, actions) = version switch
         {
-            1 => ActionsOfVersion1,
-            RecordingVersion => Actions,
+            1 => (KindsBeforeEnemies, ActionsOfVersion1),
+            2 => (KindsBeforeEnemies, Actions),
+            RecordingVersion => (Kinds, Actions),
             _ => throw UnknownVersion(version),
         };
         var recording = Parse<RecordingJson>(body);
         return new RecordedEpisode(
-            ToState(recording.InitialState), [.. recording.Steps.Select(step => ToStep(step, actions))]);
+            ToState(recording.InitialState, kinds), [.. recording.Steps.Select(step => ToStep(step, actions))]);
     }
 
     /// <summary>Returns a state that an episode can start from.</summary>
     /// <exception cref="RecordingUnreadableException">The version is unknown or the body is damaged.</exception>
     public static WorldState ReadReadyMap(int version, byte[] body)
     {
-        if (version != ReadyMapVersion)
+        var kinds = version switch
         {
-            throw UnknownVersion(version);
-        }
-
-        var state = ToState(Parse<StateJson>(body));
+            1 => KindsBeforeEnemies,
+            ReadyMapVersion => Kinds,
+            _ => throw UnknownVersion(version),
+        };
+        var state = ToState(Parse<StateJson>(body), kinds);
         try
         {
             // Only valid maps are saved. Without the check every episode would fail for a damaged one.
@@ -130,10 +140,10 @@ internal static class RecordingFormat
         Results.ToText(step.Result),
         [.. step.Changes.Select(change => new ChangeJson(change.ObjectId, change.Position.X, change.Position.Y))]);
 
-    private static WorldState ToState(StateJson state) => new(
+    private static WorldState ToState(StateJson state, SavedNames<GridObjectKind> kinds) => new(
         state.Width,
         state.Height,
-        [.. state.Objects.Select(item => new GridObjectState(Kinds.ToValue(item.Kind), item.Id, new Position(item.X, item.Y)))]);
+        [.. state.Objects.Select(item => new GridObjectState(kinds.ToValue(item.Kind), item.Id, new Position(item.X, item.Y)))]);
 
     private static EpisodeStep ToStep(StepJson step, SavedNames<ActorAction> actions) => new(
         step.Number,

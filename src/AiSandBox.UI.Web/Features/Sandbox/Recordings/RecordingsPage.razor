@@ -373,7 +373,7 @@ else
         var id = SeriesId!.Value;
         var player = new EpisodePlayer(
             new RecordingSource(Api, Reader, id, recording.Episode),
-            new EpisodeProgress(recording.Steps, new EpisodeEnd(recording.Turns, recording.Outcome)),
+            new EpisodeProgress(recording.AllSteps, new EpisodeEnd(recording.Turns, recording.Outcome)),
             Time,
             exception => _ = DispatchExceptionAsync(exception));
         opened = new OpenedRecording(id, recording, player);

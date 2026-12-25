@@ -32,10 +32,8 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
                 map.Property(item => item!.Width).HasColumnName("map_width");
                 map.Property(item => item!.Height).HasColumnName("map_height");
                 map.Property(item => item!.BlockSharePercent).HasColumnName("map_block_share_percent");
-
-                // Not saved yet: the migration of the enemies adds the columns.
-                map.Ignore(item => item!.EnemyCount);
-                map.Ignore(item => item!.EnemyDistance);
+                map.Property(item => item!.EnemyCount).HasColumnName("map_enemy_count");
+                map.Property(item => item!.EnemyDistance).HasColumnName("map_enemy_distance");
             });
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
             settings.Property(item => item.ActorSpeed).HasColumnName("actor_speed");
@@ -44,7 +42,12 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
 
             // Not a foreign key: a series that has ended keeps the id when the training is deleted.
             settings.Property(item => item.ModelId).HasColumnName("model_id");
-            settings.Ignore(item => item.Enemies);
+            settings.ComplexProperty(item => item.Enemies, enemies =>
+            {
+                enemies.Property(item => item.Speed).HasColumnName("enemy_speed");
+                enemies.Property(item => item.VisionRadius).HasColumnName("enemy_vision_radius");
+                enemies.Property(item => item.Brain).HasColumnName("enemy_brain");
+            });
         });
 
         // Optional groups: all their columns are null when the group is.
@@ -52,6 +55,7 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
         {
             readyMap.Property(item => item!.Width).HasColumnName("ready_map_width");
             readyMap.Property(item => item!.Height).HasColumnName("ready_map_height");
+            readyMap.Property(item => item!.EnemyCount).HasColumnName("ready_map_enemy_count");
             readyMap.ComplexProperty(item => item!.From, from =>
             {
                 from.Property(item => item!.SeriesId).HasColumnName("ready_map_series_id");

@@ -47,8 +47,7 @@ public sealed class LiveRunsController : ControllerBase
     {
         validator.ValidateAndThrow(query);
 
-        var (from, take) = query.ToRange();
-        return getSteps.Execute(id, from, take).ToDto();
+        return getSteps.Execute(id, query.ToRange()).ToDto();
     }
 
     [HttpGet("{id}/state")]

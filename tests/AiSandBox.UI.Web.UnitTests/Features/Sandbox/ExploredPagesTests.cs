@@ -256,8 +256,10 @@ public sealed class ExploredPagesTests
                 {
                     Episode = 1,
                     Outcome = "TurnLimitReached",
+                    CaughtBy = null,
                     Turns = Length / 3,
                     Steps = Length,
+                    AllSteps = Length,
                     BlockedSteps = Length / 10,
                     ShortestPath = 21,
                     Seed = 5,

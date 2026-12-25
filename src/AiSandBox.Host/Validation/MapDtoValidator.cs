@@ -36,11 +36,6 @@ internal sealed class MapDtoValidator : AbstractValidator<MapDto>
         {
             RuleFor(dto => dto.Id).NotNull();
             RuleFor(dto => dto.Kind).NotNull().IsEnumName(typeof(GridObjectKind), caseSensitive: false);
-
-            // The saved format of ready maps does not know enemies yet.
-            RuleFor(dto => dto.Kind)
-                .Must(kind => !string.Equals(kind, nameof(GridObjectKind.Enemy), StringComparison.OrdinalIgnoreCase))
-                .WithMessage("Enemies are not possible yet.");
             RuleFor(dto => dto.X).NotNull();
             RuleFor(dto => dto.Y).NotNull();
         }

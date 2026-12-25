@@ -211,7 +211,7 @@ public sealed class VisionApiTests
             string name, PresetSettings settings, bool useRadiusOfModel, CancellationToken cancellationToken)
         {
             Saved = settings;
-            return Task.FromResult(new AddedPreset(5, settings.VisionRadius, null));
+            return Task.FromResult(new AddedPreset(5, settings, null));
         }
     }
 
@@ -228,8 +228,9 @@ public sealed class VisionApiTests
                 new(GridObjectKind.Actor, 1, vision.Actor),
             ]);
             return Task.FromResult(new Recording(
-                new RecordingSummary(episode, EpisodeOutcome.TurnLimitReached, 1, 1, 0, 1, 1, default),
+                new RecordingSummary(episode, EpisodeOutcome.TurnLimitReached, null, 1, 1, 1, 0, 1, 1, default),
                 vision.Radius,
+                EnemyVisionRadius: 5,
                 state,
                 [new EpisodeStep(1, 1, new ActorId(1), ActorAction.Stay, StepResult.Stayed, [])]));
         }

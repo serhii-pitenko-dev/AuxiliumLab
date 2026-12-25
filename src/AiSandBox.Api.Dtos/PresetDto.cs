@@ -29,4 +29,6 @@ public sealed record PresetDto
 
     /// <summary>The current one. Only with a model, which cannot be deleted as long as the preset is there.</summary>
     public required string? ModelName { get; init; }
+
+    public required EnemiesDto Enemies { get; init; }
 }

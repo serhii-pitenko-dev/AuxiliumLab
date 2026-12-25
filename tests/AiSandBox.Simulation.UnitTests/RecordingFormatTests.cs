@@ -45,15 +45,16 @@ public sealed class RecordingFormatTests
     }
 
     [TestMethod]
-    [DataRow(1)]
-    [DataRow(2)]
-    public void ReadsTheDocumentedForm(int version)
+    [DataRow(1, 1)]
+    [DataRow(2, 1)]
+    [DataRow(3, 2)]
+    public void ReadsTheDocumentedForm(int version, int readyMapVersion)
     {
         var recorded = RecordingFormat.ReadRecording(version, Encoding.UTF8.GetBytes(Recorded));
 
         AssertEqual(World, Steps, recorded.InitialState, recorded.Steps);
         Assert.AreEqual(
-            TextWorld.Describe(World), TextWorld.Describe(RecordingFormat.ReadReadyMap(1, Encoding.UTF8.GetBytes(Map))));
+            TextWorld.Describe(World), TextWorld.Describe(RecordingFormat.ReadReadyMap(readyMapVersion, Encoding.UTF8.GetBytes(Map))));
     }
 
     [TestMethod]
@@ -64,13 +65,17 @@ public sealed class RecordingFormatTests
             .Select((item, index) => new EpisodeStep(index + 1, index + 1, new ActorId(1), item.action, item.result, []))
             .ToArray();
 
-        // The formats do not know enemies yet.
-        Assert.IsTrue(Enum.GetValues<GridObjectKind>().Except([GridObjectKind.Enemy]).All(kind => World.Objects.Any(item => item.Kind == kind)));
+        var world = World with { Objects = [.. World.Objects, new(GridObjectKind.Enemy, 4, new Position(0, 1))] };
+        Assert.IsTrue(Enum.GetValues<GridObjectKind>().All(kind => world.Objects.Any(item => item.Kind == kind)));
 
         var recorded = RecordingFormat.ReadRecording(
-            RecordingFormat.RecordingVersion, RecordingFormat.WriteRecording(World, steps));
+            RecordingFormat.RecordingVersion, RecordingFormat.WriteRecording(world, steps));
 
-        AssertEqual(World, steps, recorded.InitialState, recorded.Steps);
+        AssertEqual(world, steps, recorded.InitialState, recorded.Steps);
+        Assert.AreEqual(
+            TextWorld.Describe(world),
+            TextWorld.Describe(RecordingFormat.ReadReadyMap(
+                RecordingFormat.ReadyMapVersion, RecordingFormat.WriteReadyMap(world))));
     }
 
     [TestMethod]
@@ -158,7 +163,7 @@ public sealed class RecordingFormatTests
 
     [TestMethod]
     [DataRow(0)]
-    [DataRow(3)]
+    [DataRow(4)]
     [DataRow(-1)]
     public void UnknownVersionIsUnreadable(int version)
     {
@@ -167,8 +172,21 @@ public sealed class RecordingFormatTests
     }
 
     [TestMethod]
-    public void ReadyMapHasNoVersion2() =>
-        AssertUnreadable(() => RecordingFormat.ReadReadyMap(2, Encoding.UTF8.GetBytes(Map)));
+    public void ReadyMapHasNoVersion3() =>
+        AssertUnreadable(() => RecordingFormat.ReadReadyMap(3, Encoding.UTF8.GetBytes(Map)));
+
+    [TestMethod]
+    public void EnemyIsKnownFromTheNewVersionsOn()
+    {
+        var map = Encoding.UTF8.GetBytes(Map.Replace("\"block\"", "\"enemy\"", StringComparison.Ordinal));
+        var recorded = Encoding.UTF8.GetBytes(Recorded.Replace("\"block\"", "\"enemy\"", StringComparison.Ordinal));
+
+        Assert.AreEqual(GridObjectKind.Enemy, RecordingFormat.ReadReadyMap(2, map).Objects[2].Kind);
+        Assert.AreEqual(GridObjectKind.Enemy, RecordingFormat.ReadRecording(3, recorded).InitialState.Objects[2].Kind);
+        AssertUnreadable(() => RecordingFormat.ReadReadyMap(1, map));
+        AssertUnreadable(() => RecordingFormat.ReadRecording(1, recorded));
+        AssertUnreadable(() => RecordingFormat.ReadRecording(2, recorded));
+    }
 
     /// <summary>Its form is right, but no episode could start from it.</summary>
     [TestMethod]
@@ -184,7 +202,8 @@ public sealed class RecordingFormatTests
     private static void ReadRecording(string json) =>
         RecordingFormat.ReadRecording(RecordingFormat.RecordingVersion, Encoding.UTF8.GetBytes(json));
 
-    private static void ReadMap(string json) => RecordingFormat.ReadReadyMap(1, Encoding.UTF8.GetBytes(json));
+    private static void ReadMap(string json) => 
+        RecordingFormat.ReadReadyMap(RecordingFormat.ReadyMapVersion, Encoding.UTF8.GetBytes(json));
 
     private static void AssertUnreadable(Action read) => Assert.AreEqual(
         ErrorCodes.RecordingUnreadable, Assert.ThrowsExactly<RecordingUnreadableException>(read).Code);

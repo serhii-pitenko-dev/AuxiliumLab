@@ -102,7 +102,12 @@ internal sealed class SeriesReader(DatabaseReader database)
             {
                 var played = await context.Series
                     .Where(series => series.Id == seriesId)
-                    .Select(series => new { series.Seed, series.Settings.VisionRadius })
+                    .Select(series => new
+                    {
+                        series.Seed,
+                        series.Settings.VisionRadius,
+                        EnemyVisionRadius = series.Settings.Enemies.VisionRadius,
+                    })
                     .SingleOrDefaultAsync(cancellationToken);
                 if (played is null)
                 {
@@ -116,6 +121,7 @@ internal sealed class SeriesReader(DatabaseReader database)
                     : new FoundRecording(
                         ToSummary(found.Result, played.Seed, found.Recording.Saved),
                         played.VisionRadius,
+                        played.EnemyVisionRadius,
                         new SavedBody(found.Recording.FormatVersion, found.Recording.Body)));
             },
             cancellationToken);
@@ -198,8 +204,10 @@ internal sealed class SeriesReader(DatabaseReader database)
     private static RecordingSummary ToSummary(SeriesEpisodeResult result, long seriesSeed, DateTimeOffset saved) => new(
         result.Number,
         result.Outcome,
+        result.CaughtBy,
         result.Turns,
         result.Steps,
+        result.AllSteps,
         result.BlockedSteps,
         result.ShortestPath,
         EpisodeSeed.Derive(seriesSeed, result.Number),

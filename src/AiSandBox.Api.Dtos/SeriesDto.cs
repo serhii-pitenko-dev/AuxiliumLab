@@ -45,6 +45,8 @@ public sealed record SeriesDto
     /// <summary>Only an ended series can have a model that is deleted.</summary>
     public required bool ModelDeleted { get; init; }
 
+    public required EnemiesDto Enemies { get; init; }
+
     public required long Seed { get; init; }
 
     /// <summary>The number in use, or the requested one before the start. Null when none was requested.</summary>
@@ -58,7 +60,7 @@ public sealed record SeriesDto
     /// <summary>Episodes in which the exit was reached.</summary>
     public required int Won { get; init; }
 
-    /// <summary>Episodes that ended at the turn limit.</summary>
+    /// <summary>Episodes that ended in another way: at the turn limit or caught.</summary>
     public required int Lost { get; init; }
 
     /// <summary>Episodes that ended with an error.</summary>

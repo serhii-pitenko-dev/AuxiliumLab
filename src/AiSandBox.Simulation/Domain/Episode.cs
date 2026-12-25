@@ -124,11 +124,12 @@ internal sealed class Episode
         stepsLeftInTurn[current] = Current.Speed;
     }
 
-    private void End(EpisodeOutcome outcome, ActorId? caughtBy = null) =>
+    private void End(EpisodeOutcome outcome, int? caughtBy = null) =>
         Result = new EpisodeResult(outcome, turn, heroSteps, heroBlockedSteps, setup.Seed, world.ShortestPath)
         {
             AllSteps = allSteps,
-            CaughtBy = caughtBy,
+            CaughtBy = caughtBy is { } enemy ? world.GetId(enemy) : null,
+            CaughtByNumber = caughtBy,
         };
 
     private static ActorSetup CreateActor(ActorId id, int actor, EpisodeSetup setup) => actor == World.Hero

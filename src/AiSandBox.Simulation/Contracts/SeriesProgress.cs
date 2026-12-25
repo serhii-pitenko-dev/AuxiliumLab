@@ -33,7 +33,7 @@ public sealed record SeriesProgress
     /// <summary>Episodes that ended with <see cref="EpisodeOutcome.ExitReached"/>.</summary>
     public required int Won { get; init; }
 
-    /// <summary>Episodes that ended with <see cref="EpisodeOutcome.TurnLimitReached"/>.</summary>
+    /// <summary>Episodes that ended with any other outcome than <see cref="EpisodeOutcome.ExitReached"/>.</summary>
     public required int Lost { get; init; }
 
     /// <summary>Episodes ended by an exception. They have no result.</summary>

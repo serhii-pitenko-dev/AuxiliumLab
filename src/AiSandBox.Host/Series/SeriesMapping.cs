@@ -49,6 +49,7 @@ internal static class SeriesMapping
         ModelId = progress.Settings.ModelId,
         ModelName = progress.Model?.Name,
         ModelDeleted = progress.Model?.IsDeleted is true,
+        Enemies = progress.Settings.Enemies.ToDto(progress.Settings.Map, progress.ReadyMap),
         Seed = progress.Seed,
         Threads = progress.Threads,
         Done = progress.Done,
@@ -78,6 +79,7 @@ internal static class SeriesMapping
             VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
             ActorBrain = dto.ToBrain() ?? defaults.ActorBrain,
             ModelId = dto.ModelId,
+            Enemies = dto.ToEnemies(),
         };
     }
 

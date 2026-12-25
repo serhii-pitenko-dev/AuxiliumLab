@@ -11,11 +11,6 @@ internal sealed class RecordingSettingsDtoValidator : AbstractValidator<Recordin
     public RecordingSettingsDtoValidator()
     {
         RuleFor(dto => dto.Outcome).IsEnumName(typeof(EpisodeOutcome), caseSensitive: false);
-
-        // No request can have enemies yet.
-        RuleFor(dto => dto.Outcome)
-            .Must(outcome => !string.Equals(outcome, nameof(EpisodeOutcome.Caught), StringComparison.OrdinalIgnoreCase))
-            .WithMessage($"{nameof(EpisodeOutcome.Caught)} is not possible yet.");
         RuleFor(dto => dto.Outcome)
             .Must(outcome => string.Equals(outcome, nameof(EpisodeOutcome.ExitReached), StringComparison.OrdinalIgnoreCase))
             .When(dto => dto.Outcome is not null && (dto.PathFrom ?? dto.PathTo) is not null)

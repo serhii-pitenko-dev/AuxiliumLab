@@ -122,7 +122,7 @@ public sealed class EnemyEpisodeTests
 
         Assert.AreEqual("3 1 actor 101 Left Moved 101 to (0, 0)", TextWorld.Describe(listener.Steps[^1]));
         Assert.AreEqual(
-            new EpisodeResult(EpisodeOutcome.Caught, 1, 1, 0, Seed, 5) { AllSteps = 3, CaughtBy = First }, result);
+            new EpisodeResult(EpisodeOutcome.Caught, 1, 1, 0, Seed, 5) { AllSteps = 3, CaughtBy = First, CaughtByNumber = 1 }, result);
     }
 
     [TestMethod]
@@ -134,7 +134,10 @@ public sealed class EnemyEpisodeTests
 
         Assert.AreEqual("2 1 actor 1 Right Moved 1 to (2, 0)", TextWorld.Describe(listener.Steps[^1]));
         Assert.AreEqual(
-            new EpisodeResult(EpisodeOutcome.Caught, 1, 2, 0, Seed, 5) { AllSteps = 2, CaughtBy = new ActorId(102) }, result);
+            new EpisodeResult(EpisodeOutcome.Caught, 1, 2, 0, Seed, 5) 
+            {
+                AllSteps = 2, CaughtBy = new ActorId(102), CaughtByNumber = 2,
+            }, result);
     }
 
     [TestMethod]

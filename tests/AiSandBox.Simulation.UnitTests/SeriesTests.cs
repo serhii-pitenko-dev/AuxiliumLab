@@ -329,7 +329,7 @@ public sealed class SeriesTests
             OnReadyMap, ReadyMap.Create(TextWorld.Parse("..E/A#."), from), recording, 1, threads: null, Processors,
             FirstPosition, Created);
 
-        Assert.AreEqual(new ReadyMapSource { Width = 3, Height = 2, From = from }, series.ReadyMap);
+        Assert.AreEqual(new ReadyMapSource { Width = 3, Height = 2, EnemyCount = 0, From = from }, series.ReadyMap);
         Assert.AreEqual(recording, series.Recording);
         Assert.IsNull(series.Settings.Map);
     }
@@ -440,8 +440,10 @@ public sealed class SeriesTests
             seriesId: 0,
             number,
             number <= won ? EpisodeOutcome.ExitReached : EpisodeOutcome.TurnLimitReached,
+            caughtBy: null,
             turns: 1,
             steps: 1,
+            allSteps: 1,
             blockedSteps: 0,
             shortestPath: 1)),
     ];

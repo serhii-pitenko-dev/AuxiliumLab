@@ -60,7 +60,7 @@ public sealed class SeriesRecordingTests
 
     /// <summary>The second episode has no diagonal step.</summary>
     [TestMethod]
-    public async Task EveryActionIsSavedInVersion2AndReadAgain()
+    public async Task EveryActionIsSavedInVersion3AndReadAgain()
     {
         await using var host = new SeriesTestHost();
         await host.StartReadyWorkerAsync();
@@ -77,7 +77,7 @@ public sealed class SeriesRecordingTests
         await host.Store.UntilStateAsync(id, SeriesState.Completed);
 
         var saved = host.Store.GetRecordings(id);
-        Assert.AreSequenceEqual([2, 2], saved.Select(recording => recording.FormatVersion));
+        Assert.AreSequenceEqual([3, 3], saved.Select(recording => recording.FormatVersion));
         using var body = JsonDocument.Parse(saved[0].Body);
         Assert.AreSequenceEqual(
             EveryMove.Steps.Select(step => step.Name),

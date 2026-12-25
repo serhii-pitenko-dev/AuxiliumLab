@@ -108,6 +108,7 @@ internal sealed class SeriesRun : IQueueRun, IDisposable
             ActorSpeed = settings.ActorSpeed,
             VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
+            Enemies = settings.Enemies,
         };
 
         if (series.Recording is { } recording && recording.Maximum > savedRecordings)
@@ -355,7 +356,15 @@ internal sealed class SeriesRun : IQueueRun, IDisposable
         }
 
         var seriesResult = new SeriesEpisodeResult(
-            SeriesId, number, result.Outcome, result.Turns, result.Steps, result.BlockedSteps, result.ShortestPath);
+            SeriesId,
+            number,
+            result.Outcome,
+            result.CaughtByNumber,
+            result.Turns,
+            result.Steps,
+            result.AllSteps,
+            result.BlockedSteps,
+            result.ShortestPath);
 
         // Outside the lock: a long recording takes a while.
         var recording = recorder is not null && matches!(seriesResult) ? recorder.Write() : null;

@@ -48,7 +48,7 @@ public sealed class SeriesFiguresTests
         var figures = await GetFiguresAsync(scenario, odd);
         Assert.AreEqual((3, 2, 2, 7), (figures.Series.Won, figures.Series.Lost, figures.Series.Failed, figures.Series.Episodes));
         Assert.AreEqual(0.6, figures.SuccessRate!.Value, Tolerance);
-        Assert.AreEqual(new LossCountDto("TurnLimitReached", 2), figures.Losses.Single());
+        Assert.AreEqual(new LossCountDto("TurnLimitReached", 2), figures.Losses.Single(loss => loss.Outcome == "TurnLimitReached"));
         AssertSpread(7, 9, 2, 10, figures.WonSteps);
         AssertSpread(8 / 3.0, 3, 1, 4, figures.WonTurns);
         Assert.AreEqual(8 / 1221.0, figures.BlockedStepShare!.Value, Tolerance);
@@ -58,7 +58,7 @@ public sealed class SeriesFiguresTests
         figures = await GetFiguresAsync(scenario, await SavedRows.InsertSeriesAsync(
             scenario, [new(true, 1, 2, 1, 2), new(true, 2, 8, 0, 8)]));
         Assert.AreEqual(1.0, figures.SuccessRate);
-        Assert.AreEqual(0, figures.Losses.Single().Episodes);
+        Assert.AreEqual(0, figures.Losses.Single(loss => loss.Outcome == "TurnLimitReached").Episodes);
         AssertSpread(5, 5, 2, 8, figures.WonSteps);
         AssertSpread(1.5, 1.5, 1, 2, figures.WonTurns);
         Assert.AreEqual(0.1, figures.BlockedStepShare!.Value, Tolerance);
@@ -91,8 +91,8 @@ public sealed class SeriesFiguresTests
         var id = await SavedRows.InsertSeriesAsync(scenario, []);
         await scenario.ExecuteAsync(
             $"""
-            INSERT INTO simulation.episode_results (series_id, number, outcome, turns, steps, blocked_steps, shortest_path)
-            SELECT {id}, number, 1 + number % 2, 10000, 100000, 75000, 1 FROM generate_series(1, {2 * each}) number;
+            INSERT INTO simulation.episode_results (series_id, number, outcome, turns, steps, all_steps, blocked_steps, shortest_path)
+            SELECT {id}, number, 1 + number % 2, 10000, 100000, 100000, 75000, 1 FROM generate_series(1, {2 * each}) number;
             UPDATE simulation.series SET won = {each}, lost = {each}, episodes = {2 * each} WHERE id = {id};
             """);
 
@@ -117,7 +117,7 @@ public sealed class SeriesFiguresTests
         {
             var empty = await GetFiguresAsync(scenario, id);
             Assert.AreEqual((0, 0, failures), (empty.Series.Won, empty.Series.Lost, empty.Series.Failed));
-            Assert.AreEqual(0, empty.Losses.Single().Episodes);
+            Assert.AreEqual(0, empty.Losses.Single(loss => loss.Outcome == "TurnLimitReached").Episodes);
             Assert.IsNull(empty.SuccessRate);
             Assert.IsNull(empty.WonSteps);
             Assert.IsNull(empty.WonTurns);
@@ -127,7 +127,7 @@ public sealed class SeriesFiguresTests
 
         var figures = await GetFiguresAsync(scenario, lost);
         Assert.AreEqual(0.0, figures.SuccessRate);
-        Assert.AreEqual(2, figures.Losses.Single().Episodes);
+        Assert.AreEqual(2, figures.Losses.Single(loss => loss.Outcome == "TurnLimitReached").Episodes);
         Assert.IsNull(figures.WonSteps);
         Assert.IsNull(figures.WonTurns);
         Assert.AreEqual(0.25, figures.BlockedStepShare);
@@ -234,7 +234,7 @@ public sealed class SeriesFiguresTests
         AssertSameMoment(before, during);
         var after = await GetFiguresAsync(scenario, series.Id);
         Assert.AreEqual(("Completed", episodes), (after.Series.State, after.Series.Done));
-        Assert.AreEqual(after.Series.Lost, after.Losses.Single().Episodes);
+        Assert.AreEqual(after.Series.Lost, after.Losses.Single(loss => loss.Outcome == "TurnLimitReached").Episodes);
     }
 
     /// <summary>
@@ -267,7 +267,7 @@ public sealed class SeriesFiguresTests
         var after = await GetFiguresAsync(scenario, series.Id);
         Assert.AreEqual(
             (before.Series.Won + 1, before.Series.Lost + 1), (after.Series.Won, after.Series.Lost));
-        Assert.AreEqual(after.Series.Lost, after.Losses.Single().Episodes);
+        Assert.AreEqual(after.Series.Lost, after.Losses.Single(loss => loss.Outcome == "TurnLimitReached").Episodes);
         Assert.AreNotEqual(before.BlockedStepShare, after.BlockedStepShare);
     }
 

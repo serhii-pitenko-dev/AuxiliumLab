@@ -51,7 +51,7 @@ public sealed class ShownLiveRun : IDisposable
     public void Dispose() => Player.Dispose();
 
     internal static EpisodeProgress GetProgress(LiveRunDto liveRun) => new(
-        liveRun.Steps,
+        liveRun.AllSteps,
         liveRun.State == LiveRunStates.Running
             ? null
             : new EpisodeEnd(liveRun.Turns ?? 0, liveRun.Outcome, liveRun.Failure));
@@ -74,10 +74,15 @@ public sealed class ShownLiveRun : IDisposable
         ModelId = start.ModelId,
         ModelName = modelName,
         ModelDeleted = false,
+
+        // The form has no enemies yet.
+        Enemies = new EnemiesDto { Count = 0, Distance = null, Speed = 0, VisionRadius = 0, Brain = string.Empty },
         Seed = started.Seed,
         Steps = 0,
+        AllSteps = 0,
         Turns = null,
         Outcome = null,
+        CaughtBy = null,
         Failure = null,
     };
 
@@ -91,7 +96,7 @@ public sealed class ShownLiveRun : IDisposable
 
         // Also after the end, and it never comes back.
         var isModelDeleted = State.ModelDeleted || state.ModelDeleted;
-        var isOlder = state.State == LiveRunStates.Running && state.Steps < State.Steps;
+        var isOlder = state.State == LiveRunStates.Running && state.AllSteps < State.AllSteps;
         if (State.State == LiveRunStates.Running && !isOlder)
         {
             State = state;

@@ -19,6 +19,7 @@ internal static class PresetMapping
             VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
             ActorBrain = dto.ToBrain() ?? defaults.ActorBrain,
             ModelId = dto.ModelId,
+            Enemies = dto.ToEnemies(),
         };
     }
 
@@ -35,5 +36,6 @@ internal static class PresetMapping
         Brain = preset.Settings.ActorBrain.ToString(),
         ModelId = preset.Settings.ModelId,
         ModelName = preset.ModelName,
+        Enemies = preset.Settings.Enemies.ToDto(preset.Settings.Map),
     };
 }

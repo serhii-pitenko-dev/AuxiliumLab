@@ -29,17 +29,20 @@ internal sealed class SavedPresetMapping : IEntityTypeConfiguration<SavedPreset>
                 map.Property(item => item.Width).HasColumnName("map_width");
                 map.Property(item => item.Height).HasColumnName("map_height");
                 map.Property(item => item.BlockSharePercent).HasColumnName("map_block_share_percent");
-
-                // Not saved yet: the migration of the enemies adds the columns.
-                map.Ignore(item => item.EnemyCount);
-                map.Ignore(item => item.EnemyDistance);
+                map.Property(item => item.EnemyCount).HasColumnName("map_enemy_count");
+                map.Property(item => item.EnemyDistance).HasColumnName("map_enemy_distance");
             });
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
             settings.Property(item => item.ActorSpeed).HasColumnName("actor_speed");
             settings.Property(item => item.VisionRadius).HasColumnName("vision_radius");
             settings.Property(item => item.ActorBrain).HasColumnName("actor_brain");
             settings.Property(item => item.ModelId).HasColumnName("model_id");
-            settings.Ignore(item => item.Enemies);
+            settings.ComplexProperty(item => item.Enemies, enemies =>
+            {
+                enemies.Property(item => item.Speed).HasColumnName("enemy_speed");
+                enemies.Property(item => item.VisionRadius).HasColumnName("enemy_vision_radius");
+                enemies.Property(item => item.Brain).HasColumnName("enemy_brain");
+            });
         });
     }
 }

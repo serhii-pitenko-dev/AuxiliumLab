@@ -19,7 +19,7 @@ public sealed class PresetsApiTests
 
         Assert.AreEqual(
             """
-            [{"id":1,"name":"Default","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random","modelId":null,"modelName":null}]
+            [{"id":1,"name":"Default","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random","modelId":null,"modelName":null,"enemies":{"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser"}}]
             """,
             await host.GetAsync("/api/presets", TestContext.CancellationToken));
     }
@@ -27,13 +27,13 @@ public sealed class PresetsApiTests
     [TestMethod]
     [DataRow(
         """{"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"visionRadius":0,"brain":"random"}""",
-        """{"id":5,"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"visionRadius":0,"brain":"Random","modelId":null,"modelName":null}""")]
+        """{"id":5,"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"visionRadius":0,"brain":"Random","modelId":null,"modelName":null,"enemies":{"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser"}}""")]
     [DataRow(
         """{"name":"x"}""",
-        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random","modelId":null,"modelName":null}""")]
+        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random","modelId":null,"modelName":null,"enemies":{"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser"}}""")]
     [DataRow(
         """{"name":"x","brain":"trainedModel","modelId":3}""",
-        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":7,"brain":"TrainedModel","modelId":3,"modelName":"Mine"}""",
+        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":7,"brain":"TrainedModel","modelId":3,"modelName":"Mine","enemies":{"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser"}}""",
         DisplayName = "The radius is the one of the model")]
     public async Task SaveReturnsThePreset(string body, string answer)
     {
@@ -154,7 +154,9 @@ public sealed class PresetsApiTests
 
             Saved = name;
             return Task.FromResult(new AddedPreset(
-                5, useRadiusOfModel ? 7 : settings.VisionRadius, settings.ModelId is null ? null : "Mine"));
+                5,
+                useRadiusOfModel ? settings with { VisionRadius = 7 } : settings,
+                settings.ModelId is null ? null : "Mine"));
         }
 
         public Task ExecuteAsync(long id, CancellationToken cancellationToken)

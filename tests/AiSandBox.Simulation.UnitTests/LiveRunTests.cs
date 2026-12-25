@@ -55,8 +55,10 @@ public sealed class LiveRunTests
                 Model = null,
                 Seed = Seed,
                 Steps = result.Steps,
+                AllSteps = result.Steps,
                 Turns = result.Turns,
                 Outcome = result.Outcome,
+                CaughtBy = null,
                 Failure = null,
             },
             ended);
@@ -432,7 +434,7 @@ public sealed class LiveRunTests
             Assert.AreSequenceEqual(
                 [
                     $"Live run {id} started: settings {Small}, seed {seed}",
-                    $"Live run {id} completed: ExitReached, 1 turns, 1 steps",
+                    $"Live run {id} completed: ExitReached, 1 turns, 1 steps, 1 of all actors",
                 ],
                 lines.Where(line => line.Level == LogLevel.Information).Select(line => line.Message));
         }

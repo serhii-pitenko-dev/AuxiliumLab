@@ -6,7 +6,7 @@ public sealed record MapObjectDto
     /// <summary>At least 1 and unique in the map.</summary>
     public int? Id { get; init; }
 
-    /// <summary>actor, exit or block.</summary>
+    /// <summary>actor (the hero), exit, block or enemy.</summary>
     public string? Kind { get; init; }
 
     public int? X { get; init; }

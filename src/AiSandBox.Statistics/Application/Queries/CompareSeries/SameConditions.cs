@@ -2,22 +2,43 @@ using AiSandBox.Simulation.Contracts;
 
 namespace AiSandBox.Statistics.Application.Queries.CompareSeries;
 
-/// <summary>Whether the results of several series can be compared fairly: only their brains differ.</summary>
+/// <summary>
+/// Whether the results of several series can be compared fairly: only the brains of one side differ. The order of the series
+/// does not matter.
+/// </summary>
 internal static class SameConditions
 {
     /// <summary>
     /// One series always has the same conditions, also when its ready map cannot be read.
     /// </summary>
     public static bool AreMet(IReadOnlyList<SeriesResults> series) =>
-        series.Skip(1).All(other => HaveSameSettings(series[0], other) && HaveSameMaps(series[0], other));
+        series.Skip(1).All(other => HaveSameSettings(series[0], other) && HaveSameMaps(series[0], other))
+        && (AreAllEqual(
+                series,
+                progress => (progress.Settings.ActorBrain, progress.Settings.ModelId, GetNameOfDeleted(progress)))
+            || AreAllEqual(series, progress => progress.Settings.Enemies.Brain));
+
+    /// <summary>Over all series together: with pairs, two different sides could be equal in two pairs.</summary>
+    private static bool AreAllEqual<T>(IReadOnlyList<SeriesResults> series, Func<SeriesProgress, T> getBrain) =>
+        series.Select(results => getBrain(results.Progress)).Distinct().Count() <= 1;
+
+    /// <summary>A deleted model has no id any more, so two of them differ only in their last names.</summary>
+    private static string? GetNameOfDeleted(SeriesProgress progress) =>
+        progress.Model is { IsDeleted: true } model ? model.Name : null;
 
     /// <summary>
-    /// The whole records, so that a setting that is added later is compared too. The model is a part of the brain.
+    /// Without the brains of both sides. The whole records, so that a setting that is added later is compared too. The model is
+    /// a part of the brain.
     /// </summary>
     private static bool HaveSameSettings(SeriesResults one, SeriesResults other)
     {
         var (settings, others) = (one.Progress.Settings, other.Progress.Settings);
-        return settings with { ActorBrain = others.ActorBrain, ModelId = others.ModelId } == others;
+        return settings with
+        {
+            ActorBrain = others.ActorBrain,
+            ModelId = others.ModelId,
+            Enemies = settings.Enemies with { Brain = others.Enemies.Brain },
+        } == others;
     }
 
     private static bool HaveSameMaps(SeriesResults one, SeriesResults other) =>

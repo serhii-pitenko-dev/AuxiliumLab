@@ -8,7 +8,13 @@ internal sealed class ReadyMap
     private ReadyMap(WorldState state, RecordingStep? from)
     {
         State = state;
-        Source = new ReadyMapSource { Width = state.Width, Height = state.Height, From = from };
+        Source = new ReadyMapSource
+        {
+            Width = state.Width,
+            Height = state.Height,
+            EnemyCount = state.CountEnemies(),
+            From = from,
+        };
     }
 
     public WorldState State { get; }

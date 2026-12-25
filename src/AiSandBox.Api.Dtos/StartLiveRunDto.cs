@@ -21,6 +21,9 @@ public sealed record StartLiveRunDto : IEpisodeSettingsDto
     /// <inheritdoc/>
     public long? ModelId { get; init; }
 
+    /// <inheritdoc/>
+    public EnemySettingsDto? Enemies { get; init; }
+
     /// <summary>Any 64-bit number. Omitted: a random one, which the answer returns.</summary>
     public long? Seed { get; init; }
 }

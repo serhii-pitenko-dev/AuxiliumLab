@@ -239,7 +239,8 @@ public sealed class LiveRunTests
             Assert.StartsWith($"Live run {liveRun.Id} started: settings ", messages[0]);
             Assert.EndsWith($", seed {liveRun.Seed}", messages[0]);
             Assert.AreEqual(
-                $"Live run {liveRun.Id} completed: {liveRun.Outcome}, {liveRun.Turns} turns, {liveRun.Steps} steps",
+                $"Live run {liveRun.Id} completed: {liveRun.Outcome}, {liveRun.Turns} turns, {liveRun.Steps} steps, "
+                + $"{liveRun.AllSteps} of all actors",
                 messages[1]);
         }
 

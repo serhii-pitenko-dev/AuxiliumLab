@@ -28,10 +28,11 @@ internal static class SavedRows
                     seed, used_threads, state, queue_position, won, lost, failed, running_time, latest_run_episodes,
                     latest_run_time, created, first_started, ended, actor_brain, actor_speed, vision_radius,
                     episodes, max_turns, map_block_share_percent, map_height, map_width,
+                    map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain,
                     recording_maximum)
                 SELECT {seed}, 1, {state}, coalesce(max(queue_position), 0) + 1, {won}, {results.Count - won}, {failed},
                     '1 s', 1, '1 s', now(), now(), {(state is 5 or 6 ? "now()" : "NULL")}, 1, 3, 5,
-                    {results.Count + failed + left}, 200, 20, 10, 10, {ToSql(recordingMaximum)}
+                    {results.Count + failed + left}, 200, 20, 10, 10, 0, 5, 2, 5, 4, {ToSql(recordingMaximum)}
                 FROM simulation.series
                 RETURNING id::text
                 """)).Single(),
@@ -50,10 +51,11 @@ internal static class SavedRows
     }
 
     public static string GetInsertResults(long seriesId, int firstNumber, IReadOnlyList<ResultRow> results) =>
-        "INSERT INTO simulation.episode_results (series_id, number, outcome, turns, steps, blocked_steps, shortest_path) VALUES "
+        "INSERT INTO simulation.episode_results (series_id, number, outcome, turns, steps, all_steps, blocked_steps, "
+        + "shortest_path) VALUES "
         + string.Join(", ", results.Select((result, index) =>
-            $"({seriesId}, {firstNumber + index}, {(result.Won ? 1 : 2)}, {result.Turns}, {result.Steps}, {result.Blocked}, "
-            + $"{ToSql(result.ShortestPath)})"));
+            $"({seriesId}, {firstNumber + index}, {(result.Won ? 1 : 2)}, {result.Turns}, {result.Steps}, {result.Steps}, "
+            + $"{result.Blocked}, {ToSql(result.ShortestPath)})"));
 
     public static string ReadFixture(string name) =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));

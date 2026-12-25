@@ -11,6 +11,14 @@ internal sealed class StepRangeDtoValidator : AbstractValidator<StepRangeDto>
     public StepRangeDtoValidator()
     {
         RuleFor(dto => dto.From).GreaterThanOrEqualTo(StepLimits.MinFrom);
+        RuleFor(dto => dto.Before).GreaterThanOrEqualTo(StepLimits.MinFrom);
+        RuleFor(dto => dto.Before)
+            .Null()
+            .When(dto => dto.From is not null)
+            .WithMessage("Must be omitted together with from.");
+        RuleFor(dto => dto.Actor)
+            .Must(actor => actor is null || string.Equals(actor, StepRangeDto.Hero, StringComparison.OrdinalIgnoreCase))
+            .WithMessage($"Must be {StepRangeDto.Hero} or omitted.");
         RuleFor(dto => dto.Take).InclusiveBetween(StepLimits.MinTake, StepLimits.MaxTake);
     }
 }

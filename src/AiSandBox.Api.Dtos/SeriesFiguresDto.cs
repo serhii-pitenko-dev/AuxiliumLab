@@ -12,7 +12,7 @@ public sealed record SeriesFiguresDto
     /// <summary>One for every way to lose, also when no episode ended like this.</summary>
     public required IReadOnlyList<LossCountDto> Losses { get; init; }
 
-    /// <summary>Steps of the won episodes.</summary>
+    /// <summary>Steps of the hero in the won episodes, like all steps here.</summary>
     public required ValueSpreadDto? WonSteps { get; init; }
 
     /// <summary>Turns of the won episodes.</summary>

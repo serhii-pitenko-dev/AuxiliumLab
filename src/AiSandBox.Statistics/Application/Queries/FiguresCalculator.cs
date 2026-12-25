@@ -8,9 +8,8 @@ internal static class FiguresCalculator
 {
     private const EpisodeOutcome Won = EpisodeOutcome.ExitReached;
 
-    // Without Caught: no series can have enemies yet.
     private static readonly EpisodeOutcome[] WaysToLose =
-        [.. Enum.GetValues<EpisodeOutcome>().Where(way => way is not (Won or EpisodeOutcome.Caught))];
+        [.. Enum.GetValues<EpisodeOutcome>().Where(way => way != Won)];
 
     public static SeriesFigures Calculate(SeriesResults results)
     {

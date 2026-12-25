@@ -44,7 +44,7 @@ internal sealed class Series
     /// <summary>Saved results with <see cref="EpisodeOutcome.ExitReached"/>.</summary>
     public int Won { get; private set; }
 
-    /// <summary>Saved results with <see cref="EpisodeOutcome.TurnLimitReached"/>.</summary>
+    /// <summary>Saved results with every other outcome.</summary>
     public int Lost { get; private set; }
 
     /// <summary>Failed episodes since the series was started or resumed last.</summary>
@@ -127,7 +127,7 @@ internal sealed class Series
         }
 
         var (map, enemies) = EnemyRules.ToSaved(
-            settings.Map, settings.Enemies, settings.Map?.EnemyCount ?? readyMap!.State.CountEnemies());
+            settings.Map, settings.Enemies, settings.Map?.EnemyCount ?? readyMap!.Source.EnemyCount);
         return new Series
         {
             RequestKey = requestKey,

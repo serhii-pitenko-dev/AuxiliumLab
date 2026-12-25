@@ -29,7 +29,7 @@ public sealed class DiagonalMovementTests
 
     /// <summary>The second episode has no diagonal step.</summary>
     [TestMethod]
-    public async Task RecordingWithEveryActionIsSavedInVersion2AndAnsweredWithTheNames()
+    public async Task RecordingWithEveryActionIsSavedInVersion3AndAnsweredWithTheNames()
     {
         await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
         scenario.Brain.Plays = (key, step) => key.Number == 1
@@ -45,7 +45,7 @@ public sealed class DiagonalMovementTests
         })).Id;
 
         Assert.AreSequenceEqual(
-            ["1 2", "2 2"],
+            ["1 3", "2 3"],
             await scenario.QueryAsync("SELECT concat_ws(' ', number, format_version) FROM simulation.recordings ORDER BY number"));
         var names = EveryMove.Steps.Select(step => step.Name).ToArray();
         Assert.AreSequenceEqual(names, await scenario.QueryAsync(

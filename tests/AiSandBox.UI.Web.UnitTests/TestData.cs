@@ -21,9 +21,19 @@ internal static class TestData
         ActorSpeed = new LimitsDto(1, 10, 3),
         VisionRadius = new LimitsDto(-1, 100, 5),
         Threads = new LimitsDto(1, 24, 12),
+        Enemies = new EnemyOptionsDto
+        {
+            Count = new LimitsDto(0, 50, 0),
+            Distance = new LimitsDto(1, 100, 5),
+            Speed = new LimitsDto(1, 10, 2),
+            VisionRadius = new LimitsDto(-1, 100, 5),
+            Brains = ["Random", "Chaser"],
+            DefaultBrain = "Chaser",
+        },
+        MaxEpisodeSteps = 100_000,
         Recording = new RecordingOptionsDto
         {
-            Outcomes = ["ExitReached", "TurnLimitReached"],
+            Outcomes = ["ExitReached", "TurnLimitReached", "Caught"],
             Steps = new LimitsDto(1, 100_000, null),
             Path = new LimitsDto(1, 1_000, null),
             PathDecimals = 2,
@@ -49,6 +59,9 @@ internal static class TestData
         },
     };
 
+    public static readonly EnemiesDto NoEnemies =
+        new() { Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
+
     /// <summary>What Host proposes for 30x30.</summary>
     public static readonly IReadOnlyList<ProposedStageDto> ProposedStages =
         [new(10, 10, 10_000, 200), new(20, 20, 10_000, 400), new(30, 30, 10_000, 600)];
@@ -71,6 +84,7 @@ internal static class TestData
         ModelId = null,
         ModelName = null,
         ModelDeleted = false,
+        Enemies = NoEnemies,
         Seed = long.MinValue,
         Threads = null,
         Done = 250,
@@ -102,6 +116,7 @@ internal static class TestData
         Brain = "Random",
         ModelId = null,
         ModelName = null,
+        Enemies = NoEnemies,
     };
 
     /// <summary>Figures of a series with won episodes. The average of the steps depends on the id.</summary>

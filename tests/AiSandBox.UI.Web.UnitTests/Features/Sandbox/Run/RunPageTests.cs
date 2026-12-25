@@ -898,7 +898,7 @@ public sealed class RunPageTests
         const string TraceId = "0123456789abcdef0123456789abcdef";
         kept = Create(FirstId, LiveRunStates.Failed) with
         {
-            Steps = 0, Turns = 0, Failure = new LiveRunFailureDto(ErrorCodes.Unexpected, 1, TraceId),
+            Steps = 0, AllSteps = 0, Turns = 0, Failure = new LiveRunFailureDto(ErrorCodes.Unexpected, 1, TraceId),
         };
         context.Api.Steps = (_, _, _) => Task.FromResult(new PagedListDto<ViewedStepDto>([], 0));
         context.Api.Map = (_, _) => throw new ApiException(ErrorCodes.StepNotPlayed, 404);
@@ -990,7 +990,7 @@ public sealed class RunPageTests
     public async Task ReadStepsAreCountedBeforeTheNextPoll()
     {
         await using var context = CreateContext();
-        kept = Create(FirstId, LiveRunStates.Running) with { Steps = 0 };
+        kept = Create(FirstId, LiveRunStates.Running) with { Steps = 0, AllSteps = 0 };
 
         var page = context.RenderPage<RunPage>();
 
@@ -1036,9 +1036,12 @@ public sealed class RunPageTests
         ModelName = null,
         ModelDeleted = false,
         Seed = 77,
+        Enemies = TestData.NoEnemies,
         Steps = episode.Steps.Count,
+        AllSteps = episode.Steps.Count,
         Turns = state == LiveRunStates.Running ? null : 20,
         Outcome = state == LiveRunStates.Completed ? "ExitReached" : null,
+        CaughtBy = null,
         Failure = null,
     };
 

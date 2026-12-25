@@ -278,6 +278,7 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
                     ? new FoundRecording(
                         ToSummary(recording),
                         rows[seriesId].Series.Settings.VisionRadius,
+                        rows[seriesId].Series.Settings.Enemies.VisionRadius,
                         new SavedBody(recording.FormatVersion, recording.Body))
                     : null);
             heldRecordingReads.TryDequeue(out held);
@@ -304,8 +305,10 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
         return new RecordingSummary(
             recording.Number,
             result.Outcome,
+            result.CaughtBy,
             result.Turns,
             result.Steps,
+            result.AllSteps,
             result.BlockedSteps,
             result.ShortestPath,
             EpisodeSeed.Derive(rows[recording.SeriesId].Series.Seed, recording.Number),

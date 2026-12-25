@@ -5,9 +5,10 @@ namespace AiSandBox.Api.Dtos;
 /// </summary>
 public sealed record RecordingSettingsDto
 {
-    /// <summary>ExitReached or TurnLimitReached. Null: any.</summary>
+    /// <summary>ExitReached, TurnLimitReached or Caught. Null: any.</summary>
     public string? Outcome { get; init; }
 
+    /// <summary>Counts the steps of the hero, like all conditions about steps.</summary>
     public int? StepsFrom { get; init; }
 
     public int? StepsTo { get; init; }

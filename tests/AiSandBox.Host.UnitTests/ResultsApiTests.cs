@@ -130,7 +130,7 @@ public sealed class ResultsApiTests
         saved.Series = Series with
         {
             Settings = Series.Settings with { Map = null },
-            ReadyMap = new ReadyMapSource { Width = 3, Height = 2, From = new RecordingStep(11, 345, 40) },
+            ReadyMap = new ReadyMapSource { Width = 3, Height = 2, EnemyCount = 0, From = new RecordingStep(11, 345, 40) },
             Recording = new RecordingSettings { Outcome = EpisodeOutcome.ExitReached, PathFrom = 1.00m, PathTo = 1.50m },
             Recordings = 7,
         };
@@ -139,10 +139,13 @@ public sealed class ResultsApiTests
             "width":3,"height":2,"blockSharePercent":null,"mapSource":{"kind":"Recording","seriesId":11,"episode":345,"step":40},"recording":{"outcome":"ExitReached","stepsFrom":null,"stepsTo":null,"pathFrom":1,"pathTo":1.5,"maximum":100},"recordings":7,
             """, text);
 
-        saved.Series = saved.Series with { ReadyMap = new ReadyMapSource { Width = 3, Height = 2 } };
+        saved.Series = saved.Series with { ReadyMap = new ReadyMapSource { Width = 3, Height = 2, EnemyCount = 4 } };
         text = await host.GetAsync("/api/series/12", TestContext.CancellationToken);
         Assert.Contains("""
             "mapSource":{"kind":"Json","seriesId":null,"episode":null,"step":null}
+            """, text);
+        Assert.Contains("""
+            "enemies":{"count":4,"distance":null,"speed":2,"visionRadius":5,"brain":"Chaser"}
             """, text);
     }
 
@@ -155,7 +158,7 @@ public sealed class ResultsApiTests
         var text = await host.GetAsync("/api/series/12/recordings/345", TestContext.CancellationToken);
 
         const string expected = """
-            {"summary":{"episode":345,"outcome":"ExitReached","turns":1,"steps":3,"blockedSteps":1,"shortestPath":2,"seed":-9,"saved":"2026-12-22T10:00:00+00:00"},
+            {"summary":{"episode":345,"outcome":"ExitReached","caughtBy":null,"turns":1,"steps":3,"allSteps":3,"blockedSteps":1,"shortestPath":2,"seed":-9,"saved":"2026-12-22T10:00:00+00:00"},
             "body":{"initialState":{"width":3,"height":2,"objects":[
             {"id":1,"kind":"actor","x":0,"y":0},
             {"id":2,"kind":"exit","x":2,"y":0},
@@ -176,9 +179,9 @@ public sealed class ResultsApiTests
         await using var host = new SeriesApi(saved.Register);
         const string path = "/api/series/12/recordings/345";
 
-        const string first = """{"number":1,"turn":1,"actor":1,"actorPosition":{"x":0,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":0,"y":0},"to":{"x":1,"y":0}}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"newlySeen":[{"y":0,"from":2,"to":2},{"y":1,"from":1,"to":1}]}""";
-        const string second = """{"number":2,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"up","result":"blocked","changes":[],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"newlySeen":[]}""";
-        const string third = """{"number":3,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":1,"y":0},"to":{"x":2,"y":0}}],"visible":[{"y":0,"from":1,"to":2},{"y":1,"from":2,"to":2}],"newlySeen":[{"y":1,"from":2,"to":2}]}""";
+        const string first = """{"number":1,"turn":1,"actor":1,"actorPosition":{"x":0,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":0,"y":0},"to":{"x":1,"y":0}}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"newlySeen":[{"y":0,"from":2,"to":2},{"y":1,"from":1,"to":1}],"enemyView":null}""";
+        const string second = """{"number":2,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"up","result":"blocked","changes":[],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"newlySeen":[],"enemyView":null}""";
+        const string third = """{"number":3,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":1,"y":0},"to":{"x":2,"y":0}}],"visible":[{"y":0,"from":1,"to":2},{"y":1,"from":2,"to":2}],"newlySeen":[{"y":1,"from":2,"to":2}],"enemyView":null}""";
         foreach (var (query, items) in new[]
         {
             ("", $"{first},{second},{third}"),
@@ -196,7 +199,7 @@ public sealed class ResultsApiTests
         }
 
         Assert.AreEqual(
-            """{"width":3,"height":2,"objects":[{"id":1,"kind":"actor","x":1,"y":0},{"id":2,"kind":"exit","x":2,"y":0},{"id":3,"kind":"block","x":1,"y":1}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"explored":[{"y":0,"from":0,"to":2},{"y":1,"from":0,"to":1}]}""",
+            """{"width":3,"height":2,"objects":[{"id":1,"kind":"actor","x":1,"y":0},{"id":2,"kind":"exit","x":2,"y":0},{"id":3,"kind":"block","x":1,"y":1}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"explored":[{"y":0,"from":0,"to":2},{"y":1,"from":0,"to":1}],"enemyView":null}""",
             await host.GetAsync($"{path}/state?step=2", TestContext.CancellationToken));
         await host.AssertFailedAsync(
             HttpMethod.Get,
@@ -251,7 +254,7 @@ public sealed class ResultsApiTests
         Assert.AreEqual((12L, 2, 1), saved.AskedPage);
         Assert.AreEqual(
             """
-            {"items":[{"episode":345,"outcome":"ExitReached","turns":1,"steps":3,"blockedSteps":1,"shortestPath":2,"seed":-9,"saved":"2026-12-22T10:00:00+00:00"}],"total":3,"maximum":5,"matching":8}
+            {"items":[{"episode":345,"outcome":"ExitReached","caughtBy":null,"turns":1,"steps":3,"allSteps":3,"blockedSteps":1,"shortestPath":2,"seed":-9,"saved":"2026-12-22T10:00:00+00:00"}],"total":3,"maximum":5,"matching":8}
             """,
             text);
 
@@ -340,7 +343,7 @@ public sealed class ResultsApiTests
         : IGetSeries, IListSeries, IListRecordings, IGetRecording, ICompareSeries, IListSeriesFigures
     {
         private static readonly RecordingSummary Summary =
-            new(345, EpisodeOutcome.ExitReached, Turns: 1, Steps: 3, BlockedSteps: 1, ShortestPath: 2, Seed: -9, Time);
+            new(345, EpisodeOutcome.ExitReached, CaughtBy: null, Turns: 1, Steps: 3, AllSteps: 3, BlockedSteps: 1, ShortestPath: 2, Seed: -9, Time);
 
         public SeriesProgress Series { get; set; } = ResultsApiTests.Series;
 
@@ -400,6 +403,7 @@ public sealed class ResultsApiTests
                 : Task.FromResult(new Recording(
                     Summary,
                     VisionRadius: 1,
+                    EnemyVisionRadius: 5,
                     new WorldState(3, 2,
                     [
                         new GridObjectState(GridObjectKind.Actor, 1, new Position(0, 0)),

@@ -73,7 +73,7 @@ public sealed class VisionTests
         Assert.IsTrue(JsonElement.DeepEquals(
             JsonElement.Parse(Map + "}"), recording.GetProperty("body").GetProperty("initialState")));
         Assert.AreSequenceEqual(
-            ["2"], await scenario.QueryAsync("SELECT DISTINCT format_version::text FROM simulation.recordings"));
+            ["3"], await scenario.QueryAsync("SELECT DISTINCT format_version::text FROM simulation.recordings"));
         foreach (var body in await scenario.QueryAsync(
             "SELECT body::text FROM simulation.recordings UNION ALL SELECT body::text FROM simulation.ready_maps"))
         {
