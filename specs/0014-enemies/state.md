@@ -1,7 +1,7 @@
 # State: 0014-enemies
 
-stage: review            # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: done            # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0014-enemies                # feature/NNNN-short-name
 from: batch/2026-12-25-1710             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline: 2428 passed in 6 projects, all green              # unit tests before 
 updated: 2026-12-26
 
 ## Next step
-- Review round 1: approve with five minor findings. They are small and RV-1 is visible to the user, so they are repaired before done; then a full run
+- Only the manual check AC-25 (user) is open. Left: TD-4 (minor)
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -119,3 +119,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-26: pass (d) of test round 1: no defect in the program; AC-23 passed (four trainings, 8 live runs); control task: TD-5; plain full run exit 0, 3118 passed, `ml/` 36
 - 2026-12-26: review round 1: approve, RV-1 to RV-5 minor (reports/review-1.md)
 - 2026-12-26: RV-1 to RV-5 repaired (code by the implementer, documents by the Architect)
+- 2026-12-26: full run on `3011e70`: exit 0, 3120 passed, 0 failed, 0 skipped (`ml/` and `contracts/` are unchanged since pass (d)); done. `spec.md` equals the approved version `df2267a`. The user leaves the time of the merge into `main` to the Architect; AC-25 stays open
