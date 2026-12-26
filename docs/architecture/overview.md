@@ -20,9 +20,9 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 ## Projects
 | Project | Responsibility | Contents |
 |---|---|---|
-| `src/AiSandBox.Simulation` | World, episode loop, series, trainings | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of series, trainings and models, `IQueueWorker`, `ITrainer` (implemented by Integrations.AI), `IModelInputs` and `ITrainedModelLoader` (implemented by Decision), the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, what an actor sees within its vision radius, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded or watched episode and its state after any step, presets; a training with its stages, reward and size of a rollout. `Application/`: the episode loop with cancellation and `Debug` messages; `QueueCoordinator` and `QueueWorker`, which run the series and trainings of the one queue; the run of a series, which records episodes, and the run of a training, which plays its games in step with the trainer; the commands and queries, the format of recordings and ready maps; the live run and the one recording that is being viewed, both in memory. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results`, `recordings`, `presets`, `trainings`, `training_stages` and `trained_models`; the totals that Statistics asks for. |
+| `src/AiSandBox.Simulation` | World, episode loop, series, trainings | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of series, trainings and models, `IQueueWorker`, `ITrainer` (implemented by Integrations.AI), `IModelInputs` and `ITrainedModelLoader` (implemented by Decision), the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, what an actor sees within its vision radius, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded or watched episode and its state after any step, presets; a training with its stages, reward and size of a rollout. `Application/`: the episode loop with cancellation and `Debug` messages; `QueueCoordinator` and `QueueWorker`, which run the series and trainings of the one queue; the run of a series, which records episodes, and the run of a training, which plays its games in step with the trainer; the commands and queries, the format of recordings and ready maps; the live run and the one recording that is being viewed, both in memory. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results`, `recordings`, `presets`, `trainings`, `training_stages`, `training_points` and `trained_models`; the totals that Statistics asks for. |
 | `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Contracts/`: `IModelEvaluatorFactory` and `IModelEvaluator` (implemented by Integrations.AI). `Domain/`: internal `IDecisionMaker`, `RandomDecisionMaker`, `GoRightDecisionMaker` and `ChaserDecisionMaker` (every actor has its own memory of what it has seen; own path search), `TrainedModelDecisionMaker`; the input of a model with its memory, the drawing of the action. `Application/`: the service and its session, which calls each brain once per step with the observations of its actors; the loader that checks a model file. Later: A*, Scripted. |
-| `src/AiSandBox.Statistics` | Results and comparison | `Contracts/`: `ICompareSeries`, the figures of 1 to 10 series side by side and whether they have the *same conditions*; `IListSeriesFigures`, the completed series in pages with their figures. `Application/`: these queries; they ask Simulation (`IListSeries`, `IGetSeriesResults`) and calculate rates and averages. Stores nothing: its schema is empty. |
+| `src/AiSandBox.Statistics` | Results and comparison | `Contracts/`: `ICompareSeries`, the figures of 1 to 30 series side by side, whether they have the *same conditions*, and which of them have an equal ready map; `IListSeriesFigures`, the completed series in pages with their figures. `Application/`: these queries; they ask Simulation (`IListSeries`, `IGetSeriesResults`) and calculate rates and averages. Stores nothing: its schema is empty. |
 | `src/AiSandBox.Integrations.AI` | gRPC and ONNX, nowhere else | `Training/`: the client of the trainer (`contracts/trainer.proto`), implements `ITrainer` of Simulation. `Models/`: evaluates a trained model in Host with ONNX, implements `IModelEvaluatorFactory` of Decision. |
 | `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, basic value objects such as `Position`, the random number generator `Pcg32`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Dtos and Host (ADR 0003). |
 | `src/AiSandBox.Api.Dtos` | Data exchanged with the UI | DTOs (for example `PositionDto`); domain value objects are never exposed to the UI. Referenced by Host and Web. |
@@ -183,10 +183,12 @@ sequenceDiagram
                 S->>T: rewards of the decisions that are complete, inputs of the next actors
             end
             T->>T: the side learns from its rollout
-            S->>DB: progress
+            T-->>S: with the next actions: figures of this learning
+            S->>S: a point, when enough episodes have ended
+            S->>DB: progress and the points that wait
         end
         T-->>S: model of each side that learns (ONNX)
-        S->>DB: result and models, one transaction
+        S->>DB: result, models and the last point, one transaction
     end
     S->>DB: Completed or Failed
 ```
@@ -194,6 +196,8 @@ sequenceDiagram
 The input of the model is made by Decision (`IModelInputs`), the same code as in play. The model can then be chosen as a brain: a series or a live run loads it once at its start, and Host evaluates it itself. A training is never resumed; one that was `Running` when Host or the database went down becomes `Failed` and keeps the model or the pair of models of its last finished stage.
 
 Actors that do not learn are answered by Decision inside Host, so only the actors of the learning sides cost messages. A decision is complete when its actor decides again or the episode ends: what happens in between, also in the turns of others, belongs to its reward.
+
+**Points** (feature 0019) keep what has happened over the time of a training, at most about 100 per stage: `Domain/PointRecorder.cs` adds up the ended episodes, their rewards and the figures of the learnings (*randomness*, *prediction*) and makes a point after a learning when at least 1/100 of the episodes of the stage have ended. Points are only added, never changed or joined; a crash or a failure costs at most the last one. `GET /api/trainings/{id}/points?after=n` gives them as counts and sums; the UI calculates shares and averages.
 
 ## Flow: watch an episode
 Exists since feature 0005. Decisions and reasons: ADR 0005; details: `specs/0005-ui/spec.md`.
@@ -249,6 +253,8 @@ sequenceDiagram
 ```
 
 This request serves the comparison. The table of the UI reads `GET /api/statistics/series?skip=&take=`: the completed series in pages, with the same figures.
+
+The page *Charts* (feature 0019) draws both kinds and stores nothing: trainings from their points, read every 5 seconds only as far as they are new, until the training has ended; runs from the comparison above, one bar per series.
 
 ## Invariants (checked by the reviewer)
 - A context never references another context's internals, only its `Contracts/`.

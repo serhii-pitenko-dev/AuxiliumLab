@@ -7,9 +7,10 @@ paths:
 
 - References only `AiSandBox.Api.Dtos`. Talks only to Host over HTTP.
 - Simplified structure, no onion layers. Folders by feature: `Features/<Area>/` has the page, its components and its logic; shared code is in `Api/` (client, retries, `ApiException`) and `Shell/` (layout, menu, notifications, polling, error texts).
-- MudBlazor first: an own component only when MudBlazor has none (the map, the player). Follow its official example for the scenario.
+- MudBlazor first: an own component only when MudBlazor has none (the map, the player, the charts). Follow its official example for the scenario.
 - Logic that is not drawing (texts, rounding, stepping, retries, paging) is in plain C# classes, not in `.razor` files. State lives in the page or in a small scoped service; no Fluxor, no MVVM.
 - Y grows from bottom to top everywhere (glossary, Coordinates). Only the code that draws the grid flips Y.
+- Charts are own SVG (`Features/Statistics/Charts/`): plain classes calculate positions, colours and texts, components only draw. A missing value is a gap or a mark, never 0; shares are calculated from counts.
 - Prefer native Blazor/C#; JavaScript interop only with a clear reason.
 - Pages never use `HttpClient`, only the one typed client. Progress is polled: read again 5 seconds after the last read has ended, while the page is open; what cannot change any more is read once. No SignalR.
 - Reads are retried (1, 2, 4 seconds), then the bar *unavailable* stays until a read succeeds. Commands are never sent twice; the only exceptions are the starts of a series and of a training, which have a request key.
