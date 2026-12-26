@@ -109,3 +109,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-26: OC-4 for part (c) passed (same way as part (b)): form of `BothInTurns` and back to `Hero`; training of 2 stages with 2 learnings per phase and the real trainer: 18 learnings of each side, both stages *finished*, both models in the lists, six buttons in one line; training too short for the second phase: hero 3 learnings, enemies 0 and no model of the enemies; `BothAtOnce` is 400
 - 2026-12-26: pass (c) of test round 1: no defect; plain full run exit 0, 3073 passed, `ml/` 34
 - 2026-12-26: T-17 done (reports/implement-8.md); build, references and 2897 unit tests green, `ml/` 36
+- 2026-12-26: OC-4 for part (d) passed: form of `BothAtOnce`, change to `BothInTurns` and back keeps the typed number; training with the real trainer (hero 5, enemies 6 learnings, *finished*), a live run with the model of the enemies from its page
