@@ -21,9 +21,9 @@ internal static class ModelFiles
     /// <summary>With version 2 of the input. The radius is 3.</summary>
     public static byte[] ReadOnnxOfVersion2() => ReadOnnx("model-v2-r3");
 
-    private static byte[] ReadOnnx(string name) => File.ReadAllBytes(GetPath(name, "onnx"));
+    public static byte[] ReadOnnx(string name) => File.ReadAllBytes(GetPath(name, "onnx"));
 
-    private static ModelExamples ReadExamples(string name) =>
+    public static ModelExamples ReadExamples(string name) =>
         JsonSerializer.Deserialize<ModelExamples>(File.ReadAllText(GetPath(name, "json")), JsonSerializerOptions.Web)!;
 
     private static string GetPath(string name, string extension) =>

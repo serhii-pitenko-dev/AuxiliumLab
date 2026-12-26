@@ -162,6 +162,26 @@ public sealed class EnemyTrainingRunTests
         Assert.AreEqual(messages[0], messages[1]);
     }
 
+    /// <summary>AC-16: the hero always wins, so its success is above the threshold from the first episodes on.</summary>
+    [TestMethod]
+    public async Task ThresholdThatIsReachedEarlyDoesNotEndTheStage()
+    {
+        await using var host = await StartHostAsync(new Opponent(_ => ActorAction.Stay));
+        host.Trainer.Choose = TestTrainer.GoToExit;
+        var command = CreateForHero();
+        var marked = command.Stages![1] with { Episodes = 300 };
+
+        var id = await host.StartTrainingAsync(command with { Stages = [marked, marked] });
+        await host.Store.UntilTrainingStateAsync(id, TrainingState.Completed);
+
+        foreach (var stage in (await host.GetTrainingAsync(id)).Stages)
+        {
+            Assert.AreEqual(TrainingStageState.Reached, stage.State);
+            Assert.IsGreaterThan(0.6, stage.FoundExitRate!.Value);
+            Assert.IsInRange(300, 307, (int)stage.Episodes);
+        }
+    }
+
     /// <summary>Not at every message, but as soon as the side has learned, and at the end.</summary>
     [TestMethod]
     public async Task ProgressIsSavedWhenTheSideHasLearned()

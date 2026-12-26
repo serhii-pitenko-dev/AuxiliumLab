@@ -13,7 +13,7 @@ baseline: 2428 passed in 6 projects, all green              # unit tests before 
 updated: 2026-12-26
 
 ## Next step
-- Part (b) is written (T-9 to T-15). Now the pass (b) of test round 1, OC-4 for part (b). The tester also repairs TD-1 there. Texts for the Architect after (d): see the end of reports/implement-4.md, implement-5.md and implement-6.md
+- Parts (a) and (b) are done and tested. Now part (c): T-16 (`BothInTurns`), its tests, OC-4 for it; then (d) T-17, OC-2 with the control task
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -55,7 +55,7 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
-| TD-1 | test 1 | minor | In the tests, older than this feature: concurrency tests of Simulation reach their limit of 30 s when all test projects run at once; `--max-parallel-test-modules 1` is green | open |
+| TD-1 | test 1 | minor | In the tests, older than this feature: concurrency tests of Simulation reach their limit of 30 s when all test projects run at once; `--max-parallel-test-modules 1` is green | fixed |
 | TD-2 | test 1 (OC-4) | minor | Player: no space between the position and *Seen by an enemy* ("Enemy 3Seen by an enemy: no"); the class `column-gap-4` does not exist (`PlayerStatus.razor`) | fixed |
 | TD-3 | test 1 (OC-4) | minor | Player at 1700 px with enemies: the third switch goes to a line of its own and the map loses a line of height. Fix: *Show enemy vision* stands in the line of *Seen by an enemy* | fixed |
 | TD-4 | test 1 (OC-1) | minor | With 50 enemies on 150x100 the player stops for up to 1.7 s when it reads the next 100 steps (1.4 MB): 300 steps at 5 per second take 64.1 s instead of 60. No requirement has a limit for it | minor-left |
@@ -104,3 +104,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-26: T-12 and T-13 done (reports/implement-5.md); build, references and 2722 unit tests green; the migration `TrainingSides` has not run on a database yet (tester). Reading: the penalty for being caught has no meaning with 0 enemies, so it is refused then (requirement 16)
 - 2026-12-26: T-14 and T-15 done, TD-2 and TD-3 fixed (reports/implement-6.md); build, references and 2800 unit tests green. The five decisions of the implementer in its report are accepted; the pass (b) starts
 - 2026-12-26: OC-4 for part (b) passed (headless Edge, Host in Release, real trainer, throwaway database): TD-2 and TD-3 are repaired; form with 0 and 2 enemies and for *Enemies*; table of stages with the marks; focus stays after Tab during the proposal; two short trainings (hero with a first stage without enemies: 9 learnings; enemies: 2) end as set, their pages show all settings and rates; a series with both models runs; lists offer only models of the side and lock its radius; joint modes, values without meaning and a model of the wrong side are 400 with their field
+- 2026-12-26: pass (b) of test round 1: no defect; plain full run exit 0, 3012 passed, `ml/` 29 passed; TD-1 fixed (threads of the pool in the tests)

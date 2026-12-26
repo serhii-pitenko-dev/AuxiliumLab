@@ -110,7 +110,9 @@ public sealed class TrainingRunTests
             $"{actor.Game} {actor.ActorId} {actor.Side}: {string.Join(' ', actor.Input.ToArray())}";
     }
 
+    // As ManyStartsAtTheSameTimeRunOneAfterAnotherInTheirOrder: a long calculation.
     [TestMethod]
+    [DoNotParallelize]
     public async Task ProgressIsSavedAfterEveryRolloutAndTheModelWithTheResult()
     {
         await using var host = await StartHostAsync();

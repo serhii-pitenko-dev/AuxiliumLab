@@ -198,6 +198,68 @@ public sealed class TrainingOverGrpcTests
         }
     }
 
+    /// <summary>
+    /// Spec 0014, AC-11: as above for two enemies and version 2 of the input. Both follow the moves of one list, in the order of
+    /// their decisions; GoRight plays the hero.
+    /// </summary>
+    [TestMethod]
+    public async Task ModelOfTheEnemiesGetsTheSameInputInATrainingAndInALiveRun()
+    {
+        const int numbersPerCell = 7;
+        var inputs = new List<float[]>();
+        var hasEnded = false;
+        var file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "model-v2-r3.onnx"));
+        await using var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(file, ChooseMove, message =>
+        {
+            if ((message.StartStage?.Deciders ?? message.Step?.Deciders) is { } deciders && !hasEnded)
+            {
+                hasEnded = message.Step?.Completed.Any(decision => decision is { Game: 0, Ended: true }) is true;
+                if (!hasEnded)
+                {
+                    inputs.Add([.. deciders.Single(actor => actor.Game == 0).Input]);
+                }
+            }
+
+            return Task.FromResult(false);
+        }));
+        var model = new ScriptedModel(Radius, decision => (ActorAction)ChooseMove(decision, 0), numbersPerCell);
+        await using var scenario = await StartAsync(
+            trainer.Address, configure: services => services.AddSingleton<IModelEvaluatorFactory>(model));
+        scenario.Brain.Know(SeedOfTheMaps, 1000);
+        var id = (await StartTrainingAsync(scenario, new StartTrainingDto
+        {
+            Name = "Hunters",
+            Learns = "Enemies",
+            Seed = Seed,
+            BlockSharePercent = 10,
+            Enemies = new EnemySettingsDto { Count = 2, Distance = 3, VisionRadius = Radius },
+            Stages = [new StartTrainingStageDto { Width = 10, Height = 10, Episodes = 100, MaxTurns = MaxTurns }],
+        })).Id;
+        await WaitForEndAsync(scenario, id);
+
+        var liveRun = Read<LiveRunStartedDto>(await scenario.PostAsync("/live-runs", new StartLiveRunDto
+        {
+            Seed = SeedOfTheMaps,
+            Width = 10,
+            Height = 10,
+            BlockSharePercent = 10,
+            MaxTurns = MaxTurns,
+            Brain = "GoRight",
+            Enemies = new EnemySettingsDto { Count = 2, Distance = 3, Brain = Brain, ModelId = id },
+        }));
+        var played = await WaitForLiveRunAsync(scenario, liveRun.Id);
+
+        Assert.IsTrue(hasEnded);
+        Assert.AreEqual(played.AllSteps - played.Steps, inputs.Count);
+        Assert.AreEqual((numbersPerCell * 49) + 6, inputs[0].Length);
+        Assert.IsTrue(inputs.Any(input => input.AsSpan(5 * 49, 49).ContainsAnyExcept(0f)), "The hero is never seen.");
+        Assert.HasCount(inputs.Count, model.Inputs);
+        for (var step = 0; step < inputs.Count; step++)
+        {
+            Assert.AreSequenceEqual(inputs[step], model.Inputs[step], $"Step {step}");
+        }
+    }
+
     [TestMethod]
     [DataRow("text")]
     [DataRow("broken")]

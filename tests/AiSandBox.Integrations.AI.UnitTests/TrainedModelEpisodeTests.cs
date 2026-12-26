@@ -64,6 +64,24 @@ public sealed class TrainedModelEpisodeTests
         Assert.IsGreaterThan(Episodes / 2, one.Distinct().Count());
     }
 
+    /// <summary>Spec 0014, AC-10: three enemies share one model, with a memory and random numbers of their own for each.</summary>
+    [TestMethod]
+    [DataRow(BrainKind.Random)]
+    [DataRow(BrainKind.GoRight)]
+    [DataRow(BrainKind.TrainedModel)]
+    public async Task EpisodesWithAModelOfTheEnemiesAreTheSameAgainAlsoInParallel(BrainKind hero)
+    {
+        using var model = Load(ModelFiles.ReadOnnxOfVersion2(), 3, ModelInputVersion.WithEnemies);
+
+        var one = await PlayAsync(model, threads: 1, BrainKind.TrainedModel, hero);
+        var again = await PlayAsync(model, threads: 1, BrainKind.TrainedModel, hero);
+        var eight = await PlayAsync(model, threads: 8, BrainKind.TrainedModel, hero);
+
+        Assert.AreSequenceEqual(one, again);
+        Assert.AreSequenceEqual(one, eight);
+        Assert.IsGreaterThan(Episodes / 2, one.Distinct().Count());
+    }
+
     [TestMethod]
     public void ModelThatDoesNotFitIsUnreadable()
     {
@@ -95,7 +113,7 @@ public sealed class TrainedModelEpisodeTests
         () => services.GetRequiredService<ITrainedModelLoader>().Load(file).Dispose());
 
     /// <summary>Returns the result and all actions of every episode, in the order of their numbers.</summary>
-    private async Task<string[]> PlayAsync(ITrainedModel model, int threads, BrainKind? enemies = null)
+    private async Task<string[]> PlayAsync(ITrainedModel model, int threads, BrainKind? enemies = null, BrainKind hero = BrainKind.TrainedModel)
     {
         var runner = services.GetRequiredService<IEpisodeRunner>();
         var episodes = new string[Episodes];
@@ -112,9 +130,14 @@ public sealed class TrainedModelEpisodeTests
                     Map = new MapSettings { Width = 15, Height = 10, EnemyCount = enemies is null ? 0 : 3 },
                     MaxTurns = 40,
                     VisionRadius = model.VisionRadius,
-                    ActorBrain = BrainKind.TrainedModel,
-                    Model = model,
-                    Enemies = new EnemySettings { Brain = enemies ?? BrainKind.Chaser },
+                    ActorBrain = hero,
+                    Model = hero == BrainKind.TrainedModel ? model : null,
+                    Enemies = new EnemySettings
+                    {
+                        Brain = enemies ?? BrainKind.Chaser,
+                        VisionRadius = enemies == BrainKind.TrainedModel ? model.VisionRadius : 5,
+                    },
+                    EnemyModel = enemies == BrainKind.TrainedModel ? model : null,
                 };
                 var result = await runner.RunAsync(setup, listener, cancellationToken);
                 episodes[number] = $"{result}: {string.Join(' ', listener.Actions)}";

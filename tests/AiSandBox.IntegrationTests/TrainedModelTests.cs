@@ -156,7 +156,11 @@ public sealed class TrainedModelTests
         var save = await scenario.PostAsync($"/live-runs/{liveRun.Id}/save");
         Assert.AreEqual((HttpStatusCode.Conflict, "ModelDeleted"), (save.Status, save.Code));
         Assert.AreSequenceEqual(
-            before.Select(answer => answer.Replace("\"modelDeleted\":false", "\"modelDeleted\":true", StringComparison.Ordinal)),
+            // Only of the hero: the enemies have no model.
+            before.Select(answer => answer.Replace(
+                "\"modelName\":\"Yours\",\"modelDeleted\":false",
+                "\"modelName\":\"Yours\",\"modelDeleted\":true",
+                StringComparison.Ordinal)),
             await ReadAllAsync());
         var series = await scenario.GetAsync(failed);
         Assert.AreEqual((model, "Yours", true), (series.ModelId, series.ModelName, series.ModelDeleted));

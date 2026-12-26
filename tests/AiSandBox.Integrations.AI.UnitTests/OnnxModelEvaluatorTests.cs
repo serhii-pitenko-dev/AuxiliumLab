@@ -16,12 +16,13 @@ public sealed class OnnxModelEvaluatorTests
     public required TestContext TestContext { get; init; }
 
     [TestMethod]
-    [DataRow(5, 611)]
-    [DataRow(3, 251)]
-    public void NumbersAreThoseOfTheTrainer(int visionRadius, int inputSize)
+    [DataRow("model-r5", 611)]
+    [DataRow("model-r3", 251)]
+    [DataRow("model-v2-r3", 349, DisplayName = "Spec 0014, AC-12: with enemies in the input")]
+    public void NumbersAreThoseOfTheTrainer(string name, int inputSize)
     {
-        var examples = ModelFiles.ReadExamples(visionRadius);
-        using var evaluator = factory.Load(ModelFiles.ReadOnnx(visionRadius));
+        var examples = ModelFiles.ReadExamples(name);
+        using var evaluator = factory.Load(ModelFiles.ReadOnnx(name));
         Assert.AreEqual(inputSize, evaluator.InputSize);
         Assert.HasCount(256, examples.Inputs);
 

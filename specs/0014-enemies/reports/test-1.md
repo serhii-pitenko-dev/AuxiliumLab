@@ -126,3 +126,106 @@ Host in Release from a clone of `01aa885` with a throwaway PostgreSQL, headless 
 Quiet computer, Host in Release, throwaway PostgreSQL; recording 150 x 100 with 50 enemies, 29,109 steps. After one warm-up 10 times the last 100 steps, each time after another recording was read: 89 to **171 ms**, 1.46 MB per answer (limit 1 second). **Pass.**
 
 For information, playing 300 steps at 5 per second in headless Edge: without enemies 60.0 s (as in 0015), with 50 enemies 64.1 s; the player stops for up to 1.7 s when it reads the next page (TD-4, minor).
+
+## Pass (b)
+
+Result: **no defect found in production code**. Every criterion of part (b) with the method `test` passes, as far as it does not need the joint modes. The plain full run `dotnet test --solution AiSandBox.slnx` is green three times in a row, so TD-1 (T-1 of pass (a)) is repaired.
+
+Scope: TT-6, TT-7, TT-8, OC-3 for part (b), TD-1. Product code of commit `6cb9ceb` (`96dd6e3` changes only `state.md`). Nothing is committed; no production code was changed.
+
+### Coverage
+\* new or extended in this pass; the others are those of the implementers, which I read against the spec.
+
+| Criterion | Method | Tests or check | Result |
+|---|---|---|---|
+| AC-3, trainings | test | `EnemyTrainingRulesTests`, `EnemyTrainingStagesTests`\* (every limit accepted, 48 and 50 enemies with 1,000 turns, distance and width), `TrainingsApiTests`, `ModelsOfBothSidesTests.ModelOfTheOtherSideOrWithAnotherRadiusIsRefusedEverywhere`\* | pass |
+| AC-10, enemies with a model | test | `TrainedModelEpisodeTests.EpisodesWithAModelOfTheEnemiesAreTheSameAgainAlsoInParallel`\* (hero random, GoRight and with a model; twice and with 8 threads), `TrainedModelTests.ModelsOfBothSidesPlayInOneSession` (own memory) | pass |
+| AC-11 | test | `ModelInputWithEnemiesTests` (numbers by hand), `TrainingBySpecTests`\* (every input of 4 trainings against a second program), `TrainingOverGrpcTests.ModelOfTheEnemiesGetsTheSameInputInATrainingAndInALiveRun`\*, `OnnxModelEvaluatorTests` (examples of version 1 unchanged) | pass |
+| AC-12 | test | `OnnxModelEvaluatorTests.NumbersAreThoseOfTheTrainer`\* (now also version 2, 256 examples of the real trainer: 9 numbers and best action), `ModelsOfBothSidesTests`\*, `TrainedModelEpisodeTests`, `TrainingSidesMigrationTests`\* (mark *does not see enemies*) | pass |
+| AC-13 | test | `EnemyTrainingRulesTests` (sums, unequal numbers), `EnemyTrainingRunTests`, `TrainingBySpecTests`\* (every reward of every decision, also for episodes in which no enemy decided) | pass |
+| AC-14 | test | `TrainingBySpecTests`\*, `EnemyTrainingRunTests`, `GrpcTrainerTests` (missing, extra and unknown actions) | pass for `Hero` and `Enemies` |
+| AC-15 | test, trainer | `ml/tests/test_sides.py`\*, `test_rollout.py`, `test_stages.py` | pass; open: `BothInTurns` |
+| AC-16 | test | `EnemyTrainingRulesTests`, `EnemyTrainingStagesTests.ThresholdIsReachedFrom30Percent`\* (29.9 / 30 / 30.1%), `EnemyTrainingRunTests.ThresholdThatIsReachedEarlyDoesNotEndTheStage`\*, `EnemiesThatNeverActLeaveNoModelAndTheQueueGoesOn` | pass; open: joint training |
+| AC-17, one side | test | `ModelsOfBothSidesTests`\*, `EnemyTrainingRunTests`, `GrpcTrainerTests.ModelsOfOtherSidesAreAFailureAndEndTheCall` | pass; open: the save of a pair |
+| AC-19, trainings | test | `TrainingSidesMigrationTests`\*, one-off below | pass |
+| AC-21, New training | test | `TrainingWithEnemiesPageTests`, `TrainingsApiTests` (every setting arrives in the command), `TrainingBySpecTests`\* (request, saved training and messages of the trainer) | pass |
+| AC-24 | one-off | OC-3, below | pass for part (b) |
+| AC-26 | test | `EnemyTrainingStagesTests`\* (the proposal written a second time from the spec for both modes; start without a list; distance 50 on 150x100), `EnemyTrainingRulesTests`, `TrainingWithEnemiesPageTests`, `TrainingsApiTests` | pass for `Hero` and `Enemies` |
+| AC-23 | one-off | OC-2 | later pass |
+| AC-25 | manual | steps in pass (a) | for the user |
+
+### What the new tests do
+- **`TrainingBySpecTests`**: four trainings over HTTP, PostgreSQL and gRPC (hero against 3 Chasers and 3 random enemies, 3 enemies against GoRight, 1 enemy against a random hero). `TrainingBySpec` is a second program of world, inputs, rewards and stage ends from the spec; it compares every message. The scripted trainer gives each game its own actions, so an action given to another actor shows at once.
+- **`ModelsOfBothSidesTests`**: models that always take one action, so it is seen which side plays which. A training with two models is made by SQL, because no mode makes one yet. Names of all users of a model, deletion against starts in both orders, lock order by id, 36 races of cancel and start (exactly one success each), lost and damaged opponent, failure in the second stage.
+- **`TrainingSidesMigrationTests`**: 7 trainings in all states and series, presets and results that use their models. Values of all rows, no defaults left, everything readable; the waiting training is played, the stopped series resumed.
+- **`test_sides.py`**: advantages, returns, values and probabilities by an own calculation from weights and messages. One message of several enemies that passes 8,192; both sides at once over three stages with unequal input sizes; both with enough in one message; 256 and 255 at the end; a side that does not learn keeps its weights bit by bit.
+
+**Do the tests notice faults?** Deliberate faults in a scratch copy, all noticed. Trainer (5): no value for pending decisions, ends ignored, `>` for `>=`, enemies before the hero, model of the wrong side. Product (5): actions shifted by one actor, bonus for every enemy, freshness one too high, enemies looking for the wrong kind of opponent, stage end one episode late.
+
+### One-off checks
+**OC-3**, on the final tests: `dotnet build AiSandBox.slnx --no-incremental`: 0 warnings, 0 errors. `pwsh -NoProfile -File engineering/check-references.ps1`: exit code 0. `dotnet ef migrations has-pending-model-changes --project src/AiSandBox.Migrations` for `SimulationDbContext` and `StatisticsDbContext`: no changes. (The last two ran before the test for AC-10 was added; the build was repeated after it.)
+
+**Migration `TrainingSides`, Up / Down / Up**, in a PostgreSQL 18 container of my own (removed), with the rows of `TrainingSidesMigrationTests`: the old columns of all rows are the same after each step, and the schema after `Down` and after the second `Up` is that of before. `Down` with new trainings works but loses data, as it must: a training in which the enemies learned is deleted, one of the hero against enemies becomes one without them, and a series that used the model of the enemies keeps the brain `TrainedModel` without a model.
+
+**Stored examples of version 2**: made in the image by `make_model_examples.py /out --input-version 2 --radius 3`; the model is byte for byte the stored `model-v2-r3.onnx`, so only `model-v2-r3.json` is new.
+
+### TD-1: cause and repair
+- **Cause, measured:** starvation of the thread pool in the tests, not in the product. MSTest runs one test per processor (24) on threads of the pool, whose minimum is also 24; many of these tests only calculate. Other threads are added slowly, so everything a test waits for stood in the queue.
+- **Repair:** `ThreadPoolMinThreads` 256 in `AiSandBox.Simulation.UnitTests.csproj`. After that only two long calculations (3 to 5 s alone) still reached the limit under fourfold load; they have `[DoNotParallelize]` now (`ManyStartsAtTheSameTimeRunOneAfterAnotherInTheirOrder`, `ProgressIsSavedAfterEveryRolloutAndTheModelWithTheResult`). No limit and no assertion was changed.
+
+| Load | Before | After |
+|---|---|---|
+| `Simulation.UnitTests` four times at once, 2 rounds | 0 of 8 runs green, 4 to 9 failures each; longest wait of a queued work item 52.6 s | 8 of 8 green; 0.7 s |
+| All six unit test projects at once | 2 of 2 rounds green; 4.7 s | 3 of 3 green; 0.5 s |
+
+The failures did not come up in the two rounds of the second row before the repair, so there the waiting time is the proof, not the colour.
+
+### Changed existing tests
+| Test | Change | Reason |
+|---|---|---|
+| `TrainedModelTests.EndedSeriesAreReadAsBeforeAfterTheDeletion` | the expected `modelDeleted: true` only next to the name of the hero's model | It was **red on the committed state** (171 of 172 integration tests green). A defect of the test: it replaced every `modelDeleted`, and since part (b) the enemies have one too, rightly `false` |
+| `OnnxModelEvaluatorTests`, `ModelFiles`, `ScriptedModel` | version 2 | extended, nothing removed |
+| the two tests and the project file of TD-1 | above | assertions unchanged |
+
+### Full test run
+On the final code and tests, uncommitted on `96dd6e3`. Command: `dotnet test --solution AiSandBox.slnx`.
+
+| Project | Passed | Failed | Skipped |
+|---|---|---|---|
+| Simulation.UnitTests | 1442 | 0 | 0 |
+| UI.Web.UnitTests | 700 | 0 | 0 |
+| Host.UnitTests | 500 | 0 | 0 |
+| Decision.UnitTests | 92 | 0 | 0 |
+| Integrations.AI.UnitTests | 62 | 0 | 0 |
+| Statistics.UnitTests | 20 | 0 | 0 |
+| IntegrationTests | 196 | 0 | 0 |
+| Total | 3012 | 0 | 0 |
+
+**Exit code 0**, 15 min 29 s.
+
+The two runs before it, on nearly the same tests (the last additions to AC-11 and AC-10 were missing): exit code 0 both times, 3,008 and 3,009 passed.
+
+Trainer, image `aisandbox-trainer:0014` built with `docker build -f ml/Dockerfile`: `docker run --rm aisandbox-trainer:0014 python -m unittest discover -s tests`: **exit code 0**, 29 tests, 83 s.
+
+Changed or new test files: `ml/tests/test_sides.py`; `tests/Shared/ScriptedModel.cs`, `tests/Shared/Fixtures/model-v2-r3.json`; in `AiSandBox.IntegrationTests` `TrainingBySpec.cs`, `TrainingBySpecTests.cs`, `RecordedBrains.cs`, `ModelsOfBothSidesTests.cs`, `TrainingSidesMigrationTests.cs`, `Fixtures/schema-0014-enemies.sql`, `TrainedModelTests.cs`, `TrainingOverGrpcTests.cs` and the project file; in `AiSandBox.Integrations.AI.UnitTests` `ModelFiles.cs`, `OnnxModelEvaluatorTests.cs`, `TrainedModelEpisodeTests.cs`; in `AiSandBox.Simulation.UnitTests` `EnemyTrainingStagesTests.cs`, `EnemyTrainingRunTests.cs`, `TrainingQueueTests.cs`, `TrainingRunTests.cs` and the project file.
+
+### Open findings from earlier rounds
+TD-1: fixed. TD-2 and TD-3: fixed (seen by the Architect in OC-4 for part (b), `state.md`). TD-4 stays (`minor-left`).
+
+### New defects
+None in production code. In tests: `EndedSeriesAreReadAsBeforeAfterTheDeletion`, minor, fixed above.
+
+### Open for (c) and (d)
+- (c) `BothInTurns`: AC-14 (who is asked), AC-15 (change of sides after 2 learnings, also over a stage; the waiting side bit by bit; dropped pending decisions), AC-16 (*finished*), AC-26 (proposal of the mode), its fields in the form (AC-21).
+- (d) `BothAtOnce`: the same through Host. In the trainer it is tested here.
+- Both: AC-17 for a pair: saved together, one missing, twice or damaged keeps the pair before; and a side that has never learned cannot be chosen. `EachSidePlaysItsOwnModelOfOneTraining` should then get its pair from a real training instead of SQL.
+- AC-23 (OC-2) with the control task.
+
+### Environment problems
+None.
+
+### For the Architect
+OC-2 when it is due. The image tag `aisandbox-trainer:0014` was rebuilt and now contains `test_sides.py`; the image of Compose was not touched.
+
+### Manual checks for the user
+Nothing new; AC-25 as in pass (a).
