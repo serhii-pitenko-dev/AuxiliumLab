@@ -5,7 +5,7 @@ status: in progress  # in progress | waiting for user | waiting for external rev
 mode: interactive      # interactive | batch
 branch: feature/0014-enemies                # feature/NNNN-short-name
 from: batch/2026-12-25-1710             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
-reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: bfe558097c1f02f57f7fc704eebe565809419123   # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 45d8f51c29aac46b52837beeda4bc81ca4a02145           # HEAD after the dependency merges; the reviewer diffs against it
 test round: 1          # max 6
 review round: 1        # max 6
@@ -13,7 +13,7 @@ baseline: 2428 passed in 6 projects, all green              # unit tests before 
 updated: 2026-12-26
 
 ## Next step
-- Test round 1 is passed in all four parts, the full run is green. Now review round 1
+- Review round 1: approve with five minor findings. They are small and RV-1 is visible to the user, so they are repaired before done; then a full run
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -60,6 +60,11 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 | TD-3 | test 1 (OC-4) | minor | Player at 1700 px with enemies: the third switch goes to a line of its own and the map loses a line of height. Fix: *Show enemy vision* stands in the line of *Seen by an enemy* | fixed |
 | TD-4 | test 1 (OC-1) | minor | With 50 enemies on 150x100 the player stops for up to 1.7 s when it reads the next 100 steps (1.4 MB): 300 steps at 5 per second take 64.1 s instead of 60. No requirement has a limit for it | minor-left |
 | TD-5 | test 1 (OC-2) | minor | Plan, not code: the control task with 20,000 one-step episodes has only 2 learnings, so the model finds the exit in 74.7 and 73.2% (Random 11%), not nearly always. The library alone gives the same shares for the same seeds (38.7 and 38.4% at the end of the training), so the chain is right; with 100,000 episodes 8,999 of 9,000. Number in the plan corrected | fixed |
+| RV-1 | review 1 | minor | New training: after a change of the mode and back the locked radius is not the one of the chosen model, and the start is refused | fixed |
+| RV-2 | review 1 | minor | Documents and one comment of the DTOs describe the state before the feature | fixed |
+| RV-3 | review 1 | minor | *Same conditions* handles a deleted model without an id, which cannot exist | fixed |
+| RV-4 | review 1 | minor | Two overloads of `ProposedStages` without a caller in production | fixed |
+| RV-5 | review 1 | minor | overview, glossary: one brain, radius and speed for all actors in `StartEpisode` | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -112,3 +117,5 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-26: T-17 done (reports/implement-8.md); build, references and 2897 unit tests green, `ml/` 36
 - 2026-12-26: OC-4 for part (d) passed: form of `BothAtOnce`, change to `BothInTurns` and back keeps the typed number; training with the real trainer (hero 5, enemies 6 learnings, *finished*), a live run with the model of the enemies from its page
 - 2026-12-26: pass (d) of test round 1: no defect in the program; AC-23 passed (four trainings, 8 live runs); control task: TD-5; plain full run exit 0, 3118 passed, `ml/` 36
+- 2026-12-26: review round 1: approve, RV-1 to RV-5 minor (reports/review-1.md)
+- 2026-12-26: RV-1 to RV-5 repaired (code by the implementer, documents by the Architect)

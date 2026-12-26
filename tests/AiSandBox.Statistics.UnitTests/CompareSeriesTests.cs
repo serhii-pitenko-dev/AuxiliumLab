@@ -247,7 +247,6 @@ public sealed class CompareSeriesTests
         }
     }
 
-    /// <summary>They have no id any more.</summary>
     /// <summary>The model of the enemies is a part of their brain, as that of the hero.</summary>
     [TestMethod]
     public async Task EnemiesWithAnotherModelAreAnotherBrain()
@@ -265,17 +264,18 @@ public sealed class CompareSeriesTests
             settings => settings with { Enemies = settings.Enemies with { ModelId = modelId } });
     }
 
+    /// <summary>A series keeps the id of its deleted model. The names can be equal.</summary>
     [TestMethod]
-    public async Task DeletedModelsAreToldApartByTheirNames()
+    public async Task DeletedModelsAreToldApartByTheirIds()
     {
-        await AssertSameAsync(true, Deleted("a", BrainKind.Random), Deleted("a", BrainKind.Chaser));
-        await AssertSameAsync(true, Deleted("a", BrainKind.Random), Deleted("b", BrainKind.Random));
-        await AssertSameAsync(false, Deleted("a", BrainKind.Random), Deleted("b", BrainKind.Chaser));
+        await AssertSameAsync(true, Deleted(1, BrainKind.Random), Deleted(1, BrainKind.Chaser));
+        await AssertSameAsync(true, Deleted(1, BrainKind.Random), Deleted(2, BrainKind.Random));
+        await AssertSameAsync(false, Deleted(1, BrainKind.Random), Deleted(2, BrainKind.Chaser));
 
-        static SeriesResults Deleted(string name, BrainKind enemies)
+        static SeriesResults Deleted(long modelId, BrainKind enemies)
         {
-            var results = WithBrains(BrainKind.TrainedModel, enemies);
-            return results with { Progress = results.Progress with { Model = new UsedModel(name, IsDeleted: true) } };
+            var results = WithBrains(BrainKind.TrainedModel, enemies, modelId);
+            return results with { Progress = results.Progress with { Model = new UsedModel("Mine", IsDeleted: true) } };
         }
     }
 

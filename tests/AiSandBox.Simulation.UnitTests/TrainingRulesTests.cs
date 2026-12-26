@@ -151,7 +151,7 @@ public sealed class TrainingRulesTests
         const int speed = 3;
         foreach (var penalty in new[] { -1m, -2m, 0m })
         {
-            foreach (var stage in ProposedStages.Create(150, 100, speed))
+            foreach (var stage in ProposedStages.Create(150, 100, new TrainingSettings { ActorSpeed = speed }))
             {
                 var reward = CreateReward(exitReward: 5, penalty, stage.MaxTurns, speed);
                 double sum = 0;

@@ -19,14 +19,16 @@ public sealed class ProposedStagesTests
     [DataRow(100, 100, "25x25 50x50 75x75 100x100")]
     [DataRow(150, 100, "38x25 75x50 113x75 150x100")]
     public void MapHasTheStagesOfTheSpec(int width, int height, string expected) => Assert.AreEqual(
-        expected, string.Join(' ', ProposedStages.Create(width, height, 3).Select(stage => $"{stage.Width}x{stage.Height}")));
+        expected,
+        string.Join(' ', ProposedStages.Create(width, height, new TrainingSettings { ActorSpeed = 3 })
+            .Select(stage => $"{stage.Width}x{stage.Height}")));
 
     [TestMethod]
     [DataRow(3, new[] { 760, 1500, 2260, 3000 })]
     [DataRow(10, new[] { 760, 1500, 2000, 2000 })]
     public void TurnsFollowTheLongerSideUpToTheLongestEpisode(int speed, int[] expected)
     {
-        var stages = ProposedStages.Create(150, 100, speed);
+        var stages = ProposedStages.Create(150, 100, new TrainingSettings { ActorSpeed = speed });
 
         Assert.AreSequenceEqual(expected, stages.Select(stage => stage.MaxTurns));
         Assert.IsTrue(stages.All(stage => stage.Episodes == 10_000));
@@ -42,7 +44,7 @@ public sealed class ProposedStagesTests
         {
             for (var height = 10; height <= 100; height++)
             {
-                var stages = ProposedStages.Create(width, height, speed);
+                var stages = ProposedStages.Create(width, height, settings);
 
                 TrainingSettingsValidator.CheckStages(settings, stages);
                 Assert.IsInRange(1, 4, stages.Count);
@@ -64,6 +66,7 @@ public sealed class ProposedStagesTests
                 var count = Math.Min(4, (int)Math.Floor(Math.Max(width, height) / 10m));
                 for (var speed = 1; speed <= 10; speed++)
                 {
+                    var settings = new TrainingSettings { ActorSpeed = speed };
                     TrainingStageSettings[] expected =
                     [
                         .. Enumerable.Range(1, count).Select(number =>
@@ -74,14 +77,14 @@ public sealed class ProposedStagesTests
                         }),
                     ];
 
-                    var stages = ProposedStages.Create(width, height, speed);
+                    var stages = ProposedStages.Create(width, height, settings);
 
                     Assert.AreSequenceEqual(expected, stages, $"{width}x{height}, speed {speed}");
                     if (speed is 1 or 10)
                     {
                         // The whole check of a training. Nothing is started.
                         var training = Training.Create(
-                            1, new StartTrainingCommand(new TrainingSettings { ActorSpeed = speed }, 1, stages), 1, default);
+                            1, new StartTrainingCommand(settings, 1, stages), 1, default);
                         Assert.AreEqual($"PPO {width}x{height} b20 r5 #1", training.Name);
                     }
                 }

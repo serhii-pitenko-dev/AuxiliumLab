@@ -34,10 +34,10 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Cancel | The user deletes a series with all its results and recordings from the database, in any state. Of a live run: Host ends it, if it still plays, and forgets it; a series saved from it stays. Of a training: deletes it with all its data and its models. | Stop |
 | Series seed | The value from which, with the episode number, the seed of every episode of a series is derived. | Seed (of an episode) |
 | Episode number | The position of an episode in its series, from 1. | |
-| Failed episode | An episode ended by an exception; it has no result. | A lost episode (turn limit reached), which is a valid result |
+| Failed episode | An episode ended by an exception; it has no result. | A lost episode (turn limit reached or caught), which is a valid result |
 | Shortest path | The smallest number of steps from the actor to the exit on the initial map of an episode; turns do not matter. | The best result of a series |
 | Figures | What Statistics calculates from the saved results of a series: success rate, losses by reason, steps, turns, share of blocked steps, path compared with the shortest. | Progress of a series |
-| Same conditions | Series that differ at most in the brain: equal episode settings (also the vision radius), number of episodes and maps. | |
+| Same conditions | Series that differ at most in the brains of one side: equal episode settings (also the vision radius and those of the enemies), number of episodes and maps, and either all brains of the hero or all brains of the enemies are the same. A model is a part of its brain. | |
 | Recording | The initial state and all steps of one episode, saved to be viewed step by step without a brain. | The result of an episode, which is always saved |
 | Recording filter | The conditions, given at the start of a series, under which its episodes are recorded. | |
 | Ready map | A state given at the start of a series, from a step of a recording or as JSON; all its episodes start from it. | A generated map |
@@ -54,7 +54,7 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Found exits, catches | The share of episodes that reached the exit, or in which the hero was caught, among the last 1,000 ended ones of a stage. When one side learns, its share is the success of the stage: it has *reached* the threshold when the share is not below it. | Success rate (of all episodes of a series) |
 | Trained model | The result of a training, saved in the database under a name; a brain that can be chosen for live runs, series and presets. Host runs it itself, without the trainer. | Trainer |
 | Trainer | The Python program in a container in which a model learns. Host plays the games and calls it. | Trained model |
-| EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the actor ids, the brains, the seed, the vision radius, the speed and the loaded model, if there is one (in code `DecisionSetup`), never the map. | |
+| EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the seed and for every actor its id, side, speed, vision radius, brain and loaded model, if there is one (in code `DecisionSetup`), never the map. | |
 | Seed | The value that initializes the episode RNG; with it an episode can be replayed. | |
 | Step | One tick: observations -> decisions -> actions applied to the world. An actor moves at most one cell in a step. | Turn |
 | Turn | Up to *speed* steps of an actor; *stay* ends it early. The length of an episode is limited in turns. | Step |

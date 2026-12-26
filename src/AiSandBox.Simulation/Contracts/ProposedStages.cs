@@ -22,10 +22,6 @@ public static class ProposedStages
     /// <summary>Of the first stage, in which the hero learns to reach the exit before there are enemies.</summary>
     private const int EpisodesWithoutEnemies = 3000;
 
-    /// <summary><see cref="Create(int, int, TrainingSettings)"/> for the hero without enemies.</summary>
-    public static IReadOnlyList<TrainingStageSettings> Create(int width, int height, int actorSpeed) =>
-        Create(width, height, new TrainingSettings { ActorSpeed = actorSpeed });
-
     /// <summary>
     /// 1 to 4 stages, each on a larger map of about the same shape. The last one has the given map. With enemies those that are
     /// too narrow for their distance are left out; when only the hero learns, there is a small stage without enemies before them.
@@ -62,10 +58,6 @@ public static class ProposedStages
 
     public static int GetDefaultEpisodes(LearningMode learns) =>
         learns == LearningMode.Enemies ? DefaultEpisodesOfEnemies : DefaultEpisodes;
-
-    /// <summary><see cref="GetDefaultTurns(int, int, TrainingSettings, bool)"/> for the hero without enemies.</summary>
-    public static int GetDefaultTurns(int width, int height, int actorSpeed) =>
-        GetDefaultTurns(width, height, new TrainingSettings { ActorSpeed = actorSpeed }, withEnemies: false);
 
     /// <summary>In proportion to the longer side, but an episode never gets more steps than are possible.</summary>
     /// <param name="withEnemies">Of the stage.</param>

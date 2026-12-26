@@ -1,5 +1,6 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Training.Start;
 using Microsoft.Extensions.Time.Testing;
 
@@ -248,6 +249,81 @@ public sealed class TrainingFormTests
         Assert.IsFalse(form.CanPropose);
         await form.ProposeAsync(_ => throw new AssertFailedException("It was asked for."));
         Assert.HasCount(3, form.Stages);
+    }
+
+    /// <summary>RV-1 of spec 0014: a radius typed while this side learns is neither lost nor that of the model.</summary>
+    [TestMethod]
+    [DataRow(ActorSides.Hero, "Hero", "Enemies", 7)]
+    [DataRow(ActorSides.Enemy, "Enemies", "Hero", 9)]
+    public async Task LockedRadiusIsThatOfTheModelAfterEveryChangeOfTheMode(
+        string side, string learning, string playing, int radiusOfModel)
+    {
+        var isHero = side == ActorSides.Hero;
+        StartTrainingDto? sent = null;
+        api.StartTraining = (training, _, _) =>
+        {
+            sent = training;
+            throw TestData.Refused("name", "Not this one.");
+        };
+        var models = new ModelList();
+        models.Show([TestData.Model, TestData.EnemyModel]);
+        form.SetEnemyCount(1);
+        form.SetMode(playing);
+        Choose(BrainChoice.Of(TestData.Model.Id));
+        await AssertRadiusAsync(radiusOfModel, isFixed: true);
+
+        foreach (var mode in new[] { learning, "BothInTurns", "BothAtOnce" })
+        {
+            form.SetMode(mode);
+            SetRadius(3);
+            await AssertRadiusAsync(3, isFixed: false);
+
+            form.SetMode(playing);
+            await AssertRadiusAsync(radiusOfModel, isFixed: true);
+
+            form.SetMode(mode);
+            await AssertRadiusAsync(3, isFixed: false);
+            form.SetMode(playing);
+        }
+
+        // It stays when another brain is chosen.
+        Choose(new BrainChoice("Random"));
+        await AssertRadiusAsync(radiusOfModel, isFixed: false);
+
+        void Choose(BrainChoice brain)
+        {
+            if (isHero)
+            {
+                form.Choose(brain, models);
+            }
+            else
+            {
+                form.ChooseForEnemies(brain, models);
+            }
+        }
+
+        void SetRadius(int radius)
+        {
+            if (isHero)
+            {
+                form.VisionRadius = radius;
+            }
+            else
+            {
+                form.EnemyVisionRadius = radius;
+            }
+        }
+
+        async Task AssertRadiusAsync(int expected, bool isFixed)
+        {
+            Assert.AreEqual(
+                (expected, isFixed),
+                isHero
+                    ? (form.VisionRadius, form.IsVisionRadiusFixed)
+                    : (form.EnemyVisionRadius, form.IsEnemyVisionRadiusFixed));
+            await form.StartAsync();
+            Assert.AreEqual(expected, isHero ? sent!.VisionRadius : sent!.Enemies!.VisionRadius);
+        }
     }
 
     private static void SetSize(TrainingStageFields stage, int width, int height) =>

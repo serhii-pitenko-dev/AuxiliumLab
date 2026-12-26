@@ -13,23 +13,12 @@ internal static class SameConditions
     /// </summary>
     public static bool AreMet(IReadOnlyList<SeriesResults> series) =>
         series.Skip(1).All(other => HaveSameSettings(series[0], other) && HaveSameMaps(series[0], other))
-        && (AreAllEqual(
-                series,
-                progress => (progress.Settings.ActorBrain, progress.Settings.ModelId, GetNameOfDeleted(progress.Model)))
-            || AreAllEqual(
-                series,
-                progress => (
-                    progress.Settings.Enemies.Brain,
-                    progress.Settings.Enemies.ModelId,
-                    GetNameOfDeleted(progress.EnemyModel))));
+        && (AreAllEqual(series, settings => (settings.ActorBrain, settings.ModelId))
+            || AreAllEqual(series, settings => (settings.Enemies.Brain, settings.Enemies.ModelId)));
 
     /// <summary>Over all series together: with pairs, two different sides could be equal in two pairs.</summary>
-    private static bool AreAllEqual<T>(IReadOnlyList<SeriesResults> series, Func<SeriesProgress, T> getBrain) =>
-        series.Select(results => getBrain(results.Progress)).Distinct().Count() <= 1;
-
-    /// <summary>A deleted model has no id any more, so two of them differ only in their last names.</summary>
-    private static string? GetNameOfDeleted(UsedModel? used) =>
-        used is { IsDeleted: true } model ? model.Name : null;
+    private static bool AreAllEqual<T>(IReadOnlyList<SeriesResults> series, Func<SeriesSettings, T> getBrain) =>
+        series.Select(results => getBrain(results.Progress.Settings)).Distinct().Count() <= 1;
 
     /// <summary>
     /// Without the brains of both sides. The whole records, so that a setting that is added later is compared too. The model is

@@ -33,6 +33,18 @@ public sealed class TrainingForm
     /// <summary>The proposal that is read was not asked for by the user, see <see cref="FollowSettingsAsync"/>.</summary>
     private bool isFollowing;
 
+    /// <summary>What the user has given. It is not lost while <see cref="VisionRadius"/> is that of the model.</summary>
+    private int? ownVisionRadius;
+
+    /// <inheritdoc cref="ownVisionRadius"/>
+    private int? ownEnemyVisionRadius;
+
+    /// <summary>Of the model in <see cref="Brain"/>.</summary>
+    private int? modelVisionRadius;
+
+    /// <summary>Of the model in <see cref="EnemyBrain"/>.</summary>
+    private int? enemyModelVisionRadius;
+
     /// <summary>What was sent last, with its key.</summary>
     private TrainingStart? start;
 
@@ -53,11 +65,11 @@ public sealed class TrainingForm
         LearningsPerPhase = GetFirst(defaults => defaults.LearningsPerPhase);
         BlockSharePercent = Options.BlockSharePercent.Default;
         ActorSpeed = Options.ActorSpeed.Default;
-        VisionRadius = Options.VisionRadius.Default;
+        ownVisionRadius = Options.VisionRadius.Default;
         EnemyCount = options.Enemies.Count.Default;
         EnemyDistance = options.Enemies.Distance.Default;
         EnemySpeed = options.Enemies.Speed.Default;
-        EnemyVisionRadius = options.Enemies.VisionRadius.Default;
+        ownEnemyVisionRadius = options.Enemies.VisionRadius.Default;
 
         // Also of the settings that have no meaning yet: they keep what the user gives when the mode is changed.
         Brain = new BrainChoice(GetFirst(defaults => defaults.Brain));
@@ -114,7 +126,12 @@ public sealed class TrainingForm
     /// <summary>Of the hero, as are the radius and the brain below.</summary>
     internal int? ActorSpeed { get; set; }
 
-    internal int? VisionRadius { get; set; }
+    /// <summary>That of the model while <see cref="IsVisionRadiusFixed"/>.</summary>
+    internal int? VisionRadius
+    {
+        get => IsVisionRadiusFixed ? modelVisionRadius : ownVisionRadius;
+        set => ownVisionRadius = value;
+    }
 
     /// <summary>Only when the hero does not learn, see <see cref="Choose"/>.</summary>
     internal BrainChoice Brain { get; private set; }
@@ -130,7 +147,12 @@ public sealed class TrainingForm
 
     internal int? EnemySpeed { get; set; }
 
-    internal int? EnemyVisionRadius { get; set; }
+    /// <summary>That of the model while <see cref="IsEnemyVisionRadiusFixed"/>.</summary>
+    internal int? EnemyVisionRadius
+    {
+        get => IsEnemyVisionRadiusFixed ? enemyModelVisionRadius : ownEnemyVisionRadius;
+        set => ownEnemyVisionRadius = value;
+    }
 
     /// <summary>Only when the enemies do not learn, see <see cref="ChooseForEnemies"/>.</summary>
     internal BrainChoice EnemyBrain { get; private set; }
@@ -296,15 +318,31 @@ public sealed class TrainingForm
     /// <summary>The vision radius of a model comes with it, and stays when another brain is chosen afterwards.</summary>
     internal void Choose(BrainChoice choice, ModelList models)
     {
+        var shown = VisionRadius;
         Brain = choice;
-        VisionRadius = models.Find(choice.ModelId, ActorSides.Hero)?.VisionRadius ?? VisionRadius;
+        if (choice.ModelId is null)
+        {
+            ownVisionRadius = shown;
+        }
+        else
+        {
+            modelVisionRadius = models.Find(choice.ModelId, ActorSides.Hero)?.VisionRadius ?? shown;
+        }
     }
 
     /// <summary><see cref="Choose"/> for the enemies.</summary>
     internal void ChooseForEnemies(BrainChoice choice, ModelList models)
     {
+        var shown = EnemyVisionRadius;
         EnemyBrain = choice;
-        EnemyVisionRadius = models.Find(choice.ModelId, ActorSides.Enemy)?.VisionRadius ?? EnemyVisionRadius;
+        if (choice.ModelId is null)
+        {
+            ownEnemyVisionRadius = shown;
+        }
+        else
+        {
+            enemyModelVisionRadius = models.Find(choice.ModelId, ActorSides.Enemy)?.VisionRadius ?? shown;
+        }
     }
 
     /// <summary>Steps in a turn of an actor of this side. Null while the field is not valid.</summary>
