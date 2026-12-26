@@ -1,7 +1,7 @@
 # State: 0019-statistics-charts
 
-stage: done       # spec | spec-review | preflight | plan | implement | test | review | done
-status: complete    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: test       # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0019-statistics-charts   # feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline: 2899 passed in 6 projects, all green   # unit tests before the feature
 updated: 2026-12-26
 
 ## Next step
-- None. Merged into `main`
+- Full run after the repair of TD-3 and TD-4, then merge the repair into `main` and push
 
 ## Tasks
 | Id | Status |
@@ -32,6 +32,8 @@ updated: 2026-12-26
 |---|---|---|---|---|
 | TD-1 | test 1 | minor | Six integration test classes expected the number of migrations without `TrainingPoints` (tests only) | fixed |
 | TD-2 | test 1 | minor | OC-4: the last label of the horizontal axis is cut at the right side when it is long and lies on the end of the axis (7,000,000 steps) | fixed |
+| TD-3 | full run | major | `EveryPointIsSavedOnceWithTheNextSave` ended at its limit of 30 s: 278,000 messages, 5.5 s alone and 12 s on a loaded computer; now 10,000 messages (test only) | fixed |
+| TD-4 | full run | major | `CancelLeavesThePageAsWithoutALiveRun` ended at the limit of one second that bUnit has for a wait; all page tests now have 30 s, only against a hang (test only) | fixed |
 | RV-1 | review 1 | minor | overview, glossary: the point at the end of a stage is missing | fixed |
 | RV-2 | review 1 | minor | Rule of Simulation: the reward of the enemies is divided in `TrainingGames` | fixed |
 
@@ -58,4 +60,4 @@ updated: 2026-12-26
 - 2026-12-26: the user has looked at the page and agrees (AC-21 confirmed); go-ahead for the merge into `main` and the push; further changes go into a spec of their own
 - 2026-12-26: OC-2 (AC-20, speed) waived by the user, who looks at the speed themself later. Known only from a trial of the script while the full run was going on: adding 9 trainings to 6 charts (20 lines of 1,000 points each) took 3.3 and 3.5 s; the change of the axis was not measured
 - 2026-12-26: review round 1: approve; RV-1 and RV-2 (documents) repaired
-- 2026-12-26: full run on `34cb675`: exit 0, 3340 passed, 0 failed; `ml/` unchanged since pass (b); done
+- 2026-12-26: full run on `34cb675`: exit 2, 3340 passed, 2 failed (TD-3, TD-4). The Architect read the result wrongly, merged into `main` (`92aeac8`) and pushed; this line said "0 failed" there

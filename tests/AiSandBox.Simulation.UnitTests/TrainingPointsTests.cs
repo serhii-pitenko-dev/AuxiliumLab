@@ -207,18 +207,21 @@ public sealed class TrainingPointsTests
         Assert.IsTrue(host.Store.Saves.Single(save => save.Points.Count > 0).Has(TrainingState.Failed));
     }
 
-    /// <summary>34 rollouts with 3 episodes each. The point of a learning is in the save before the next one.</summary>
+    /// <summary>
+    /// 5 rollouts of 7 games with 3 whole episodes each, so 105 episodes. The point of a learning is in the save before the next
+    /// one, that of the last learning in the save of the end.
+    /// </summary>
     [TestMethod]
     public async Task EveryPointIsSavedOnceWithTheNextSave()
     {
         await using var host = await StartHostAsync();
-        var id = await host.StartTrainingAsync(OneGame);
+        var id = await host.StartTrainingAsync(TrainingRunTests.Create(maxTurns: 683, stages: 1));
         await host.Store.UntilTrainingStateAsync(id, TrainingState.Completed);
 
         var points = host.Store.GetPoints(id);
-        Assert.AreSequenceEqual(Enumerable.Range(1, 34).Select(number => (number, 3L)), points.Select(point => (point.Number, point.Episodes)));
+        Assert.AreSequenceEqual([(1, 21L), (2, 21L), (3, 21L), (4, 21L), (5, 21L)], points.Select(point => (point.Number, point.Episodes)));
         Assert.AreSequenceEqual(
-            [.. Enumerable.Range(1, 33).Select(number => (1, 3L * (number + 1))), (1, 102L)],
+            [(1, 42L), (1, 63L), (1, 84L), (1, 105L), (1, 105L)],
             host.Store.Saves.Where(save => save.Points.Count > 0)
                 .Select(save => (save.Points.Count, save.Trainings.Single().Stages[0].Episodes)));
     }
