@@ -75,12 +75,15 @@ public sealed class GoRightWithEnemiesTests
     public void InputOfVersion1IsTheSameWithAndWithoutEnemies()
     {
         var inputs = new ModelInputs();
-        var (with, without) = (new float[inputs.GetSize(2)], new float[inputs.GetSize(2)]);
+        var size = inputs.GetSize(ModelInputVersion.WithoutEnemies, 2);
+        var (with, without) = (new float[size], new float[size]);
 
-        inputs.StartEpisode(2, 3).Write(OfHero("..1../2A.#E/....."), with);
-        inputs.StartEpisode(2, 3).Write(OfHero("...../.A.#E/....."), without);
+        Start().Write(OfHero("..1../2A.#E/....."), with);
+        Start().Write(OfHero("...../.A.#E/....."), without);
 
         Assert.AreSequenceEqual(without, with);
+
+        IModelInput Start() => inputs.StartEpisode(ModelInputVersion.WithoutEnemies, ActorSide.Hero, 2, 3);
     }
 
     private async Task<ActorAction> DecideAsync(Observation observation) =>

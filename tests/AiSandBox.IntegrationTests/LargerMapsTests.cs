@@ -374,8 +374,8 @@ public sealed class LargerMapsTests
     /// </summary>
     private sealed class Player(Func<int, bool> finds)
     {
-        private float[] inputs = [];
-        private int inputSize;
+        /// <summary>Of every game, in their order.</summary>
+        private float[][] inputs = [];
 
         /// <summary>One for every stage that has begun, from the inputs.</summary>
         public List<(int Width, int Height)> Sizes { get; } = [];
@@ -391,24 +391,20 @@ public sealed class LargerMapsTests
 
         private void Look(HostMessage message)
         {
-            if (message.StartTraining is { } training)
+            if (message.StartStage is { } stage)
             {
-                inputSize = training.InputSize;
-            }
-            else if (message.StartStage is { } stage)
-            {
-                inputs = [.. stage.Inputs];
+                inputs = [.. stage.Deciders.Select(actor => actor.Input.ToArray())];
                 Sizes.Add(GetSize(0));
                 Episodes.Add(0);
             }
             else if (message.Step is { } step)
             {
-                inputs = [.. step.Inputs];
-                Episodes[^1] += step.Ended.Count(ended => ended);
+                inputs = [.. step.Deciders.Select(actor => actor.Input.ToArray())];
+                Episodes[^1] += step.Completed.Count(decision => decision.Ended);
             }
 
             // Every game of a stage has its size.
-            for (var game = 0; game < inputs.Length / Math.Max(inputSize, 1); game++)
+            for (var game = 0; game < inputs.Length; game++)
             {
                 if (GetSize(game) != Sizes[^1])
                 {
@@ -433,6 +429,6 @@ public sealed class LargerMapsTests
             return x == width - 1 ? Up : y > 0 ? DownRight : Right;
         }
 
-        private float GetNumber(int game, int fromEnd) => inputs[((game + 1) * inputSize) - fromEnd];
+        private float GetNumber(int game, int fromEnd) => inputs[game][^fromEnd];
     }
 }

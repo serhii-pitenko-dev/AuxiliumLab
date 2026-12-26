@@ -1,6 +1,7 @@
 using AiSandBox.Simulation.Contracts;
 using Aisandbox.Training.V1;
 using Google.Protobuf;
+using Google.Protobuf.Collections;
 using Grpc.Core;
 
 namespace AiSandBox.Integrations.AI.Training;
@@ -17,7 +18,8 @@ internal sealed class GrpcTrainerSession : ITrainerSession
     private readonly AsyncDuplexStreamingCall<HostMessage, TrainerMessage> call;
     private readonly TimeProvider timeProvider;
 
-    private int games;
+    /// <summary>The sides that learn. Every answer has something for each of them.</summary>
+    private readonly ActorSide[] sides;
 
     /// <summary>The trainer has sent something, so it was there and has taken this training.</summary>
     private bool wasReached;
@@ -28,9 +30,10 @@ internal sealed class GrpcTrainerSession : ITrainerSession
     private bool disposed;
 
     private GrpcTrainerSession(
-        AsyncDuplexStreamingCall<HostMessage, TrainerMessage> call, TimeProvider timeProvider)
+        AsyncDuplexStreamingCall<HostMessage, TrainerMessage> call, IEnumerable<ActorSide> sides, TimeProvider timeProvider)
     {
         this.call = call;
+        this.sides = [.. sides];
         this.timeProvider = timeProvider;
     }
 
@@ -40,13 +43,18 @@ internal sealed class GrpcTrainerSession : ITrainerSession
         Trainer.TrainerClient client, TrainerStart start, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var session = new GrpcTrainerSession(client.Train(cancellationToken: CancellationToken.None), timeProvider);
+        var session = new GrpcTrainerSession(
+            client.Train(cancellationToken: CancellationToken.None), start.Sides.Select(item => item.Side), timeProvider);
         try
         {
             var message = new StartTraining
             {
-                Seed = start.Seed, InputVersion = start.InputVersion, InputSize = start.InputSize,
+                Seed = start.Seed,
+                InputVersion = start.InputVersion,
+                LearningsPerPhase = start.LearningsPerPhase,
             };
+            message.Sides.AddRange(start.Sides.Select(
+                item => new Aisandbox.Training.V1.LearningSide { Side = ToMessage(item.Side), InputSize = item.InputSize }));
             var answer = await session.ExchangeAsync(
                 new HostMessage { StartTraining = message }, TrainerMessage.MessageOneofCase.Started, cancellationToken);
             session.Start = new TrainerStarted(
@@ -61,26 +69,35 @@ internal sealed class GrpcTrainerSession : ITrainerSession
         }
     }
 
-    public async Task<IReadOnlyList<ActorAction>> StartStageAsync(
-        TrainerStage stage, ReadOnlyMemory<float> inputs, CancellationToken cancellationToken)
+    public async Task<TrainerActions> StartStageAsync(
+        TrainerStage stage, IReadOnlyList<DecidingActor> deciders, CancellationToken cancellationToken)
     {
-        games = stage.Games;
-        var message = new StartStage { Games = stage.Games, StepsPerGame = stage.StepsPerGame };
-        message.Inputs.AddRange(inputs.Span);
-        return await GetActionsAsync(new HostMessage { StartStage = message }, cancellationToken);
+        var message = new StartStage
+        {
+            Games = stage.Games,
+            RolloutDecisions = stage.RolloutDecisions,
+            MinLastDecisions = stage.MinLastDecisions,
+        };
+        AddDeciders(message.Deciders, deciders);
+        return await GetActionsAsync(new HostMessage { StartStage = message }, deciders.Count, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<ActorAction>> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
-        await GetActionsAsync(new HostMessage { Step = ToMessage(gameSteps, finishStage: false) }, cancellationToken);
+    public async Task<TrainerActions> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
+        await GetActionsAsync(
+            new HostMessage { Step = ToMessage(gameSteps, finishStage: false) }, gameSteps.Deciders.Count, cancellationToken);
 
-    public async Task<byte[]> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
+    public async Task<TrainerModels> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
     {
         var answer = await ExchangeAsync(
             new HostMessage { Step = ToMessage(gameSteps, finishStage: true) },
-            TrainerMessage.MessageOneofCase.StageModel,
+            TrainerMessage.MessageOneofCase.StageModels,
             cancellationToken);
+        var models = answer.StageModels.Models;
+        var result = new TrainerModels(
+            ToDictionary(models, model => model.Side, model => model.Onnx.ToByteArray(), "models"),
+            GetLearnings(answer.StageModels.Learnings));
         canEnd = true;
-        return answer.StageModel.Onnx.ToByteArray();
+        return result;
     }
 
     public async ValueTask DisposeAsync()
@@ -103,23 +120,68 @@ internal sealed class GrpcTrainerSession : ITrainerSession
     private static Step ToMessage(TrainerStep gameSteps, bool finishStage)
     {
         var message = new Step { FinishStage = finishStage };
-        message.Inputs.AddRange(gameSteps.Inputs.Span);
-        message.Rewards.AddRange(gameSteps.Rewards.Span);
-        message.Ended.AddRange(gameSteps.Ended.Span);
-        message.LastInputs.AddRange(gameSteps.LastInputs.Span);
+        foreach (var decision in gameSteps.Completed)
+        {
+            message.Completed.Add(new Completed
+            {
+                Game = decision.Game, Actor = decision.ActorId.Value, Reward = decision.Reward, Ended = decision.Ended,
+            });
+        }
+
+        AddDeciders(message.Deciders, gameSteps.Deciders);
         return message;
     }
 
-    private async Task<ActorAction[]> GetActionsAsync(HostMessage message, CancellationToken cancellationToken)
+    private static void AddDeciders(RepeatedField<Decider> message, IReadOnlyList<DecidingActor> deciders)
+    {
+        foreach (var actor in deciders)
+        {
+            var decider = new Decider { Game = actor.Game, Actor = actor.ActorId.Value, Side = ToMessage(actor.Side) };
+            decider.Input.AddRange(actor.Input.Span);
+            message.Add(decider);
+        }
+    }
+
+    private static Side ToMessage(ActorSide side) => side switch
+    {
+        ActorSide.Hero => Side.Hero,
+        ActorSide.Enemy => Side.Enemy,
+        _ => throw new ArgumentOutOfRangeException(nameof(side), side, "Unknown side."),
+    };
+
+    private async Task<TrainerActions> GetActionsAsync(HostMessage message, int deciders, CancellationToken cancellationToken)
     {
         var answer = await ExchangeAsync(message, TrainerMessage.MessageOneofCase.Actions, cancellationToken);
         var actions = answer.Actions.Actions_.Select(action => (ActorAction)action).ToArray();
-        if (actions.Length != games || !Array.TrueForAll(actions, Enum.IsDefined))
+        if (actions.Length != deciders || !Array.TrueForAll(actions, Enum.IsDefined))
         {
-            throw new TrainerFailedException($"it sent the actions {answer.Actions.Actions_} for {games} games");
+            throw new TrainerFailedException($"it sent the actions {answer.Actions.Actions_} for {deciders} decisions");
         }
 
-        return actions;
+        return new TrainerActions(actions, GetLearnings(answer.Actions.Learnings));
+    }
+
+    private Dictionary<ActorSide, int> GetLearnings(RepeatedField<Learnings> learnings) =>
+        ToDictionary(learnings, item => item.Side, item => item.Count, "numbers of learnings");
+
+    /// <exception cref="TrainerFailedException">A learning side is missing, or there is one too many.</exception>
+    private Dictionary<ActorSide, TValue> ToDictionary<TItem, TValue>(
+        RepeatedField<TItem> items, Func<TItem, Side> getSide, Func<TItem, TValue> getValue, string name)
+    {
+        var values = new Dictionary<ActorSide, TValue>();
+        foreach (var side in sides)
+        {
+            var wanted = ToMessage(side);
+            if (items.Count != sides.Length || items.Count(item => getSide(item) == wanted) != 1)
+            {
+                throw new TrainerFailedException(
+                    $"it sent {name} of [{string.Join(", ", items.Select(getSide))}] for [{string.Join(", ", sides)}]");
+            }
+
+            values.Add(side, getValue(items.Single(item => getSide(item) == wanted)));
+        }
+
+        return values;
     }
 
     /// <summary>Sends a message and waits for its answer.</summary>

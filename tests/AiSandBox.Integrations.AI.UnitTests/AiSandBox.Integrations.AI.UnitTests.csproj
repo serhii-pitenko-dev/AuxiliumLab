@@ -29,7 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\Shared\Fixtures\model-r*" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Shared\Fixtures\model-*" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

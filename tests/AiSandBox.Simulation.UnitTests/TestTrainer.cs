@@ -25,6 +25,7 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
     /// <summary>Called before the answer to every message. Can throw or wait.</summary>
     public Func<Message, Task> OnMessage { get; set; } = _ => Task.CompletedTask;
 
+    /// <summary>From the number of the stage to its model.</summary>
     public Func<int, byte[]> GetModel { get; set; } = stage => [(byte)stage];
 
     /// <summary>Keeps a copy of every message. Only for short trainings.</summary>
@@ -92,16 +93,14 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
     public readonly record struct Turn(int Stage, int Game, int Episode, ReadOnlyMemory<float> Input);
 
     /// <param name="Stage">From 1.</param>
-    /// <param name="Number">From 0 in every stage: the first one has only inputs.</param>
-    /// <param name="Inputs">This and the other arrays are empty unless the trainer keeps the messages.</param>
+    /// <param name="Number">From 0 in every stage: the first one has only deciders.</param>
+    /// <param name="Completed">This and the other array are empty unless the trainer keeps the messages.</param>
     public sealed record Message(
         int Stage,
         int Number,
         bool FinishesStage,
-        float[] Inputs,
-        float[] Rewards,
-        bool[] Ended,
-        float[] LastInputs,
+        CompletedDecision[] Completed,
+        DecidingActor[] Deciders,
         CancellationToken CancellationToken);
 
     private void Pulse() => watch.Pulse();
@@ -126,28 +125,29 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
 
         public bool IsDisposed { get; private set; }
 
-        public async Task<IReadOnlyList<ActorAction>> StartStageAsync(
-            TrainerStage stage, ReadOnlyMemory<float> inputs, CancellationToken cancellationToken)
+        public async Task<TrainerActions> StartStageAsync(
+            TrainerStage stage, IReadOnlyList<DecidingActor> deciders, CancellationToken cancellationToken)
         {
             stages.Add(stage);
             number = 0;
             episodes = [.. Enumerable.Range(0, stage.Games).Select(_ => ++lastEpisode)];
-            await AcceptAsync(new TrainerStep(inputs, default, default, default), finishesStage: false, cancellationToken);
-            return ChooseAll(inputs);
+            await AcceptAsync(new TrainerStep([], deciders), finishesStage: false, cancellationToken);
+            return ChooseAll(deciders);
         }
 
-        public async Task<IReadOnlyList<ActorAction>> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
+        public async Task<TrainerActions> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
         {
             CountEnds(gameSteps);
             await AcceptAsync(gameSteps, finishesStage: false, cancellationToken);
-            return ChooseAll(gameSteps.Inputs);
+            return ChooseAll(gameSteps.Deciders);
         }
 
-        public async Task<byte[]> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
+        public async Task<TrainerModels> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
         {
             CountEnds(gameSteps);
             await AcceptAsync(gameSteps, finishesStage: true, cancellationToken);
-            return trainer.GetModel(stages.Count);
+            return new TrainerModels(
+                start.Sides.ToDictionary(side => side.Side, _ => trainer.GetModel(stages.Count)), GetLearnings());
         }
 
         public ValueTask DisposeAsync()
@@ -159,12 +159,9 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
 
         private void CountEnds(TrainerStep step)
         {
-            for (var game = 0; game < episodes.Length; game++)
+            foreach (var game in step.Completed.Where(decision => decision.Ended).Select(decision => decision.Game).Distinct())
             {
-                if (step.Ended.Span[game])
-                {
-                    episodes[game] = ++lastEpisode;
-                }
+                episodes[game] = ++lastEpisode;
             }
         }
 
@@ -177,12 +174,10 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
                     stages.Count,
                     number,
                     finishesStage,
-                    step.Inputs.ToArray(),
-                    step.Rewards.ToArray(),
-                    step.Ended.ToArray(),
-                    step.LastInputs.ToArray(),
+                    [.. step.Completed],
+                    [.. step.Deciders.Select(actor => actor with { Input = actor.Input.ToArray() })],
                     cancellationToken)
-                : new Message(stages.Count, number, finishesStage, [], [], [], [], cancellationToken);
+                : new Message(stages.Count, number, finishesStage, [], [], cancellationToken);
             number++;
             if (trainer.KeepsMessages)
             {
@@ -192,15 +187,11 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
             await trainer.OnMessage(message);
         }
 
-        private ActorAction[] ChooseAll(ReadOnlyMemory<float> inputs)
-        {
-            var size = inputs.Length / episodes.Length;
-            return
-            [
-                .. episodes.Select((episode, game) => trainer.Choose(
-                    new Turn(stages.Count, game, episode, inputs.Slice(game * size, size)))),
-            ];
-        }
+        private TrainerActions ChooseAll(IReadOnlyList<DecidingActor> deciders) => new(
+            [.. deciders.Select(actor => trainer.Choose(new Turn(stages.Count, actor.Game, episodes[actor.Game], actor.Input)))],
+            GetLearnings());
+
+        private Dictionary<ActorSide, int> GetLearnings() => start.Sides.ToDictionary(side => side.Side, _ => 0);
     }
 }
 
@@ -212,11 +203,9 @@ internal sealed class TestModelInputs : IModelInputs
 {
     public const int Size = 6;
 
-    public int Version => 7;
+    public int GetSize(int version, int visionRadius) => Size;
 
-    public int GetSize(int visionRadius) => Size;
-
-    public IModelInput StartEpisode(int visionRadius, int actorSpeed) => new Input();
+    public IModelInput StartEpisode(int version, ActorSide side, int visionRadius, int actorSpeed) => new Input();
 
     public static ActorAction GetWayToExit(ReadOnlySpan<float> input)
     {

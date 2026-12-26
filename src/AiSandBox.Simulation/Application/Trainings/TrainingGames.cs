@@ -5,9 +5,9 @@ using Microsoft.Extensions.Logging;
 namespace AiSandBox.Simulation.Application.Trainings;
 
 /// <summary>
-/// The games of one stage in step: every game plays one step, then all inputs, rewards and ends go to the trainer together. The
-/// games are always asked in their order, so the numbers and maps of the episodes do not depend on threads. All arrays are used
-/// again for every step.
+/// The games of one stage in step: every game plays one step, then all completed decisions and new inputs go to the trainer
+/// together. The games are always asked in their order, so the numbers and maps of the episodes do not depend on threads. All
+/// arrays are used again for every step.
 /// </summary>
 internal sealed class TrainingGames : IAsyncDisposable
 {
@@ -17,11 +17,9 @@ internal sealed class TrainingGames : IAsyncDisposable
     private readonly StageOutcomes outcomes = new();
     private readonly CancellationTokenSource cancellation;
     private readonly TrainingGame[] games;
-    private readonly int inputSize;
-    private readonly float[] inputs;
-    private readonly float[] lastInputs;
-    private readonly float[] rewards;
-    private readonly bool[] ended;
+    private readonly float[][] inputs;
+    private readonly CompletedDecision[] completed;
+    private readonly DecidingActor[] deciders;
 
     /// <param name="firstEpisode">The number of the first episode of this stage.</param>
     /// <param name="cancellationToken">Ends all games.</param>
@@ -54,16 +52,11 @@ internal sealed class TrainingGames : IAsyncDisposable
             Model = new LearningModel(settings.VisionRadius),
         };
 
-        inputSize = modelInputs.GetSize(settings.VisionRadius);
-        inputs = new float[stage.Games * inputSize];
-        lastInputs = new float[stage.Games * inputSize];
-        rewards = new float[stage.Games];
-        ended = new bool[stage.Games];
-        games =
-        [
-            .. Enumerable.Range(0, stage.Games).Select(game => new TrainingGame(
-                modelInputs, inputs.AsMemory(game * inputSize, inputSize), logger)),
-        ];
+        var inputSize = modelInputs.GetSize(ModelInputVersion.WithoutEnemies, settings.VisionRadius);
+        inputs = [.. Enumerable.Range(0, stage.Games).Select(_ => new float[inputSize])];
+        completed = new CompletedDecision[stage.Games];
+        deciders = new DecidingActor[stage.Games];
+        games = [.. inputs.Select(input => new TrainingGame(modelInputs, input, logger))];
         cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
     }
 
@@ -73,15 +66,16 @@ internal sealed class TrainingGames : IAsyncDisposable
     /// <summary>Of the ended episodes.</summary>
     public StageCounts Counts => outcomes.Counts;
 
-    /// <summary>Starts all games and returns the first input of each. Called once.</summary>
-    public async Task<ReadOnlyMemory<float>> StartAsync()
+    /// <summary>Starts all games and returns the actor of each that decides first. Called once.</summary>
+    public async Task<IReadOnlyList<DecidingActor>> StartAsync()
     {
-        foreach (var game in games)
+        for (var index = 0; index < games.Length; index++)
         {
-            await StartEpisodeAsync(game);
+            await StartEpisodeAsync(games[index]);
+            SetDecider(index);
         }
 
-        return inputs;
+        return deciders;
     }
 
     /// <summary>
@@ -90,25 +84,26 @@ internal sealed class TrainingGames : IAsyncDisposable
     /// <param name="actions">One for each game.</param>
     public async ValueTask<TrainerStep> PlayStepAsync(IReadOnlyList<ActorAction> actions)
     {
-        var endedGames = 0;
         for (var index = 0; index < games.Length; index++)
         {
             var game = games[index];
-            var stepsLeftInTurn = game.StepsLeftInTurn;
-            var result = await game.PlayStepAsync(
-                actions[index], lastInputs.AsMemory(endedGames * inputSize, inputSize));
-            rewards[index] = reward.Calculate(
-                actions[index], stepsLeftInTurn, result?.Outcome == EpisodeOutcome.ExitReached);
-            ended[index] = result is not null;
+            var (actor, stepsLeftInTurn) = (game.ActorId, game.StepsLeftInTurn);
+            var result = await game.PlayStepAsync(actions[index]);
+            completed[index] = new CompletedDecision(
+                index,
+                actor,
+                reward.Calculate(actions[index], stepsLeftInTurn, result?.Outcome == EpisodeOutcome.ExitReached),
+                Ended: result is not null);
             if (result is not null)
             {
-                endedGames++;
                 outcomes.Add(result);
                 await StartEpisodeAsync(game);
             }
+
+            SetDecider(index);
         }
 
-        return new TrainerStep(inputs, rewards, ended, lastInputs.AsMemory(0, endedGames * inputSize));
+        return new TrainerStep(completed, deciders);
     }
 
     /// <summary>Drops the episodes that have not ended.</summary>
@@ -122,6 +117,9 @@ internal sealed class TrainingGames : IAsyncDisposable
 
         cancellation.Dispose();
     }
+
+    private void SetDecider(int index) =>
+        deciders[index] = new DecidingActor(index, games[index].ActorId, ActorSide.Hero, inputs[index]);
 
     private ValueTask StartEpisodeAsync(TrainingGame game)
     {

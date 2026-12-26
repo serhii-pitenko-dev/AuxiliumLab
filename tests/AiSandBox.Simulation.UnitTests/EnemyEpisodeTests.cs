@@ -1,6 +1,6 @@
 using AiSandBox.SharedKernel;
-using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Contracts;
+using AiSandBox.Simulation.Domain;
 
 namespace AiSandBox.Simulation.UnitTests;
 
@@ -204,17 +204,15 @@ public sealed class EnemyEpisodeTests
     [TestMethod]
     [DataRow(1)]
     [DataRow(EpisodeLimits.WholeMapVision)]
-    public async Task AfterBeingCaughtBothAreInOneCell(int radius)
+    public void AfterBeingCaughtBothAreInOneCell(int radius)
     {
-        var last = new LastObservationListener();
+        var setup = CreateSetup("A1.E", maxTurns: 1, radius);
+        var episode = new Episode(new World(setup.InitialState!), setup);
 
-        await Episodes.RunAsync(
-            new ScriptedDecisionService(ActorAction.Right),
-            CreateSetup("A1.E", maxTurns: 1, radius),
-            last,
-            TestContext.CancellationToken);
+        episode.Apply(ActorAction.Right);
 
-        Assert.AreEqual("(1, 0) Actor 1 Enemy 101", DescribeActors(last.Observation!));
+        Assert.AreEqual(EpisodeOutcome.Caught, episode.Result?.Outcome);
+        Assert.AreEqual("(1, 0) Actor 1 Enemy 101", DescribeActors(episode.Observe()));
     }
 
     private static string DescribeActors(Observation observation) => string.Join("; ", observation.VisibleCells
@@ -240,19 +238,4 @@ public sealed class EnemyEpisodeTests
 
     private void AssertSteps(params string[] expected) =>
         Assert.AreSequenceEqual(expected, listener.Steps.Select(TextWorld.Describe));
-
-    private sealed class LastObservationListener : ILastObservationListener
-    {
-        public Observation? Observation { get; private set; }
-
-        public ValueTask OnStartedAsync(WorldState initialState) => ValueTask.CompletedTask;
-
-        public ValueTask OnStepAsync(EpisodeStep episodeStep) => ValueTask.CompletedTask;
-
-        public ValueTask OnEndedAsync(Observation lastObservation)
-        {
-            Observation = lastObservation;
-            return ValueTask.CompletedTask;
-        }
-    }
 }

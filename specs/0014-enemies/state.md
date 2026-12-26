@@ -13,7 +13,7 @@ baseline: 2428 passed in 6 projects, all green              # unit tests before 
 updated: 2026-12-26
 
 ## Next step
-- OC-4 for part (a) in the browser and OC-1 (the computer must be quiet, tell the user before), T-9 to T-15 (part (b)), then the pass (b) of test round 1. The tester also repairs TD-1 there. T-1 to T-8 are done. The points to look at in the browser are in reports/implement-3.md.
+- OC-1 (the computer must be quiet, tell the user before); T-12 to T-15 (T-9 to T-11 are done), then the pass (b) of test round 1, OC-4 for part (b). The tester also repairs TD-1 there. Texts for the Architect after (d): see the end of reports/implement-4.md
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -98,3 +98,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-26: test round 1, pass (a) done (reports/test-1.md): no defect in the product, 2776 tests green one project after another (exit code 0); two runs with all projects at once had 3 timeouts each. Decision: the run one after another has every project and no filter, so it counts for this pass; TD-1 goes to the tester with the pass (b), and the last full run of the feature is made with the plain command
 - 2026-12-26: OC-4 for part (a) done in headless Edge: pass, two minor defects of the look (TD-2, TD-3), to be fixed with T-15. T-9 to T-11 are with the implementer; OC-1 waits for a quiet computer
 - 2026-12-26: decision of the user, for all models and algorithms: development checks that the program does exactly what the settings say, plus one small control task with a known answer; how well a model learns is explored by the user in the product, a bad result is no defect and holds no feature up. No criterion of this spec asks for a result of a training (AC-23 says so already), so the spec stays; the checks are in `plan.md` after the test tasks. The general rule goes into the workflow on a branch of its own
+- 2026-12-26: T-9 to T-11 done (reports/implement-4.md); build, references, 2638 unit tests green, tests of `ml/` 24 green in the image `aisandbox-trainer:0014` (run of the implementer). Rollouts without enemies stay games x steps as in spec 0013 (16,384 with 8 games); "2,048 per learning" in my task was wrong. The random numbers of a training differ from before for the same seed (one learner for all stages); no requirement forbids it

@@ -12,6 +12,7 @@ public sealed class TrainedModelTests
     private const long Seed = 42;
     private const int Radius = 1;
     private const int InputSize = 51;
+    private const int InputSizeWithEnemies = 69;
     private static readonly ActorId First = new(1);
     private static readonly ActorId Second = new(2);
 
@@ -50,6 +51,33 @@ public sealed class TrainedModelTests
         Assert.AreSequenceEqual([0, 1, 0], evaluator.Inputs.TakeLast(3).Select(input => input[visitedOnTheLeft]));
     }
 
+    /// <summary>The hero plays with a model of before the enemies, they play with their own one.</summary>
+    [TestMethod]
+    public async Task ModelsOfBothSidesPlayInOneSession()
+    {
+        var (ofHero, ofEnemies) = (new FakeEvaluator(), new FakeEvaluator { InputSize = InputSizeWithEnemies });
+        using var heroModel = Load(ofHero);
+        using var enemyModel = Load(ofEnemies, ModelInputVersion.WithEnemies);
+        var enemy = new ActorSetup(new(7), ActorSide.Enemy, BrainKind.TrainedModel)
+        {
+            Speed = 1, VisionRadius = Radius, Model = enemyModel,
+        };
+        var session = new DecisionService().StartEpisode(new DecisionSetup(
+            Seed, [.. CreateSetup(heroModel, First).Actors, enemy, enemy with { Id = new(8) }]));
+        VisibleCell[] hero = [new(new Position(1, 0), [new(GridObjectKind.Actor, Transparent: true, Passable: false, First)])];
+        VisibleCell[] none = [new(new Position(0, 0), [])];
+
+        await session.DecideAsync([Observe(First)], TestContext.CancellationToken);
+        await session.DecideAsync([Observe(new(7)) with { VisibleCells = hero }], TestContext.CancellationToken);
+        await session.DecideAsync([Observe(new(8)) with { VisibleCells = none }], TestContext.CancellationToken);
+        await session.DecideAsync([Observe(new(7)) with { VisibleCells = none }], TestContext.CancellationToken);
+
+        // The first input of each evaluator is the check of the loader. The cell is on the right, in the group of the opponents.
+        const int opponentOnTheRight = (5 * 9) + 5;
+        Assert.AreSequenceEqual([InputSize, InputSize], ofHero.Inputs.Select(input => input.Length));
+        Assert.AreSequenceEqual([0, 1, 0, 0.9f], ofEnemies.Inputs.Select(input => input[opponentOnTheRight]));
+    }
+
     [TestMethod]
     [DataRow(float.NaN)]
     [DataRow(float.PositiveInfinity)]
@@ -68,6 +96,9 @@ public sealed class TrainedModelTests
     [TestMethod]
     [DataRow(InputSize + 1, 1, 0f)]
     [DataRow(InputSize, 2, 0f)]
+    [DataRow(InputSizeWithEnemies, 1, 0f)]
+    [DataRow(InputSizeWithEnemies, 3, 0f)]
+    [DataRow(InputSizeWithEnemies, 2, float.NaN)]
     [DataRow(InputSize, 0, 0f)]
     [DataRow(InputSize, 1, float.NaN)]
     public void ModelThatDoesNotFitIsNotLoaded(int inputSize, int inputVersion, float logit)

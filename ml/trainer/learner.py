@@ -1,56 +1,107 @@
-"""The model of a training and its learning with PPO, through all stages."""
+"""The model of one side and its learning with PPO, through all stages."""
 
-import copy
-import gc
+from collections.abc import Mapping
 
+import gymnasium
 import numpy as np
+import torch
 from stable_baselines3 import PPO
+from stable_baselines3.common.logger import Logger
 from stable_baselines3.common.utils import set_random_seed
 
-from trainer.games import HostGames
+from trainer.rollout import Actor, Decision, to_buffer
 
 # The only learning parameter that is not the default of the library (spec 0013, requirement 8).
 BATCH_SIZE = 256
 
+ACTION_COUNT = 9
+
+# The range of the numbers of an input. Host divides the size of the map by 100, and the widest map has 150 cells; all other
+# numbers are at most 1. It is only declared: nothing clips or scales the numbers.
+MIN_INPUT = 0.0
+MAX_INPUT = 1.5
+
+
+def set_seed(seed: int) -> None:
+    """For all random numbers of a training. The library takes 32 bits; both halves of the seed count."""
+    set_random_seed((seed ^ (seed >> 32)) & 0xFFFFFFFF)
+
 
 class Learner:
-    """Stable-Baselines3 refuses another number of games for an existing PPO, so every stage gets a new one, with the
-    weights and the state of the optimizer of the one before.
+    """Chooses the actions of a side and keeps its decisions until it learns from them.
 
-    PPO.learn would decide by itself when to end. Here Host decides, so its two parts are called one by one.
+    PPO.learn and its collect_rollouts need one action of every game in every step, and they decide by themselves when to
+    learn. Here Host decides which actors act. So the decisions are collected here, and the library gets a full buffer.
     """
 
-    def __init__(self, first_games: HostGames, seed: int):
-        # The library takes 32 bits; both halves of the seed count.
-        set_random_seed((seed ^ (seed >> 32)) & 0xFFFFFFFF)
-        self._start(first_games)
+    def __init__(self, input_size: int):
+        # The size of the own buffer of the model is not used.
+        self._model = PPO("MlpPolicy", _NoGame(input_size), n_steps=BATCH_SIZE, batch_size=BATCH_SIZE, device="cpu")
+        # PPO.learn would set one. The library writes its figures into it, and nobody reads them.
+        self._model.set_logger(Logger(None, []))
+        self._pending: dict[Actor, Decision] = {}
+        self._completed: dict[Actor, list[Decision]] = {}
+        self.completed_count = 0
+        self.learnings = 0
 
     @property
     def model(self) -> PPO:
         return self._model
 
-    def start_stage(self, games: HostGames) -> None:
-        policy = copy.deepcopy(self._model.policy.state_dict())
-        optimizer = copy.deepcopy(self._model.policy.optimizer.state_dict())
-        # The largest rollout has 530 MB: the old one goes before the new one comes.
-        del self._model, self._callback
-        gc.collect()
-        self._start(games)
-        self._model.policy.load_state_dict(policy)
-        self._model.policy.optimizer.load_state_dict(optimizer)
+    @property
+    def input_size(self) -> int:
+        return self._model.observation_space.shape[0]
 
-    def _start(self, games: HostGames) -> None:
-        self._model = PPO("MlpPolicy", games, n_steps=games.steps_per_game, batch_size=BATCH_SIZE, device="cpu")
-        # Takes the first inputs of the games. The number of steps is only for schedules and a progress bar, unused here.
-        _, self._callback = self._model._setup_learn(total_timesteps=2**62)
+    @property
+    def pending(self) -> Mapping[Actor, Decision]:
+        return self._pending
 
-    def play_rollout(self) -> None:
-        self._model.collect_rollouts(
-            self._model.env, self._callback, self._model.rollout_buffer, n_rollout_steps=self._model.n_steps
-        )
+    def drop_decisions(self) -> None:
+        self._pending = {}
+        self._completed = {}
+        self.completed_count = 0
 
-    def learn(self) -> None:
+    def choose(self, inputs: Mapping[Actor, np.ndarray]) -> dict[Actor, int]:
+        """Draws an action, 0 to 8, for each of these actors. The decisions are pending then."""
+        policy = self._model.policy
+        policy.set_training_mode(False)
+        with torch.no_grad():
+            actions, values, log_probabilities = policy(_to_tensor(inputs))
+        decided = zip(inputs.items(), actions.tolist(), values.flatten().tolist(), log_probabilities.tolist(), strict=True)
+        self._pending |= {
+            actor: Decision(own_input, action, value, log_probability)
+            for (actor, own_input), action, value, log_probability in decided
+        }
+        return dict(zip(inputs, actions.tolist(), strict=True))
+
+    def complete(self, actor: Actor, reward: float, ended: bool) -> None:
+        decision = self._pending.pop(actor)
+        decision.reward = reward
+        decision.ended = ended
+        self._completed.setdefault(actor, []).append(decision)
+        self.completed_count += 1
+
+    def learn(self, next_inputs: Mapping[Actor, np.ndarray]) -> None:
+        """Learns from all completed decisions. The pending ones stay for the next time.
+
+        next_inputs: of the actors that decide now and are not pending yet.
+        """
+        later_values = {actor: decision.value for actor, decision in self._pending.items()} | self._estimate(next_inputs)
+        self._model.rollout_buffer = to_buffer(self._model, self._completed, later_values)
+        self._completed = {}
+        self.completed_count = 0
         self._model.train()
+        # Its memory is needed for the next decisions.
+        self._model.rollout_buffer = None
+        self.learnings += 1
+
+    def _estimate(self, inputs: Mapping[Actor, np.ndarray]) -> dict[Actor, float]:
+        if not inputs:
+            return {}
+        self._model.policy.set_training_mode(False)
+        with torch.no_grad():
+            values = self._model.policy.predict_values(_to_tensor(inputs))
+        return dict(zip(inputs, values.flatten().tolist(), strict=True))
 
     def learning_parameters(self) -> dict[str, str]:
         """Read from the model, so they are those that are really used."""
@@ -75,3 +126,15 @@ class Learner:
             "target_kl": model.target_kl,
         }
         return {name: str(value) for name, value in parameters.items()}
+
+
+class _NoGame(gymnasium.Env):
+    """Tells the library the sizes of the model. It is never played: the games are in Host."""
+
+    def __init__(self, input_size: int):
+        self.observation_space = gymnasium.spaces.Box(MIN_INPUT, MAX_INPUT, (input_size,), np.float32)
+        self.action_space = gymnasium.spaces.Discrete(ACTION_COUNT)
+
+
+def _to_tensor(inputs: Mapping[Actor, np.ndarray]) -> torch.Tensor:
+    return torch.from_numpy(np.stack(list(inputs.values())))

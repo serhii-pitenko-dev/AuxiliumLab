@@ -51,12 +51,26 @@ public sealed class TrainedModelEpisodeTests
         Assert.IsTrue(one.Any(episode => !episode.Contains("Outcome = Caught", StringComparison.Ordinal)));
     }
 
+    /// <summary>Spec 0014, AC-10: a model that sees enemies.</summary>
+    [TestMethod]
+    public async Task EpisodesWithAModelOfVersion2AreTheSameAgainAlsoInParallel()
+    {
+        using var model = Load(ModelFiles.ReadOnnxOfVersion2(), 3, ModelInputVersion.WithEnemies);
+
+        var one = await PlayAsync(model, threads: 1, BrainKind.Chaser);
+        var eight = await PlayAsync(model, threads: 8, BrainKind.Chaser);
+
+        Assert.AreSequenceEqual(one, eight);
+        Assert.IsGreaterThan(Episodes / 2, one.Distinct().Count());
+    }
+
     [TestMethod]
     public void ModelThatDoesNotFitIsUnreadable()
     {
         var onnx = ModelFiles.ReadOnnx(3);
         AssertUnreadable(new TrainedModelFile(onnx, VisionRadius: 5, InputVersion: 1));
         AssertUnreadable(new TrainedModelFile(onnx, VisionRadius: 3, InputVersion: 2));
+        AssertUnreadable(new TrainedModelFile(ModelFiles.ReadOnnxOfVersion2(), VisionRadius: 3, InputVersion: 1));
 
         // The middle of the file is in the weights. With these bits a 32-bit number is NaN, wherever it begins.
         onnx.AsSpan(onnx.Length / 2, 8).Fill(0xFF);
@@ -74,11 +88,8 @@ public sealed class TrainedModelEpisodeTests
             .BuildServiceProvider();
     }
 
-    private ITrainedModel Load(byte[] onnx, int visionRadius)
-    {
-        var version = services.GetRequiredService<IModelInputs>().Version;
-        return services.GetRequiredService<ITrainedModelLoader>().Load(new TrainedModelFile(onnx, visionRadius, version));
-    }
+    private ITrainedModel Load(byte[] onnx, int visionRadius, int inputVersion = ModelInputVersion.WithoutEnemies) =>
+        services.GetRequiredService<ITrainedModelLoader>().Load(new TrainedModelFile(onnx, visionRadius, inputVersion));
 
     private void AssertUnreadable(TrainedModelFile file) => Assert.ThrowsExactly<ModelUnreadableException>(
         () => services.GetRequiredService<ITrainedModelLoader>().Load(file).Dispose());

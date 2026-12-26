@@ -156,16 +156,14 @@ public sealed class TrainingOverGrpcTests
     {
         var inputs = new List<float[]>();
         var hasEnded = false;
-        var size = 0;
         await using var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(Model, ChooseMove, message =>
         {
-            size = message.StartTraining?.InputSize ?? size;
-            if ((message.StartStage?.Inputs ?? message.Step?.Inputs) is { } sent && !hasEnded)
+            if ((message.StartStage?.Deciders ?? message.Step?.Deciders) is { } deciders && !hasEnded)
             {
-                hasEnded = message.Step is { } step && step.Ended[0];
+                hasEnded = message.Step?.Completed.Any(decision => decision is { Game: 0, Ended: true }) is true;
                 if (!hasEnded)
                 {
-                    inputs.Add([.. sent.Take(size)]);
+                    inputs.Add([.. deciders.Single(actor => actor.Game == 0).Input]);
                 }
             }
 
@@ -545,13 +543,14 @@ public sealed class TrainingOverGrpcTests
         var episodes = new List<(bool IsWon, int Steps)>();
         foreach (var step in messages.Where(message => message.Step is not null).Select(message => message.Step))
         {
-            for (var game = 0; game < steps.Length; game++)
+            Assert.AreSequenceEqual(Enumerable.Range(0, steps.Length), step.Completed.Select(decision => decision.Game));
+            foreach (var decision in step.Completed)
             {
-                steps[game]++;
-                if (step.Ended[game])
+                steps[decision.Game]++;
+                if (decision.Ended)
                 {
-                    episodes.Add((step.Rewards[game] > 0, steps[game]));
-                    steps[game] = 0;
+                    episodes.Add((decision.Reward > 0, steps[decision.Game]));
+                    steps[decision.Game] = 0;
                 }
             }
         }

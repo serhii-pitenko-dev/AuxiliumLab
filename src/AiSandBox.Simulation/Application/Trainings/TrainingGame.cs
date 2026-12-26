@@ -7,7 +7,7 @@ namespace AiSandBox.Simulation.Application.Trainings;
 /// One game: plays one episode after another with the normal episode loop, whose decisions come from outside. Between two
 /// steps it waits for the next action. Used by one caller, one call after another.
 /// </summary>
-internal sealed class TrainingGame : IDecisionService, IEpisodeDecisions, ILastObservationListener
+internal sealed class TrainingGame : IDecisionService, IEpisodeDecisions, IEpisodeListener
 {
     private readonly EpisodeRunner runner;
     private readonly IModelInputs inputs;
@@ -17,8 +17,6 @@ internal sealed class TrainingGame : IDecisionService, IEpisodeDecisions, ILastO
     private readonly ActorDecision[] decision = new ActorDecision[1];
 
     private IModelInput memory = null!;
-    private Memory<float> lastInput;
-    private ActorId actorId;
 
     /// <summary>The caller waits for it. Replaced by the caller before it lets the episode go on.</summary>
     private TaskCompletionSource observed = null!;
@@ -37,6 +35,9 @@ internal sealed class TrainingGame : IDecisionService, IEpisodeDecisions, ILastO
         runner = new EpisodeRunner(this, logger);
     }
 
+    /// <summary>Who waits for the next action.</summary>
+    public ActorId ActorId { get; private set; }
+
     /// <summary>Before the next action.</summary>
     public int StepsLeftInTurn { get; private set; }
 
@@ -44,7 +45,8 @@ internal sealed class TrainingGame : IDecisionService, IEpisodeDecisions, ILastO
     /// <param name="cancellationToken">Ends the episode at any time.</param>
     public async ValueTask StartEpisodeAsync(EpisodeSetup setup, CancellationToken cancellationToken)
     {
-        memory = inputs.StartEpisode(setup.VisionRadius, setup.ActorSpeed);
+        memory = inputs.StartEpisode(
+            ModelInputVersion.WithoutEnemies, ActorSide.Hero, setup.VisionRadius, setup.ActorSpeed);
         observed = NewSignal();
         episode = runner.RunAsync(setup, this, cancellationToken);
         if (await WaitAsync(episode) is not null)
@@ -54,12 +56,10 @@ internal sealed class TrainingGame : IDecisionService, IEpisodeDecisions, ILastO
     }
 
     /// <summary>Returns when the next input is written, or with the result when the episode has ended.</summary>
-    /// <param name="lastInputPlace">Where the input after the last step is written when it is this one.</param>
-    public ValueTask<EpisodeResult?> PlayStepAsync(ActorAction action, Memory<float> lastInputPlace)
+    public ValueTask<EpisodeResult?> PlayStepAsync(ActorAction action)
     {
-        lastInput = lastInputPlace;
         observed = NewSignal();
-        decision[0] = new ActorDecision(actorId, action);
+        decision[0] = new ActorDecision(ActorId, action);
 
         // The episode goes on at once on this thread, up to its next decision or its end.
         decided.SetResult(decision);
@@ -82,7 +82,7 @@ internal sealed class TrainingGame : IDecisionService, IEpisodeDecisions, ILastO
     {
         var observation = observations[0];
         memory.Write(observation, input.Span);
-        actorId = observation.ActorId;
+        ActorId = observation.ActorId;
         StepsLeftInTurn = observation.StepsLeftInTurn;
         var next = new TaskCompletionSource<IReadOnlyList<ActorDecision>>();
         decided = next;
@@ -93,12 +93,6 @@ internal sealed class TrainingGame : IDecisionService, IEpisodeDecisions, ILastO
     ValueTask IEpisodeListener.OnStartedAsync(WorldState initialState) => ValueTask.CompletedTask;
 
     ValueTask IEpisodeListener.OnStepAsync(EpisodeStep episodeStep) => ValueTask.CompletedTask;
-
-    ValueTask ILastObservationListener.OnEndedAsync(Observation lastObservation)
-    {
-        memory.Write(lastObservation, lastInput.Span);
-        return ValueTask.CompletedTask;
-    }
 
     /// <summary>Null when the episode waits for an action. Its own exception when it has failed or was cancelled.</summary>
     private async ValueTask<EpisodeResult?> WaitAsync(Task<EpisodeResult> current)

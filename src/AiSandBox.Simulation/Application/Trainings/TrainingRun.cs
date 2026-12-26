@@ -185,7 +185,9 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
     /// <exception cref="TrainerNotAvailableException">It was off or busy for the whole time.</exception>
     private async Task<ITrainerSession> OpenTrainerAsync()
     {
-        var start = new TrainerStart(seed, modelInputs.Version, modelInputs.GetSize(settings.VisionRadius));
+        const int inputVersion = ModelInputVersion.WithoutEnemies;
+        var start = new TrainerStart(
+            seed, inputVersion, [new LearningSide(ActorSide.Hero, modelInputs.GetSize(inputVersion, settings.VisionRadius))]);
         var firstTry = timeProvider.GetTimestamp();
         while (true)
         {
@@ -204,13 +206,16 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
     private async Task<Training> PlayStageAsync(ITrainerSession session, TrainingStage stage, TrainingGames games)
     {
         var token = cancellation.Token;
-        var actions = await session.StartStageAsync(
-            new TrainerStage(stage.Games, stage.StepsPerGame), await games.StartAsync(), token);
+
+        // Every step completes one decision of every game, and the stage ends only with a full rollout, so there is never a rest.
+        var rollout = stage.Games * stage.StepsPerGame;
+        var actions = (await session.StartStageAsync(
+            new TrainerStage(stage.Games, rollout, MinLastDecisions: rollout), await games.StartAsync(), token)).Actions;
         while (true)
         {
             for (var step = 1; step < stage.StepsPerGame; step++)
             {
-                actions = await session.StepAsync(await games.PlayStepAsync(actions), token);
+                actions = (await session.StepAsync(await games.PlayStepAsync(actions), token)).Actions;
             }
 
             // Saved before the trainer learns from the rollout, which can take a while.
@@ -220,11 +225,11 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
             await SaveAsync(training => training.SetProgress(counts, elapsed));
             if (counts.Episodes < stage.Settings.Episodes)
             {
-                actions = await session.StepAsync(lastStep, token);
+                actions = (await session.StepAsync(lastStep, token)).Actions;
                 continue;
             }
 
-            var model = CheckModel(stage, await session.FinishStageAsync(lastStep, token));
+            var model = CheckModel(stage, (await session.FinishStageAsync(lastStep, token)).Onnx[ActorSide.Hero]);
             elapsed = GetTimeSinceLastSave();
             var now = timeProvider.GetUtcNow();
             return await SaveAsync(
@@ -240,8 +245,9 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
     /// <exception cref="ModelUnreadableException">The trainer has sent a model that cannot be played with.</exception>
     private SavedModel CheckModel(TrainingStage stage, byte[] onnx)
     {
-        using var loaded = modelLoader.Load(new TrainedModelFile(onnx, settings.VisionRadius, modelInputs.Version));
-        return new SavedModel(Id, stage.Number, modelInputs.Version, onnx);
+        const int inputVersion = ModelInputVersion.WithoutEnemies;
+        using var loaded = modelLoader.Load(new TrainedModelFile(onnx, settings.VisionRadius, inputVersion));
+        return new SavedModel(Id, stage.Number, inputVersion, onnx);
     }
 
     private TimeSpan GetTimeSinceLastSave()

@@ -14,11 +14,11 @@ internal sealed class TrainedModelDecisionMaker(
     private readonly Dictionary<ActorId, ActorState> states = actors.ToDictionary(
         actor => actor.Id,
         actor => new ActorState(
-            new ModelInput(model.VisionRadius, actor.Speed),
+            new ModelInput(model.InputVersion, actor.Side, model.VisionRadius, actor.Speed),
             new Pcg32(unchecked((ulong)seed), (ulong)actor.Id.Value)));
 
     // Used again for every decision of this episode.
-    private readonly float[] input = new float[ModelInput.GetSize(model.VisionRadius)];
+    private readonly float[] input = new float[ModelInput.GetSize(model.InputVersion, model.VisionRadius)];
 
     public IReadOnlyList<ActorDecision> Decide(IReadOnlyList<Observation> observations)
     {

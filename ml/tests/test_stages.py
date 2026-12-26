@@ -12,12 +12,13 @@ import onnx
 import torch
 from onnx.reference import ReferenceEvaluator
 
+import trainer_pb2 as pb
 from make_model_examples import make_examples
 from toy_game import ToyGame
 from trainer.export import ActionLogits, to_onnx
-from trainer.games import HostGames
 from trainer.known_warnings import hide_known_warnings
-from trainer.learner import BATCH_SIZE, Learner
+from trainer.learner import BATCH_SIZE, Learner, set_seed
+from trainer.training import run_stage
 
 INPUT_SIZE = 5 * 7 * 7 + 6
 # Games and steps per game, with fewer games and again with more of them (spec 0015). The last batches have 256, 144, 88, 1, 44,
@@ -44,8 +45,8 @@ class StagesTests(unittest.TestCase):
     def test_weights_and_optimizer_go_on_from_stage_to_stage(self):
         random = np.random.default_rng(7)
         inputs = ToyGame(1, INPUT_SIZE, random).new_inputs(256)
-        nothing = ToyGame(1, INPUT_SIZE, random)
-        learner = Learner(HostGames(nothing, 1, 2, INPUT_SIZE, nothing.first_inputs), seed=-5)
+        set_seed(-5)
+        learner = Learner(INPUT_SIZE)
         updates = 0
 
         for games, steps in STAGES:
@@ -54,20 +55,28 @@ class StagesTests(unittest.TestCase):
                 optimizer_before = copy.deepcopy(learner.model.policy.optimizer.state_dict())
 
                 toy = ToyGame(games, INPUT_SIZE, random)
-                learner.start_stage(HostGames(toy, games, steps, INPUT_SIZE, toy.first_inputs))
+                stage = toy.start_stage(steps, rollouts=2)
+                rollouts = 0
 
-                for before, after in zip(numbers_before, numbers_of(learner, inputs), strict=True):
-                    np.testing.assert_array_equal(before, after)
-                self.assert_same_optimizer(optimizer_before, learner.model.policy.optimizer.state_dict())
-                self.assertEqual((steps, games), learner.model.rollout_buffer.rewards.shape)
+                def look_before_the_action(message: pb.TrainerMessage, send=toy.send) -> None:
+                    nonlocal rollouts, updates
+                    if toy.steps == 0:
+                        for before, after in zip(numbers_before, numbers_of(learner, inputs), strict=True):
+                            np.testing.assert_array_equal(before, after)
+                        self.assert_same_optimizer(optimizer_before, learner.model.policy.optimizer.state_dict())
+                    elif toy.steps % steps == 0:
+                        rollouts += 1
+                        # One step of the optimizer for each batch, counted through all stages.
+                        updates += math.ceil(games * steps / BATCH_SIZE) * learner.model.n_epochs
+                        self.assertEqual({updates}, optimizer_steps(learner.model.policy.optimizer.state_dict()))
+                    else:
+                        self.assertEqual({updates} if updates else set(),
+                                         optimizer_steps(learner.model.policy.optimizer.state_dict()))
+                    send(message)
 
-                for rollout in range(1, 3):
-                    learner.play_rollout()
-                    self.assertEqual(rollout * steps, toy.steps)
-                    learner.learn()
-                    # One step of the optimizer for each batch, counted through all stages.
-                    updates += math.ceil(games * steps / BATCH_SIZE) * learner.model.n_epochs
-                    self.assertEqual({updates}, optimizer_steps(learner.model.policy.optimizer.state_dict()))
+                toy.send = look_before_the_action
+                run_stage(toy, {pb.HERO: learner}, stage, 1)
+                self.assertEqual((2, 2 * steps), (rollouts, toy.steps))
 
                 learned = numbers_of(learner, inputs)
                 for before, after in zip(numbers_before, learned, strict=True):
@@ -82,8 +91,7 @@ class StagesTests(unittest.TestCase):
                 self.assertTrue(torch.equal(value, actual["state"][parameter][name]), f"{parameter} {name}")
 
     def test_learning_parameters_are_those_of_the_library_with_batches_of_256(self):
-        toy = ToyGame(1, INPUT_SIZE, np.random.default_rng(1))
-        parameters = Learner(HostGames(toy, 1, 2, INPUT_SIZE, toy.first_inputs), seed=1).learning_parameters()
+        parameters = Learner(INPUT_SIZE).learning_parameters()
         self.assertEqual(
             {
                 "algorithm": "PPO", "policy": "ActorCriticPolicy", "net_arch": "{'pi': [64, 64], 'vf': [64, 64]}",
@@ -99,9 +107,9 @@ class StagesTests(unittest.TestCase):
 class ModelFileTests(unittest.TestCase):
     def test_model_file_gives_the_numbers_of_the_model_for_any_batch(self):
         toy = ToyGame(2, INPUT_SIZE, np.random.default_rng(3))
-        learner = Learner(HostGames(toy, 2, 128, INPUT_SIZE, toy.first_inputs), seed=3)
-        learner.play_rollout()
-        learner.learn()
+        set_seed(3)
+        learner = Learner(INPUT_SIZE)
+        run_stage(toy, {pb.HERO: learner}, toy.start_stage(128), 1)
 
         model = onnx.load_from_string(to_onnx(learner.model.policy))
         onnx.checker.check_model(model)
@@ -116,9 +124,9 @@ class ModelFileTests(unittest.TestCase):
     def test_model_file_gives_the_numbers_of_the_model_for_maps_wider_than_100(self):
         """Spec 0015, AC-13. The third of the last six numbers is the width."""
         toy = ToyGame(2, INPUT_SIZE, np.random.default_rng(3))
-        learner = Learner(HostGames(toy, 2, 128, INPUT_SIZE, toy.first_inputs), seed=3)
-        learner.play_rollout()
-        learner.learn()
+        set_seed(3)
+        learner = Learner(INPUT_SIZE)
+        run_stage(toy, {pb.HERO: learner}, toy.start_stage(128), 1)
         evaluator = ReferenceEvaluator(onnx.load_from_string(to_onnx(learner.model.policy)))
         narrow = toy.new_inputs(64)
         narrow[:, -4] = 1
@@ -142,4 +150,13 @@ class ModelFileTests(unittest.TestCase):
         self.assertEqual((256, 251), inputs.shape)
         self.assertEqual((3, 251), (examples["visionRadius"], examples["inputSize"]))
         logits, = ReferenceEvaluator(model).run(None, {"input": inputs})
+        np.testing.assert_allclose(np.array(examples["logits"]), logits, atol=1e-5)
+
+    def test_script_writes_a_model_for_version_2_of_the_input(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual("model-v2-r1", make_examples(1, Path(folder), rollouts=1, input_version=2))
+            examples = json.loads(Path(folder, "model-v2-r1.json").read_text("utf-8"))
+            model = onnx.load(Path(folder, "model-v2-r1.onnx"))
+        self.assertEqual(7 * 9 + 6, examples["inputSize"])
+        logits, = ReferenceEvaluator(model).run(None, {"input": np.array(examples["inputs"], dtype=np.float32)})
         np.testing.assert_allclose(np.array(examples["logits"]), logits, atol=1e-5)

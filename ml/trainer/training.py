@@ -4,61 +4,194 @@ import importlib.metadata
 import logging
 import platform
 import time
+from collections.abc import Iterable, Mapping
+from typing import Any, Protocol
+
+import numpy as np
 
 import trainer_pb2 as pb
 from trainer.export import to_onnx
-from trainer.games import HostGames
-from trainer.learner import Learner
+from trainer.learner import Learner, set_seed
 from trainer.link import HostLink, MessageError
+from trainer.rollout import Actor
 
 log = logging.getLogger(__name__)
 
 PACKAGES = ("torch", "stable-baselines3", "gymnasium", "numpy", "onnx", "onnxscript", "grpcio", "protobuf")
 
+# The model numbers the actions from 0, ActorAction from 1.
+FIRST_ACTION = 1
+
+# The library cannot normalize the advantage of a single decision.
+MIN_ROLLOUT = 2
+
+# The learning sides, in the order of StartTraining.
+Learners = Mapping[int, Learner]
+
+
+class Link(Protocol):
+    """What a stage needs of HostLink."""
+
+    def read(self, expected: str) -> Any: ...
+
+    def send(self, message: pb.TrainerMessage) -> None: ...
+
 
 def run_training(link: HostLink) -> None:
     """Returns when Host has closed its side of the stream after a stage; ends with an exception in every other case."""
     start = link.read("start_training")
-    if start.input_size < 1:
-        raise MessageError(f"start_training.input_size is {start.input_size}, at least 1 is needed.")
-    log.info("Training: seed %d, input version %d with %d numbers", start.seed, start.input_version, start.input_size)
+    check_start(start)
+    log.info("Training: seed %d, input version %d, learning: %s", start.seed, start.input_version,
+             ", ".join(f"{name_of(item.side)} with {item.input_size} numbers" for item in start.sides))
 
-    # A game that is never played: with it the model exists, so its real parameters can be told before the first stage.
-    no_games = HostGames(link, 1, 2, start.input_size, [0.0] * start.input_size)
-    learner = Learner(no_games, start.seed)
+    set_seed(start.seed)
+    learners = {item.side: Learner(item.input_size) for item in start.sides}
+    any_learner = next(iter(learners.values()))
     link.send(pb.TrainerMessage(started=pb.Started(
-        learning_parameters=learner.learning_parameters(), versions=library_versions())))
+        learning_parameters=any_learner.learning_parameters(), versions=library_versions())))
 
     number = 0
     while (stage := link.read_or_end("start_stage")) is not None:
         number += 1
-        run_stage(link, learner, stage, start.input_size, number)
+        run_stage(link, learners, stage, number)
     log.info("Training ended after %d stages", number)
 
 
-def run_stage(link: HostLink, learner: Learner, stage: pb.StartStage, input_size: int, number: int) -> None:
-    if stage.games < 1 or stage.steps_per_game < 1 or stage.games * stage.steps_per_game < 2:
+def check_start(start: pb.StartTraining) -> None:
+    if not start.sides:
+        raise MessageError("start_training.sides is empty, at least one side has to learn.")
+    sides = set()
+    for item in start.sides:
+        if item.side not in (pb.HERO, pb.ENEMY):
+            raise MessageError(f"start_training.sides has the side {name_of(item.side)}, allowed are HERO and ENEMY.")
+        if item.input_size < 1:
+            raise MessageError(f"start_training.sides has the input_size {item.input_size}, at least 1 is needed.")
+        if item.side in sides:
+            raise MessageError(f"start_training.sides has the side {name_of(item.side)} twice.")
+        sides.add(item.side)
+    if start.learnings_per_phase != 0:
+        if start.learnings_per_phase < 0 or len(sides) < 2:
+            raise MessageError(
+                f"start_training.learnings_per_phase is {start.learnings_per_phase} with {len(sides)} sides, "
+                "allowed is 0, or with two sides a number above it.")
+        raise MessageError("start_training.learnings_per_phase: this trainer cannot let two sides learn in turns yet.")
+
+
+def run_stage(link: Link, learners: Learners, stage: pb.StartStage, number: int) -> None:
+    if stage.games < 1:
+        raise MessageError(f"start_stage has {stage.games} games, at least 1 is needed.")
+    if not MIN_ROLLOUT <= stage.min_last_decisions <= stage.rollout_decisions:
         raise MessageError(
-            f"start_stage has {stage.games} games and {stage.steps_per_game} steps per game; "
-            "each has to be at least 1, and the rollout at least 2 steps."
-        )
-    log.info("Stage %d: %d games, %d steps per game in a rollout", number, stage.games, stage.steps_per_game)
-    games = HostGames(link, stage.games, stage.steps_per_game, input_size, stage.inputs)
-    learner.start_stage(games)
+            f"start_stage has {stage.rollout_decisions} rollout_decisions and {stage.min_last_decisions} "
+            f"min_last_decisions; both have to be at least {MIN_ROLLOUT}, and the second not above the first.")
+    log.info("Stage %d: %d games, learning from %d decisions, at the end from %d", number, stage.games,
+             stage.rollout_decisions, stage.min_last_decisions)
 
-    rollout = 0
-    while not games.finish_stage:
-        rollout += 1
-        started = time.monotonic()
-        learner.play_rollout()
-        played = time.monotonic()
-        learner.learn()
-        log.info("Stage %d, rollout %d: %d steps, played in %.1f s, learned in %.1f s", number, rollout,
-                 stage.games * stage.steps_per_game, played - started, time.monotonic() - played)
+    for learner in learners.values():
+        learner.drop_decisions()
+    choose_actions(link, learners, read_inputs(learners, stage.deciders, stage.games, "start_stage"), stage.deciders)
+    played_from = time.monotonic()
+    is_finished = False
+    while not is_finished:
+        step = link.read("step")
+        is_finished = step.finish_stage
+        go_on = complete_decisions(learners, step.completed)
+        inputs = read_inputs(learners, step.deciders, stage.games, "step")
+        check_all_decide(go_on, inputs)
 
-    model = to_onnx(learner.model.policy)
-    link.send(pb.TrainerMessage(stage_model=pb.StageModel(onnx=model)))
-    log.info("Stage %d ended, model of %d bytes", number, len(model))
+        enough = stage.min_last_decisions if is_finished else stage.rollout_decisions
+        for side, learner in learners.items():
+            if learner.completed_count >= enough:
+                size, started = learner.completed_count, time.monotonic()
+                learner.learn(inputs[side])
+                log.info("Stage %d, %s, learning %d: %d decisions, %.1f s since the last one, learned in %.1f s", number,
+                         name_of(side), learner.learnings, size, started - played_from, time.monotonic() - started)
+                played_from = time.monotonic()
+        if not is_finished:
+            choose_actions(link, learners, inputs, step.deciders)
+
+    models = [pb.SideModel(side=side, onnx=to_onnx(learner.model.policy)) for side, learner in learners.items()]
+    link.send(pb.TrainerMessage(stage_models=pb.StageModels(models=models, learnings=learnings_of(learners))))
+    log.info("Stage %d ended, models of %s bytes", number, " and ".join(str(len(model.onnx)) for model in models))
+
+
+def complete_decisions(learners: Learners, completed: Iterable[pb.Completed]) -> set[Actor]:
+    """Returns the actors whose episode goes on."""
+    go_on = set()
+    ended_games = set()
+    for item in completed:
+        actor = (item.game, item.actor)
+        learner = next((learner for learner in learners.values() if actor in learner.pending), None)
+        if learner is None:
+            raise MessageError(f"step.completed has {describe(actor)}, which has no pending decision.")
+        learner.complete(actor, item.reward, item.ended)
+        if item.ended:
+            ended_games.add(item.game)
+        else:
+            go_on.add(actor)
+    if ended_games:
+        for learner in learners.values():
+            for actor in learner.pending:
+                if actor[0] in ended_games:
+                    raise MessageError(
+                        f"step.completed ends the episode of game {actor[0]} without the pending decision of {describe(actor)}.")
+    return go_on
+
+
+def read_inputs(
+    learners: Learners, deciders: Iterable[pb.Decider], games: int, message: str
+) -> dict[int, dict[Actor, np.ndarray]]:
+    """The inputs of every learning side, in the order of the deciders."""
+    inputs: dict[int, dict[Actor, np.ndarray]] = {side: {} for side in learners}
+    actors = set()
+    for item in deciders:
+        actor = (item.game, item.actor)
+        if not 0 <= item.game < games:
+            raise MessageError(f"{message}.deciders has {describe(actor)}, but the stage has {games} games.")
+        if item.side not in learners:
+            raise MessageError(f"{message}.deciders has {describe(actor)} of the side {name_of(item.side)}, which does not learn.")
+        if actor in actors:
+            raise MessageError(f"{message}.deciders has {describe(actor)} twice.")
+        if any(actor in learner.pending for learner in learners.values()):
+            raise MessageError(f"{message}.deciders has {describe(actor)}, whose last decision is not completed.")
+        size = learners[item.side].input_size
+        if len(item.input) != size:
+            raise MessageError(
+                f"{message}.deciders has an input of {len(item.input)} numbers for {describe(actor)}, expected are {size}.")
+        actors.add(actor)
+        inputs[item.side][actor] = np.array(item.input, dtype=np.float32)
+    return inputs
+
+
+def check_all_decide(go_on: set[Actor], inputs: Mapping[int, Mapping[Actor, np.ndarray]]) -> None:
+    """Otherwise nothing would be known of the time after the decision."""
+    if missing := go_on.difference(*inputs.values()):
+        raise MessageError(
+            f"step.completed has {describe(min(missing))} without the end of its episode, but it is not in step.deciders.")
+
+
+def choose_actions(
+    link: Link, learners: Learners, inputs: Mapping[int, Mapping[Actor, np.ndarray]], deciders: Iterable[pb.Decider]
+) -> None:
+    actions: dict[Actor, int] = {}
+    for side, learner in learners.items():
+        if inputs[side]:
+            actions |= learner.choose(inputs[side])
+    link.send(pb.TrainerMessage(actions=pb.Actions(
+        actions=[actions[item.game, item.actor] + FIRST_ACTION for item in deciders], learnings=learnings_of(learners))))
+
+
+def learnings_of(learners: Learners) -> list[pb.Learnings]:
+    return [pb.Learnings(side=side, count=learner.learnings) for side, learner in learners.items()]
+
+
+def describe(actor: Actor) -> str:
+    return f"actor {actor[1]} of game {actor[0]}"
+
+
+def name_of(side: int) -> str:
+    """A number that is no side is possible: the contract keeps it."""
+    return pb.Side.Name(side) if side in pb.Side.values() else str(side)
 
 
 def library_versions() -> dict[str, str]:

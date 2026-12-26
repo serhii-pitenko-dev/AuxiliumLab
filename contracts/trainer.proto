@@ -1,25 +1,31 @@
 // The contract between Host and the trainer (the Python program in ml/, a container of compose.yaml).
 // It is the only source of the messages for both sides.
 //
-// Host plays the games of a training, the model in the trainer chooses every action. Everything about one training
-// goes through one call of Train, which Host opens:
+// Host plays the games of a training. The models in the trainer choose every action of the sides that learn: of the
+// hero, of the enemies or of both. The actors of a side that does not learn are played by Host, and the trainer does
+// not hear of them. Everything about one training goes through one call of Train, which Host opens:
 //
 //   Host                                    Trainer
 //   StartTraining                     ->
 //                                     <-    Started
-//   StartStage (first inputs)         ->
-//                                     <-    Actions            one action for each game
+//   StartStage (first deciders)       ->
+//                                     <-    Actions            one action for each decider
 //   Step                              ->
-//                                     <-    Actions            the trainer learns first when a rollout is full
+//                                     <-    Actions            a side with enough decisions learns first
 //   ...                                     ...
 //   Step (finish_stage)               ->
-//                                     <-    StageModel         after the learning from the last rollout
+//                                     <-    StageModels        one model for each learning side
 //   StartStage of the next stage, or Host closes its side of the stream: the training is over
 //
 // In every other case (cancel, error, shutdown) Host cancels the call. The trainer then ends its work at the next
 // message; it does not interrupt a learning that is running, and it is busy until that is done.
 //
-// Games are numbered by their place: the first number, reward or flag of a list belongs to the first game.
+// A decision is the action of one actor for one input. It is pending until Host reports it as completed, which Host does
+// exactly once: when the actor decides again, or when its episode ends. Its reward is everything that happened to the
+// actor in between, also in the turns of others.
+//
+// Games are numbered from 0. An actor has the same number during one episode; in the next episode of its game the number
+// can belong to another actor.
 syntax = "proto3";
 
 package aisandbox.training.v1;
@@ -39,6 +45,12 @@ message StatusReply {
   bool busy = 1;
 }
 
+enum Side {
+  SIDE_UNSPECIFIED = 0;
+  HERO = 1;
+  ENEMY = 2;
+}
+
 message HostMessage {
   oneof message {
     StartTraining start_training = 1;
@@ -55,47 +67,80 @@ message StartTraining {
   // Which version of the input Host makes. The trainer does not interpret an input, it only logs the version.
   int32 input_version = 2;
 
-  // How many numbers one input has. The same for all stages.
-  int32 input_size = 3;
+  // The sides that learn, each once, the hero first. When several learn with one message, they do it in this order.
+  repeated LearningSide sides = 3;
+
+  // 0: all sides learn at the same time. Otherwise the sides take turns in the order of the list, and this is the number
+  // of learnings after which they change. Needs two sides.
+  int32 learnings_per_phase = 4;
 }
 
-// A new stage. The model goes on with its weights and the state of its optimizer; the games are new.
+// A side with its own model: size of the input, weights and optimizer.
+message LearningSide {
+  Side side = 1;
+
+  // How many numbers one input has. The same for all stages.
+  int32 input_size = 2;
+}
+
+// A new stage. The models go on with their weights and the state of their optimizers; the games are new, and what is left
+// of the decisions of the stage before is dropped.
 message StartStage {
   int32 games = 1;
 
-  // The size of a rollout is games x steps_per_game; at least 2.
-  int32 steps_per_game = 2;
+  // A side learns as soon as it has at least so many completed decisions, from all of them. At least 2.
+  int32 rollout_decisions = 2;
 
-  // The first input of every game, game after game: games x input_size numbers.
-  repeated float inputs = 3;
+  // At the end of the stage a side learns once more when it has at least so many completed decisions; fewer are dropped.
+  // From 2 to rollout_decisions.
+  int32 min_last_decisions = 3;
+
+  // The actors that decide first. Can be empty.
+  repeated Decider deciders = 4;
 }
 
-// What the last actions did: one step of every game.
+// An actor that needs an action now.
+message Decider {
+  int32 game = 1;
+  int32 actor = 2;
+
+  // One of the learning sides.
+  Side side = 3;
+
+  // As many numbers as the side has in StartTraining.
+  repeated float input = 4;
+}
+
+// The end of a pending decision.
+message Completed {
+  int32 game = 1;
+  int32 actor = 2;
+  float reward = 3;
+
+  // Whether the episode has ended, by the exit, by a catch or by the turn limit. All are real ends: the trainer expects no
+  // reward after them. When an episode ends, all pending decisions of its game are completed in the same message.
+  // Without an end the actor has to be one of the deciders of the same message.
+  bool ended = 4;
+}
+
+// What has happened since the last actions. The trainer first takes in the whole message, then learns, then chooses.
 message Step {
-  // The input for the next action of every game: games x input_size numbers.
-  // Of a game whose episode has ended: the first input of its next episode.
-  repeated float inputs = 1;
+  // The decisions that are completed now. Can be empty.
+  repeated Completed completed = 1;
 
-  // One number for each game.
-  repeated float rewards = 2;
+  // The actors that decide now, each at most once. Can be empty: then the answer has no actions.
+  repeated Decider deciders = 2;
 
-  // For each game, whether this step ended its episode, by the exit or by the turn limit. Both are real ends: the
-  // trainer expects no reward after them. An episode that goes on after the end of a rollout has not ended.
-  repeated bool ended = 3;
-
-  // The last input of every episode that has ended with this step, only of these games, in their order:
-  // (number of ended games) x input_size numbers.
-  repeated float last_inputs = 4;
-
-  // Learn from this rollout, then send the model of the stage. Allowed only with the last step of a rollout.
-  bool finish_stage = 5;
+  // Learn from the rest, then send the models of the stage. The deciders get no action: their inputs only tell what can be
+  // expected after the last completed decisions.
+  bool finish_stage = 3;
 }
 
 message TrainerMessage {
   oneof message {
     Started started = 1;
     Actions actions = 2;
-    StageModel stage_model = 3;
+    StageModels stage_models = 3;
     Failure failure = 4;
     Alive alive = 5;
   }
@@ -103,24 +148,44 @@ message TrainerMessage {
 
 // The answer to StartTraining.
 message Started {
-  // The learning parameters that are really used, by the names of the library. Without the size of the rollouts,
-  // which Host knows.
+  // The learning parameters that are really used, the same for all sides, by the names of the library. Without the size of
+  // the rollouts, which Host knows.
   map<string, string> learning_parameters = 1;
 
   // The versions of Python and of the libraries, by the names of their packages.
   map<string, string> versions = 2;
 }
 
-message Actions {
-  // One for each game, as the number of ActorAction: 1 to 9.
-  repeated int32 actions = 1;
+// How often a side has learned since the start of the training.
+message Learnings {
+  Side side = 1;
+  int32 count = 2;
 }
 
-// The model of a finished stage.
-message StageModel {
+// The answer to StartStage and to every Step that does not finish the stage.
+message Actions {
+  // One for each decider, in their order, as the number of ActorAction: 1 to 9.
+  repeated int32 actions = 1;
+
+  // One for each learning side.
+  repeated Learnings learnings = 2;
+}
+
+message SideModel {
+  Side side = 1;
+
   // An ONNX file with the input "input" [batch, input_size] and the output "logits" [batch, 9], both float32.
   // Output 0 to 8 is for the action 1 to 9; the softmax of the nine numbers is the probability of each.
-  bytes onnx = 1;
+  bytes onnx = 2;
+}
+
+// The models of a finished stage.
+message StageModels {
+  // One for each learning side, also when it has never learned.
+  repeated SideModel models = 1;
+
+  // One for each learning side.
+  repeated Learnings learnings = 2;
 }
 
 // The training has failed in the trainer. The last message of the call.

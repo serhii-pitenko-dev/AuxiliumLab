@@ -200,28 +200,26 @@ public sealed class TrainingStorageTests
         private sealed class Session(Trainer trainer) : ITrainerSession
         {
             private int number;
-            private ActorAction[] actions = [];
 
             public TrainerStarted Start { get; } = new(
                 new Dictionary<string, string> { ["batch_size"] = "256" }, new Dictionary<string, string> { ["torch"] = "9.9" });
 
-            public async Task<IReadOnlyList<ActorAction>> StartStageAsync(
-                TrainerStage stage, ReadOnlyMemory<float> inputs, CancellationToken cancellationToken)
+            public async Task<TrainerActions> StartStageAsync(
+                TrainerStage stage, IReadOnlyList<DecidingActor> deciders, CancellationToken cancellationToken)
             {
-                actions = [.. Enumerable.Repeat(ActorAction.Stay, stage.Games)];
                 if (++number == trainer.HoldsStage)
                 {
                     trainer.held.TrySetResult();
                     await trainer.release.Task.WaitAsync(cancellationToken);
                 }
 
-                return actions;
+                return Choose(deciders);
             }
 
-            public Task<IReadOnlyList<ActorAction>> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
-                Task.FromResult<IReadOnlyList<ActorAction>>(actions);
+            public Task<TrainerActions> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
+                Task.FromResult(Choose(gameSteps.Deciders));
 
-            public Task<byte[]> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
+            public Task<TrainerModels> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
             {
                 if (number == trainer.FailsStage)
                 {
@@ -231,10 +229,15 @@ public sealed class TrainingStorageTests
                 // As large as a real one.
                 var onnx = new byte[3_000_000];
                 onnx[0] = (byte)number;
-                return Task.FromResult(onnx);
+                return Task.FromResult(new TrainerModels(
+                    new Dictionary<ActorSide, byte[]> { [ActorSide.Hero] = onnx },
+                    new Dictionary<ActorSide, int> { [ActorSide.Hero] = 1 }));
             }
 
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+            private static TrainerActions Choose(IReadOnlyList<DecidingActor> deciders) => new(
+                [.. deciders.Select(_ => ActorAction.Stay)], new Dictionary<ActorSide, int> { [ActorSide.Hero] = 0 });
         }
     }
 

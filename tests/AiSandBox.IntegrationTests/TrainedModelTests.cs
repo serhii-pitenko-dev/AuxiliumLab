@@ -353,24 +353,24 @@ public sealed class TrainedModelTests
 
         private sealed class Session : ITrainerSession
         {
-            private ActorAction[] actions = [];
-
             public TrainerStarted Start { get; } = new(new Dictionary<string, string>(), new Dictionary<string, string>());
 
-            public Task<IReadOnlyList<ActorAction>> StartStageAsync(
-                TrainerStage stage, ReadOnlyMemory<float> inputs, CancellationToken cancellationToken)
-            {
-                actions = [.. Enumerable.Repeat(ActorAction.Up, stage.Games)];
-                return Task.FromResult<IReadOnlyList<ActorAction>>(actions);
-            }
+            public Task<TrainerActions> StartStageAsync(
+                TrainerStage stage, IReadOnlyList<DecidingActor> deciders, CancellationToken cancellationToken) =>
+                Task.FromResult(Choose(deciders));
 
-            public Task<IReadOnlyList<ActorAction>> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
-                Task.FromResult<IReadOnlyList<ActorAction>>(actions);
+            public Task<TrainerActions> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
+                Task.FromResult(Choose(gameSteps.Deciders));
 
-            public Task<byte[]> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
-                Task.FromResult(Model);
+            public Task<TrainerModels> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
+                Task.FromResult(new TrainerModels(
+                    new Dictionary<ActorSide, byte[]> { [ActorSide.Hero] = Model },
+                    new Dictionary<ActorSide, int> { [ActorSide.Hero] = 1 }));
 
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+            private static TrainerActions Choose(IReadOnlyList<DecidingActor> deciders) => new(
+                [.. deciders.Select(_ => ActorAction.Up)], new Dictionary<ActorSide, int> { [ActorSide.Hero] = 0 });
         }
     }
 }

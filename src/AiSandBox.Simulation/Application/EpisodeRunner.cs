@@ -72,11 +72,6 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
             // Before the token is checked again: an episode whose last step was applied is finished, not cancelled.
             if (episode.Result is { } result)
             {
-                if (listener is ILastObservationListener lastObservationListener)
-                {
-                    await lastObservationListener.OnEndedAsync(episode.Observe());
-                }
-
                 return result;
             }
         }
