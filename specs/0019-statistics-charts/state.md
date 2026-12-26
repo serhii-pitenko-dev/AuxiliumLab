@@ -1,6 +1,6 @@
 # State: 0019-statistics-charts
 
-stage: test       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review       # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0019-statistics-charts   # feature/NNNN-short-name
@@ -8,12 +8,12 @@ from: main             # main (plus merged dependency branches) | batch/<yyyy-MM
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 81067006b86b7b0deea220b90abce2cb1487c4f7   # HEAD after the dependency merges; the reviewer diffs against it
 test round: 1          # max 6
-review round: 0        # max 6
+review round: 1        # max 6
 baseline: 2899 passed in 6 projects, all green   # unit tests before the feature, e.g. "128 passed, all green"
 updated: 2026-12-26
 
 ## Next step
-- Pass (b) of test round 1: the page (tester); OC-1, OC-2, OC-4 (Architect)
+- Review round 1; OC-2 (speed) when the user has finished looking at the copy on port 5080
 
 ## Tasks
 | Id | Status |
@@ -31,7 +31,7 @@ updated: 2026-12-26
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
 | TD-1 | test 1 | minor | Six integration test classes expected the number of migrations without `TrainingPoints` (tests only) | fixed |
-| TD-2 | test 1 | minor | OC-4: the last label of the horizontal axis is cut at the right side when it is long and lies on the end of the axis (7,000,000 steps) | open |
+| TD-2 | test 1 | minor | OC-4: the last label of the horizontal axis is cut at the right side when it is long and lies on the end of the axis (7,000,000 steps) | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -52,3 +52,4 @@ updated: 2026-12-26
 - 2026-12-26: pass (a) of test round 1: AC-1 to AC-8, AC-17 and the API part of AC-16 passed, no defect in the program; full run 3183 passed, `ml/` 43 (reports/test-1.md). Written in a clone while the page was built, taken over with the page
 - 2026-12-26: the user looked at the page (own axis for each chart, common one above; *Refresh*): both axes in one row and no *Refresh* were proposed, the user leaves it as it is for now
 - 2026-12-26: pass (b) of test round 1: AC-9 to AC-16 and AC-18 passed, no defect; full run on `d01649e` with the new tests 3339 passed, `ml/` 43 (reports/test-1.md). OC-1 passed: two real trainings, sums of the points equal the episodes of all four stages (500, 400, 604, 451), the line of a running training grows. OC-4: all values and axes of both kinds in headless Edge, TD-2
+- 2026-12-26: TD-2 repaired by the Architect with a test; build, references and the 874 tests of the UI green

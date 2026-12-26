@@ -13,7 +13,7 @@
     <g>
         <path class="chart-line-of-grid"
               d="M@(ChartTexts.Number(label.Position)) @(ChartTexts.Number(ChartArea.Top))V@(ChartTexts.Number(Area.Base))" />
-        <text class="chart-label" text-anchor="middle" x="@ChartTexts.Number(label.Position)"
+        <text class="chart-label" text-anchor="middle" x="@ChartTexts.Number(Area.GetLabelX(label))"
               y="@ChartTexts.Number(Area.Base + 18)">@label.Text</text>
     </g>
 }

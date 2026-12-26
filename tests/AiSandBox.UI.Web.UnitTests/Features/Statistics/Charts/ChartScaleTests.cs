@@ -44,6 +44,14 @@ public sealed class ChartScaleTests
         Assert.AreEqual(labels, string.Join(", ", scale.GetTicks().Select(value => ChartTexts.Label(value, scale.Step))));
     }
 
+    /// <summary>The drawing is 800 wide, and its field ends at 780.</summary>
+    [TestMethod]
+    [DataRow(780.0, "7,000,000", 768.5)]
+    [DataRow(780.0, "10 s", 780.0)]
+    [DataRow(700.0, "7,000,000", 700.0)]
+    public void LongLabelAtTheEndIsNotCut(double line, string text, double middle) =>
+        Assert.AreEqual(middle, new ChartArea(800).GetLabelX(new AxisLabel(line, text)), 1e-9);
+
     [TestMethod]
     [DataRow(200.0, 2, "0, 0.1 s, 0.2 s")]
     [DataRow(9_000.0, 5, "0, 2 s, 4 s, 6 s, 8 s")]

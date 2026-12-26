@@ -16,6 +16,9 @@ public sealed record ChartArea(double Width, double Bottom = ChartArea.UsualBott
 
     private const double SmallestField = 60;
 
+    /// <summary>Of a character of a label, rounded up. The browser alone knows the real width.</summary>
+    private const double CharacterWidth = 7;
+
     public double FieldWidth => Math.Max(SmallestField, Width - Left - Right);
 
     public double FieldHeight => Height - Top - Bottom;
@@ -27,6 +30,9 @@ public sealed record ChartArea(double Width, double Bottom = ChartArea.UsualBott
     public double Base => Height - Bottom;
 
     public double GetX(ChartScale scale, double value) => Left + scale.GetPosition(value, FieldWidth);
+
+    /// <summary>Where the text under a line of the grid has its middle: under the line, unless the drawing would cut it there.</summary>
+    public double GetLabelX(AxisLabel label) => Math.Min(label.Position, Width - (label.Text.Length * CharacterWidth / 2));
 
     /// <summary>Values grow from bottom to top, and the drawing from top to bottom.</summary>
     public double GetY(ChartScale scale, double value) => Base - scale.GetPosition(value, FieldHeight);
