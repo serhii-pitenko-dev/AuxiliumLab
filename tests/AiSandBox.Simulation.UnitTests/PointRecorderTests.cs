@@ -86,6 +86,87 @@ public sealed class PointRecorderTests
         Assert.IsTrue(points.TrueForAll(point => point.Enemies is null));
     }
 
+    /// <summary>AC-3: 100 and 300 decisions with these predictions, null: not finite. The randomness is always there.</summary>
+    [TestMethod]
+    [DataRow(-3.0, 1.0, 0.0)]
+    [DataRow(-3.0, null, -3.0)]
+    [DataRow(null, 1.0, 1.0)]
+    [DataRow(null, null, null)]
+    public void MissingFigureIsLeftOutWithItsWeight(double? first, double? second, double? expected)
+    {
+        foreach (var side in new[] { ActorSide.Hero, ActorSide.Enemy })
+        {
+            var recorder = new PointRecorder(7, [ActorSide.Hero, ActorSide.Enemy]);
+            recorder.StartStage(1, episodes: 200);
+            Add(recorder, 1, EpisodeOutcome.Caught, steps: 1, hero: 0, enemies: 0);
+            Assert.IsNull(recorder.EndMessage(new Dictionary<ActorSide, LearningFigures> { [side] = new(100, 0.2, first) }, default));
+            Add(recorder, 1, EpisodeOutcome.Caught, steps: 1, hero: 0, enemies: 0);
+            var point = recorder.EndMessage(new Dictionary<ActorSide, LearningFigures> { [side] = new(300, 0.6, second) }, default)!;
+
+            // (20 + 180) / 400.
+            var own = point.GetSide(side)!;
+            Assert.AreEqual(0.5, own.Randomness!.Value, 1e-12);
+            Assert.AreEqual(expected, own.Prediction);
+            var other = point.GetSide(side == ActorSide.Hero ? ActorSide.Enemy : ActorSide.Hero)!;
+            Assert.AreEqual((null, null), (other.Randomness, other.Prediction));
+        }
+    }
+
+    /// <summary>AC-2: 1 of one enemy, then 1, 0 and 0 of three. An episode without one changes nothing, and alone gives no value.</summary>
+    [TestMethod]
+    public void EpisodeWithoutAnEnemyIsNotInTheAverageOfTheirRewards()
+    {
+        var recorder = new PointRecorder(7, [ActorSide.Hero, ActorSide.Enemy]);
+        recorder.StartStage(1, episodes: 300);
+        Add(recorder, 1, EpisodeOutcome.Caught, steps: 1, hero: -1, enemies: 1);
+        Add(recorder, 1, EpisodeOutcome.ExitReached, steps: 1, hero: 1, enemies: null);
+        Add(recorder, 1, EpisodeOutcome.Caught, steps: 1, hero: -1, enemies: (1.0 + 0 + 0) / 3);
+        var learned = Learned(hero: new(2, 1, 1));
+        var mixed = recorder.EndMessage(learned, default)!;
+        Add(recorder, 3, EpisodeOutcome.ExitReached, steps: 1, hero: 1, enemies: null);
+        var without = recorder.EndMessage(learned, default)!;
+
+        Assert.AreEqual(2 / 3.0, mixed.Enemies!.RewardSum / mixed.Enemies.RewardEpisodes, 1e-12);
+        Assert.AreEqual((3L, 3L, 2L), (mixed.Episodes, mixed.Hero!.RewardEpisodes, mixed.Enemies.RewardEpisodes));
+        Assert.AreEqual((3L, 3L, 0L), (without.Episodes, without.Hero!.RewardEpisodes, without.Enemies!.RewardEpisodes));
+    }
+
+    /// <summary>AC-1: when the last learning has covered everything, the stage ends without another point, and the next begins anew.</summary>
+    [TestMethod]
+    public void LearningsAfter6And4And15AndNoMoreEpisodesGiveThreePoints()
+    {
+        var recorder = new PointRecorder(7, [ActorSide.Hero]);
+        recorder.StartStage(1, episodes: 1000);
+        var points = new List<TrainingPoint?>();
+        foreach (var count in new[] { 6, 4, 15, 0 })
+        {
+            Add(recorder, count, EpisodeOutcome.ExitReached, steps: 3, hero: 1, enemies: null);
+            points.Add(recorder.EndMessage(Learned(hero: new(10, count / 100.0, null)), default));
+        }
+
+        points.Add(recorder.EndStage(Nobody, default));
+        Assert.AreSequenceEqual(
+            [null, (1, 10L, 10L, 30L), (2, 15L, 25L, 75L), null, (3, 0L, 25L, 75L)],
+            points.Select(point => point is null
+                ? ((int, long, long, long)?)null : (point.Number, point.Episodes, point.TotalEpisodes, point.TotalSteps)));
+        Assert.AreEqual(0.05, points[1]!.Hero!.Randomness!.Value, 1e-12);
+        Assert.AreEqual(new PointOfSide(0, 0, 0, null), points[4]!.Hero);
+
+        // Here the last learning makes a point itself.
+        recorder.StartStage(2, episodes: 1000);
+        Add(recorder, 10, EpisodeOutcome.Caught, steps: 1, hero: -1, enemies: null);
+        Assert.AreEqual((4, 2, 35L), Describe(recorder.EndMessage(Learned(hero: new(10, 1, 1)), default)!));
+        Assert.IsNull(recorder.EndStage(Nobody, default));
+
+        // Nobody learns at all.
+        recorder.StartStage(3, episodes: 100);
+        Add(recorder, 100, EpisodeOutcome.Caught, steps: 1, hero: -1, enemies: null);
+        Assert.IsNull(recorder.EndMessage(Nobody, default));
+        Assert.AreEqual((5, 3, 135L), Describe(recorder.EndStage(Nobody, default)!));
+
+        static (int, int, long) Describe(TrainingPoint point) => (point.Number, point.Stage, point.TotalEpisodes);
+    }
+
     private static void AssertPoint(
         TrainingPoint? point,
         int number,

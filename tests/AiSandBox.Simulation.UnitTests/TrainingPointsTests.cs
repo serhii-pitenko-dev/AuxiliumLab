@@ -134,6 +134,41 @@ public sealed class TrainingPointsTests
     }
 
     /// <summary>
+    /// The clock goes on by 7 ms before every answer, and by an hour while the trainer is off, which is no running time. Every
+    /// stage has 2,600 messages after its first one and points after 1,025, 2,049 and 2,600, see above. The saves between them, at
+    /// least every 5 s, change nothing in the time.
+    /// </summary>
+    [TestMethod]
+    public async Task RunningTimeGoesOnOverTheStagesWithoutTheWaiting()
+    {
+        await using var host = await StartHostAsync();
+        host.Trainer.OnMessage = _ =>
+        {
+            host.Clock.Advance(TimeSpan.FromMilliseconds(7));
+            return Task.CompletedTask;
+        };
+        host.Trainer.OnOpen = () =>
+        {
+            host.Clock.Advance(TimeSpan.FromHours(1));
+            return null;
+        };
+        var id = await host.StartTrainingAsync(Create(LearningMode.Enemies, stages: 2));
+        await host.Store.UntilTrainingStateAsync(id, TrainingState.Completed);
+
+        // Every stage has one message more, that of its start.
+        long[] messages = [1026, 2050, 2601, 2601 + 1026, 2601 + 2050, 2 * 2601];
+        var points = await host.GetPointsAsync(id);
+        Assert.AreSequenceEqual(messages.Select(count => 7 * count), points.Select(point => point.RunningMilliseconds));
+        Assert.AreSequenceEqual([1, 1, 1, 2, 2, 2], points.Select(point => point.Stage));
+        Assert.AreSequenceEqual([40L, 80L, 104L, 144L, 184L, 208L], points.Select(point => point.TotalEpisodes));
+        Assert.AreEqual(
+            TimeSpan.FromMilliseconds(7 * messages[^1]),
+            TimeSpan.FromTicks(host.Store.FindTraining(id)!.Stages.Sum(stage => stage.RunningTime.Ticks)));
+        Assert.IsTrue(host.Store.Saves.Any(save => save.Points.Count == 0 && save.Has(TrainingState.Running)
+            && save.Trainings.Single().Stages[0].Episodes > 0));
+    }
+
+    /// <summary>
     /// The hero is at the exit, or has run into an enemy, before an enemy has had a turn. Nobody learns, so there is one point for
     /// the stage.
     /// </summary>

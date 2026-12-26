@@ -13,6 +13,9 @@ namespace AiSandBox.IntegrationTests;
 /// real database and the real brains. Every number that the trainer gets is compared with that of
 /// <see cref="TrainingBySpec"/>. The actions are chosen by number of the message and game, so one that is given to another actor
 /// changes everything that comes after it.
+/// Spec 0019, AC-1 to AC-3 and AC-5: the points of these trainings, as the API reads them, are compared with those of
+/// <see cref="PointsBySpec"/>. A side that learns alone does it often and at any message here, so that many learnings come too early
+/// for a point; two sides learn as the real trainer does.
 /// </summary>
 [TestClass]
 [DoNotParallelize]
@@ -79,6 +82,23 @@ public sealed class TrainingBySpecTests
         new EnemiesDto { Count = count, Distance = 2, Speed = 2, VisionRadius = Radius, Brain = null });
 
     /// <summary>
+    /// Spec 0019, AC-2: a hero in the middle of a narrow map leaves few cells that are far enough away, so there are episodes with
+    /// every number of enemies from 0 to 3. The one that catches earns 1, the others 0.1.
+    /// </summary>
+    [TestMethod]
+    public Task EnemiesThatFindNoPlaceAreNotInTheAverage() => CheckAsync(
+        """
+        {"learns":"Enemies","blockSharePercent":40,"actorSpeed":2,"visionRadius":5,"brain":"Random","seed":77,
+         "enemies":{"count":3,"distance":9,"speed":4,"visionRadius":3},
+         "enemyRewards":{"catchReward":0.1,"catchBonus":0.9,"exitPenalty":-1,"penalty":0},"thresholdPercent":42,
+         "stages":[{"width":10,"height":10,"episodes":1200,"maxTurns":30}]}
+        """,
+        hero: null,
+        learnerOfEnemies: new(Radius, new(HeroAtExit: -1, HeroCaught: 0.1, Bonus: 0.9, Steps: 0)),
+        new EnemiesDto { Count = 3, Distance = 9, Speed = 4, VisionRadius = Radius, Brain = null },
+        placed: [0, 1, 2, 3]);
+
+    /// <summary>
     /// Every value of the two sides is another one, also the radius, so the inputs have unequal sizes. The first stage has fewer
     /// decisions than a rollout, so its only learning is that of its end, and the phase of the hero goes on in the second one.
     /// </summary>
@@ -114,24 +134,43 @@ public sealed class TrainingBySpecTests
         new EnemiesDto { Count = 3, Distance = 4, Speed = 1, VisionRadius = Radius, Brain = null });
 
     /// <param name="learningsPerPhase">0: one side learns, or both at the same time.</param>
+    /// <param name="placed">The numbers of enemies that have to occur in an episode in which one of them has caught, and 0.</param>
     private async Task CheckAsync(
-        string request, LearnerBySpec? hero, LearnerBySpec? learnerOfEnemies, EnemiesDto enemies, int learningsPerPhase = 0)
+        string request,
+        LearnerBySpec? hero,
+        LearnerBySpec? learnerOfEnemies,
+        EnemiesDto enemies,
+        int learningsPerPhase = 0,
+        int[]? placed = null)
     {
         var isJoint = hero is not null && learnerOfEnemies is not null;
         var messages = new List<HostMessage>();
         var learningsOfTrainer = isJoint ? new LearningsBySpec(learningsPerPhase) : null;
+        var single = hero is null ? Side.Enemy : Side.Hero;
+        var (stageOfTrainer, numberOfTrainer) = (0, 0);
+        IReadOnlyList<(bool IsHero, int Decisions)> learnedByTrainer = [];
         await using var trainer = await ScriptedTrainer.StartAsync(call =>
         {
             // A trainer that learns when it has to, but never changes. The model of a side is only its radius then.
-            call.CountsLearnings = !isJoint;
+            call.CountsLearnings = false;
+            call.GetLearned = side => ToMessage(CreateLearning(
+                learnedByTrainer.Single(item => item.IsHero == (side == Side.Hero)), call.Learnings[side]));
             call.GetModel = isJoint ? side => [(byte)(side == Side.Hero ? hero : learnerOfEnemies)!.Radius] : null;
             return call.PlayAsync(Model, Choose, message =>
             {
                 messages.Add(message);
+                (stageOfTrainer, numberOfTrainer) = message.StartStage is null
+                    ? (stageOfTrainer, numberOfTrainer + 1) : (stageOfTrainer + 1, -1);
                 if (learningsOfTrainer is not null && message.StartTraining is null)
                 {
                     learningsOfTrainer.Receive(message);
+                    learnedByTrainer = learningsOfTrainer.Latest;
                     (call.Learnings[Side.Hero], call.Learnings[Side.Enemy]) = learningsOfTrainer.Learnings;
+                }
+                else if (message.Step is { } step)
+                {
+                    learnedByTrainer = GetLearningOfOneSide(hero is not null, stageOfTrainer, numberOfTrainer, step.FinishStage);
+                    call.Learnings[single] += learnedByTrainer.Count;
                 }
 
                 return Task.FromResult(false);
@@ -183,8 +222,13 @@ public sealed class TrainingBySpecTests
         var learnings = isJoint ? new LearningsBySpec(learningsPerPhase) : null;
         var next = 1;
         var lastEpisode = 0;
+        var points = new PointsBySpec(hero is not null, learnerOfEnemies is not null);
+        var learningsOfSide = new Dictionary<bool, int> { [true] = 0, [false] = 0 };
+        var isPhaseCutInAnEpisode = false;
+        var all = new List<EpisodeBySpec>();
         foreach (var stage in training.Stages)
         {
+            points.StartStage(stage.Number, stage.EpisodesToPlay);
             var maps = await ReadMapsAsync(scenario, training, stage, lastEpisode, lastEpisode + 3000);
             var expected = new TrainingBySpec(
                 number => maps(number),
@@ -207,12 +251,20 @@ public sealed class TrainingBySpecTests
             for (var number = 0; ; number++)
             {
                 var step = messages[next++].Step;
+                var endedBefore = expected.Outcomes.Count;
+                var phaseBefore = learnings?.Phase;
                 place = $"Stage {stage.Number}, step {number}";
                 var (completed, following) = expected.Play(
                     deciders, [.. deciders.Select(decider => Choose(number, decider.Game))]);
                 AssertCompleted(completed, step.Completed, place);
                 AssertDeciders(following, step.Deciders, place);
                 learnings?.Play(completed.Select(item => (item.Game, item.Actor)), following, step.FinishStage);
+                var latest = learnings?.Latest ?? GetLearningOfOneSide(hero is not null, stage.Number, number, step.FinishStage);
+                var isCut = points.Play(
+                    expected.Outcomes.Skip(endedBefore),
+                    [.. latest.Select(item => CreateLearning(item, ++learningsOfSide[item.IsHero]))],
+                    step.FinishStage);
+                isPhaseCutInAnEpisode |= isCut && !step.FinishStage && learnings?.Phase != phaseBefore && expected.HasEarned.Contains(true);
 
                 // Not later and not earlier: with the message in which the number is reached.
                 Assert.AreEqual(expected.Outcomes.Count >= stage.EpisodesToPlay, step.FinishStage, place);
@@ -228,9 +280,20 @@ public sealed class TrainingBySpecTests
             Assert.AreEqual(isJoint, stage.State == "Finished", stage.State);
             AssertOpponent(training, stage, lastEpisode, expected.LastEpisode, played);
             lastEpisode = expected.LastEpisode;
+            all.AddRange(expected.Outcomes);
         }
 
         Assert.HasCount(next, messages);
+        await AssertPointsAsync(scenario, training, points);
+        Assert.AreEqual(learningsPerPhase > 0, isPhaseCutInAnEpisode, "An episode goes on over a point at which the sides change.");
+        if (placed is not null)
+        {
+            Assert.AreSequenceEqual(placed, all.Select(episode => episode.Enemies).Distinct().Order());
+            Assert.AreSequenceEqual(
+                placed.Where(count => count > 0),
+                all.Where(episode => episode.Outcome == EpisodeOutcome.Caught).Select(episode => episode.Enemies).Distinct().Order());
+        }
+
         if (learnings is not null)
         {
             TestContext.WriteLine($"Learnings: {string.Join(", ", learnings.Log)}");
@@ -245,6 +308,63 @@ public sealed class TrainingBySpecTests
 
             await AssertSidesAsync(scenario, training, learnings, [(byte)hero!.Radius, (byte)learnerOfEnemies!.Radius]);
         }
+    }
+
+    /// <summary>Of a side that learns alone. At the end of a stage only in the odd ones.</summary>
+    private static IReadOnlyList<(bool IsHero, int Decisions)> GetLearningOfOneSide(bool isHero, int stage, int number, bool isLast) =>
+        (isLast ? stage % 2 == 1 : number % 23 == 5) ? [(isHero, 100 + (number * 37 % 300))] : [];
+
+    /// <summary>Some values are missing, 0 or far below it, and no two learnings of the sides are alike.</summary>
+    /// <param name="count">All learnings of this side until now.</param>
+    private static LearningBySpec CreateLearning((bool IsHero, int Decisions) learning, int count) => new(
+        learning.IsHero,
+        learning.Decisions,
+        Randomness: count % 5 == 4 ? null : count == 1 ? 0 : (learning.IsHero ? 0.9 : 0.4) - (count / 10_000.0),
+        Prediction: ((count + (learning.IsHero ? 0 : 1)) % 4) switch
+        {
+            0 => null,
+            1 => -3,
+            2 => 0,
+            _ => (learning.IsHero ? 0.75 : 0.25) + (count / 10_000.0),
+        });
+
+    private static Learned ToMessage(LearningBySpec learning)
+    {
+        var message = new Learned { Decisions = learning.Decisions };
+        if (learning.Randomness is { } randomness)
+        {
+            message.Randomness = randomness;
+        }
+
+        if (learning.Prediction is { } prediction)
+        {
+            message.Prediction = prediction;
+        }
+
+        return message;
+    }
+
+    /// <summary>All of them, the rest after one that is known, and their number in the list.</summary>
+    private async Task AssertPointsAsync(SeriesScenario scenario, TrainingDto training, PointsBySpec expected)
+    {
+        var points = await scenario.ReadAsync<TrainingPointDto[]>($"/trainings/{training.Id}/points");
+        TestContext.WriteLine($"{points.Length} points, {expected.Postponed} learnings came too early for one");
+        PointsBySpec.AssertEqual(expected.Points, points);
+        Assert.IsLessThanOrEqualTo((training.RunningSeconds + 1) * 1000, points[^1].RunningMilliseconds);
+        Assert.AreEqual(training.Stages.Sum(stage => stage.Episodes), points[^1].TotalEpisodes);
+        Assert.AreEqual(training.Stages.Count, points.Select(point => point.Stage).Distinct().Count());
+        if (training.Sides.Count == 1)
+        {
+            Assert.IsGreaterThan(10, expected.Postponed);
+            Assert.IsGreaterThan(20, points.Length);
+        }
+
+        var after = points.Length / 2;
+        Assert.AreSequenceEqual(
+            points.Skip(after).Select(point => point.Number),
+            (await scenario.ReadAsync<TrainingPointDto[]>($"/trainings/{training.Id}/points?after={after}")).Select(point => point.Number));
+        Assert.AreEqual(
+            points.Length, (await scenario.ReadAsync<PagedListDto<TrainingSummaryDto>>("/trainings")).Items.Single().Points);
     }
 
     private static int GetInputSize(int radius) => (7 * ((2 * radius) + 1) * ((2 * radius) + 1)) + 6;
