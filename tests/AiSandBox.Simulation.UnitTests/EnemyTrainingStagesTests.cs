@@ -14,6 +14,7 @@ public sealed class EnemyTrainingStagesTests
     [DataRow(LearningMode.Hero)]
     [DataRow(LearningMode.Enemies)]
     [DataRow(LearningMode.BothInTurns)]
+    [DataRow(LearningMode.BothAtOnce)]
     public void EveryProposalFollowsTheSpec(LearningMode learns)
     {
         foreach (var (count, speed, enemySpeed, distance) in new[]
@@ -71,6 +72,7 @@ public sealed class EnemyTrainingStagesTests
     [DataRow(LearningMode.Hero)]
     [DataRow(LearningMode.Enemies)]
     [DataRow(LearningMode.BothInTurns)]
+    [DataRow(LearningMode.BothAtOnce)]
     public void SumOfTheStepsIsLimited(LearningMode learns)
     {
         TrainingStageSettings[] stages = [new(20, 20, 100, 1000, WithEnemies: true)];

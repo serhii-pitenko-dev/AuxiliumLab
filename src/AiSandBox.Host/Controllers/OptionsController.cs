@@ -64,7 +64,7 @@ public sealed class OptionsController : ControllerBase
         var defaults = new TrainingSettings();
         return new TrainingOptionsDto
         {
-            Modes = [.. LearningModes.Available.Select(mode => mode.ToDto())],
+            Modes = [.. LearningModes.All.Select(mode => mode.ToDto())],
             LearningsPerPhase = new LimitsDto(
                 TrainingLimits.MinLearningsPerPhase,
                 TrainingLimits.MaxLearningsPerPhase,

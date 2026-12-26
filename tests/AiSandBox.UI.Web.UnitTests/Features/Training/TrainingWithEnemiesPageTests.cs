@@ -145,9 +145,14 @@ public sealed class TrainingWithEnemiesPageTests
             [Stage(10, 10, 30_000, 200, true), Stage(30, 30, 30_000, 600, true)], training.Stages!);
     }
 
-    /// <summary>Both sides have all their fields, and there is neither an opponent nor a threshold.</summary>
+    /// <summary>
+    /// Both sides have all their fields, and there is neither an opponent nor a threshold. Only when they take turns there is
+    /// anything about it, also after the user has given a number for it.
+    /// </summary>
     [TestMethod]
-    public async Task EveryValueOfBothSidesInTurnsIsSentAsItStandsInTheForm()
+    [DataRow("BothInTurns", 7)]
+    [DataRow("BothAtOnce", null)]
+    public async Task EveryValueOfBothSidesIsSentAsItStandsInTheForm(string mode, int? learningsPerPhase)
     {
         await using var context = CreateContext();
         var page = context.RenderPage<StartTrainingPage>();
@@ -155,14 +160,29 @@ public sealed class TrainingWithEnemiesPageTests
         await ChooseModeAsync(page, "BothInTurns");
         page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
         Assert.AreEqual(("1", "3"), (page.GetValue(Count), page.GetValue(PerPhase)));
-        AssertShown(page, [PerPhase, Distance, Speed, Radius, .. HeroRewards, .. EnemyRewards]);
+        Assert.Contains("that of the enemies, in turns.", page.Markup);
+        await page.SetAsync(PerPhase, "7");
+        await ChooseModeAsync(page, mode);
+        if (learningsPerPhase is null)
+        {
+            page.WaitForAssertion(() => AssertHidden(page, PerPhase));
+            Assert.Contains("that of the enemies, both at the same time, in the same games.", page.Markup);
+            Assert.DoesNotContain("in turns", page.Markup);
+            Assert.DoesNotContain("phase", page.Markup);
+        }
+        else
+        {
+            AssertShown(page, PerPhase);
+        }
+
+        AssertShown(page, [Distance, Speed, Radius, .. HeroRewards, .. EnemyRewards]);
         AssertHidden(page, "Brain of the hero", "Enemy brain", "Threshold, % of found exits", "Threshold, % of catches");
         Assert.IsEmpty(page.FindAll("[aria-label='Stage 1 with enemies']"));
         Assert.DoesNotContain("The training ends early", page.Markup);
 
         await SetAsync(
             page,
-            (PerPhase, "7"), ("Actor speed, steps per turn", "4"), ("Vision radius", "6"), (Count, "4"), (Distance, "6"),
+            ("Actor speed, steps per turn", "4"), ("Vision radius", "6"), (Count, "4"), (Distance, "6"),
             (Speed, "2"), (Radius, "8"), (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.8"),
             (EnemyRewards[0], "1.5"), (EnemyRewards[1], "0.35"), (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.4"));
         Assert.AreEqual("PPO both 30x30 b20 r6 e4", page.GetValue("Name"));
@@ -173,8 +193,8 @@ public sealed class TrainingWithEnemiesPageTests
         Assert.AreEqual(
             new StartTrainingDto
             {
-                Learns = "BothInTurns",
-                LearningsPerPhase = 7,
+                Learns = mode,
+                LearningsPerPhase = learningsPerPhase,
                 BlockSharePercent = 20,
                 ActorSpeed = 4,
                 VisionRadius = 6,
@@ -190,9 +210,11 @@ public sealed class TrainingWithEnemiesPageTests
 
     /// <summary>The mode has no threshold, so the default one of the next mode comes back, or that of the user.</summary>
     [TestMethod]
-    [DataRow(null, "30")]
-    [DataRow("55", "55")]
-    public async Task ThresholdComesBackAfterAModeWithoutOne(string? typed, string expected)
+    [DataRow("BothInTurns", null, "30")]
+    [DataRow("BothInTurns", "55", "55")]
+    [DataRow("BothAtOnce", null, "30")]
+    [DataRow("BothAtOnce", "55", "55")]
+    public async Task ThresholdComesBackAfterAModeWithoutOne(string mode, string? typed, string expected)
     {
         await using var context = CreateContext();
         var page = context.RenderPage<StartTrainingPage>();
@@ -201,7 +223,7 @@ public sealed class TrainingWithEnemiesPageTests
             await page.SetAsync("Threshold, % of found exits", typed);
         }
 
-        await ChooseModeAsync(page, "BothInTurns");
+        await ChooseModeAsync(page, mode);
         await ChooseModeAsync(page, "Enemies");
 
         page.WaitForAssertion(() => Assert.AreEqual(expected, page.GetValue("Threshold, % of catches")));

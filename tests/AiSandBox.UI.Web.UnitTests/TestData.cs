@@ -89,6 +89,19 @@ internal static class TestData
                         EnemyRewards = EnemyRewards, ThresholdPercent = null,
                     },
                 },
+                new TrainingModeDto
+                {
+                    Learns = "BothAtOnce",
+                    Sides = [ActorSides.Hero, ActorSides.Enemy],
+                    CanHaveStagesWithoutEnemies = false,
+                    Episodes = 10_000,
+                    WithoutEnemies = null,
+                    WithEnemies = new TrainingDefaultsDto
+                    {
+                        LearningsPerPhase = null, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = -1, Penalty = -1,
+                        EnemyRewards = EnemyRewards, ThresholdPercent = null,
+                    },
+                },
             ],
             LearningsPerPhase = new LimitsDto(1, 100, 3),
             Width = new LimitsDto(10, 150, 30),

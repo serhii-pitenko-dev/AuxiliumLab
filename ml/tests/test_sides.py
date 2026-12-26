@@ -205,9 +205,9 @@ class Games:
     def _check_learnings(self, enough: int) -> None:
         due = [side for side in (pb.HERO, pb.ENEMY) if side in self._learners and len(self._completed[side]) >= enough]
         learned = self._watched[self._checked:]
+        self._check_states({learning.side for learning in learned})
         if self._sides_in_turns is not None:
             self._sides_in_turns.learnings += len(due)
-            self._check_states({learning.side for learning in learned})
         assert [learning.side for learning in learned] == due, (due, [learning.side for learning in learned])
         self._checked = len(self._watched)
         for learning in learned:
@@ -325,6 +325,40 @@ class SidesTests(unittest.TestCase):
         run_stage(games, learners, games.stage, 1)
         # The order of the two is checked at every message. It needs an end with decisions of both.
         self.assertGreater(len(both), 5)
+
+    def test_sides_at_once_learn_each_in_its_own_rhythm_and_keep_what_is_pending(self):
+        """Hero 1 decides in every message, enemy 5 in every second one, and two decisions are enough. Hero 2 has a pending decision
+        over two learnings of its side and one of the other: it is learned from when it is completed."""
+        learners = self.create(pb.HERO, pb.ENEMY)
+        messages = [[(pb.HERO, 0, 1)] + ([(pb.ENEMY, 0, 5)] if number % 2 == 0 else []) for number in range(12)]
+        messages[3] += [(pb.HERO, 1, 2)]
+        messages[8] += [(pb.HERO, 1, 2)]
+        messages[11] += [(pb.ENEMY, 0, 5)]
+        host = Prepared(messages)
+        run_stage(host, learners, host.stage(rollout=2, last=2), 1)
+
+        self.assertEqual([
+            (pb.HERO, [0, 1]),
+            # From here on every line is one message. With enough of both the hero is first.
+            (pb.HERO, [2, 3]), (pb.ENEMY, [0, 2]),
+            (pb.HERO, [4, 5]),
+            (pb.HERO, [3, 6, 7]), (pb.ENEMY, [4, 6]),
+            (pb.HERO, [8, 9]),
+            # The end of the stage. The hero has one decision left, which is dropped.
+            (pb.ENEMY, [8, 10]),
+        ], [(learning.side, self.messages_of(learning)) for learning in self.watched])
+
+    def test_both_sides_learn_from_their_rest_at_the_end_of_a_stage(self):
+        """With 256 decisions each. Without turns no side has to wait for the next stage."""
+        learners = self.create(pb.HERO, pb.ENEMY)
+        for number in (1, 2):
+            host = Prepared([[(pb.ENEMY, 0, 5), (pb.HERO, 0, 1)]] * 257)
+            run_stage(host, learners, host.stage(rollout=8192, last=256), number)
+            self.assertEqual([pb.HERO, pb.ENEMY] * number, [learning.side for learning in self.watched])
+            self.assertEqual([256] * 2 * number, [len(learning.rollout["rewards"]) for learning in self.watched])
+            self.assertEqual({pb.HERO: number, pb.ENEMY: number},
+                             {item.side: item.count for item in host.sent[-1].stage_models.learnings})
+            self.assert_models(learners, host.sent[-1].stage_models)
 
     def test_end_of_a_stage_with_256_of_one_side_and_255_of_the_other(self):
         for enough, other in ((pb.ENEMY, pb.HERO), (pb.HERO, pb.ENEMY)):

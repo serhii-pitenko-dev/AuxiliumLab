@@ -141,14 +141,25 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(grpc.StatusCode.OK, host.call.code())
         self.assertFalse(self.is_busy())
 
-    def test_sides_take_turns_after_the_number_of_learnings_of_the_start(self):
+    def test_sides_learn_at_the_same_time_or_take_turns_as_the_start_says(self):
         """Every message completes one decision of each side, and two are enough. The count goes on in the second stage."""
+        for learnings_per_phase, expected in (
+            (0, [(0, 0), (1, 1), (1, 1), (2, 2), (2, 2), (3, 3), (3, 3), (4, 4), (4, 4), (5, 5)]),
+            (2, [(0, 0), (1, 0), (1, 0), (2, 0), (2, 0), (2, 1), (2, 1), (2, 2), (2, 2), (3, 2)]),
+        ):
+            with self.subTest(learnings_per_phase=learnings_per_phase):
+                self.assertEqual(expected, self.get_learnings_of_both_sides(learnings_per_phase))
+                self.wait_until_free()
+
+    def get_learnings_of_both_sides(self, learnings_per_phase: int) -> list[tuple[int, ...]]:
+        """After every step of a stage with 6 of them and one with 4."""
         sizes = {pb.HERO: 5, pb.ENEMY: 7}
         deciders = [pb.Decider(game=0, actor=side, side=side, input=[0.5] * size) for side, size in sizes.items()]
         completed = [pb.Completed(game=0, actor=side, reward=1) for side in sizes]
         host = Host(self.stub)
         host.send(start_training=start_of(
-            0, sides=[pb.LearningSide(side=side, input_size=size) for side, size in sizes.items()], learnings_per_phase=2))
+            0, sides=[pb.LearningSide(side=side, input_size=size) for side, size in sizes.items()],
+            learnings_per_phase=learnings_per_phase))
         host.read("started")
         learnings = []
         for messages in (6, 4):
@@ -160,10 +171,9 @@ class ServiceTests(unittest.TestCase):
                 answer = host.read("stage_models" if is_last else "actions")
                 learnings.append(tuple(item.count for item in answer.learnings))
             self.assertEqual([pb.HERO, pb.ENEMY], [model.side for model in answer.models])
-        self.assertEqual(
-            [(0, 0), (1, 0), (1, 0), (2, 0), (2, 0), (2, 1), (2, 1), (2, 2), (2, 2), (3, 2)], learnings)
         host.close()
         self.assertEqual([], host.rest())
+        return learnings
 
     def test_second_training_is_refused_and_the_first_goes_on(self):
         first = Host(self.stub)

@@ -17,13 +17,26 @@ public sealed class EnemyTrainingRulesTests
 
     private static readonly TrainingSettings InTurns = Get(LearningMode.BothInTurns);
 
+    private static readonly TrainingSettings AtOnce = Get(LearningMode.BothAtOnce);
+
     private static readonly TrainingStageSettings Marked = new(20, 20, 100, 100, WithEnemies: true);
 
     private static readonly TrainingStageSettings Unmarked = Marked with { WithEnemies = false };
 
     public static IEnumerable<TestDataRow<(TrainingSettings Settings, TrainingStageSettings[]? Stages, string Setting)>> Invalid =>
     [
-        Case(Get(LearningMode.BothAtOnce), "Learns"),
+        Case(Hero with { Learns = 0 }, "Learns"),
+        Case(Hero with { Learns = (LearningMode)5 }, "Learns"),
+        Case(TrainingSettings.GetDefaults(LearningMode.BothAtOnce, 0), "Enemies.Count"),
+        Case(AtOnce with { LearningsPerPhase = 3 }, "LearningsPerPhase"),
+        Case(AtOnce with { ActorBrain = BrainKind.GoRight }, "ActorBrain"),
+        Case(AtOnce with { Enemies = AtOnce.Enemies with { Brain = BrainKind.Chaser } }, "Enemies.Brain"),
+        Case(AtOnce with { VisionRadius = 11 }, "VisionRadius"),
+        Case(AtOnce with { Enemies = AtOnce.Enemies with { VisionRadius = 11 } }, "Enemies.VisionRadius"),
+        Case(AtOnce with { CaughtPenalty = null }, "CaughtPenalty"),
+        Case(AtOnce with { EnemyRewards = null }, "EnemyRewards"),
+        Case(AtOnce with { ThresholdPercent = 30 }, "ThresholdPercent"),
+        Case(AtOnce, "Stages[1].WithEnemies", Marked, Unmarked),
         Case(TrainingSettings.GetDefaults(LearningMode.BothInTurns, 0), "Enemies.Count"),
         Case(InTurns with { LearningsPerPhase = null }, "LearningsPerPhase"),
         Case(InTurns with { LearningsPerPhase = 0 }, "LearningsPerPhase"),
@@ -178,18 +191,23 @@ public sealed class EnemyTrainingRulesTests
         Assert.AreEqual(
             new EnemyRewardSettings { CatchReward = 1, CatchBonus = 0.2m, ExitPenalty = -1, Penalty = -1 },
             Enemies.EnemyRewards);
-        Assert.IsNull(Get(LearningMode.BothAtOnce).ThresholdPercent);
         Assert.AreEqual((3, null), (InTurns.LearningsPerPhase, InTurns.ThresholdPercent));
         Assert.AreEqual((null, null), (InTurns.ActorBrain, InTurns.Enemies.Brain));
         Create(InTurns with { LearningsPerPhase = 1 }, null);
         Create(InTurns with { LearningsPerPhase = 100 }, null);
+
+        // The two joint modes differ in nothing else.
+        Assert.AreEqual(InTurns with { Learns = LearningMode.BothAtOnce, LearningsPerPhase = null }, AtOnce);
+        Create(AtOnce, null);
     }
 
     /// <summary>AC-16: without a threshold there is no early end, however badly a side does.</summary>
     [TestMethod]
-    public void TrainingOfBothSidesPlaysAllStagesAndMarksThemFinished()
+    [DataRow(LearningMode.BothInTurns)]
+    [DataRow(LearningMode.BothAtOnce)]
+    public void TrainingOfBothSidesPlaysAllStagesAndMarksThemFinished(LearningMode learns)
     {
-        var training = Start(InTurns, [Marked, Marked, Marked]);
+        var training = Start(Get(learns), [Marked, Marked, Marked]);
 
         Finish(training, won: 0, caught: 0);
         Finish(training, won: 0, caught: 0);
@@ -310,6 +328,7 @@ public sealed class EnemyTrainingRulesTests
     [DataRow(LearningMode.Hero, 20, "PPO hero 20x20 b20 r7 e20 #3")]
     [DataRow(LearningMode.Enemies, 2, "PPO enemies 20x20 b20 r6 e2 #3")]
     [DataRow(LearningMode.BothInTurns, 2, "PPO both 20x20 b20 r7 e2 #3")]
+    [DataRow(LearningMode.BothAtOnce, 2, "PPO both 20x20 b20 r7 e2 #3")]
     [DataRow(LearningMode.Hero, 0, "PPO 20x20 b20 r7 #3")]
     public void DefaultNameSaysWhoLearns(LearningMode learns, int count, string expected)
     {

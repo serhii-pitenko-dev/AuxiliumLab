@@ -127,9 +127,11 @@ public sealed class TrainingPageTests
 
     /// <summary>Spec 0014, requirements 19 and 20. Only a side that has learned has a model.</summary>
     [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public async Task JointTrainingShowsBothSidesAndOffersTheirModels(bool haveEnemiesLearned)
+    [DataRow("BothInTurns", 7, true)]
+    [DataRow("BothInTurns", 7, false)]
+    [DataRow("BothAtOnce", null, true)]
+    [DataRow("BothAtOnce", null, false)]
+    public async Task JointTrainingShowsBothSidesAndOffersTheirModels(string mode, int? learningsPerPhase, bool haveEnemiesLearned)
     {
         await using var context = CreateContext(TestData.CreateTraining(
             3,
@@ -139,8 +141,8 @@ public sealed class TrainingPageTests
                 WithEnemies = true, ThresholdPercent = null, CaughtRate = 0.31, TurnLimitRate = 0.1, StepsPerGame = null,
             }) with
             {
-                Learns = "BothInTurns",
-                LearningsPerPhase = 7,
+                Learns = mode,
+                LearningsPerPhase = learningsPerPhase,
                 Sides =
                 [
                     new TrainingSideDto(ActorSides.Hero, Learnings: 1_234, HasUsableModel: true, SeesEnemies: true),
@@ -162,13 +164,15 @@ public sealed class TrainingPageTests
         Assert.DoesNotContain("Threshold", page.Markup);
         foreach (var text in new[]
         {
-            "BothInTurns", "7, the hero begins", "Learnings of the hero", "1,234", "Learnings of the enemies", "-3.5",
+            mode, "Learnings of the hero", "1,234", "Learnings of the enemies", "-3.5",
             "Reward of every enemy for a catch", haveEnemiesLearned ? "1,111" : "2 enemies",
         })
         {
             Assert.Contains(text, page.Markup, text);
         }
 
+        Assert.AreEqual(learningsPerPhase is not null, page.Markup.Contains("7, the hero begins", StringComparison.Ordinal));
+        Assert.AreEqual(learningsPerPhase is not null, page.Markup.Contains("per phase", StringComparison.Ordinal));
         Assert.AreSequenceEqual(
             haveEnemiesLearned
                 ? ["Run with the hero", "Start series with the hero", "Run with the enemies", "Start series with the enemies"]

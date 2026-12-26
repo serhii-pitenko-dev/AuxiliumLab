@@ -240,8 +240,8 @@ else
             }
             else
             {
-                @:Two models learn in all stages, one after another: that of the hero and that of the enemies. All stages are
-                @:played, there is no threshold: one side wins only at the cost of the other.
+                @:Two models learn in all stages, that of the hero and that of the enemies, @HowBothLearn. All stages are played,
+                @:one after another. There is no threshold: one side wins only at the cost of the other.
             }
             @if (form.ThresholdWithoutEnemies is { } threshold)
             {
@@ -439,6 +439,9 @@ else
         : $"Empty: {form.NameOfHost} with the number of the training";
 
     private bool HasThreshold => form!.Meaning.ThresholdPercent is not null;
+
+    private string HowBothLearn =>
+        form!.Meaning.LearningsPerPhase is null ? "both at the same time, in the same games" : "in turns";
 
     /// <summary>For the header of a column with a value of each side that learns.</summary>
     private string OfBothSides => form!.Mode.Sides.Count > 1 ? ", hero / enemy" : "";

@@ -10,14 +10,14 @@ internal static class TrainingRules
     /// <summary>Accepts null: an omitted mode gets its default. Only names, no numbers.</summary>
     public static void MustBeAMode<T>(this IRuleBuilder<T, string?> rule) => rule
         .Must(name => TryGetMode(name, out _))
-        .WithMessage($"Must be one of: {string.Join(", ", LearningModes.Available)}.");
+        .WithMessage($"Must be one of: {string.Join(", ", LearningModes.All)}.");
 
-    /// <returns>False when the name is not one of a mode that is available.</returns>
+    /// <returns>False when the name is not that of a mode.</returns>
     public static bool TryGetMode(string? name, out LearningMode mode)
     {
         mode = default;
         if (name is not null
-            && !LearningModes.Available.Any(item => string.Equals(item.ToString(), name, StringComparison.OrdinalIgnoreCase)))
+            && !LearningModes.All.Any(item => string.Equals(item.ToString(), name, StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }

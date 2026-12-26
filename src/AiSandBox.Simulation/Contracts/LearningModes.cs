@@ -3,9 +3,8 @@ namespace AiSandBox.Simulation.Contracts;
 /// <summary>What the values of <see cref="LearningMode"/> mean.</summary>
 public static class LearningModes
 {
-    /// <summary>Those that a training can be started with. The others are only known until now.</summary>
-    public static IReadOnlyList<LearningMode> Available { get; } =
-        Array.AsReadOnly([LearningMode.Hero, LearningMode.Enemies, LearningMode.BothInTurns]);
+    /// <summary>In the order in which they are offered.</summary>
+    public static IReadOnlyList<LearningMode> All { get; } = Array.AsReadOnly(Enum.GetValues<LearningMode>());
 
     public static bool Learns(this LearningMode mode, ActorSide side) => mode switch
     {

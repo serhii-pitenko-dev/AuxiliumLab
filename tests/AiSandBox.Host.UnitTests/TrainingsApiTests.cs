@@ -445,11 +445,13 @@ public sealed class TrainingsApiTests
     }
 
     [TestMethod]
-    public async Task EverySettingOfBothSidesInTurnsArrivesInTheCommand()
+    [DataRow("\"bothInTurns\",\"learningsPerPhase\":7", LearningMode.BothInTurns, 7)]
+    [DataRow("\"bothAtOnce\"", LearningMode.BothAtOnce, null)]
+    public async Task EverySettingOfBothSidesArrivesInTheCommand(string learns, LearningMode mode, int? learningsPerPhase)
     {
         var started = await StartAsync(
-            """
-            {"learns":"bothInTurns","learningsPerPhase":7,"blockSharePercent":12,"actorSpeed":2,"visionRadius":4,
+            $$"""
+            {"learns":{{learns}},"blockSharePercent":12,"actorSpeed":2,"visionRadius":4,
              "enemies":{"count":4,"distance":6,"speed":3,"visionRadius":8},"exitReward":2.25,"caughtPenalty":-3.5,"penalty":-0.75,
              "enemyRewards":{"catchReward":1.5,"catchBonus":0.35,"exitPenalty":-2.5,"penalty":-0.45},
              "stages":[{"width":20,"height":14,"episodes":102,"maxTurns":52}]}
@@ -458,8 +460,8 @@ public sealed class TrainingsApiTests
         Assert.AreEqual(
             new TrainingSettings
             {
-                Learns = LearningMode.BothInTurns,
-                LearningsPerPhase = 7,
+                Learns = mode,
+                LearningsPerPhase = learningsPerPhase,
                 BlockSharePercent = 12,
                 ActorSpeed = 2,
                 VisionRadius = 4,
@@ -479,6 +481,7 @@ public sealed class TrainingsApiTests
 
     [TestMethod]
     [DataRow("""{"learns":"BothInTurns","enemies":{"count":2}}""", "BothInTurns")]
+    [DataRow("""{"learns":"BothAtOnce","enemies":{"count":2}}""", "BothAtOnce")]
     [DataRow("""{"enemies":{"count":2}}""", "Hero")]
     [DataRow("""{"learns":"Enemies","enemies":{"count":2}}""", "Enemies")]
     [DataRow("""{"learns":"enemies","enemies":{"count":2},"enemyRewards":{}}""", "Enemies")]
@@ -504,7 +507,14 @@ public sealed class TrainingsApiTests
     [DataRow("""{"learns":"Joint"}""", "learns")]
     [DataRow("""{"learns":"Both"}""", "learns")]
     [DataRow("""{"learns":"0"}""", "learns")]
-    [DataRow("""{"learns":"BothAtOnce","enemies":{"count":1}}""", "learns")]
+    [DataRow("""{"learns":"4","enemies":{"count":1}}""", "learns")]
+    [DataRow("""{"learns":"BothAtOnce"}""", "enemies.count")]
+    [DataRow("""{"learns":"BothAtOnce","enemies":{"count":1},"learningsPerPhase":3}""", "learningsPerPhase")]
+    [DataRow("""{"learns":"BothAtOnce","enemies":{"count":1,"brain":"TrainedModel","modelId":3},"brain":"GoRight","thresholdPercent":30}""",
+        "brain", "enemies.brain", "enemies.modelId", "thresholdPercent")]
+    [DataRow("""{"learns":"BothAtOnce","enemies":{"count":1,"visionRadius":11},"visionRadius":11}""", "enemies.visionRadius", "visionRadius")]
+    [DataRow("""{"learns":"BothAtOnce","enemies":{"count":1},"stages":[{"width":10,"height":10,"withEnemies":false}]}""",
+        "stages[0].withEnemies")]
     [DataRow("""{"learns":"BothInTurns"}""", "enemies.count")]
     [DataRow("""{"learns":"BothInTurns","enemies":{"count":1},"learningsPerPhase":0}""", "learningsPerPhase")]
     [DataRow("""{"learns":"BothInTurns","enemies":{"count":1},"learningsPerPhase":101}""", "learningsPerPhase")]
@@ -641,11 +651,13 @@ public sealed class TrainingsApiTests
     }
 
     [TestMethod]
-    public async Task AnswerHasBothSidesOfAJointTraining()
+    [DataRow(LearningMode.BothInTurns, 7, "7")]
+    [DataRow(LearningMode.BothAtOnce, null, "null")]
+    public async Task AnswerHasBothSidesOfAJointTraining(LearningMode mode, int? learningsPerPhase, string expected)
     {
         using var training = await GetAsync(Failed with
         {
-            Settings = TrainingSettings.GetDefaults(LearningMode.BothInTurns, 2) with { LearningsPerPhase = 7 },
+            Settings = TrainingSettings.GetDefaults(mode, 2) with { LearningsPerPhase = learningsPerPhase },
             Sides =
             [
                 new LearningSideProgress(ActorSide.Hero, 14, HasUsableModel: true),
@@ -656,8 +668,8 @@ public sealed class TrainingsApiTests
 
         var root = training.RootElement;
         Assert.AreEqual(
-            ("BothInTurns", 7, "null", "null"),
-            (root.GetProperty("learns").GetString(), root.GetProperty("learningsPerPhase").GetInt32(),
+            (mode.ToString(), expected, "null", "null"),
+            (root.GetProperty("learns").GetString(), root.GetProperty("learningsPerPhase").GetRawText(),
                 root.GetProperty("thresholdPercent").GetRawText(), root.GetProperty("brain").GetRawText()));
         Assert.AreEqual(
             """
@@ -674,6 +686,7 @@ public sealed class TrainingsApiTests
     [DataRow("actorSpeed=3&learns=Hero&enemyCount=2&enemySpeed=4&enemyDistance=6", "Hero", 2, 4, 6)]
     [DataRow("actorSpeed=3&learns=enemies&enemyCount=5&enemySpeed=1&enemyDistance=9", "Enemies", 5, 1, 9)]
     [DataRow("actorSpeed=3&learns=bothinturns&enemyCount=5&enemySpeed=1&enemyDistance=9", "BothInTurns", 5, 1, 9)]
+    [DataRow("actorSpeed=3&learns=bothatonce&enemyCount=5&enemySpeed=1&enemyDistance=9", "BothAtOnce", 5, 1, 9)]
     [DataRow("actorSpeed=3&enemyCount=1", "Hero", 1, 2, 5)]
     public async Task ProposalUsesEveryInput(string query, string mode, int count, int speed, int distance)
     {

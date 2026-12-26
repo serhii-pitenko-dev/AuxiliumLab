@@ -12,11 +12,11 @@ internal static class TrainingSettingsValidator
     /// </exception>
     public static void CheckCommon(TrainingSettings settings)
     {
-        if (!LearningModes.Available.Contains(settings.Learns))
+        if (!LearningModes.All.Contains(settings.Learns))
         {
             throw Invalid(
                 nameof(TrainingSettings.Learns),
-                $"is {settings.Learns}, which is not possible yet; it must be one of: {string.Join(", ", LearningModes.Available)}");
+                $"is {settings.Learns}, but must be one of: {string.Join(", ", LearningModes.All)}");
         }
 
         var defaults = TrainingSettings.GetDefaults(settings.Learns, settings.Enemies.Count);
