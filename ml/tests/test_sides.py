@@ -64,6 +64,9 @@ class Made:
     reward: float = 0.0
     ended: bool = False
 
+    # When the sides take turns: the phase in which it was made. None: its side was waiting then.
+    phase: int | None = None
+
 
 @dataclass
 class Learning:
@@ -90,13 +93,33 @@ class Watched(Learner):
         self.model.train = watched_train
 
 
+class Turns:
+    """Requirements 15 and 18: whose turn it is follows from the number of all learnings of the training."""
+
+    def __init__(self, learnings_per_phase: int):
+        self._learnings_per_phase = learnings_per_phase
+        self.learnings = 0
+        # Decisions that a message has completed and nobody may learn from, by the reason.
+        self.dropped = {"made while waiting": 0, "pending at a change": 0}
+
+    @property
+    def phase(self) -> int:
+        return self.learnings // self._learnings_per_phase
+
+    @property
+    def side(self) -> int:
+        return (pb.HERO, pb.ENEMY)[self.phase % 2]
+
+
 class Games:
     """Plays Host: in every game the hero acts twice, then each of the enemies once. Rewards and ends come by chance. It keeps
     every decision and calculates at every message which side has to learn from which decisions."""
 
     def __init__(self, learners: dict[int, Learner], watched: list[Learning], games: int, enemies: int, rollout: int, steps: int,
-                 last: int = 256, seed: int = 3):
+                 last: int = 256, seed: int = 3, turns: Turns | None = None):
         self._learners = learners
+        self._sides_in_turns = turns
+        self._states = {side: state_of(learner) for side, learner in learners.items()}
         self._watched = watched
         self._random = random.Random(seed)
         self._order = [HERO, HERO] + [HERO + 1 + number for number in range(enemies)]
@@ -146,10 +169,22 @@ class Games:
             for actor in actors:
                 made = self._pending.pop((game, actor))
                 made.reward, made.ended = round(self._random.uniform(-2, 2), 3), ends
-                self._completed[made.side].append(made)
+                if self._is_kept(made):
+                    self._completed[made.side].append(made)
                 completed.append(pb.Completed(game=game, actor=actor, reward=made.reward, ended=ends))
         self.largest_message = max(self.largest_message, len(completed))
         return pb.Step(completed=completed, deciders=self._choose_deciders(self._turns), finish_stage=self._steps_left == 0)
+
+    def _is_kept(self, made: Made) -> bool:
+        if self._sides_in_turns is None:
+            return True
+        if made.phase is None:
+            self._sides_in_turns.dropped["made while waiting"] += 1
+        elif made.phase != self._sides_in_turns.phase:
+            self._sides_in_turns.dropped["pending at a change"] += 1
+        else:
+            return True
+        return False
 
     def send(self, message: pb.TrainerMessage) -> None:
         self._check_learnings(self._last if self._steps_left == 0 else self._rollout)
@@ -162,12 +197,17 @@ class Games:
             for made, action in zip(self._deciders, message.actions.actions, strict=True):
                 assert 1 <= action <= 9
                 made.action, made.weights = action, weights_of(self._learners[made.side])
+                if (turns := self._sides_in_turns) and turns.side == made.side:
+                    made.phase = turns.phase
                 self._pending[made.actor] = made
         assert {item.side: item.count for item in sent} == self.counts, sent
 
     def _check_learnings(self, enough: int) -> None:
         due = [side for side in (pb.HERO, pb.ENEMY) if side in self._learners and len(self._completed[side]) >= enough]
         learned = self._watched[self._checked:]
+        if self._sides_in_turns is not None:
+            self._sides_in_turns.learnings += len(due)
+            self._check_states({learning.side for learning in learned})
         assert [learning.side for learning in learned] == due, (due, [learning.side for learning in learned])
         self._checked = len(self._watched)
         for learning in learned:
@@ -175,6 +215,13 @@ class Games:
             self.sizes.append((learning.side, len(self._completed[learning.side])))
             self._completed[learning.side] = []
             self.counts[learning.side] += 1
+
+    def _check_states(self, learned: set[int]) -> None:
+        """Weights and optimizer of a side change exactly when it has learned with this message."""
+        for side, learner in self._learners.items():
+            now = state_of(learner)
+            assert is_same(self._states[side], now) == (side not in learned), (side, learned)
+            self._states[side] = now
 
     def _check(self, learning: Learning) -> None:
         """Every completed decision is there once, with its own numbers and the advantage of its actor alone."""
@@ -328,6 +375,34 @@ class SidesTests(unittest.TestCase):
         ], [(learning.side, self.messages_of(learning)) for learning in self.watched])
         # All were asked all the time.
         self.assertEqual([len(deciders) for deciders in messages[:-1]], [len(sent.actions.actions) for sent in host.sent[:-1]])
+
+    def test_sides_in_turns_over_three_stages_learn_only_from_what_the_spec_keeps(self):
+        """Every advantage, value and probability is calculated again, and weights and optimizers are compared at every message.
+        The hero makes two of five decisions, so its phases are longer."""
+        for per_phase, last in ((1, 2), (2, 2), (3, 256)):
+            with self.subTest(per_phase=per_phase, last=last):
+                self.watched.clear()
+                learners = self.create(pb.HERO, pb.ENEMY)
+                phases, turns = Phases(learners, per_phase), Turns(per_phase)
+                order = []
+                starts = []
+                for stage in range(3):
+                    starts.append((turns.phase, turns.learnings % per_phase))
+                    games = Games(learners, self.watched, games=4 + stage, enemies=3, rollout=300, steps=500, last=last, seed=stage,
+                                  turns=turns)
+                    run_stage(games, learners, games.stage, stage + 1, phases)
+                    self.assert_models(learners, games.models)
+                    order += [side for side, _ in games.sizes]
+                    if last == 2:
+                        # Also a small rest is learned from, by one side.
+                        self.assertLess(games.sizes[-1][1], 300)
+
+                self.assertEqual([(pb.HERO, pb.ENEMY)[number // per_phase % 2] for number in range(len(order))], order)
+                self.assertGreaterEqual(turns.phase, 3)
+                self.assertGreater(min(turns.dropped.values()), 0, turns.dropped)
+                self.assertGreater(starts[-1][0], 0, starts)
+                if per_phase > 1:
+                    self.assertGreater(max(rest for _, rest in starts), 0, "No phase goes on over the end of a stage.")
 
     def test_side_that_waits_keeps_weights_and_optimizer_and_the_phase_goes_on_over_a_stage(self):
         learners = self.create(pb.HERO, pb.ENEMY)

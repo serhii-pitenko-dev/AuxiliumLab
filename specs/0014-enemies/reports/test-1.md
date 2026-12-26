@@ -229,3 +229,110 @@ OC-2 when it is due. The image tag `aisandbox-trainer:0014` was rebuilt and now 
 
 ### Manual checks for the user
 Nothing new; AC-25 as in pass (a).
+
+## Pass (c)
+
+Result: **no defect found**, neither in production code nor in the existing tests. Every criterion passes as far as it belongs to `BothInTurns`. The plain full run `dotnet test --solution AiSandBox.slnx` is green (3,073 tests, exit code 0), and so are the 34 tests of `ml/`.
+
+Scope: the part of TT-9 for `BothInTurns`, OC-3. Product code of commit `370ac51`; nothing is committed, no production code was changed.
+
+### Coverage
+\* new or extended in this pass; the others are those of the implementers, which I read against the spec.
+
+| Criterion | Method | Tests or check | Result |
+|---|---|---|---|
+| AC-3, the mode | test | `TrainingsApiTests` (0 and 101 learnings per phase; values without a meaning; no enemies; a stage without enemies), `EnemyTrainingRulesTests` (limits, turns x speed of both sides) | pass |
+| AC-11, AC-13 for both sides | test | `TrainingBySpecTests.BothLearnInTurns`\* (every input and every reward of both sides, unequal rewards, speeds and radii) | pass |
+| AC-14 | test | `TrainingBySpecTests.BothLearnInTurns`\*, `EnemyTrainingRunTests.BothSidesInTurnsAreAskedAllTheTimeAndTheirModelsAreSavedTogether`; Host with the real trainer, below | pass |
+| AC-15 | test, trainer | `test_sides.py`: `test_sides_in_turns_over_three_stages_learn_only_from_what_the_spec_keeps`\*, `test_sides_in_turns_learn_only_from_what_they_decide_in_their_own_phase`, `test_side_that_waits_keeps_weights_and_optimizer_and_the_phase_goes_on_over_a_stage`, `test_last_learning_of_a_stage_is_only_for_the_side_whose_turn_it_is`; `test_service.py` | pass |
+| AC-16 | test | `EnemyTrainingRulesTests.TrainingOfBothSidesPlaysAllStagesAndMarksThemFinished`, `TrainingOverGrpcTests.ModelsOfBothSidesInTurnsAreThoseOfOneStage` (read again after a restart), `BothLearnInTurns`\* | pass |
+| AC-17 | test | `ModelsOfBothSidesTests`\* (below), `ModelsOfBothSidesInTurnsAreThoseOfOneStage` (missing, twice, damaged), `EnemyTrainingRunTests.DamagedModelOfOneSideKeepsThePairOfTheStageBefore` | pass |
+| AC-19 | test, one-off | `TrainingPhasesMigrationTests`\*, `Down` and `Up` below | pass |
+| AC-21 | test | `TrainingWithEnemiesPageTests.EveryValueOfBothSidesInTurnsIsSentAsItStandsInTheForm`, `TrainingsApiTests.EverySettingOfBothSidesInTurnsArrivesInTheCommand`, `BothLearnInTurns`\* (request, saved training, message to the trainer) | pass; in the browser: for the Architect (OC-4) |
+| AC-26 | test | `EnemyTrainingStagesTests` (the proposal written a second time from the spec), `TrainingsApiTests` (proposal and start without a list) | pass |
+| AC-24 | one-off | OC-3, below | pass for part (c) |
+| AC-23 | one-off | OC-2 | later pass |
+| AC-25 | manual | steps in pass (a) | for the user |
+
+### What you asked to look at
+| Question | Shown by |
+|---|---|
+| Which decisions are kept | `Turns` in `test_sides.py` and `PhasesBySpec` in the integration tests are two calculations of their own: a decision has the number of the phase in which it was made and counts only when it is completed in the same one. Both kinds of dropped decisions occur in the tests (made while waiting; pending at a change) |
+| Count over the end of a stage, learning at the end | 3 stages with 1, 2 and 3 learnings per phase, last learning from 2 and from 256 decisions. With 2 and 3 the test fails when no phase goes on over the end of a stage |
+| Weights | weights and optimizer of both sides are compared bit by bit at every message: they change exactly when the side learns |
+| The pair, together or not at all | missing, twice, damaged (hero, enemies), and refused by the database for one of the two sides (`PairIsSavedAsAWholeOrNotAtAll`\*): the pair of the stage before stays, the stage is not finished |
+| A side that has not learned yet | `SideThatHasNeverLearnedCannotBeChosen`\*: no row, not in the list, 400 at `enemies.modelId` in live run, series, preset and training; the hero can be used. Also when the first model of the enemies is damaged in stage 2: the hero of stage 1 stays alone |
+| One use of one model | `PairIsInUseWhileOneOfItsModelsIs`\*: each side alone in a preset, a series, a running or a waiting training keeps both models. 12 more races of cancel and start with a series that uses both |
+| `Hero` and `Enemies` with the new check of every model | `SideThatLearnsAloneAndHasNotYetHasNoModel`\*: with right models as before; a damaged one fails the training also before the first learning, as D-18 says. The tests of pass (b) for these modes are green |
+| Old answers of the API | Host of `07cd643` and Host of now on the same data (4 trainings, 2 series, presets, models, statistics, options): apart from times and trace ids, which I left out, the only differences are the new field `learningsPerPhase` (null), and in the options the new mode and the limits of this field |
+
+`EachSidePlaysItsOwnModelOfOneTraining` gets its pair from a training now, no longer from SQL.
+
+### One-off checks
+**OC-3**, on the final tests: `dotnet build AiSandBox.slnx --no-incremental`: 0 warnings, 0 errors. `pwsh -NoProfile -File engineering/check-references.ps1`: exit code 0. `dotnet ef migrations has-pending-model-changes --project src/AiSandBox.Migrations` for `SimulationDbContext` and `StatisticsDbContext`: no changes.
+
+**Migration `TrainingPhases`, Up / Down / Up**, in a PostgreSQL 18 container of my own (removed), with the rows of `TrainingPhasesMigrationTests`:
+- The rows of the 6 tables are the same after each step. The schema after `Down` is that of before, after the second `Up` that of the first.
+- With a joint training: `Down` deletes it with its stages and its pair, and nothing else. The Host of before then reads everything that used the pair: two series, a preset and a waiting training show the model as deleted, but without its name, because it was not saved with them. The same after another `Up`. No defect: `Down` loses this training on purpose.
+
+**Host and the real trainer together** (open in `implement-7.md`), as a throwaway test in a scratch copy: a container of my own from `aisandbox-trainer:0014` (removed), its Python files the same as in the repository. All messages went through the test, which compared them with `TrainingBySpec`, and the learnings of every answer with `PhasesBySpec`. Stages of 150, 600 and 100 episodes, radii 3 and 2.
+
+| Learnings per phase | Decisions of the learnings, by stage | Result |
+|---|---|---|
+| 1 | hero 5,386 / enemies 8,197, hero 8,192, enemies 8,192, hero 8,192, enemies 2,130 / hero 1,293 | pass |
+| 2 | hero 5,386 / hero 8,194, enemies 8,193, enemies 8,194, hero 8,192, hero 2,002 / enemies 3,586 | pass |
+
+A first try with 1,100 episodes ran into the limit of 60 s of the test helper, not into an error; so the second stage has 600. Both models of each training were chosen by the same id and played a series of 20 episodes without a failure. This does not replace OC-2.
+
+**Do the tests notice faults?** 11 deliberate faults in a scratch copy, all noticed.
+- Trainer (4): pending decisions kept over a change; decisions made while waiting kept; change one learning late; learning at the end of a stage not counted.
+- Host (7): model without learning saved; model without learning not checked; radius of the hero for both sides; model of the other side saved; 0 sent instead of the learnings per phase; stage *not reached* instead of *finished*; the model stage of the enemies follows the learnings of the hero.
+
+### Changed existing tests
+| Test or helper | Change | Reason |
+|---|---|---|
+| `EachSidePlaysItsOwnModelOfOneTraining` | pair from a training | your task; assertions unchanged |
+| `OfACancelAndAStartAtTheSameTimeOneSucceeds` | one more case | extended |
+| `TrainingBySpec`, `TrainingBySpecTests` | sides instead of one side; a threshold can be null; the check that all three outcomes occur is only for stage 2 (it was for every stage with enemies after the first) | the old cases have two stages, so nothing changes for them; the third stage is new and too short for it |
+| `ScriptedCall` | a model per side, the script can count the learnings | additions, the default is as before |
+
+### Full test run
+On the final tests, uncommitted on `370ac51`. Command: `dotnet test --solution AiSandBox.slnx`.
+
+| Project | Passed | Failed | Skipped |
+|---|---|---|---|
+| Simulation.UnitTests | 1470 | 0 | 0 |
+| UI.Web.UnitTests | 708 | 0 | 0 |
+| Host.UnitTests | 513 | 0 | 0 |
+| Decision.UnitTests | 92 | 0 | 0 |
+| Integrations.AI.UnitTests | 62 | 0 | 0 |
+| Statistics.UnitTests | 20 | 0 | 0 |
+| IntegrationTests | 208 | 0 | 0 |
+| Total | 3073 | 0 | 0 |
+
+**Exit code 0**, 12 min 56 s.
+
+Trainer: `docker run --rm -v <repository>/ml/tests:/app/tests:ro aisandbox-trainer:0014 python -m unittest discover -s tests`: **exit code 0**, 34 tests, 109 s. I did not rebuild the image: its trainer is that of the repository, the changed `test_sides.py` was mounted.
+
+Changed or new test files: `ml/tests/test_sides.py`; `tests/Shared/ScriptedCall.cs`; in `AiSandBox.IntegrationTests` `TrainingBySpec.cs`, `TrainingBySpecTests.cs`, `PhasesBySpec.cs` (new), `ModelsOfBothSidesTests.cs`, `TrainingPhasesMigrationTests.cs` (new), `Fixtures/schema-0014-sides.sql` (new); in `AiSandBox.Simulation.UnitTests` `EnemyTrainingRunTests.cs`.
+
+### Open findings from earlier rounds
+TD-1 stays fixed (all projects at once, green). TD-4 stays (`minor-left`).
+
+### New defects
+None.
+
+### Open for (d)
+- `BothAtOnce` through Host: AC-3 (accepted; learnings per phase refused), AC-14, AC-16 (*finished*), AC-17 (save of the pair), AC-21 and AC-26. `TrainingBySpec` can already play both sides; it needs the learnings of this mode (each side from its own 8,192) beside `PhasesBySpec`.
+- AC-15 for `BothAtOnce` is tested in the trainer since pass (b).
+- `Down` of the migrations with `learns = 4`: the one of `TrainingPhases` deletes only 3.
+- AC-23 (OC-2) with the control task.
+
+### Environment problems
+None.
+
+### For the Architect
+The pages of part (c) in the browser (list in `implement-7.md`), and OC-2 when it is due.
+
+### Manual checks for the user
+Nothing new; AC-25 as in pass (a).

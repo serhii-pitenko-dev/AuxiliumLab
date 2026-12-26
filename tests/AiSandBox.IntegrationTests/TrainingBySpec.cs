@@ -8,33 +8,35 @@ namespace AiSandBox.IntegrationTests;
 internal readonly record struct OpponentDecision(int Actor, ActorAction Action);
 
 /// <summary>What the trainer has to get for one completed decision.</summary>
-internal readonly record struct ExpectedCompletion(int Game, int Actor, double Reward, bool Ended);
+internal readonly record struct ExpectedCompletion(int Game, int Actor, bool IsHero, double Reward, bool Ended);
 
 /// <summary>What the trainer has to get for an actor that decides.</summary>
-internal sealed record ExpectedDecider(int Game, int Actor, float[] Input);
+internal sealed record ExpectedDecider(int Game, int Actor, bool IsHero, float[] Input);
 
-/// <summary>The rewards of the side that learns, as the user has given them.</summary>
+/// <summary>The rewards of a side that learns, as the user has given them.</summary>
 internal sealed record RewardsBySpec(double HeroAtExit, double HeroCaught, double Bonus, double Steps);
 
+/// <summary>A side that learns.</summary>
+internal sealed record LearnerBySpec(int Radius, RewardsBySpec Rewards);
+
 /// <summary>
-/// The games of one stage of a training with enemies in which one side learns, a second time and from the text of spec 0014
+/// The games of one stage of a training with enemies in which one side learns or both, a second time and from the text of spec 0014
 /// (requirements 4 to 7, 13, 17 and 21). It uses nothing of the engine but the map at the start of an episode.
 /// </summary>
 /// <param name="getMap">From the number of an episode to its map.</param>
 /// <param name="getOpponent">From the number of an episode to what the opponent has decided in it, in this order.</param>
-/// <param name="learnersAreEnemies">Otherwise the hero learns.</param>
-/// <param name="learnerRadius">Of the side that learns.</param>
+/// <param name="hero">Null when it is the opponent.</param>
+/// <param name="enemies">Null when they are the opponents.</param>
 /// <param name="seesEnemies">Whether the input has version 2.</param>
 internal sealed class TrainingBySpec(
     Func<int, WorldState> getMap,
     Func<int, IReadOnlyList<OpponentDecision>> getOpponent,
-    bool learnersAreEnemies,
-    int learnerRadius,
+    LearnerBySpec? hero,
+    LearnerBySpec? enemies,
     bool seesEnemies,
     int heroSpeed,
     int enemySpeed,
-    int maxTurns,
-    RewardsBySpec rewards)
+    int maxTurns)
 {
     private const int FreshTurns = 10;
 
@@ -104,25 +106,26 @@ internal sealed class TrainingBySpec(
                 {
                     var isHero = actor == world.Hero;
                     var speed = isHero ? heroSpeed : enemySpeed;
+                    var learner = isHero ? hero : enemies;
                     for (var left = speed; left > 0 && outcome is null; left--)
                     {
                         ActorAction action;
-                        if (isHero != learnersAreEnemies)
+                        if (learner is not null)
                         {
                             if (!memories.TryGetValue(actor, out var memory))
                             {
                                 memories.Add(actor, memory = new Memory());
                             }
 
-                            var input = Look(world, memory, actor, turn, (float)left / speed, blocked.Contains(actor));
+                            var input = Look(world, memory, learner.Radius, actor, turn, (float)left / speed, blocked.Contains(actor));
                             if (open.Remove(actor, out var earlier))
                             {
-                                completed.Add(new ExpectedCompletion(game, actor, earlier, Ended: false));
+                                completed.Add(new ExpectedCompletion(game, actor, isHero, earlier, Ended: false));
                             }
 
-                            yield return new ExpectedDecider(game, actor, input);
+                            yield return new ExpectedDecider(game, actor, isHero, input);
                             action = chosen[game];
-                            open.Add(actor, rewards.Steps / (maxTurns * speed) * (action == ActorAction.Stay ? left : 1));
+                            open.Add(actor, learner.Rewards.Steps / (maxTurns * speed) * (action == ActorAction.Stay ? left : 1));
                         }
                         else
                         {
@@ -162,7 +165,9 @@ internal sealed class TrainingBySpec(
             Assert.IsEmpty(opponent, $"Episode {number}: decisions of the opponent after the end");
             foreach (var (actor, steps) in open)
             {
-                completed.Add(new ExpectedCompletion(game, actor, steps + GetEnd(), Ended: true));
+                var isHero = actor == world.Hero;
+                var rewards = (isHero ? hero : enemies)!.Rewards;
+                completed.Add(new ExpectedCompletion(game, actor, isHero, steps + GetEnd(), Ended: true));
 
                 double GetEnd() => outcome switch
                 {
@@ -182,11 +187,11 @@ internal sealed class TrainingBySpec(
     }
 
     /// <summary>The input of requirement 13 of spec 0014 and requirement 7 of spec 0013.</summary>
-    private float[] Look(World world, Memory memory, int actor, int turn, float stepsLeft, bool wasBlocked)
+    private float[] Look(World world, Memory memory, int radius, int actor, int turn, float stepsLeft, bool wasBlocked)
     {
         var own = world.Cells[actor];
         var seen = world.Lines.FindVisible(own)
-            .Where(cell => Square(cell.X - own.X) + Square(cell.Y - own.Y) <= Square(learnerRadius)).ToHashSet();
+            .Where(cell => Square(cell.X - own.X) + Square(cell.Y - own.Y) <= Square(radius)).ToHashSet();
         memory.Known.UnionWith(seen);
         memory.Visited.Add(own);
         foreach (var other in world.Actors.Where(other => other != actor))
@@ -203,8 +208,8 @@ internal sealed class TrainingBySpec(
 
         Position[] window =
         [
-            .. from y in Enumerable.Range(own.Y - learnerRadius, (2 * learnerRadius) + 1)
-               from x in Enumerable.Range(own.X - learnerRadius, (2 * learnerRadius) + 1)
+            .. from y in Enumerable.Range(own.Y - radius, (2 * radius) + 1)
+               from x in Enumerable.Range(own.X - radius, (2 * radius) + 1)
                select new Position(x, y),
         ];
         var isHero = actor == world.Hero;

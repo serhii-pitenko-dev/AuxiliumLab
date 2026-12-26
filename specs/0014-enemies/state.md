@@ -13,7 +13,7 @@ baseline: 2428 passed in 6 projects, all green              # unit tests before 
 updated: 2026-12-26
 
 ## Next step
-- Parts (a) and (b) are done and tested, T-16 is written. Now the pass (c) of test round 1 and OC-4 for it; then (d) T-17, OC-2 with the control task
+- Parts (a) to (c) are done and tested. Now (d): T-17 (`BothAtOnce`), its pass of the tester, OC-4 for it, OC-2 with the control task; then the documents (list in Notes) and the review
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -107,3 +107,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-26: pass (b) of test round 1: no defect; plain full run exit 0, 3012 passed, `ml/` 29 passed; TD-1 fixed (threads of the pool in the tests)
 - 2026-12-26: T-16 done (reports/implement-7.md), with a migration `TrainingPhases`; build, references and 2861 unit tests green, `ml/` 33
 - 2026-12-26: OC-4 for part (c) passed (same way as part (b)): form of `BothInTurns` and back to `Hero`; training of 2 stages with 2 learnings per phase and the real trainer: 18 learnings of each side, both stages *finished*, both models in the lists, six buttons in one line; training too short for the second phase: hero 3 learnings, enemies 0 and no model of the enemies; `BothAtOnce` is 400
+- 2026-12-26: pass (c) of test round 1: no defect; plain full run exit 0, 3073 passed, `ml/` 34

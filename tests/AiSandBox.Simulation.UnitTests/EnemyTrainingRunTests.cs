@@ -272,6 +272,34 @@ public sealed class EnemyTrainingRunTests
         }
     }
 
+    /// <summary>The check of a model that is not saved changes nothing for one side as long as the model is right.</summary>
+    [TestMethod]
+    [DataRow(ActorSide.Hero, false)]
+    [DataRow(ActorSide.Hero, true)]
+    [DataRow(ActorSide.Enemy, false)]
+    [DataRow(ActorSide.Enemy, true)]
+    public async Task SideThatLearnsAloneAndHasNotYetHasNoModel(ActorSide side, bool isDamaged)
+    {
+        await using var host = await StartHostAsync(new Opponent(_ => ActorAction.Stay));
+        host.Trainer.Learns = false;
+        if (isDamaged)
+        {
+            host.Trainer.GetModel = _ => TestTrainer.BadModel;
+        }
+
+        var id = await host.StartTrainingAsync(side == ActorSide.Hero ? CreateForHero() : EnemiesLearn);
+        await host.Store.UntilTrainingStateAsync(id, isDamaged ? TrainingState.Failed : TrainingState.Completed);
+
+        var progress = await host.GetTrainingAsync(id);
+        Assert.AreEqual(
+            isDamaged ? (TrainingFailureReason.TrainerFailed, 1) : (null, null),
+            ((TrainingFailureReason?)progress.Failure?.Reason, progress.Failure?.Stage));
+        Assert.AreEqual(new LearningSideProgress(side, 0, false), progress.Sides.Single());
+        Assert.IsNull(host.Store.FindModel(id, side));
+        Assert.IsEmpty(await host.ListModelsAsync());
+        Assert.AreEqual(0, host.Models.Loaded);
+    }
+
     /// <summary>Not at every message, but as soon as the side has learned, and at the end.</summary>
     [TestMethod]
     public async Task ProgressIsSavedWhenTheSideHasLearned()

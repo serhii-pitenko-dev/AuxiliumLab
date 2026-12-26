@@ -51,6 +51,12 @@ internal sealed class ScriptedCall
     /// </summary>
     public Dictionary<Side, int> Learnings { get; } = new() { [Side.Hero] = 0 };
 
+    /// <summary>False: the script itself counts the learnings, also those at the end of a stage.</summary>
+    public bool CountsLearnings { get; set; } = true;
+
+    /// <summary>The model of each side at the end of a stage. Null: all get that of <see cref="PlayAsync"/>.</summary>
+    public Func<Side, byte[]>? GetModel { get; set; }
+
     /// <summary>
     /// The usual course of a training: answers every message until Host closes its side. Checks nothing.
     /// </summary>
@@ -88,7 +94,7 @@ internal sealed class ScriptedCall
 
             if (message.Step is { FinishStage: true })
             {
-                foreach (var side in Learnings.Keys.ToList())
+                foreach (var side in CountsLearnings ? Learnings.Keys.ToList() : [])
                 {
                     Learnings[side]++;
                 }
@@ -123,12 +129,12 @@ internal sealed class ScriptedCall
     public Task SendActionsAsync(params int[] actions) =>
         SendAsync(new TrainerMessage { Actions = new Actions { Actions_ = { actions }, Learnings = { GetLearnings() } } });
 
-    /// <summary>The same model for every side that learns.</summary>
+    /// <summary>The model of every side that learns, unless <see cref="GetModel"/> has one for each.</summary>
     public Task SendModelAsync(byte[] onnx) => SendAsync(new TrainerMessage
     {
         StageModels = new StageModels
         {
-            Models = { Learnings.Keys.Select(side => new SideModel { Side = side, Onnx = ByteString.CopyFrom(onnx) }) },
+            Models = { Learnings.Keys.Select(side => new SideModel { Side = side, Onnx = ByteString.CopyFrom(GetModel?.Invoke(side) ?? onnx) }) },
             Learnings = { GetLearnings() },
         },
     });

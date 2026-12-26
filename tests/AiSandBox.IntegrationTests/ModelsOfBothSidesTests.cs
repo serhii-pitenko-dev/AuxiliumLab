@@ -43,24 +43,12 @@ public sealed class ModelsOfBothSidesTests
         }
     }
 
-    /// <summary>
-    /// A training as both sides together will leave it (part (d) of the feature): until then the second model is put into the
-    /// database here. Everything finds a model by id and side.
-    /// </summary>
+    /// <summary>Everything finds a model by id and side.</summary>
     [TestMethod]
     public async Task EachSidePlaysItsOwnModelOfOneTraining()
     {
         await using var scenario = await StartAsync();
-        var id = await TrainAsync(scenario, "Both", enemiesLearn: false);
-        await scenario.ExecuteAsync(
-            $"""
-            UPDATE simulation.trainings SET learns = 4, enemy_brain = NULL, enemy_learnings = 1, enemy_model_stage = 1,
-                enemy_vision_radius = {Radius}, enemy_catch_reward = 1, enemy_catch_bonus = 0.2, enemy_exit_penalty = -1,
-                enemy_penalty = -1, threshold_percent = NULL
-            WHERE id = {id};
-            INSERT INTO simulation.trained_models (training_id, side, stage, input_version, onnx)
-            VALUES ({id}, 2, 1, 2, '\x{Left:x2}')
-            """);
+        var id = await TrainAsync(scenario, CreateJoint("Both"));
         Assert.AreSequenceEqual(
             [
                 new ModelDto(id, "Both", ActorSides.Hero, Radius, SeesEnemies: true, TrainingFailed: false),
@@ -98,6 +86,156 @@ public sealed class ModelsOfBothSidesTests
         Assert.AreEqual(
             ("Both", true, "Both", true),
             (series.ModelName, series.ModelDeleted, series.Enemies.ModelName, series.Enemies.ModelDeleted));
+    }
+
+    /// <summary>AC-17: one use of one of the two models is enough, and both stay then.</summary>
+    [TestMethod]
+    public async Task PairIsInUseWhileOneOfItsModelsIs()
+    {
+        var trainer = new Trainer();
+        await using var scenario = await StartAsync(trainer);
+        var id = await TrainAsync(scenario, CreateJoint("Both"));
+        foreach (var isHero in new[] { true, false })
+        {
+            var (heroBrain, heroModel) = isHero ? (Brain, (long?)id) : ("Random", null);
+            var enemies = new EnemySettingsDto { Count = 1, Brain = isHero ? "Chaser" : Brain, ModelId = isHero ? null : id };
+            var preset = Read<PresetDto>(await scenario.PostAsync(
+                "/presets", new SavePresetDto { Name = "p", Brain = heroBrain, ModelId = heroModel, Enemies = enemies }));
+            await AssertInUseAsync("[]", """["p"]""", "[]");
+            using (await scenario.Host.Client.DeleteAsync($"/api/presets/{preset.Id}", Token))
+            {
+            }
+
+            scenario.Brain.Holds = _ => true;
+            var series = await scenario.StartSeriesAsync(new StartSeriesDto
+            {
+                Episodes = 2, Seed = 5, Brain = heroBrain, ModelId = heroModel, Enemies = enemies,
+            });
+            await AssertInUseAsync($"[{series.Id}]", "[]", "[]");
+            Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Post, $"/{series.Id}/stop"));
+            await AssertInUseAsync($"[{series.Id}]", "[]", "[]");
+            scenario.Brain.Release();
+            Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Delete, $"/{series.Id}"));
+        }
+
+        // Each side is the opponent of a training: the hero of the running one, the enemies of the waiting one.
+        trainer.Holds = true;
+        var running = Read<TrainingStartedDto>(
+            await scenario.PostAsync("/trainings", CreateTraining("Running", enemiesLearn: true, id))).Id;
+        var waiting = Read<TrainingStartedDto>(
+            await scenario.PostAsync("/trainings", CreateTraining("Waiting", enemiesLearn: false, id))).Id;
+        await AssertInUseAsync("[]", "[]", """["Running","Waiting"]""");
+        await DeleteAsync(scenario, waiting, HttpStatusCode.NoContent);
+        await AssertInUseAsync("[]", "[]", """["Running"]""");
+        trainer.Holds = false;
+        Assert.AreEqual("Completed", (await WaitForEndAsync(scenario, running)).State);
+        waiting = Read<TrainingStartedDto>(
+            await scenario.PostAsync("/trainings", CreateTraining("Second", enemiesLearn: false, id))).Id;
+        Assert.AreEqual("Completed", (await WaitForEndAsync(scenario, waiting)).State);
+
+        await DeleteAsync(scenario, id, HttpStatusCode.NoContent);
+        var (first, second) = (
+            await scenario.ReadAsync<TrainingDto>($"/trainings/{running}"), await scenario.ReadAsync<TrainingDto>($"/trainings/{waiting}"));
+        Assert.AreEqual((id, "Both", true), (first.ModelId, first.ModelName, first.ModelDeleted));
+        Assert.AreEqual((id, "Both", true), (second.Enemies.ModelId, second.Enemies.ModelName, second.Enemies.ModelDeleted));
+
+        async Task AssertInUseAsync(string seriesIds, string presets, string trainings)
+        {
+            var problem = await DeleteAsync(scenario, id, HttpStatusCode.Conflict);
+            Assert.AreEqual(
+                ("ModelInUse", seriesIds, presets, trainings),
+                (problem.GetProperty("code").GetString(), problem.GetProperty("seriesIds").GetRawText(),
+                    problem.GetProperty("presetNames").GetRawText(), problem.GetProperty("trainingNames").GetRawText()));
+            Assert.AreSequenceEqual(
+                [$"{id} 1", $"{id} 2"],
+                await scenario.QueryAsync(
+                    "SELECT concat_ws(' ', training_id, side) FROM simulation.trained_models ORDER BY training_id, side"));
+        }
+    }
+
+    /// <summary>
+    /// AC-17: the hero has learned in both stages, the enemies never, or for the first time in the second one, where their model
+    /// is damaged. Then the hero of the first stage stays alone.
+    /// </summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task SideThatHasNeverLearnedCannotBeChosen(bool isDamaged)
+    {
+        var trainer = new Trainer
+        {
+            GetLearnings = (stage, side) => side == ActorSide.Hero ? stage : isDamaged ? stage - 1 : 0,
+            SecondModel = isDamaged ? () => [0] : null,
+        };
+        await using var scenario = await StartAsync(trainer);
+        var command = CreateJoint("Both");
+        var id = Read<TrainingStartedDto>(await scenario.PostAsync(
+            "/trainings", command with { Stages = [command.Stages![0], command.Stages[0]] })).Id;
+        var training = await WaitForEndAsync(scenario, id);
+
+        Assert.AreEqual(isDamaged ? ("Failed", "TrainerFailed", 2) : ("Completed", null, null),
+            (training.State, training.Failure?.Code, training.Failure?.Stage));
+        Assert.AreSequenceEqual(
+            [
+                new TrainingSideDto(ActorSides.Hero, isDamaged ? 1 : 2, HasUsableModel: true, SeesEnemies: true),
+                new TrainingSideDto(ActorSides.Enemy, 0, HasUsableModel: false, SeesEnemies: true),
+            ],
+            training.Sides);
+        Assert.AreSequenceEqual(
+            [$"1 {(isDamaged ? 1 : 2)}"],
+            await scenario.QueryAsync("SELECT concat_ws(' ', side, stage) FROM simulation.trained_models"));
+        Assert.AreEqual(
+            new ModelDto(id, "Both", ActorSides.Hero, Radius, SeesEnemies: true, TrainingFailed: isDamaged),
+            (await scenario.ReadAsync<ModelDto[]>("/models")).Single());
+
+        foreach (var (path, body) in CreateUses(null, id).Append(("/trainings", CreateTraining("x", enemiesLearn: false, id))))
+        {
+            var (status, text, _) = await scenario.PostAsync(path, body);
+            Assert.AreEqual(HttpStatusCode.BadRequest, status, $"{path} {text}");
+            Assert.AreSequenceEqual(
+                ["enemies.modelId"],
+                JsonElement.Parse(text).GetProperty("errors").EnumerateObject().Select(error => error.Name),
+                text);
+        }
+
+        // The hero can be used all the same.
+        trainer.GetLearnings = (_, _) => 1;
+        await TrainAsync(scenario, CreateTraining("Against", enemiesLearn: true, id));
+    }
+
+    /// <summary>
+    /// AC-17: the database refuses the model of one side in the second stage and would take that of the other. Then nothing of the
+    /// stage is saved.
+    /// </summary>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public async Task PairIsSavedAsAWholeOrNotAtAll(int refusedSide)
+    {
+        await using var scenario = await StartAsync(new Trainer { GetLearnings = (stage, _) => stage });
+        await scenario.ExecuteAsync(
+            $"""
+            CREATE FUNCTION refuse_model() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'planned'; END $$;
+            CREATE TRIGGER refuse_model BEFORE UPDATE ON simulation.trained_models
+                FOR EACH ROW WHEN (NEW.side = {refusedSide}) EXECUTE FUNCTION refuse_model()
+            """);
+        scenario.Brain.Know(1 ^ 0x547261696E696E67, 500);
+        var command = CreateJoint("Both");
+        var id = Read<TrainingStartedDto>(await scenario.PostAsync(
+            "/trainings", command with { Stages = [command.Stages![0], command.Stages[0]] })).Id;
+
+        var training = await WaitForEndAsync(scenario, id);
+
+        Assert.AreEqual(("Failed", 2), (training.State, training.Failure!.Stage));
+        Assert.AreSequenceEqual(["Finished", "Running"], training.Stages.Select(stage => stage.State));
+        Assert.IsTrue(training.Sides.All(side => side is { Learnings: 1, HasUsableModel: true }), $"{training}");
+        Assert.AreSequenceEqual(
+            ["1 1 1 1", "2 1 1 1"],
+            await scenario.QueryAsync(
+                """
+                SELECT concat_ws(' ', side, stage, hero_model_stage, enemy_model_stage) FROM simulation.trained_models
+                JOIN simulation.trainings ON id = training_id ORDER BY side
+                """));
     }
 
     /// <summary>AC-12 and AC-3: every place that takes a model of the enemies refuses one of the hero, and the other way round.</summary>
@@ -309,10 +447,11 @@ public sealed class ModelsOfBothSidesTests
 
     /// <summary>AC-17: of a cancel and a start at the same time exactly one succeeds, whichever comes first.</summary>
     [TestMethod]
-    [DataRow("/series")]
-    [DataRow("/trainings")]
-    [DataRow("/presets")]
-    public async Task OfACancelAndAStartAtTheSameTimeOneSucceeds(string path)
+    [DataRow("/series", false)]
+    [DataRow("/trainings", false)]
+    [DataRow("/presets", false)]
+    [DataRow("/series", true, DisplayName = "/series with both models of one training")]
+    public async Task OfACancelAndAStartAtTheSameTimeOneSucceeds(string path, bool isPair)
     {
         const int rounds = 12;
         var trainer = new Trainer();
@@ -321,7 +460,15 @@ public sealed class ModelsOfBothSidesTests
         var started = 0;
         for (var round = 0; round < rounds; round++)
         {
-            var model = await TrainAsync(scenario, $"Hunters {round}", enemiesLearn: true);
+            var model = isPair
+                ? await TrainAsync(scenario, CreateJoint($"Both {round}"))
+                : await TrainAsync(scenario, $"Hunters {round}", enemiesLearn: true);
+            var use = CreateUse(path, model, $"x {round}");
+            if (isPair)
+            {
+                use = (StartSeriesDto)use with { Brain = Brain, ModelId = model };
+            }
+
             scenario.Brain.Holds = _ => true;
             trainer.Holds = true;
 
@@ -329,7 +476,7 @@ public sealed class ModelsOfBothSidesTests
             async Task<HttpStatusCode> StartAsync()
             {
                 await Task.Delay(round % 4 == 1 ? 3 : 0, Token);
-                return (await scenario.PostAsync(path, CreateUse(path, model, $"x {round}"))).Status;
+                return (await scenario.PostAsync(path, use)).Status;
             }
 
             async Task<HttpStatusCode> CancelAsync()
@@ -454,6 +601,17 @@ public sealed class ModelsOfBothSidesTests
         Stages = [new StartTrainingStageDto { Width = 10, Height = 10, Episodes = 100, MaxTurns = 1 }],
     };
 
+    private static StartTrainingDto CreateJoint(string name) => new()
+    {
+        Name = name,
+        Learns = "BothInTurns",
+        LearningsPerPhase = 1,
+        VisionRadius = Radius,
+        Seed = 1,
+        Enemies = new EnemySettingsDto { Count = 1, VisionRadius = Radius },
+        Stages = [new StartTrainingStageDto { Width = 10, Height = 10, Episodes = 100, MaxTurns = 1 }],
+    };
+
     private static object CreateUse(string path, long enemyModel, string name = "x") => path switch
     {
         "/trainings" => CreateTraining(name, enemiesLearn: false, enemyModel),
@@ -479,10 +637,13 @@ public sealed class ModelsOfBothSidesTests
         ];
     }
 
-    private async Task<long> TrainAsync(SeriesScenario scenario, string name, bool enemiesLearn)
+    private Task<long> TrainAsync(SeriesScenario scenario, string name, bool enemiesLearn) =>
+        TrainAsync(scenario, CreateTraining(name, enemiesLearn));
+
+    private async Task<long> TrainAsync(SeriesScenario scenario, StartTrainingDto training)
     {
         scenario.Brain.Know(1 ^ 0x547261696E696E67, 500);
-        var id = Read<TrainingStartedDto>(await scenario.PostAsync("/trainings", CreateTraining(name, enemiesLearn))).Id;
+        var id = Read<TrainingStartedDto>(await scenario.PostAsync("/trainings", training)).Id;
         Assert.AreEqual("Completed", (await WaitForEndAsync(scenario, id)).State);
         return id;
     }
@@ -556,8 +717,11 @@ public sealed class ModelsOfBothSidesTests
             }
         }
 
-        /// <summary>The model of the second stage of a training. Null: a good one.</summary>
+        /// <summary>The model of the enemies in the second stage of a training. Null: a good one.</summary>
         public Func<byte[]>? SecondModel { get; init; }
+
+        /// <summary>From the number of the stage and the side to how often this has learned at its end.</summary>
+        public Func<int, ActorSide, int> GetLearnings { get; set; } = (_, _) => 1;
 
         /// <summary>A stage waits.</summary>
         public Task Held => held.Task;
@@ -570,10 +734,10 @@ public sealed class ModelsOfBothSidesTests
         public Task<ITrainerSession> OpenAsync(TrainerStart start, CancellationToken cancellationToken)
         {
             Opened++;
-            return Task.FromResult<ITrainerSession>(new Session(this, start.Sides.Single().Side));
+            return Task.FromResult<ITrainerSession>(new Session(this, [.. start.Sides.Select(item => item.Side)]));
         }
 
-        private sealed class Session(Trainer trainer, ActorSide side) : ITrainerSession
+        private sealed class Session(Trainer trainer, ActorSide[] sides) : ITrainerSession
         {
             private int stages;
 
@@ -597,17 +761,17 @@ public sealed class ModelsOfBothSidesTests
 
             public Task<TrainerModels> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
                 Task.FromResult(new TrainerModels(
-                    new Dictionary<ActorSide, byte[]> { [side] = CreateModel() },
-                    new Dictionary<ActorSide, int> { [side] = 1 }));
+                    sides.ToDictionary(side => side, CreateModel),
+                    sides.ToDictionary(side => side, side => trainer.GetLearnings(stages, side))));
 
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-            private byte[] CreateModel() => stages == 2 && trainer.SecondModel is { } create
+            private byte[] CreateModel(ActorSide side) => stages == 2 && side == ActorSide.Enemy && trainer.SecondModel is { } create
                 ? create()
                 : [side == ActorSide.Hero ? Up : Left];
 
             private TrainerActions Choose(IReadOnlyList<DecidingActor> deciders) => new(
-                [.. deciders.Select(_ => ActorAction.Up)], new Dictionary<ActorSide, int> { [side] = 0 });
+                [.. deciders.Select(_ => ActorAction.Up)], sides.ToDictionary(side => side, side => stages == 1 ? 0 : trainer.GetLearnings(stages - 1, side)));
         }
     }
 }
