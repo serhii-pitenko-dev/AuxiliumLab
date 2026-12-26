@@ -1,7 +1,7 @@
 # State: 0019-statistics-charts
 
-stage: review       # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: done       # spec | spec-review | preflight | plan | implement | test | review | done
+status: complete    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0019-statistics-charts   # feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline: 2899 passed in 6 projects, all green   # unit tests before the feature
 updated: 2026-12-26
 
 ## Next step
-- Review round 1, repairs, full run, merge into `main` and push (go-ahead given)
+- None. Merged into `main`
 
 ## Tasks
 | Id | Status |
@@ -58,3 +58,4 @@ updated: 2026-12-26
 - 2026-12-26: the user has looked at the page and agrees (AC-21 confirmed); go-ahead for the merge into `main` and the push; further changes go into a spec of their own
 - 2026-12-26: OC-2 (AC-20, speed) waived by the user, who looks at the speed themself later. Known only from a trial of the script while the full run was going on: adding 9 trainings to 6 charts (20 lines of 1,000 points each) took 3.3 and 3.5 s; the change of the axis was not measured
 - 2026-12-26: review round 1: approve; RV-1 and RV-2 (documents) repaired
+- 2026-12-26: full run on `34cb675`: exit 0, 3340 passed, 0 failed; `ml/` unchanged since pass (b); done
