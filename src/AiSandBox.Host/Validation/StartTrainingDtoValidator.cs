@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.Host.Trainings;
 using AiSandBox.Simulation.Contracts;
 using FluentValidation;
 
@@ -10,24 +11,41 @@ namespace AiSandBox.Host.Validation;
 /// </summary>
 internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainingDto>
 {
+    private const string NoMeaning = "Has no meaning in this training and must be omitted.";
+
     private static readonly TrainingSettings Defaults = new();
 
     // The rules accept null: an omitted setting gets its default.
     public StartTrainingDtoValidator()
     {
         RuleFor(dto => dto.Name).MustBeAName(TrainingLimits.MinNameLength, TrainingLimits.MaxNameLength);
+        RuleFor(dto => dto.Learns).MustBeAMode();
         RuleFor(dto => dto.BlockSharePercent)
             .InclusiveBetween(EpisodeLimits.MinBlockSharePercent, EpisodeLimits.MaxBlockSharePercent);
         RuleFor(dto => dto.ActorSpeed).InclusiveBetween(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed);
-        RuleFor(dto => dto.VisionRadius).InclusiveBetween(TrainingLimits.MinVisionRadius, TrainingLimits.MaxVisionRadius);
-        RuleFor(dto => dto.ExitReward)
-            .InclusiveBetween(TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward)
-            .Must(HasFewDecimals).WithMessage(TooManyDecimals);
-        RuleFor(dto => dto.Penalty)
-            .InclusiveBetween(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty)
-            .Must(HasFewDecimals).WithMessage(TooManyDecimals);
+        RuleFor(dto => dto.VisionRadius)
+            .InclusiveBetween(EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius)
+            .When(dto => !Learns(dto, ActorSide.Hero));
+        RuleFor(dto => dto.VisionRadius)
+            .InclusiveBetween(TrainingLimits.MinVisionRadius, TrainingLimits.MaxVisionRadius)
+            .When(dto => Learns(dto, ActorSide.Hero));
+        RuleFor(dto => dto.Brain).MustBeABrainOf(ActorSide.Hero);
+        this.ModelMustFit(dto => dto.ModelId, dto => dto.Brain);
+
+        // Its radius is the one of an opponent.
+        RuleFor(dto => dto.Enemies!).SetValidator(new EnemySettingsDtoValidator());
+        RuleFor(dto => dto.Enemies!.VisionRadius)
+            .InclusiveBetween(TrainingLimits.MinVisionRadius, TrainingLimits.MaxVisionRadius)
+            .When(dto => dto.Enemies?.VisionRadius is >= EpisodeLimits.MinVisionRadius and <= EpisodeLimits.MaxVisionRadius
+                && Learns(dto, ActorSide.Enemy));
+
+        RuleFor(dto => dto.ExitReward).MustBeAReward(TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward);
+        RuleFor(dto => dto.CaughtPenalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
+        RuleFor(dto => dto.Penalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
+        RuleFor(dto => dto.EnemyRewards!).SetValidator(new EnemyRewardsDtoValidator());
         RuleFor(dto => dto.ThresholdPercent)
             .InclusiveBetween(TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent);
+        RuleFor(dto => dto).Custom(CheckMode);
 
         // The number of stages is checked first, so a long list is one error.
         RuleFor(dto => dto.Stages)
@@ -37,41 +55,167 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
         {
             // The validator of a stage passes over null. With Cascade Stop only the first wrong stage would be named.
             RuleForEach(dto => dto.Stages).NotNull().SetValidator(new StageDtoValidator()!);
-            RuleFor(dto => dto.Stages).Custom(CheckEpisodeLengths);
+            RuleFor(dto => dto).Custom(CheckStages);
         });
     }
-
-    private static string TooManyDecimals => DecimalRules.GetMessage(TrainingLimits.MaxRewardDecimals);
-
-    private static bool HasFewDecimals(decimal? reward) => DecimalRules.HasAtMost(reward, TrainingLimits.MaxRewardDecimals);
 
     private static bool HasValidCount(IReadOnlyList<StartTrainingStageDto?>? stages) =>
         stages is null or { Count: >= TrainingLimits.MinStages and <= TrainingLimits.MaxStages };
 
-    /// <summary>
-    /// The length of an episode with the speed of all stages. Only of values within their own limits; the turns that Host
-    /// fills in always fit.
-    /// </summary>
-    private static void CheckEpisodeLengths(
-        IReadOnlyList<StartTrainingStageDto?>? stages, ValidationContext<StartTrainingDto> context)
+    private static int GetEnemyCount(StartTrainingDto dto) => dto.Enemies?.Count ?? Defaults.Enemies.Count;
+
+    /// <summary>False also when the mode is not valid.</summary>
+    private static bool Learns(StartTrainingDto dto, ActorSide side) =>
+        TrainingRules.TryGetMode(dto.Learns, out var mode) && mode.Learns(side);
+
+    /// <summary>The number of enemies that the mode needs, and the settings that have no meaning in it.</summary>
+    private static void CheckMode(StartTrainingDto dto, ValidationContext<StartTrainingDto> context)
     {
-        var speed = context.InstanceToValidate.ActorSpeed ?? Defaults.ActorSpeed;
-        if (stages is null || speed is < EpisodeLimits.MinActorSpeed or > EpisodeLimits.MaxActorSpeed)
+        if (!TrainingRules.TryGetMode(dto.Learns, out var mode))
         {
+            return;
+        }
+
+        var count = GetEnemyCount(dto);
+        if (TrainingRules.GetErrorOfCount(mode, count) is { } wrongCount)
+        {
+            context.AddFailure(GetPathOfEnemies(nameof(EnemySettingsDto.Count)), wrongCount);
+        }
+
+        // With a wrong number of enemies the other errors are those of a right one.
+        var defaults = TrainingSettings.GetDefaults(mode, mode.NeedsEnemies() ? Math.Max(count, 1) : count);
+        Check(nameof(dto.Brain), dto.Brain, defaults.ActorBrain);
+        Check(nameof(dto.ModelId), GetModel(dto.Brain, dto.ModelId), defaults.ActorBrain);
+        if (defaults.Enemies.Count > 0)
+        {
+            // Without enemies their brain has no effect, but is no error, as in the other settings of episodes.
+            Check(GetPathOfEnemies(nameof(EnemySettingsDto.Brain)), dto.Enemies?.Brain, defaults.Enemies.Brain);
+            Check(
+                GetPathOfEnemies(nameof(EnemySettingsDto.ModelId)),
+                GetModel(dto.Enemies?.Brain, dto.Enemies?.ModelId),
+                defaults.Enemies.Brain);
+        }
+
+        Check(nameof(dto.ExitReward), dto.ExitReward, defaults.ExitReward);
+        Check(nameof(dto.CaughtPenalty), dto.CaughtPenalty, defaults.CaughtPenalty);
+        Check(nameof(dto.Penalty), dto.Penalty, defaults.Penalty);
+        Check(nameof(dto.EnemyRewards), dto.EnemyRewards, defaults.EnemyRewards);
+        Check(nameof(dto.ThresholdPercent), dto.ThresholdPercent, defaults.ThresholdPercent);
+
+        // A model without its brain already has an error.
+        static long? GetModel(string? brain, long? modelId) => BrainRules.IsTrainedModel(brain) ? modelId : null;
+
+        void Check(string field, object? given, object? meaning)
+        {
+            if (given is not null && meaning is null)
+            {
+                context.AddFailure(field, NoMeaning);
+            }
+        }
+    }
+
+    /// <summary>
+    /// What the stages have to do with the other settings. Only of values within their own limits; what Host fills in always
+    /// fits, except a proposal for a distance that the default map is too narrow for.
+    /// </summary>
+    private static void CheckStages(StartTrainingDto dto, ValidationContext<StartTrainingDto> context)
+    {
+        var count = GetEnemyCount(dto);
+        if (!TrainingRules.TryGetMode(dto.Learns, out var mode)
+            || count is < EpisodeLimits.MinEnemies or > EpisodeLimits.MaxEnemies)
+        {
+            return;
+        }
+
+        var distance = dto.Enemies?.Distance ?? Defaults.Enemies.Distance;
+        if (dto.Stages is not { } stages)
+        {
+            CheckDistance(count > 0 ? [TrainingLimits.DefaultWidth] : []);
             return;
         }
 
         for (var index = 0; index < stages.Count; index++)
         {
-            if (stages[index]?.MaxTurns is { } turns and >= TrainingLimits.MinTurns and <= TrainingLimits.MaxTurns
-                && turns * speed > TrainingLimits.MaxEpisodeSteps)
+            if (stages[index] is { } stage)
+            {
+                CheckMark(stage, GetPathOfStage(index, nameof(stage.WithEnemies)));
+                CheckLength(stage, GetPathOfStage(index, nameof(stage.MaxTurns)));
+            }
+        }
+
+        // A mark that is wrong by itself has its own error.
+        if (count > 0 && !mode.NeedsEnemies() && stages.All(stage => stage?.WithEnemies is false))
+        {
+            context.AddFailure(nameof(dto.Stages), "Must have at least one stage with enemies.");
+        }
+
+        CheckDistance(
+        [
+            .. stages
+                .Where(stage => stage is not null && HasEnemies(stage))
+                .Select(stage => stage!.Width)
+                .OfType<int>()
+                .Where(width => width >= TrainingLimits.MinWidth),
+        ]);
+
+        bool HasEnemies(StartTrainingStageDto stage) => count > 0 && stage.WithEnemies is not false;
+
+        void CheckMark(StartTrainingStageDto stage, string field)
+        {
+            if (stage.WithEnemies is true && count == 0)
+            {
+                context.AddFailure(field, "Must be omitted or false: the training has no enemies.");
+            }
+            else if (stage.WithEnemies is false && mode.NeedsEnemies())
+            {
+                context.AddFailure(field, $"Must be omitted or true when {mode} learns.");
+            }
+        }
+
+        void CheckLength(StartTrainingStageDto stage, string field)
+        {
+            var settings = Defaults with
+            {
+                ActorSpeed = dto.ActorSpeed ?? Defaults.ActorSpeed,
+                Enemies = Defaults.Enemies with { Count = count, Speed = dto.Enemies?.Speed ?? Defaults.Enemies.Speed },
+            };
+            if (!IsSpeed(settings.ActorSpeed)
+                || !IsSpeed(settings.Enemies.Speed)
+                || stage.MaxTurns is not ({ } turns and >= TrainingLimits.MinTurns and <= TrainingLimits.MaxTurns))
+            {
+                return;
+            }
+
+            var steps = turns * mode.GetSides().Max(settings.GetSpeed);
+            var allSteps = turns * settings.GetStepsPerTurn(HasEnemies(stage));
+            if (steps > TrainingLimits.MaxEpisodeSteps)
             {
                 context.AddFailure(
-                    $"{nameof(StartTrainingDto.Stages)}[{index}].{nameof(StartTrainingStageDto.MaxTurns)}",
-                    $"Turns x speed must be at most {TrainingLimits.MaxEpisodeSteps}, but is {turns * speed}.");
+                    field, $"Turns x speed must be at most {TrainingLimits.MaxEpisodeSteps}, but is {steps}.");
+            }
+            else if (allSteps > EpisodeLimits.MaxEpisodeSteps)
+            {
+                context.AddFailure(
+                    field, $"The steps of all actors must be at most {EpisodeLimits.MaxEpisodeSteps}, but are {allSteps}.");
+            }
+        }
+
+        void CheckDistance(IReadOnlyList<int> widths)
+        {
+            if (widths.Count > 0
+                && distance <= EpisodeLimits.MaxEnemyDistance
+                && TrainingRules.GetErrorOfDistance(distance, widths.Min()) is { } wrong)
+            {
+                context.AddFailure(GetPathOfEnemies(nameof(EnemySettingsDto.Distance)), wrong);
             }
         }
     }
+
+    private static bool IsSpeed(int value) => value is >= EpisodeLimits.MinActorSpeed and <= EpisodeLimits.MaxActorSpeed;
+
+    private static string GetPathOfEnemies(string field) => $"{nameof(StartTrainingDto.Enemies)}.{field}";
+
+    private static string GetPathOfStage(int index, string field) => $"{nameof(StartTrainingDto.Stages)}[{index}].{field}";
 
     private sealed class StageDtoValidator : AbstractValidator<StartTrainingStageDto>
     {
@@ -81,6 +225,17 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
             RuleFor(dto => dto.Height).NotNull().InclusiveBetween(TrainingLimits.MinHeight, TrainingLimits.MaxHeight);
             RuleFor(dto => dto.Episodes).InclusiveBetween(TrainingLimits.MinEpisodes, TrainingLimits.MaxEpisodes);
             RuleFor(dto => dto.MaxTurns).InclusiveBetween(TrainingLimits.MinTurns, TrainingLimits.MaxTurns);
+        }
+    }
+
+    private sealed class EnemyRewardsDtoValidator : AbstractValidator<EnemyRewardsDto>
+    {
+        public EnemyRewardsDtoValidator()
+        {
+            RuleFor(dto => dto.CatchReward).MustBeAReward(TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward);
+            RuleFor(dto => dto.CatchBonus).MustBeAReward(TrainingLimits.MinCatchBonus, TrainingLimits.MaxCatchBonus);
+            RuleFor(dto => dto.ExitPenalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
+            RuleFor(dto => dto.Penalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
         }
     }
 }

@@ -13,7 +13,7 @@ baseline: 2428 passed in 6 projects, all green              # unit tests before 
 updated: 2026-12-26
 
 ## Next step
-- T-14 and T-15 (T-9 to T-13 are done), then the pass (b) of test round 1, OC-4 for part (b). The tester also repairs TD-1 there. Texts for the Architect after (d): see the end of reports/implement-4.md and implement-5.md
+- Part (b) is written (T-9 to T-15). Now the pass (b) of test round 1, OC-4 for part (b). The tester also repairs TD-1 there. Texts for the Architect after (d): see the end of reports/implement-4.md, implement-5.md and implement-6.md
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -56,8 +56,8 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
 | TD-1 | test 1 | minor | In the tests, older than this feature: concurrency tests of Simulation reach their limit of 30 s when all test projects run at once; `--max-parallel-test-modules 1` is green | open |
-| TD-2 | test 1 (OC-4) | minor | Player: no space between the position and *Seen by an enemy* ("Enemy 3Seen by an enemy: no"); the class `column-gap-4` does not exist (`PlayerStatus.razor`) | open |
-| TD-3 | test 1 (OC-4) | minor | Player at 1700 px with enemies: the third switch goes to a line of its own and the map loses a line of height. Fix: *Show enemy vision* stands in the line of *Seen by an enemy* | open |
+| TD-2 | test 1 (OC-4) | minor | Player: no space between the position and *Seen by an enemy* ("Enemy 3Seen by an enemy: no"); the class `column-gap-4` does not exist (`PlayerStatus.razor`) | fixed |
+| TD-3 | test 1 (OC-4) | minor | Player at 1700 px with enemies: the third switch goes to a line of its own and the map loses a line of height. Fix: *Show enemy vision* stands in the line of *Seen by an enemy* | fixed |
 | TD-4 | test 1 (OC-1) | minor | With 50 enemies on 150x100 the player stops for up to 1.7 s when it reads the next 100 steps (1.4 MB): 300 steps at 5 per second take 64.1 s instead of 60. No requirement has a limit for it | minor-left |
 
 ## Manual checks
@@ -102,3 +102,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-26: T-9 to T-11 done (reports/implement-4.md); build, references, 2638 unit tests green, tests of `ml/` 24 green in the image `aisandbox-trainer:0014` (run of the implementer). Rollouts without enemies stay games x steps as in spec 0013 (16,384 with 8 games); "2,048 per learning" in my task was wrong. The random numbers of a training differ from before for the same seed (one learner for all stages); no requirement forbids it
 - 2026-12-26: OC-1 passed: slowest of 10 answers 171 ms (limit 1 s). For information: 300 steps on 150x100 at 5 per second without enemies 60.0 s, as in 0015; with 50 enemies 64.1 s (TD-4)
 - 2026-12-26: T-12 and T-13 done (reports/implement-5.md); build, references and 2722 unit tests green; the migration `TrainingSides` has not run on a database yet (tester). Reading: the penalty for being caught has no meaning with 0 enemies, so it is refused then (requirement 16)
+- 2026-12-26: T-14 and T-15 done, TD-2 and TD-3 fixed (reports/implement-6.md); build, references and 2800 unit tests green. The five decisions of the implementer in its report are accepted; the pass (b) starts

@@ -36,6 +36,7 @@ internal static class PresetMapping
         Brain = preset.Settings.ActorBrain.ToString(),
         ModelId = preset.Settings.ModelId,
         ModelName = preset.ModelName,
-        Enemies = preset.Settings.Enemies.ToDto(preset.Settings.Map),
+        Enemies = preset.Settings.Enemies.ToDto(
+            preset.Settings.Map, preset.EnemyModelName is { } enemyModel ? new UsedModel(enemyModel, IsDeleted: false) : null),
     };
 }

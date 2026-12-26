@@ -56,6 +56,9 @@ public sealed class EnemyPagesTests
         Assert.HasCount(1, page.FindAll(".map-vision"));
         Assert.HasCount(3, page.FindAll(".map-enemy"));
         Assert.Contains("Seen by an enemy: no", page.Find(".player-seen").TextContent);
+        // One line: the position, whether the hero is seen, and the switch. The buttons have the other two.
+        var line = page.Find(".player-seen").ParentElement!;
+        Assert.MatchesRegex(@"^\S.*\s+Seen by an enemy: no\s*Show enemy vision\s*$", line.TextContent.Trim());
 
         await GetSwitch(page, "Show vision").ChangeAsync(false);
         await GetSwitch(page, EnemyVision).ChangeAsync(true);

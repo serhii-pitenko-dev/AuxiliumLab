@@ -127,11 +127,11 @@ else if (!isLooking)
         }
     }
 
-    private protected override void ChooseModel(BrainChoice model)
+    private protected override void ChooseModel(BrainChoice model, string side)
     {
         if (!isStarting)
         {
-            form!.Choose(model, Models);
+            form!.Choose(model, side, Models);
         }
     }
 
@@ -259,7 +259,8 @@ else if (!isLooking)
             Enemies = form.Settings.ToEnemies(),
             Seed = seed,
         };
-        var modelName = Models.Find(start.ModelId)?.Name;
+        var modelName = Models.Find(start.ModelId, ActorSides.Hero)?.Name;
+        var enemyModelName = Models.Find(start.Enemies?.ModelId, ActorSides.Enemy)?.Name;
         isStarting = true;
         areSettingsChosen = false;
         try
@@ -267,7 +268,7 @@ else if (!isLooking)
             var started = await Commands.SendAsync(token => Api.StartLiveRunAsync(start, token));
             if (!closing.IsCancellationRequested)
             {
-                Show(ShownLiveRun.CreateState(start, started, modelName));
+                Show(ShownLiveRun.CreateState(start, started, modelName, enemyModelName));
                 live!.Player.Play();
                 areSettingsOpen = areSettingsChosen && areSettingsOpen;
             }

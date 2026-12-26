@@ -279,7 +279,7 @@ public sealed class LargerMapsTests
         Assert.AreEqual(4, (await scenario.ReadAsync<PagedListDto<TrainingSummaryDto>>("/trainings")).Total);
 
         Assert.AreSequenceEqual(
-            [new ModelDto(2, "Old", Radius, TrainingFailed: true)],
+            [new ModelDto(2, "Old", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: true)],
             (await scenario.ReadAsync<ModelDto[]>("/models")).Where(model => model.Id == 2));
 
         // Seed, side of the map and steps. Played by Host of commit f3b0ef3 with the training 2 of above, over its API.

@@ -24,8 +24,8 @@ public interface IEpisodeSettingsDto
     string? Brain { get; }
 
     /// <summary>
-    /// The id of a <see cref="ModelDto"/>. Given exactly with the brain TrainedModel. The vision radius is then the one of the
-    /// model: omitted it is filled in, another one is refused.
+    /// The id of a <see cref="ModelDto"/> of the hero. Given exactly with the brain TrainedModel. The vision radius is then the one
+    /// of the model: omitted it is filled in, another one is refused.
     /// </summary>
     long? ModelId { get; }
 

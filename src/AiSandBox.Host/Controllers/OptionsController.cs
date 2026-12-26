@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.Host.Trainings;
 using AiSandBox.Host.Validation;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.AspNetCore.Mvc;
@@ -19,7 +20,7 @@ public sealed class OptionsController : ControllerBase
         return new OptionsDto
         {
             Processors = processors.Value,
-            Brains = [.. BrainRules.GetOffered(ActorSide.Hero).Select(brain => brain.ToString())],
+            Brains = [.. SideBrains.Get(ActorSide.Hero).Select(brain => brain.ToString())],
             DefaultBrain = defaults.ActorBrain.ToString(),
             Episodes = new LimitsDto(SeriesLimits.MinEpisodes, SeriesLimits.MaxEpisodes, Default: null),
             Width = new LimitsDto(EpisodeLimits.MinWidth, EpisodeLimits.MaxWidth, defaults.Map.Width),
@@ -54,7 +55,7 @@ public sealed class OptionsController : ControllerBase
         Speed = new LimitsDto(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed, defaults.Enemies.Speed),
         VisionRadius = new LimitsDto(
             EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius, defaults.Enemies.VisionRadius),
-        Brains = [.. BrainRules.GetOffered(ActorSide.Enemy).Select(brain => brain.ToString())],
+        Brains = [.. SideBrains.Get(ActorSide.Enemy).Select(brain => brain.ToString())],
         DefaultBrain = defaults.Enemies.Brain.ToString(),
     };
 
@@ -63,6 +64,7 @@ public sealed class OptionsController : ControllerBase
         var defaults = new TrainingSettings();
         return new TrainingOptionsDto
         {
+            Modes = [.. LearningModes.Available.Select(mode => mode.ToDto())],
             Width = new LimitsDto(TrainingLimits.MinWidth, TrainingLimits.MaxWidth, TrainingLimits.DefaultWidth),
             Height = new LimitsDto(TrainingLimits.MinHeight, TrainingLimits.MaxHeight, TrainingLimits.DefaultHeight),
             Stages = new LimitsDto(TrainingLimits.MinStages, TrainingLimits.MaxStages, Default: null),
@@ -75,6 +77,8 @@ public sealed class OptionsController : ControllerBase
                 TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward, defaults.ExitReward!.Value),
             Penalty = new DecimalLimitsDto(
                 TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty, defaults.Penalty!.Value),
+            CatchBonus = new DecimalLimitsDto(
+                TrainingLimits.MinCatchBonus, TrainingLimits.MaxCatchBonus, new EnemyRewardSettings().CatchBonus),
             RewardDecimals = TrainingLimits.MaxRewardDecimals,
             ThresholdPercent = new LimitsDto(
                 TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent, defaults.ThresholdPercent),
@@ -87,7 +91,9 @@ public sealed class OptionsController : ControllerBase
                 RolloutRules.MinStepsPerGame,
                 RolloutRules.Steps,
                 RolloutRules.MinGames,
-                RolloutRules.MaxGames),
+                RolloutRules.MaxGames,
+                RolloutRules.GamesWithEnemies,
+                RolloutRules.DecisionsWithEnemies),
             MaxNameLength = TrainingLimits.MaxNameLength,
         };
     }

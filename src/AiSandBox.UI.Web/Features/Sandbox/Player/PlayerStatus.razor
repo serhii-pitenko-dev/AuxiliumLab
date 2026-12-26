@@ -1,4 +1,4 @@
-@* Which step is shown, and why no other can be. *@
+@* Which step is shown, and why no other can be. With enemies whether they see the hero, and the switch of their area. *@
 @inherits PlayerPart
 
 @if (Player.Failure is { } failure)
@@ -11,14 +11,35 @@
         }
     </MudAlert>
 }
-<div class="d-flex flex-wrap column-gap-4 mb-2">
+<div class="d-flex flex-wrap align-center gap-x-4 mb-2">
     <MudText Class="player-position" role="status">@PlayerTexts.GetPosition(Player)</MudText>
-    @if (Player.Map?.EnemyView is { } view)
+    @* Also for whoever reads or copies the line as text: the gap is only drawn. *@
+    @(" ")
+    @if (Player.Map?.EnemyView is { } enemies)
     {
-        <MudText Class="player-seen">Seen by an enemy: <b>@(view.SeesHero ? "yes" : "no")</b></MudText>
+        <MudText Class="player-seen">Seen by an enemy: <b>@(enemies.SeesHero ? "yes" : "no")</b></MudText>
+        @* Here, because the line of the buttons has no room for it. *@
+        <MudSwitch T="bool" Label="Show enemy vision" Color="Color.Primary" Size="Size.Small"
+                   Value="View.IsEnemyVisionShown" ValueChanged="SwitchEnemyVisionAsync"
+                   Disabled="enemies.SeesWholeMap" />
     }
 </div>
 
 @code {
-    protected override object GetShown() => (Player.Failure, PlayerTexts.GetPosition(Player), Player.Map?.EnemyView?.SeesHero);
+    /// <summary>Of the page, so it outlives this component.</summary>
+    [Parameter, EditorRequired]
+    public PlayerView View { get; set; } = null!;
+
+    /// <summary>The map is another component, which has to be drawn again.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback ViewSwitched { get; set; }
+
+    protected override object GetShown() => (Player.Failure, PlayerTexts.GetPosition(Player), Player.Map?.EnemyView?.SeesHero,
+        Player.Map?.EnemyView?.SeesWholeMap);
+
+    private Task SwitchEnemyVisionAsync(bool value)
+    {
+        View.IsEnemyVisionShown = value;
+        return ViewSwitched.InvokeAsync();
+    }
 }

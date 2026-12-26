@@ -52,11 +52,11 @@ else
         }
     }
 
-    private protected override void ChooseModel(BrainChoice model)
+    private protected override void ChooseModel(BrainChoice model, string side)
     {
         if (batch!.Rows.FirstOrDefault() is { IsOpen: true } row)
         {
-            row.Form.Choose(model, Models);
+            row.Form.Choose(model, side, Models);
         }
     }
 

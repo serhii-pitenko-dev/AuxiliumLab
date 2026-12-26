@@ -47,8 +47,7 @@ public sealed class EnemyFieldsTests
         await page.SetAsync(Distance, "7");
         await page.SetAsync(Speed, "4");
         await page.SetAsync(Radius, "-1");
-        var brain = page.FindComponents<MudSelect<string>>().Single(select => select.Instance.Label == Brain);
-        await page.InvokeAsync(() => brain.Instance.ValueChanged.InvokeAsync("Random"));
+        UiTestContext.ChooseBrain(page, page, "Random", Brain);
         page.Click("Run");
 
         page.WaitForAssertion(() => Assert.HasCount(2, sent));
@@ -167,7 +166,7 @@ public sealed class EnemyFieldsTests
             Brain = "Random", Enemies = form.Settings.ToEnemies(),
         };
 
-        var state = ShownLiveRun.CreateState(start, new LiveRunStartedDto(Guid.NewGuid(), 77), modelName: null);
+        var state = ShownLiveRun.CreateState(start, new LiveRunStartedDto(Guid.NewGuid(), 77), modelName: null, enemyModelName: null);
 
         Assert.AreEqual(TestData.NoEnemies with { Count = 3 }, state.Enemies);
         Assert.Contains(" · 3 enemies: distance at least 5, speed 2, vision 5 cells, Chaser · seed 77", LiveRunTexts.GetSettings(state));

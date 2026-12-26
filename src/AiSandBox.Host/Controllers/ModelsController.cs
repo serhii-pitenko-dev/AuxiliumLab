@@ -14,6 +14,12 @@ public sealed class ModelsController : ControllerBase
         [FromServices] IListModels listModels,
         CancellationToken cancellationToken) =>
         (await listModels.ExecuteAsync(cancellationToken))
-            .Select(model => new ModelDto(model.Id, model.Name, model.VisionRadius, model.TrainingFailed))
+            .Select(model => new ModelDto(
+                model.Id,
+                model.Name,
+                model.Side.ToString(),
+                model.VisionRadius,
+                model.SeesEnemies,
+                model.TrainingFailed))
             .ToArray();
 }

@@ -32,24 +32,36 @@ internal static class EpisodeSettingsMapping
             Speed = dto.Enemies?.Speed ?? defaults.Speed,
             VisionRadius = dto.Enemies?.VisionRadius ?? defaults.VisionRadius,
             Brain = ToBrain(dto.Enemies?.Brain) ?? defaults.Brain,
+            ModelId = dto.Enemies?.ModelId,
         };
     }
 
     /// <param name="enemies">What they have in common.</param>
     /// <param name="map">Null when the map is not generated.</param>
+    /// <param name="model">The one they play with. Null without one.</param>
     /// <param name="readyMap">Null when the map is generated.</param>
-    public static EnemiesDto ToDto(this EnemySettings enemies, MapSettings? map, ReadyMapSource? readyMap = null) => new()
+    public static EnemiesDto ToDto(
+        this EnemySettings enemies, MapSettings? map, UsedModel? model, ReadyMapSource? readyMap = null) => new()
     {
         Count = readyMap?.EnemyCount ?? map!.EnemyCount,
         Distance = map?.EnemyDistance,
         Speed = enemies.Speed,
         VisionRadius = enemies.VisionRadius,
         Brain = enemies.Brain.ToString(),
+        ModelId = enemies.ModelId,
+        ModelName = model?.Name,
+        ModelDeleted = model?.IsDeleted is true,
     };
 
     /// <summary>The radius is omitted, and it is not the default one but that of the model.</summary>
     public static bool UsesRadiusOfModel(this IEpisodeSettingsDto dto) => dto.ModelId is not null && dto.VisionRadius is null;
 
-    private static BrainKind? ToBrain(string? name) =>
+    /// <summary>The same for the enemies.</summary>
+    public static bool UsesRadiusOfEnemyModel(this IEpisodeSettingsDto dto) => dto.Enemies.UsesRadiusOfModel();
+
+    public static bool UsesRadiusOfModel(this EnemySettingsDto? dto) => dto is { ModelId: not null, VisionRadius: null };
+
+    /// <summary>Null when it is omitted.</summary>
+    public static BrainKind? ToBrain(string? name) =>
         name is null ? null : Enum.Parse<BrainKind>(name, ignoreCase: true);
 }

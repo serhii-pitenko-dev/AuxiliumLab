@@ -9,13 +9,13 @@
     {
         <BusyButton Text="Rename" Disabled="IsCancelling" OnClick="RenameAsync" />
         <BusyButton Text="Cancel" Color="Color.Error" Busy="IsCancelling" OnClick="CancelAsync" />
-        @if (training.HasUsableModel)
+        @if (training.Sides.FirstOrDefault(side => side.HasUsableModel) is { Side: var side })
         {
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Href="@Routes.GetRun(Id)">
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Href="@Routes.GetRun(Id, side)">
                 Run
             </MudButton>
             <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                       Href="@Routes.GetStartSeries(Id)">
+                       Href="@Routes.GetStartSeries(Id, side)">
                 Start series
             </MudButton>
         }
@@ -49,7 +49,14 @@ else
                     <th scope="col">Stage</th>
                     <th scope="col" style="text-align: right">Episodes</th>
                     <th scope="col" style="text-align: right">Maximum turns</th>
-                    <th scope="col" style="text-align: right">Steps per game in a rollout</th>
+                    @if (training.Enemies.Count > 0)
+                    {
+                        <th scope="col">With enemies</th>
+                    }
+                    else
+                    {
+                        <th scope="col" style="text-align: right">Steps per game in a rollout</th>
+                    }
                     <th scope="col" style="text-align: right">Games at the same time</th>
                 </tr>
             </thead>
@@ -60,7 +67,16 @@ else
                         <th scope="row">@TrainingTexts.GetStage(stage)</th>
                         <td style="text-align: right">@Format.Count(stage.EpisodesToPlay)</td>
                         <td style="text-align: right">@Format.Count(stage.MaxTurns)</td>
-                        <td style="text-align: right">@Format.Count(stage.StepsPerGame)</td>
+                        @if (training.Enemies.Count > 0)
+                        {
+                            <td>@(stage.WithEnemies ? "yes" : "no")</td>
+                        }
+                        else
+                        {
+                            <td style="text-align: right">
+                                @(stage.StepsPerGame is { } steps ? Format.Count(steps) : Format.None)
+                            </td>
+                        }
                         <td style="text-align: right">@Format.Count(stage.Games)</td>
                     </tr>
                 }

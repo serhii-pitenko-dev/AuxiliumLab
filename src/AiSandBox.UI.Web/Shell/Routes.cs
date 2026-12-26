@@ -1,3 +1,5 @@
+using AiSandBox.Api.Dtos;
+
 namespace AiSandBox.UI.Web.Shell;
 
 /// <summary>The addresses of the pages.</summary>
@@ -33,13 +35,17 @@ internal static class Routes
     /// </summary>
     public const string ModelParameter = "model";
 
+    /// <summary>The same with the side of this model, one of <see cref="ActorSides"/>. Omitted: the hero.</summary>
+    public const string ModelSideParameter = "side";
+
     public static string GetTraining(long id) => $"{Trainings}/{id}";
 
     /// <summary>The form of a live run with a trained model chosen.</summary>
-    public static string GetRun(long modelId) => $"{Run}?{ModelParameter}={modelId}";
+    public static string GetRun(long modelId, string side = ActorSides.Hero) => $"{Run}?{GetModelQuery(modelId, side)}";
 
     /// <summary>The form of series with a trained model chosen.</summary>
-    public static string GetStartSeries(long modelId) => $"{StartSeries}?{ModelParameter}={modelId}";
+    public static string GetStartSeries(long modelId, string side = ActorSides.Hero) =>
+        $"{StartSeries}?{GetModelQuery(modelId, side)}";
 
     /// <summary>The recordings page with a series chosen.</summary>
     public static string GetRecordings(long seriesId) => $"{Recordings}?{SeriesParameter}={seriesId}";
@@ -50,4 +56,8 @@ internal static class Routes
 
     /// <summary>The series figures with a series ticked.</summary>
     public static string GetComparison(long seriesId) => $"{SeriesFigures}?{CompareParameter}={seriesId}";
+
+    private static string GetModelQuery(long id, string side) => side == ActorSides.Hero
+        ? $"{ModelParameter}={id}"
+        : $"{ModelParameter}={id}&{ModelSideParameter}={side}";
 }

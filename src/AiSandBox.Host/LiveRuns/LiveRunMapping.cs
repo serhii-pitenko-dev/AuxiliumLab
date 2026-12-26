@@ -37,7 +37,7 @@ internal static class LiveRunMapping
         ModelId = liveRun.Settings.ModelId,
         ModelName = liveRun.Model?.Name,
         ModelDeleted = liveRun.Model?.IsDeleted is true,
-        Enemies = liveRun.Settings.Enemies.ToDto(liveRun.Settings.Map),
+        Enemies = liveRun.Settings.Enemies.ToDto(liveRun.Settings.Map, liveRun.EnemyModel),
         Seed = liveRun.Seed,
         Steps = liveRun.Steps,
         AllSteps = liveRun.AllSteps,

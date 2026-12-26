@@ -12,7 +12,9 @@ public sealed record EnemyOptionsDto
     /// <summary>The minimum -1 is the whole map.</summary>
     public required LimitsDto VisionRadius { get; init; }
 
-    /// <summary>The brains that can play an enemy. Those of the hero are <see cref="OptionsDto.Brains"/>.</summary>
+    /// <summary>
+    /// The brains that can play an enemy. TrainedModel needs a model of the enemies. Those of the hero are <see cref="OptionsDto.Brains"/>.
+    /// </summary>
     public required IReadOnlyList<string> Brains { get; init; }
 
     public required string DefaultBrain { get; init; }

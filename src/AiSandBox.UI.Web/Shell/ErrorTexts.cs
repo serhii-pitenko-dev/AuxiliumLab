@@ -22,18 +22,14 @@ internal static class ErrorTexts
         "Could not confirm whether the training was created. "
         + "It is safe to press Try again on the page: that never makes a second training.";
 
-    /// <summary>The text of the code, with the series and presets that the answer names.</summary>
+    /// <summary>The text of the code, with the series, presets and trainings that the answer names.</summary>
     public static string Get(ApiException exception)
     {
         string?[] users =
         [
             exception.SeriesIds.Count == 0 ? null : $"series {string.Join(", ", exception.SeriesIds)}",
-            exception.PresetNames.Count switch
-            {
-                0 => null,
-                1 => $"preset {exception.PresetNames[0]}",
-                _ => $"presets {string.Join(", ", exception.PresetNames)}",
-            },
+            GetNamed("preset", exception.PresetNames),
+            GetNamed("training", exception.TrainingNames),
         ];
         var named = string.Join("; ", users.OfType<string>());
         return named is "" ? Get(exception.Code) : $"{Get(exception.Code)} Used by: {named}.";
@@ -62,7 +58,7 @@ internal static class ErrorTexts
         ErrorCodes.TrainerFailed => "The trainer has failed.",
         ErrorCodes.TrainingNotFound => "The training does not exist, or no longer.",
         ErrorCodes.TrainingNameTaken => "Another training has this name already.",
-        ErrorCodes.ModelInUse => "The model is still used by a preset or by a series that has not ended.",
+        ErrorCodes.ModelInUse => "The model is still used by a preset, or by a series or training that has not ended.",
         ErrorCodes.ModelDeleted => "The model of the live run is deleted, so it cannot be saved any more.",
         ErrorCodes.ModelUnreadable => "The model is damaged or does not fit.",
         ErrorCodes.DatabaseNotReady => "The database cannot be used now. Nothing changed.",
@@ -71,5 +67,13 @@ internal static class ErrorTexts
         ApiException.NoAnswer =>
             "Could not confirm whether it was done: the server did not answer. Check before you try again.",
         _ => Unknown,
+    };
+
+    /// <summary><c>presets Mine, Big</c></summary>
+    private static string? GetNamed(string what, IReadOnlyList<string> names) => names.Count switch
+    {
+        0 => null,
+        1 => $"{what} {names[0]}",
+        _ => $"{what}s {string.Join(", ", names)}",
     };
 }

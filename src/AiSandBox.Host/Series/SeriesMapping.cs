@@ -21,7 +21,8 @@ internal static class SeriesMapping
         dto.StartFrom is { } from ? new RecordingStep(from.SeriesId!.Value, from.Episode!.Value, from.Step!.Value) : null,
         dto.Map?.ToState(),
         requestKey,
-        dto.UsesRadiusOfModel());
+        dto.UsesRadiusOfModel(),
+        dto.UsesRadiusOfEnemyModel());
 
     /// <summary>The DTO must be valid.</summary>
     public static SeriesFilter ToFilter(this SeriesFilterDto dto) => new()
@@ -49,7 +50,7 @@ internal static class SeriesMapping
         ModelId = progress.Settings.ModelId,
         ModelName = progress.Model?.Name,
         ModelDeleted = progress.Model?.IsDeleted is true,
-        Enemies = progress.Settings.Enemies.ToDto(progress.Settings.Map, progress.ReadyMap),
+        Enemies = progress.Settings.Enemies.ToDto(progress.Settings.Map, progress.EnemyModel, progress.ReadyMap),
         Seed = progress.Seed,
         Threads = progress.Threads,
         Done = progress.Done,

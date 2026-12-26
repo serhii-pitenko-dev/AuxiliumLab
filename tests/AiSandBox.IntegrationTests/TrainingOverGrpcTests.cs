@@ -92,7 +92,7 @@ public sealed class TrainingOverGrpcTests
         Assert.AreSequenceEqual(training.Stages.Select(Describe), after.Stages.Select(Describe));
         Assert.AreEqual(ScriptedCallEnd.Cancelled, await (await trainer.WaitForCallAsync(Token)).Ended.WaitAsync(Token));
         Assert.AreEqual(
-            new ModelDto(id, training.Name, Radius, TrainingFailed: true),
+            new ModelDto(id, training.Name, ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: true),
             (await scenario.ReadAsync<ModelDto[]>("/models")).Single());
         await PlayAsync(scenario, id, seed: 9);
     }
@@ -264,7 +264,10 @@ public sealed class TrainingOverGrpcTests
         Assert.IsGreaterThan(1000, training.Stages[0].Episodes);
         Assert.AreEqual("Completed", (await WaitForEndAsync(scenario, next)).State);
         Assert.AreSequenceEqual(
-            [new ModelDto(next, $"PPO 10x10 b20 r3 #{next}", Radius, false), new ModelDto(id, $"PPO 20x20 b20 r3 #{id}", Radius, true)],
+            [
+                new ModelDto(next, $"PPO 10x10 b20 r3 #{next}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: false),
+                new ModelDto(id, $"PPO 20x20 b20 r3 #{id}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: true),
+            ],
             await scenario.ReadAsync<ModelDto[]>("/models"));
         await PlayAsync(scenario, id, seed: 9);
     }

@@ -45,6 +45,99 @@ public sealed class TrainingPageTests
         AssertButtons(page, hasModel: false);
     }
 
+    /// <summary>Spec 0014, requirement 20.</summary>
+    [TestMethod]
+    public async Task TrainingOfTheHeroWithEnemiesShowsAllItsSettingsAndEnds()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Completed,
+            TestData.CreateStage(1, TrainingStageStates.Reached, 3_000, 0.9),
+            TestData.CreateStage(2, TrainingStageStates.NotReached, 10_000, 0.2) with
+            {
+                WithEnemies = true, ThresholdPercent = 41, CaughtRate = 0.7, TurnLimitRate = 0.1, StepsPerGame = null,
+            }) with
+            {
+                Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: 1_234, HasUsableModel: true, SeesEnemies: true)],
+                Enemies = new EnemiesDto
+                {
+                    Count = 3, Distance = 7, Speed = 4, VisionRadius = 9, Brain = "TrainedModel", ModelId = 8, ModelName = "Hunter",
+                    ModelDeleted = true,
+                },
+                ExitReward = 2.25m,
+                CaughtPenalty = -3.5m,
+                Penalty = -0.75m,
+                ThresholdPercent = 41,
+            });
+
+        var page = Render(context);
+
+        Assert.AreSequenceEqual(
+            ["2. 20x20", "10,000 / 10,000", "20.0%", "70.0%", "10.0%", "12.3", "1 min 0 s", "not reached"], page.GetRows(Stages)[1]);
+        Assert.StartsWith("1. 10x10", page.GetRows(Stages)[0][0]);
+        Assert.EndsWith("without enemies", page.GetRows(Stages)[0][0]);
+        Assert.HasCount(1, page.FindAll("[aria-label='Below the threshold of 41%']"));
+        Assert.DoesNotContain("the last rollout is played to its end", page.Markup);
+        foreach (var text in new[]
+        {
+            "Hunter", "(deleted)", "3 enemies", "distance at least 7", "speed 4", "1,234", "2.25", "-3.5", "-0.75", "41% of found exits",
+        })
+        {
+            Assert.Contains(text, page.Markup, text);
+        }
+
+        AssertButtons(page, hasModel: true);
+    }
+
+    [TestMethod]
+    public async Task TrainingOfTheEnemiesShowsTheirRewardsAndOffersTheirModel()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Completed,
+            TestData.CreateStage(1, TrainingStageStates.NotReached, 30_000, 0.8) with
+            {
+                WithEnemies = true, ThresholdPercent = 42, StepsPerGame = null,
+            }) with
+            {
+                Learns = "Enemies",
+                Sides = [new TrainingSideDto(ActorSides.Enemy, Learnings: 77, HasUsableModel: true, SeesEnemies: true)],
+                Brain = "TrainedModel",
+                ModelId = 9,
+                ModelName = "Runner",
+                Enemies = TestData.NoEnemies with { Count = 2, Brain = null },
+                ExitReward = null,
+                Penalty = null,
+                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m },
+                ThresholdPercent = 42,
+                ThresholdNotReached = true,
+            });
+
+        var page = Render(context);
+
+        Assert.Contains("fewer than 42% catches", GetSummary(page));
+        foreach (var text in new[] { "Runner", "2 enemies", "77", "1.5", "0.35", "-2.5", "-0.45", "42% of catches" })
+        {
+            Assert.Contains(text, page.Markup, text);
+        }
+
+        Assert.IsNotNull(page.Find("a[href='/run?model=3&side=Enemy']"));
+        Assert.IsNotNull(page.Find("a[href='/series/start?model=3&side=Enemy']"));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ModelThatDoesNotSeeEnemiesIsMarked(bool sees)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Completed) with
+        {
+            Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: 5, HasUsableModel: true, SeesEnemies: sees)],
+        });
+
+        Assert.AreEqual(!sees, Render(context).Markup.Contains("does not see enemies", StringComparison.Ordinal));
+    }
+
     [TestMethod]
     public async Task QueuedTrainingShowsWhatItWaitsFor()
     {
@@ -74,6 +167,7 @@ public sealed class TrainingPageTests
             TestData.CreateStage(3)) with
             {
                 ThresholdNotReached = isEarly,
+                Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: 12, HasUsableModel: true, SeesEnemies: false)],
                 HasUsableModel = true,
             });
 
@@ -102,6 +196,7 @@ public sealed class TrainingPageTests
             {
                 Failure = new TrainingFailureDto(
                     "TrainerFailed", TestData.Now, 2, 4_100, "0af7651916cd43dd8448eb211c80319c", Html),
+                Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: 12, HasUsableModel: true, SeesEnemies: false)],
                 HasUsableModel = true,
             });
 

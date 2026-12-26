@@ -33,9 +33,9 @@ internal sealed class FakeApi : IApiClient
 
     public Func<long, CancellationToken, Task<TrainingDto>>? Training { get; set; }
 
-    /// <summary>Width, height, speed. The stages of 30x30 by default, whatever is asked for.</summary>
-    public Func<int, int, int, CancellationToken, Task<IReadOnlyList<ProposedStageDto>>> ProposedStages { get; set; } =
-        (_, _, _, _) => Task.FromResult(TestData.ProposedStages);
+    /// <summary>The stages of 30x30 by default, whatever is asked for.</summary>
+    public Func<ProposedStagesQueryDto, CancellationToken, Task<IReadOnlyList<ProposedStageDto>>> ProposedStages { get; set; } =
+        (_, _) => Task.FromResult(TestData.ProposedStages);
 
     public Func<StartTrainingDto, string, CancellationToken, Task<TrainingStartedDto>>? StartTraining { get; set; }
 
@@ -133,10 +133,16 @@ internal sealed class FakeApi : IApiClient
     public Task<TrainingDto> GetTrainingAsync(long id, CancellationToken cancellationToken) =>
         Record($"training {id}", Training)(id, cancellationToken);
 
-    /// <summary>For example <c>propose 30x30 3</c>.</summary>
+    /// <summary>For example <c>propose 30x30 3</c>, with enemies <c>propose 30x30 3 Hero, 2 enemies, speed 2, distance 5</c>.</summary>
     public Task<IReadOnlyList<ProposedStageDto>> GetProposedStagesAsync(
-        int width, int height, int actorSpeed, CancellationToken cancellationToken) =>
-        Record($"propose {width}x{height} {actorSpeed}", ProposedStages)(width, height, actorSpeed, cancellationToken);
+        ProposedStagesQueryDto query, CancellationToken cancellationToken)
+    {
+        var enemies = query.EnemyCount > 0
+            ? $" {query.Learns}, {query.EnemyCount} enemies, speed {query.EnemySpeed}, distance {query.EnemyDistance}"
+            : "";
+        return Record($"propose {query.Width}x{query.Height} {query.ActorSpeed}{enemies}", ProposedStages)(
+            query, cancellationToken);
+    }
 
     public Task<TrainingStartedDto> StartTrainingAsync(
         StartTrainingDto training, string requestKey, CancellationToken cancellationToken) =>

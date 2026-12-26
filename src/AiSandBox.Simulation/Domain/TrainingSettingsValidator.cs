@@ -119,7 +119,7 @@ internal static class TrainingSettingsValidator
             settings.Enemies.Count,
             EpisodeLimits.MinEnemies,
             EpisodeLimits.MaxEnemies);
-        if (settings.Enemies.Count == 0 && settings.Learns != LearningMode.Hero)
+        if (settings.Enemies.Count == 0 && settings.Learns.NeedsEnemies())
         {
             throw Invalid(
                 GetPathOfEnemies(nameof(TrainingEnemySettings.Count)),
@@ -168,7 +168,7 @@ internal static class TrainingSettingsValidator
                 throw Invalid(setting, "is true, but the training has no enemies");
             }
 
-            if (!stages[index].WithEnemies && settings.Learns != LearningMode.Hero)
+            if (!stages[index].WithEnemies && settings.Learns.NeedsEnemies())
             {
                 throw Invalid(setting, "is false, but only a training of the hero can have stages without enemies");
             }

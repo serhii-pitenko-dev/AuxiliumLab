@@ -47,7 +47,7 @@ public sealed class TrainingsController : ControllerBase
             [.. trainings.Items.Select(training => training.ToDto())], trainings.Total);
     }
 
-    /// <summary>The stages for a new training on a map of this size. Needs neither the database nor the trainer.</summary>
+    /// <summary>The stages for a new training with these settings on a map of this size. Needs neither the database nor the trainer.</summary>
     [HttpGet("proposed-stages")]
     public ActionResult<IReadOnlyList<ProposedStageDto>> ProposeStages(
         [FromQuery] ProposedStagesQueryDto query,
@@ -57,7 +57,7 @@ public sealed class TrainingsController : ControllerBase
 
         ProposedStageDto[] stages =
         [
-            .. ProposedStages.Create(query.Width!.Value, query.Height!.Value, query.ActorSpeed!.Value)
+            .. ProposedStages.Create(query.Width!.Value, query.Height!.Value, query.ToSettings())
                 .Select(stage => stage.ToDto()),
         ];
         return stages;

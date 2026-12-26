@@ -20,6 +20,10 @@ public abstract class EpisodeFormPage : PollingComponent
     [SupplyParameterFromQuery(Name = Routes.ModelParameter)]
     public long? Model { get; set; }
 
+    /// <summary>The side that this model plays. Null: the hero.</summary>
+    [SupplyParameterFromQuery(Name = Routes.ModelSideParameter)]
+    public string? ModelSide { get; set; }
+
     /// <summary>Null until they have been read.</summary>
     private protected OptionsDto? Options { get; private set; }
 
@@ -63,7 +67,9 @@ public abstract class EpisodeFormPage : PollingComponent
     private protected abstract void StartForms(OptionsDto options);
 
     /// <summary>Chooses a model in the first form. Called once, after <see cref="StartForms"/> has got the presets.</summary>
-    private protected abstract void ChooseModel(BrainChoice model);
+    /// <param name="model">The model.</param>
+    /// <param name="side">The one of <see cref="ActorSides"/> that it plays.</param>
+    private protected abstract void ChooseModel(BrainChoice model, string side);
 
     /// <summary>After a preset was saved or deleted, or when that could not be confirmed.</summary>
     protected void ReadPresetsAgain() => presetPoller.ReadNow();
@@ -84,29 +90,14 @@ public abstract class EpisodeFormPage : PollingComponent
         }
 
         isModelDone = true;
-        if (Models.Find(id) is null)
+        var side = ModelSide ?? ActorSides.Hero;
+        if (Models.Find(id, side) is null)
         {
             Notifications.Warning($"Model {id} cannot be chosen, or no longer.");
         }
         else
         {
-            ChooseModel(BrainChoice.Of(id));
-        }
-    }
-
-    private async Task<T> ReadAsync<T>(
-        Func<CancellationToken, Task<T>> read, Action reportFailure, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await read(cancellationToken);
-        }
-        catch (Exception exception) when (exception is ApiException or OperationCanceledException)
-        {
-            // Said at the first failed try (a time limit cancels it): the user does not have to wait for the retries.
-            reportFailure();
-            StateHasChanged();
-            throw;
+            ChooseModel(BrainChoice.Of(id), side);
         }
     }
 }

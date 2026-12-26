@@ -10,13 +10,17 @@ public sealed class TrainingStageFields
 {
     private readonly TrainingForm form;
 
-    internal TrainingStageFields(TrainingForm form, ProposedStageDto stage)
+    /// <param name="form">The form with the row.</param>
+    /// <param name="stage">The values.</param>
+    /// <param name="isMarked">See <see cref="IsMarked"/>.</param>
+    internal TrainingStageFields(TrainingForm form, ProposedStageDto stage, bool isMarked)
     {
         this.form = form;
         Width = stage.Width;
         Height = stage.Height;
         Episodes = stage.Episodes;
         MaxTurns = stage.MaxTurns;
+        IsMarked = isMarked;
     }
 
     /// <summary>A copy.</summary>
@@ -27,6 +31,7 @@ public sealed class TrainingStageFields
         Height = original.Height;
         Episodes = original.Episodes;
         MaxTurns = original.MaxTurns;
+        IsMarked = original.IsMarked;
     }
 
     internal int? Width { get; set; }
@@ -37,26 +42,37 @@ public sealed class TrainingStageFields
 
     internal int? MaxTurns { get; set; }
 
+    /// <summary>The mark <em>With enemies</em>. It counts only while the form has it, see <see cref="WithEnemies"/>.</summary>
+    internal bool IsMarked { get; set; }
+
+    /// <summary>The maps of the stage have the enemies of the training.</summary>
+    internal bool WithEnemies => form.HasEnemies && (IsMarked || !form.HasMarks);
+
     /// <summary>Of the map. Null while its size is empty or not valid.</summary>
     internal int? Cells =>
         IsWithin(form.Options.Width, Width) && IsWithin(form.Options.Height, Height) ? Width * Height : null;
 
-    /// <summary>In steps. Null while a field it depends on is empty or not valid, as are the values below.</summary>
+    /// <summary>
+    /// In steps of a side that learns. Null while a field it depends on is empty or not valid, as are the values below.
+    /// </summary>
     internal int? LongestEpisode =>
-        IsWithin(form.Options.MaxTurns, MaxTurns) && IsWithin(form.Options.ActorSpeed, form.ActorSpeed)
-            && MaxTurns * form.ActorSpeed is { } steps && steps <= form.Options.MaxEpisodeSteps
+        IsWithin(form.Options.MaxTurns, MaxTurns) && form.LearningSpeed is { } speed
+            && MaxTurns * speed is { } steps && steps <= form.Options.MaxEpisodeSteps
             ? steps
             : null;
 
-    internal decimal? PenaltyPerStep => form.GetPenaltyError(form.Penalty) is null ? form.Penalty / LongestEpisode : null;
+    internal decimal? PenaltyPerStep => form.LearningPenalty / LongestEpisode;
 
-    internal int? StepsPerGame => LongestEpisode is { } steps
+    /// <summary>Null also with enemies: there a rollout is not measured in steps.</summary>
+    internal int? StepsPerGame => !form.HasEnemies && LongestEpisode is { } steps
         ? Math.Max(form.Options.Rollout.EpisodesPerGame * steps, form.Options.Rollout.MinStepsPerGame)
         : null;
 
-    internal int? Games => StepsPerGame is { } steps
-        ? Math.Clamp(form.Options.Rollout.Steps / steps, form.Options.Rollout.MinGames, form.Options.Rollout.MaxGames)
-        : null;
+    internal int? Games => form.HasEnemies
+        ? form.Options.Rollout.GamesWithEnemies
+        : StepsPerGame is { } steps
+            ? Math.Clamp(form.Options.Rollout.Steps / steps, form.Options.Rollout.MinGames, form.Options.Rollout.MaxGames)
+            : null;
 
-    private static bool IsWithin(LimitsDto limits, int? value) => value >= limits.Min && value <= limits.Max;
+    internal static bool IsWithin(LimitsDto limits, int? value) => value >= limits.Min && value <= limits.Max;
 }

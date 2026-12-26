@@ -19,6 +19,9 @@ public static class LearningModes
     public static IReadOnlyList<ActorSide> GetSides(this LearningMode mode) =>
         [.. new[] { ActorSide.Hero, ActorSide.Enemy }.Where(side => mode.Learns(side))];
 
+    /// <summary>There is at least one enemy, and every stage has the enemies.</summary>
+    public static bool NeedsEnemies(this LearningMode mode) => mode.Learns(ActorSide.Enemy);
+
     /// <summary>Both sides learn, so Host plays nobody.</summary>
     public static bool IsJoint(this LearningMode mode) => mode.GetSides().Count > 1;
 }

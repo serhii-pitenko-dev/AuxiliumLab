@@ -30,9 +30,11 @@ public sealed class EnemiesApiTests
             "enemies.brain", "enemies.count", "enemies.distance", "enemies.speed", "enemies.visionRadius");
         await AssertInvalidAsync(
             """{"count":51,"distance":101,"speed":11,"visionRadius":101,"brain":"TrainedModel"}""",
-            "enemies.brain", "enemies.count", "enemies.distance", "enemies.speed", "enemies.visionRadius");
+            "enemies.count", "enemies.distance", "enemies.modelId", "enemies.speed", "enemies.visionRadius");
 
         // Also without enemies.
+        await AssertInvalidAsync("""{"count":0,"modelId":3}""", "enemies.modelId");
+        await AssertInvalidAsync("""{"count":1,"brain":"Chaser","modelId":3}""", "enemies.modelId");
         await AssertInvalidAsync("""{"count":0,"speed":11}""", "enemies.speed");
         await AssertInvalidAsync("""{"count":1.5}""", "enemies.count");
         await AssertInvalidAsync("5", "enemies");
@@ -73,6 +75,15 @@ public sealed class EnemiesApiTests
         var settings = host.Commands.Started!.Settings;
         Assert.AreEqual(new MapSettings { EnemyCount = 50, EnemyDistance = 100 }, settings.Map);
         Assert.AreEqual(new EnemySettings { Speed = 1, VisionRadius = -1, Brain = BrainKind.Random }, settings.Enemies);
+
+        await StartSeriesAsync("""{"episodes":1,"enemies":{"count":2,"brain":"trainedModel","modelId":3}}""");
+        Assert.AreEqual(new EnemySettings { Brain = BrainKind.TrainedModel, ModelId = 3 }, host.Commands.Started!.Settings.Enemies);
+        Assert.AreEqual((false, true), (host.Commands.Started.UseRadiusOfModel, host.Commands.Started.UseRadiusOfEnemyModel));
+
+        await StartSeriesAsync(
+            """{"episodes":1,"brain":"TrainedModel","modelId":4,"enemies":{"count":2,"visionRadius":5,"brain":"TrainedModel","modelId":3}}""");
+        Assert.AreEqual(4L, host.Commands.Started!.Settings.ModelId);
+        Assert.AreEqual((true, false), (host.Commands.Started.UseRadiusOfModel, host.Commands.Started.UseRadiusOfEnemyModel));
 
         await StartSeriesAsync("""{"episodes":1,"enemies":{"count":2}}""");
         settings = host.Commands.Started!.Settings;

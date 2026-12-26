@@ -1,6 +1,6 @@
 namespace AiSandBox.Api.Dtos;
 
-/// <summary>For which map stages are proposed. All three are required.</summary>
+/// <summary>For which map and which training stages are proposed. The first three are required.</summary>
 public sealed record ProposedStagesQueryDto
 {
     /// <summary>10 to 150.</summary>
@@ -9,6 +9,18 @@ public sealed record ProposedStagesQueryDto
     /// <summary>10 to 100.</summary>
     public int? Height { get; init; }
 
-    /// <summary>The number of steps in a turn. It limits the turns of a stage.</summary>
+    /// <summary>The number of steps of the hero in a turn. It limits the turns of a stage.</summary>
     public int? ActorSpeed { get; init; }
+
+    /// <summary>As <see cref="StartTrainingDto.Learns"/>. Omitted: the hero.</summary>
+    public string? Learns { get; init; }
+
+    /// <summary>Omitted: no enemies.</summary>
+    public int? EnemyCount { get; init; }
+
+    /// <summary>The number of steps of an enemy in a turn.</summary>
+    public int? EnemySpeed { get; init; }
+
+    /// <summary>Stages that are too narrow for it are left out. The map itself must be wider.</summary>
+    public int? EnemyDistance { get; init; }
 }

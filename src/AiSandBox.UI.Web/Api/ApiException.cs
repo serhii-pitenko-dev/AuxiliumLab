@@ -42,6 +42,11 @@ internal sealed class ApiException(
     public IReadOnlyList<string> PresetNames { get; init; } = [];
 
     /// <summary>
+    /// Only of <see cref="ErrorCodes.ModelInUse"/>: the queued and running trainings in which the opponent plays with the model.
+    /// </summary>
+    public IReadOnlyList<string> TrainingNames { get; init; } = [];
+
+    /// <summary>
     /// The server or its database cannot be used now. The same request can succeed later. Not when only the trainer is off:
     /// then Host has refused the start, and trying again does not help until the user has started the trainer.
     /// </summary>

@@ -7,100 +7,223 @@ namespace AiSandBox.Host.Trainings;
 /// <summary>Between the DTOs of the API and the contracts of Simulation.</summary>
 internal static class TrainingMapping
 {
-    /// <summary>The DTO must be valid. What it omits keeps the default of the contracts.</summary>
+    /// <summary>The DTO must be valid. What it omits keeps the default of its mode.</summary>
     /// <param name="dto">The request.</param>
     /// <param name="seed">The given or the random one.</param>
     /// <param name="requestKey">Null: always a new training.</param>
     public static StartTrainingCommand ToCommand(this StartTrainingDto dto, long seed, string? requestKey)
     {
-        var defaults = new TrainingSettings();
-        var settings = new TrainingSettings
-        {
-            BlockSharePercent = dto.BlockSharePercent ?? defaults.BlockSharePercent,
-            ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
-            VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
-            ExitReward = dto.ExitReward ?? defaults.ExitReward,
-            Penalty = dto.Penalty ?? defaults.Penalty,
-            ThresholdPercent = dto.ThresholdPercent ?? defaults.ThresholdPercent,
-        };
+        var settings = dto.ToSettings();
         return new StartTrainingCommand(
             settings,
             seed,
-            dto.Stages is null ? null : [.. dto.Stages.Select(stage => ToSettings(stage!, settings.ActorSpeed))],
+            dto.Stages is null ? null : [.. dto.Stages.Select(stage => ToSettings(stage!, settings))],
             dto.Name,
-            requestKey);
+            requestKey,
+            // Only the opponent can have a model, so at most one of the two is true.
+            UseRadiusOfModel: (dto.ModelId is not null && dto.VisionRadius is null) || dto.Enemies.UsesRadiusOfModel());
     }
 
-    /// <summary>The API has only trainings of the hero without enemies yet, and in them all these settings are given.</summary>
-    public static TrainingDto ToDto(this TrainingProgress training) => new()
+    /// <summary>The settings that count for a proposal. The DTO must be valid.</summary>
+    public static TrainingSettings ToSettings(this ProposedStagesQueryDto dto)
     {
-        Id = training.Id,
-        Name = training.Name,
-        State = training.State.ToString(),
-        BlockSharePercent = training.Settings.BlockSharePercent,
-        ActorSpeed = training.Settings.ActorSpeed,
-        VisionRadius = training.Settings.VisionRadius,
-        ExitReward = RecordingMapping.WithoutZerosAtTheEnd(training.Settings.ExitReward.GetValueOrDefault()),
-        Penalty = RecordingMapping.WithoutZerosAtTheEnd(training.Settings.Penalty.GetValueOrDefault()),
-        ThresholdPercent = training.Settings.ThresholdPercent.GetValueOrDefault(),
-        Seed = training.Seed,
-        Stages = [.. training.Stages.Select(ToDto)],
-        LearningParameters = training.Trainer?.LearningParameters,
-        Versions = training.Trainer?.Versions,
-        Created = training.Created,
-        Started = training.Started,
-        Ended = training.Ended,
-        RunningSeconds = training.RunningSeconds,
-        ThresholdNotReached = training.ThresholdNotReached,
-        Failure = training.Failure is { } failure
-            ? new TrainingFailureDto(
-                failure.Reason.ToString(),
-                failure.Time,
-                failure.Stage,
-                failure.Episodes,
-                failure.TraceId,
-                failure.TrainerText)
-            : null,
-        HasUsableModel = training.HasUsableModel,
-        Queue = training.Queue?.ToDto(),
-    };
+        var defaults = TrainingSettings.GetDefaults(ToMode(dto.Learns), dto.EnemyCount ?? 0);
+        return defaults with
+        {
+            ActorSpeed = dto.ActorSpeed!.Value,
+            Enemies = defaults.Enemies with
+            {
+                Speed = dto.EnemySpeed ?? defaults.Enemies.Speed,
+                Distance = dto.EnemyDistance ?? defaults.Enemies.Distance,
+            },
+        };
+    }
+
+    public static TrainingDto ToDto(this TrainingProgress training)
+    {
+        var settings = training.Settings;
+        var modelOfHero = settings.ModelId is null ? null : training.OpponentModel;
+        return new TrainingDto
+        {
+            Id = training.Id,
+            Name = training.Name,
+            State = training.State.ToString(),
+            Learns = settings.Learns.ToString(),
+            Sides =
+            [
+                .. training.Sides.Select(side => new TrainingSideDto(
+                    side.Side.ToString(),
+                    side.Learnings,
+                    side.HasUsableModel,
+                    SeesEnemies: settings.GetInputVersion() == ModelInputVersion.WithEnemies)),
+            ],
+            BlockSharePercent = settings.BlockSharePercent,
+            ActorSpeed = settings.ActorSpeed,
+            VisionRadius = settings.VisionRadius,
+            Brain = settings.ActorBrain?.ToString(),
+            ModelId = settings.ModelId,
+            ModelName = modelOfHero?.Name,
+            ModelDeleted = modelOfHero?.IsDeleted is true,
+            Enemies = ToDto(settings.Enemies, settings.Enemies.ModelId is null ? null : training.OpponentModel),
+            ExitReward = ToDto(settings.ExitReward),
+            CaughtPenalty = ToDto(settings.CaughtPenalty),
+            Penalty = ToDto(settings.Penalty),
+            EnemyRewards = ToDto(settings.EnemyRewards),
+            ThresholdPercent = settings.ThresholdPercent,
+            Seed = training.Seed,
+            Stages = [.. training.Stages.Select(stage => ToDto(stage, settings.GetThreshold(stage.Settings)))],
+            LearningParameters = training.Trainer?.LearningParameters,
+            Versions = training.Trainer?.Versions,
+            Created = training.Created,
+            Started = training.Started,
+            Ended = training.Ended,
+            RunningSeconds = training.RunningSeconds,
+            ThresholdNotReached = training.ThresholdNotReached,
+            Failure = training.Failure is { } failure
+                ? new TrainingFailureDto(
+                    failure.Reason.ToString(),
+                    failure.Time,
+                    failure.Stage,
+                    failure.Episodes,
+                    failure.TraceId,
+                    failure.TrainerText)
+                : null,
+            HasUsableModel = training.HasUsableModel,
+            Queue = training.Queue?.ToDto(),
+        };
+    }
 
     public static TrainingSummaryDto ToDto(this TrainingSummary training) => new()
     {
         Id = training.Id,
         Name = training.Name,
         State = training.State.ToString(),
-        CurrentStage = training.CurrentStage is { } stage ? ToDto(stage) : null,
+        Sides = GetSides(training.Settings.Learns),
+        CurrentStage = training.CurrentStage is { } stage ? ToDto(stage, training.Settings.GetThreshold(stage.Settings)) : null,
         Created = training.Created,
         RunningSeconds = training.RunningSeconds,
         Queue = training.Queue?.ToDto(),
     };
 
     public static ProposedStageDto ToDto(this TrainingStageSettings stage) =>
-        new(stage.Width, stage.Height, stage.Episodes, stage.MaxTurns);
+        new(stage.Width, stage.Height, stage.Episodes, stage.MaxTurns, stage.WithEnemies);
 
-    private static TrainingStageSettings ToSettings(StartTrainingStageDto dto, int actorSpeed)
+    /// <summary>What a form needs to know about a mode.</summary>
+    public static TrainingModeDto ToDto(this LearningMode mode) => new()
+    {
+        Learns = mode.ToString(),
+        Sides = GetSides(mode),
+        CanHaveStagesWithoutEnemies = !mode.NeedsEnemies(),
+        Episodes = ProposedStages.GetDefaultEpisodes(mode),
+        WithoutEnemies = mode.NeedsEnemies() ? null : ToDefaults(TrainingSettings.GetDefaults(mode, enemyCount: 0)),
+        WithEnemies = ToDefaults(TrainingSettings.GetDefaults(mode, enemyCount: 1)),
+    };
+
+    /// <summary>The name must be valid. Null: the default.</summary>
+    public static LearningMode ToMode(string? name) =>
+        name is null ? new TrainingSettings().Learns : Enum.Parse<LearningMode>(name, ignoreCase: true);
+
+    private static TrainingSettings ToSettings(this StartTrainingDto dto)
+    {
+        var defaults = TrainingSettings.GetDefaults(ToMode(dto.Learns), dto.Enemies?.Count ?? 0);
+        return defaults with
+        {
+            BlockSharePercent = dto.BlockSharePercent ?? defaults.BlockSharePercent,
+            ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
+            VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
+            ActorBrain = EpisodeSettingsMapping.ToBrain(dto.Brain) ?? defaults.ActorBrain,
+            ModelId = dto.ModelId,
+            Enemies = defaults.Enemies with
+            {
+                Distance = dto.Enemies?.Distance ?? defaults.Enemies.Distance,
+                Speed = dto.Enemies?.Speed ?? defaults.Enemies.Speed,
+                VisionRadius = dto.Enemies?.VisionRadius ?? defaults.Enemies.VisionRadius,
+                Brain = EpisodeSettingsMapping.ToBrain(dto.Enemies?.Brain) ?? defaults.Enemies.Brain,
+                ModelId = dto.Enemies?.ModelId,
+            },
+            ExitReward = dto.ExitReward ?? defaults.ExitReward,
+            CaughtPenalty = dto.CaughtPenalty ?? defaults.CaughtPenalty,
+            Penalty = dto.Penalty ?? defaults.Penalty,
+            EnemyRewards = defaults.EnemyRewards is { } rewards
+                ? new EnemyRewardSettings
+                {
+                    CatchReward = dto.EnemyRewards?.CatchReward ?? rewards.CatchReward,
+                    CatchBonus = dto.EnemyRewards?.CatchBonus ?? rewards.CatchBonus,
+                    ExitPenalty = dto.EnemyRewards?.ExitPenalty ?? rewards.ExitPenalty,
+                    Penalty = dto.EnemyRewards?.Penalty ?? rewards.Penalty,
+                }
+                : null,
+            ThresholdPercent = dto.ThresholdPercent ?? defaults.ThresholdPercent,
+        };
+    }
+
+    private static TrainingStageSettings ToSettings(StartTrainingStageDto dto, TrainingSettings settings)
     {
         var (width, height) = (dto.Width!.Value, dto.Height!.Value);
+        var withEnemies = dto.WithEnemies ?? settings.Enemies.Count > 0;
         return new TrainingStageSettings(
             width,
             height,
-            dto.Episodes ?? ProposedStages.DefaultEpisodes,
-            dto.MaxTurns ?? ProposedStages.GetDefaultTurns(width, height, actorSpeed));
+            dto.Episodes ?? ProposedStages.GetDefaultEpisodes(settings.Learns),
+            dto.MaxTurns ?? ProposedStages.GetDefaultTurns(width, height, settings, withEnemies),
+            withEnemies);
     }
 
-    private static TrainingStageDto ToDto(TrainingStageProgress stage) => new()
+    private static EnemiesDto ToDto(TrainingEnemySettings enemies, UsedModel? model) => new()
+    {
+        Count = enemies.Count,
+        Distance = enemies.Distance,
+        Speed = enemies.Speed,
+        VisionRadius = enemies.VisionRadius,
+        Brain = enemies.Brain?.ToString(),
+        ModelId = enemies.ModelId,
+        ModelName = model?.Name,
+        ModelDeleted = model?.IsDeleted is true,
+    };
+
+    private static TrainingDefaultsDto ToDefaults(TrainingSettings defaults) => new()
+    {
+        Brain = defaults.ActorBrain?.ToString(),
+        EnemyBrain = defaults.Enemies.Brain?.ToString(),
+        ExitReward = defaults.ExitReward,
+        CaughtPenalty = defaults.CaughtPenalty,
+        Penalty = defaults.Penalty,
+        EnemyRewards = ToDto(defaults.EnemyRewards),
+        ThresholdPercent = defaults.ThresholdPercent,
+    };
+
+    private static EnemyRewardsDto? ToDto(EnemyRewardSettings? rewards) => rewards is null
+        ? null
+        : new EnemyRewardsDto
+        {
+            CatchReward = ToDto(rewards.CatchReward),
+            CatchBonus = ToDto(rewards.CatchBonus),
+            ExitPenalty = ToDto(rewards.ExitPenalty),
+            Penalty = ToDto(rewards.Penalty),
+        };
+
+    /// <summary>The database fills up the decimals with zeros.</summary>
+    private static decimal? ToDto(decimal? reward) =>
+        reward is { } value ? RecordingMapping.WithoutZerosAtTheEnd(value) : null;
+
+    private static string[] GetSides(LearningMode mode) => [.. mode.GetSides().Select(side => side.ToString())];
+
+    private static TrainingStageDto ToDto(TrainingStageProgress stage, int? thresholdPercent) => new()
     {
         Number = stage.Number,
         Width = stage.Settings.Width,
         Height = stage.Settings.Height,
         EpisodesToPlay = stage.Settings.Episodes,
         MaxTurns = stage.Settings.MaxTurns,
+        WithEnemies = stage.Settings.WithEnemies,
+        ThresholdPercent = thresholdPercent,
         Games = stage.Games,
-        StepsPerGame = stage.StepsPerGame.GetValueOrDefault(),
+        StepsPerGame = stage.StepsPerGame,
         State = stage.State.ToString(),
         Episodes = stage.Episodes,
         FoundExitRate = stage.FoundExitRate,
+        CaughtRate = stage.CaughtRate,
+        TurnLimitRate = stage.TurnLimitRate,
         AverageWonSteps = stage.AverageWonSteps,
         RunningSeconds = stage.RunningSeconds,
     };

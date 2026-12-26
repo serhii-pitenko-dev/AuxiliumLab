@@ -47,7 +47,7 @@ public sealed class TrainedModelTests
         await using var scenario = await StartAsync();
         var model = await TrainAsync(scenario, "Mine");
         Assert.AreEqual(
-            new ModelDto(model, "Mine", Radius, TrainingFailed: false),
+            new ModelDto(model, "Mine", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: false),
             Assert.ContainsSingle(await scenario.ReadAsync<ModelDto[]>("/models")));
 
         var preset = Read<PresetDto>(await scenario.PostAsync(

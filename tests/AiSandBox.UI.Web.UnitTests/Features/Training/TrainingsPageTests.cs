@@ -35,6 +35,15 @@ public sealed class TrainingsPageTests
         Assert.AreSequenceEqual(["—", "—"], rows[0][2..4]);
         Assert.AreSequenceEqual(["Training 3", "Running", "2. 20x20", "71.0%"], rows[1][..4]);
 
+        list[0] = list[1] with
+        {
+            Id = 4,
+            Sides = [ActorSides.Enemy],
+            CurrentStage = list[1].CurrentStage! with { FoundExitRate = 0.2, CaughtRate = 0.315 },
+        };
+        await context.AdvanceAsync(page, 5);
+        page.WaitForAssertion(() => Assert.AreEqual("31.5% catches", page.GetRows(".mud-table")[0][3]));
+
         list[1] = list[1] with { State = TrainingStates.Completed };
         await context.AdvanceAsync(page, 5);
         page.WaitForAssertion(() => Assert.AreEqual("Completed", page.GetRows(".mud-table")[1][1]));
@@ -100,6 +109,7 @@ public sealed class TrainingsPageTests
         Id = id,
         Name = $"Training {id}",
         State = state,
+        Sides = [ActorSides.Hero],
         CurrentStage = null,
         Created = TestData.Now,
         RunningSeconds = 0,

@@ -74,6 +74,7 @@ internal sealed record SavedTraining
         Id = Id,
         Name = Name,
         State = State,
+        Settings = Settings,
         CurrentStage = Stages.LastOrDefault(stage => stage.State != TrainingStageState.Waiting)?.ToProgress(),
         Created = Created,
         RunningSeconds = GetRunningSeconds(),

@@ -13,4 +13,10 @@ public sealed record StartTrainingStageDto
 
     /// <summary>Omitted: those that are proposed for a stage of this size. Turns x speed is limited too.</summary>
     public int? MaxTurns { get; init; }
+
+    /// <summary>
+    /// Omitted: whether the training has enemies. False is possible only when the hero learns, and at least one stage of a training
+    /// with enemies has them.
+    /// </summary>
+    public bool? WithEnemies { get; init; }
 }

@@ -33,6 +33,9 @@ public sealed record EpisodeSettings
 
     public string? EnemyBrain { get; set; }
 
+    /// <summary>The same as <see cref="ModelId"/> for the enemies.</summary>
+    public long? EnemyModelId { get; set; }
+
     /// <summary>The other settings of the enemies have a meaning, and their fields are shown.</summary>
     internal bool HasEnemies => EnemyCount > 0;
 
@@ -68,6 +71,7 @@ public sealed record EpisodeSettings
         EnemySpeed = preset.Enemies.Speed,
         EnemyVisionRadius = preset.Enemies.VisionRadius,
         EnemyBrain = preset.Enemies.Brain,
+        EnemyModelId = preset.Enemies.ModelId,
     };
 
     /// <summary>For a request. Null without enemies: the hidden fields can have any text, and Host saves the defaults.</summary>
@@ -78,6 +82,7 @@ public sealed record EpisodeSettings
         Speed = EnemySpeed,
         VisionRadius = EnemyVisionRadius,
         Brain = EnemyBrain,
+        ModelId = EnemyModelId,
     };
 
     /// <summary>The same episodes. Without enemies their other settings make no difference.</summary>
@@ -85,5 +90,8 @@ public sealed record EpisodeSettings
 
     private EpisodeSettings WithoutUnused() => EnemyCount != 0
         ? this
-        : this with { EnemyDistance = null, EnemySpeed = null, EnemyVisionRadius = null, EnemyBrain = null };
+        : this with
+        {
+            EnemyDistance = null, EnemySpeed = null, EnemyVisionRadius = null, EnemyBrain = null, EnemyModelId = null,
+        };
 }

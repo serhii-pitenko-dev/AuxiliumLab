@@ -30,9 +30,22 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         GetAsync<TrainingDto>($"api/trainings/{id}", cancellationToken);
 
     public Task<IReadOnlyList<ProposedStageDto>> GetProposedStagesAsync(
-        int width, int height, int actorSpeed, CancellationToken cancellationToken) =>
-        GetAsync<IReadOnlyList<ProposedStageDto>>(
-            $"api/trainings/proposed-stages?width={width}&height={height}&actorSpeed={actorSpeed}", cancellationToken);
+        ProposedStagesQueryDto query, CancellationToken cancellationToken)
+    {
+        (string Name, object? Value)[] values =
+        [
+            ("width", query.Width),
+            ("height", query.Height),
+            ("actorSpeed", query.ActorSpeed),
+            ("learns", query.Learns),
+            ("enemyCount", query.EnemyCount),
+            ("enemySpeed", query.EnemySpeed),
+            ("enemyDistance", query.EnemyDistance),
+        ];
+        var given = values.Where(value => value.Value is not null).Select(value => $"{value.Name}={value.Value}");
+        return GetAsync<IReadOnlyList<ProposedStageDto>>(
+            $"api/trainings/proposed-stages?{string.Join('&', given)}", cancellationToken);
+    }
 
     public Task<TrainingStartedDto> StartTrainingAsync(
         StartTrainingDto training, string requestKey, CancellationToken cancellationToken) =>
@@ -242,6 +255,7 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         {
             SeriesIds = problem?.SeriesIds ?? [],
             PresetNames = problem?.PresetNames ?? [],
+            TrainingNames = problem?.TrainingNames ?? [],
         };
     }
 
@@ -256,5 +270,6 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         string? TraceId,
         IReadOnlyDictionary<string, string[]>? Errors,
         IReadOnlyList<long>? SeriesIds,
-        IReadOnlyList<string>? PresetNames);
+        IReadOnlyList<string>? PresetNames,
+        IReadOnlyList<string>? TrainingNames);
 }

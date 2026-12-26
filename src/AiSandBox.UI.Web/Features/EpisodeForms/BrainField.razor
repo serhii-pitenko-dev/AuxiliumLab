@@ -1,0 +1,49 @@
+@* The brain of one side: a brain of Host, or a trained model of this side. *@
+@if (IsCompact)
+{
+    <CompactField Width="14rem" Title="@CompactField.GetTitle(Label, GetText(Value), GetError(Value) ?? Hint)">@Field</CompactField>
+}
+else
+{
+    @Field
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public bool IsCompact { get; set; }
+
+    [Parameter, EditorRequired]
+    public BrainChoice? Value { get; set; }
+
+    /// <summary>Another brain was chosen.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<BrainChoice> ValueChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public IEnumerable<BrainChoice> Choices { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public Func<BrainChoice?, string?> GetText { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public Func<BrainChoice?, string?> GetError { get; set; } = null!;
+
+    [Parameter]
+    public string? Hint { get; set; }
+
+    private RenderFragment Field =>
+        @<MudSelect T="BrainChoice" Label="@Label" Value="Value" ValueChanged="ChooseAsync"
+                    Margin="@(IsCompact ? Margin.Dense : Margin.None)" RelativeWidth="DropdownWidth.Adaptive"
+                    ToStringFunc="GetText" HelperText="@Hint" Validation="GetError">
+            @foreach (var brain in Choices)
+            {
+                <MudSelectItem @key="brain" T="BrainChoice" Value="brain" />
+            }
+        </MudSelect>;
+
+    private Task ChooseAsync(BrainChoice? choice) =>
+        choice is null ? Task.CompletedTask : ValueChanged.InvokeAsync(choice);
+}

@@ -13,7 +13,8 @@ namespace AiSandBox.UI.Web.UnitTests.Features.EpisodeForms;
 [TestClass]
 public sealed class ModelChoiceTests
 {
-    private static readonly ModelDto Failed = new(2, "Half", VisionRadius: 3, TrainingFailed: true);
+    private static readonly ModelDto Failed = new(
+        2, "Half", ActorSides.Hero, VisionRadius: 3, SeesEnemies: true, TrainingFailed: true);
 
     private static readonly string[] Choices = ["Random", "GoRight", TestData.Model.Name, "Half (training failed)"];
 
@@ -120,6 +121,52 @@ public sealed class ModelChoiceTests
         {
             Assert.AreEqual(icon, page.GetButton(icon).Closest("[title]")!.GetAttribute("title"));
         }
+    }
+
+    /// <summary>AC-21 of spec 0014.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ModelOfTheEnemiesLocksOnlyTheirRadius(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        var old = Failed with { SeesEnemies = false };
+        context.Api.Models = _ => Task.FromResult<IReadOnlyList<ModelDto>>([TestData.Model, old, TestData.EnemyModel]);
+        var page = Render(context, isLiveRun);
+        await page.SetAsync("Number of enemies", "2");
+
+        Assert.AreSequenceEqual(
+            ["Random", "Chaser", TestData.EnemyModel.Name],
+            UiTestContext.ChooseBrain(page, page, TestData.EnemyModel.Name, "Enemy brain"));
+
+        page.WaitForAssertion(() => Assert.IsTrue(page.GetInput("Enemy vision radius").IsDisabled()));
+        Assert.AreEqual("The one of the model", page.GetDescription("Enemy vision radius").TextContent.Trim());
+        Assert.IsFalse(page.GetInput("Vision radius").IsDisabled());
+        Assert.AreSequenceEqual(
+            ["Random", "GoRight", TestData.Model.Name, "Half (training failed, does not see enemies)"],
+            UiTestContext.ChooseBrain(page, page, "GoRight"));
+        page.Click("Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(("GoRight", null), (sent[0].Brain, sent[0].ModelId));
+        Assert.AreEqual(
+            new EnemySettingsDto { Count = 2, Distance = 5, Speed = 2, VisionRadius = 9, Brain = "TrainedModel", ModelId = 3 },
+            sent[0].Enemies);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ModelOfTheEnemiesInTheAddressGetsAnEnemy(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        context.Api.Models = _ => Task.FromResult<IReadOnlyList<ModelDto>>([TestData.Model, TestData.EnemyModel]);
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo(
+            isLiveRun ? Routes.GetRun(3, ActorSides.Enemy) : Routes.GetStartSeries(3, ActorSides.Enemy));
+
+        var page = Render(context, isLiveRun);
+
+        page.WaitForAssertion(() => Assert.AreEqual(TestData.EnemyModel.Name, page.GetValue("Enemy brain")));
+        Assert.AreEqual(("1", "9", "Random"), (page.GetValue("Number of enemies"), page.GetValue("Enemy vision radius"), GetBrain(page)));
     }
 
     [TestMethod]

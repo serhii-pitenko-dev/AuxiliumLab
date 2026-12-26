@@ -95,7 +95,7 @@ public sealed class StartTrainingPageTests
         await using var context = CreateContext();
         var page = context.RenderPage<StartTrainingPage>();
         var answer = new TaskCompletionSource<IReadOnlyList<ProposedStageDto>>();
-        context.Api.ProposedStages = (_, _, _, _) => answer.Task;
+        context.Api.ProposedStages = (_, _) => answer.Task;
         await page.SetAsync("Width", "50");
         await page.SetAsync("Height", "10");
         await page.SetAsync("Actor speed, steps per turn", "4");
@@ -110,7 +110,7 @@ public sealed class StartTrainingPageTests
         Assert.IsTrue(page.GetInput("Width").IsDisabled());
         Assert.IsTrue(page.GetButton("Add below stage 1").IsDisabled());
         Assert.AreEqual("propose 50x10 4", context.Api.Calls[^1]);
-        await page.InvokeAsync(() => answer.SetResult([new(25, 10, 10_000, 500), new(50, 10, 10_000, 1000)]));
+        await page.InvokeAsync(() => answer.SetResult([new(25, 10, 10_000, 500, false), new(50, 10, 10_000, 1000, false)]));
 
         page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
         Assert.AreEqual(("50", "500"), (page.GetValue("Width of stage 2"), page.GetValue("Episodes of stage 2")));
@@ -124,7 +124,7 @@ public sealed class StartTrainingPageTests
         await using var context = CreateContext();
         var page = context.RenderPage<StartTrainingPage>();
         await page.SetAsync("Turns of stage 2", "77");
-        context.Api.ProposedStages = (_, _, _, _) => throw new ApiException(ErrorCodes.Unexpected, 500);
+        context.Api.ProposedStages = (_, _) => throw new ApiException(ErrorCodes.Unexpected, 500);
 
         page.Click("Propose stages");
 
@@ -137,11 +137,11 @@ public sealed class StartTrainingPageTests
     public async Task FirstStagesAreAskedForUntilTheyAreThere()
     {
         await using var context = CreateContext();
-        context.Api.ProposedStages = (_, _, _, _) => throw new ApiException(ErrorCodes.Unexpected, 500);
+        context.Api.ProposedStages = (_, _) => throw new ApiException(ErrorCodes.Unexpected, 500);
         var page = context.RenderPage<StartTrainingPage>();
         Assert.IsTrue(page.GetButton("Start").IsDisabled());
 
-        context.Api.ProposedStages = (_, _, _, _) => Task.FromResult(TestData.ProposedStages);
+        context.Api.ProposedStages = (_, _) => Task.FromResult(TestData.ProposedStages);
         await context.AdvanceAsync(page, 5);
 
         page.WaitForAssertion(() => Assert.HasCount(3, page.GetRows(Stages)));
@@ -621,7 +621,7 @@ public sealed class StartTrainingPageTests
             await answer.Task;
             throw new ApiException(ErrorCodes.TrainerNotAvailable, 503);
         };
-        context.Api.ProposedStages = async (_, _, _, _) =>
+        context.Api.ProposedStages = async (_, _) =>
         {
             await answer.Task;
             throw new ApiException(ErrorCodes.Unexpected, 500);

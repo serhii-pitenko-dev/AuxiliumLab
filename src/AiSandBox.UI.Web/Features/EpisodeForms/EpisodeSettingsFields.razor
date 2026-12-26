@@ -22,17 +22,10 @@
         <BusyIconButton Text="Delete preset" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Busy="isDeleting"
                         Disabled="@(Disabled || !Presets.IsAvailable || Chosen is null)" OnClick="DeleteAsync" />
     </div>
-    <CompactField Width="14rem"
-                  Title="@CompactField.GetTitle("Brain", BrainLabel, GetBrainError(Form.Brain) ?? Models.Hint)">
-        <MudSelect T="BrainChoice" Label="Brain" Value="Form.Brain" ValueChanged="ChooseBrain" Margin="Margin.Dense"
-                   RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="@(choice => Form.GetBrainLabel(choice, Models))"
-                   HelperText="@Models.Hint" Validation="@(new Func<BrainChoice?, string?>(GetBrainError))">
-            @foreach (var brain in Form.GetBrains(Models))
-            {
-                <MudSelectItem @key="brain" T="BrainChoice" Value="brain" />
-            }
-        </MudSelect>
-    </CompactField>
+    <BrainField Label="Brain" IsCompact="true" Value="Form.Brain" ValueChanged="@(brain => Form.Choose(brain, Models))"
+                Choices="Form.HeroBrains.GetChoices(Models)" Hint="@Models.Hint"
+                GetText="@(brain => Form.GetBrainLabel(brain, Models))"
+                GetError="@(brain => Form.GetBrainError(brain, Models))" />
 </MudForm>
 @BeforeNumbers
 <MudForm @ref="numbers" Class="compact-form" Disabled="Disabled" FieldChanged="CheckSumAsync">
@@ -76,24 +69,20 @@
         <LimitedNumberField Label="Enemy speed, steps per turn" ShortLabel="Speed" Width="4.5rem"
                             Limits="Form.Options.Enemies.Speed" Required="true" @bind-Value="Form.Settings.EnemySpeed"
                             Check="@(value => Form.GetRefusal("enemies.speed", sent => sent.Enemies?.Speed, value))" />
-        <LimitedNumberField Label="Enemy vision radius" ShortLabel="Radius" Width="6rem"
-                            Limits="Form.Options.Enemies.VisionRadius" Required="true"
+        @* A new field when it is locked, as that of the hero. *@
+        <LimitedNumberField @key="@($"radius {Form.IsEnemyVisionRadiusFixed}")" Label="Enemy vision radius"
+                            ShortLabel="Radius" Width="6rem" Limits="Form.Options.Enemies.VisionRadius" Required="true"
+                            Disabled="Form.IsEnemyVisionRadiusFixed"
+                            Reason="@(Form.IsEnemyVisionRadiusFixed ? "The one of the model" : null)"
                             Hint="@($"{LimitTexts.GetHint(Form.Options.Enemies.VisionRadius)}, -1: the whole map")"
                             @bind-Value="Form.Settings.EnemyVisionRadius"
                             Check="@(value =>
                                 Form.GetRefusal("enemies.visionRadius", sent => sent.Enemies?.VisionRadius, value))" />
-        <CompactField Width="14rem"
-                      Title="@CompactField.GetTitle(
-                          "Enemy brain", Form.Settings.EnemyBrain, Form.GetEnemyBrainError(Form.Settings.EnemyBrain))">
-            <MudSelect T="string" Label="Enemy brain" @bind-Value="Form.Settings.EnemyBrain" Margin="Margin.Dense"
-                       RelativeWidth="DropdownWidth.Adaptive"
-                       Validation="@(new Func<string?, string?>(Form.GetEnemyBrainError))">
-                @foreach (var brain in Form.Options.Enemies.Brains)
-                {
-                    <MudSelectItem @key="brain" T="string" Value="brain" />
-                }
-            </MudSelect>
-        </CompactField>
+        <BrainField Label="Enemy brain" IsCompact="true" Value="Form.EnemyBrain"
+                    ValueChanged="@(brain => Form.ChooseForEnemies(brain, Models))"
+                    Choices="Form.EnemyBrains.GetChoices(Models)" Hint="@Models.Hint"
+                    GetText="@(brain => Form.GetEnemyBrainLabel(brain, Models))"
+                    GetError="@(brain => Form.GetEnemyBrainError(brain, Models))" />
     </MudForm>
 }
 
@@ -142,8 +131,6 @@
     /// <summary>Not a preset that was deleted meanwhile, also from another form of the page.</summary>
     private PresetDto? Chosen => Presets.Items.Contains(Form.Preset) ? Form.Preset : null;
 
-    private string? BrainLabel => Form.GetBrainLabel(Form.Brain, Models);
-
     /// <summary>Shows the errors of all fields. False when there is one: then nothing may be sent.</summary>
     public async Task<bool> ValidateAsync()
     {
@@ -173,23 +160,11 @@
         }
     }
 
-    /// <summary>With the reason why no model can be chosen, which the error would replace.</summary>
-    private string? GetBrainError(BrainChoice? choice) =>
-        Form.GetBrainError(choice, Models) is { } error ? $"{error} {Models.Hint}".TrimEnd() : null;
-
     private void Choose(PresetDto? preset)
     {
         if (preset is not null)
         {
             Form.Fill(preset);
-        }
-    }
-
-    private void ChooseBrain(BrainChoice? choice)
-    {
-        if (choice is not null)
-        {
-            Form.Choose(choice, Models);
         }
     }
 

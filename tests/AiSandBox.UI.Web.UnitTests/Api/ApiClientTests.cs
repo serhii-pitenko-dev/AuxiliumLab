@@ -52,7 +52,7 @@ public sealed class ApiClientTests
     {
         var client = CreateClient(_ => Answer(
             HttpStatusCode.Conflict,
-            """{"status":409,"code":"ModelInUse","seriesIds":[16,9007199254740993],"presetNames":["Mine","Big"]}"""));
+            """{"status":409,"code":"ModelInUse","seriesIds":[16,9007199254740993],"presetNames":["Mine","Big"],"trainingNames":["Next"]}"""));
 
         var exception = await Assert.ThrowsExactlyAsync<ApiException>(
             () => client.CancelTrainingAsync(3, TestContext.CancellationToken));
@@ -60,6 +60,31 @@ public sealed class ApiClientTests
         Assert.AreEqual(ErrorCodes.ModelInUse, exception.Code);
         Assert.AreSequenceEqual([16, 9_007_199_254_740_993], exception.SeriesIds);
         Assert.AreSequenceEqual(["Mine", "Big"], exception.PresetNames);
+        Assert.AreSequenceEqual(["Next"], exception.TrainingNames);
+    }
+
+    [TestMethod]
+    public async Task ProposalIsAskedWithTheGivenInputs()
+    {
+        List<string> requests = [];
+        var client = CreateClient(request =>
+        {
+            requests.Add(request.RequestUri!.PathAndQuery);
+            return Answer(HttpStatusCode.OK, "[]");
+        });
+        var query = new ProposedStagesQueryDto { Width = 30, Height = 20, ActorSpeed = 3 };
+
+        await client.GetProposedStagesAsync(query, TestContext.CancellationToken);
+        await client.GetProposedStagesAsync(
+            query with { Learns = "Enemies", EnemyCount = 2, EnemySpeed = 4, EnemyDistance = 6 }, TestContext.CancellationToken);
+
+        Assert.AreSequenceEqual(
+            [
+                "/api/trainings/proposed-stages?width=30&height=20&actorSpeed=3",
+                "/api/trainings/proposed-stages?width=30&height=20&actorSpeed=3"
+                    + "&learns=Enemies&enemyCount=2&enemySpeed=4&enemyDistance=6",
+            ],
+            requests);
     }
 
     [TestMethod]

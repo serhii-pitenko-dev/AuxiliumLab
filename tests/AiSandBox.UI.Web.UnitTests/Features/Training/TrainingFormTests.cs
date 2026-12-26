@@ -13,7 +13,7 @@ public sealed class TrainingFormTests
     private readonly TrainingForm form;
 
     public TrainingFormTests() => form = new TrainingForm(
-        TestData.Options.Training,
+        TestData.Options,
         TestData.ProposedStages,
         new CommandSender(api, new FakeTimeProvider(TestData.Now)));
 
@@ -223,17 +223,17 @@ public sealed class TrainingFormTests
     [TestMethod]
     public async Task ProposalHasItsOwnEpisodesUntilTheUserSetsThem()
     {
-        IReadOnlyList<ProposedStageDto> proposed = [new(50, 10, 700, 5)];
-        await form.ProposeAsync((_, _, _) => Task.FromResult(proposed));
+        IReadOnlyList<ProposedStageDto> proposed = [new(50, 10, 700, 5, false)];
+        await form.ProposeAsync(_ => Task.FromResult(proposed));
         Assert.AreEqual(700, form.Stages.Single().Episodes);
 
         form.EpisodesPerStage = 20_000;
-        await form.ProposeAsync((_, _, _) => Task.FromResult(proposed));
+        await form.ProposeAsync(_ => Task.FromResult(proposed));
         Assert.AreEqual(20_000, form.Stages.Single().Episodes);
 
         form.EpisodesPerStage = 10_000;
         form.ApplyEpisodesPerStage();
-        await form.ProposeAsync((_, _, _) => Task.FromResult(proposed));
+        await form.ProposeAsync(_ => Task.FromResult(proposed));
         Assert.AreEqual(10_000, form.Stages.Single().Episodes);
     }
 
@@ -246,7 +246,7 @@ public sealed class TrainingFormTests
         (form.ProposalWidth, form.ProposalHeight, form.ActorSpeed) = (width, height, speed);
 
         Assert.IsFalse(form.CanPropose);
-        await form.ProposeAsync((_, _, _) => throw new AssertFailedException("It was asked for."));
+        await form.ProposeAsync(_ => throw new AssertFailedException("It was asked for."));
         Assert.HasCount(3, form.Stages);
     }
 

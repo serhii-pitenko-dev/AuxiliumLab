@@ -1,4 +1,4 @@
-@* The buttons of the player, its speed, the pause between turns, Go to step and what the map shows. *@
+@* The buttons of the player, its speed, the pause between turns, Go to step and what the map shows of the hero. *@
 @inherits PlayerPart
 
 <div class="d-flex flex-wrap align-center gap-2 mb-2">
@@ -31,12 +31,6 @@
     </form>
     <MudSwitch T="bool" Class="ms-4" Label="Show vision" Color="Color.Primary" Size="Size.Small"
                Value="View.IsVisionShown" ValueChanged="SwitchVisionAsync" Disabled="SeesWholeMap" />
-    @if (Player.Map?.EnemyView is { } enemies)
-    {
-        <MudSwitch T="bool" Label="Show enemy vision" Color="Color.Primary" Size="Size.Small"
-                   Value="View.IsEnemyVisionShown" ValueChanged="SwitchEnemyVisionAsync"
-                   Disabled="enemies.SeesWholeMap" />
-    }
     <MudSwitch T="bool" Label="Show explored" Color="Color.Primary" Size="Size.Small"
                Value="View.IsExploredShown" ValueChanged="SwitchExploredAsync" Disabled="SeesWholeMap" />
 </div>
@@ -62,8 +56,7 @@
     private bool CanPlay => !Player.IsAtEnd && !Player.HasNoMap;
 
     protected override object GetShown() =>
-        (Player.IsPlaying, CanPlay, Player.CanStepBack, Player.CanStepForward, Player.Progress.Steps, SeesWholeMap,
-            Player.Map?.EnemyView?.SeesWholeMap);
+        (Player.IsPlaying, CanPlay, Player.CanStepBack, Player.CanStepForward, Player.Progress.Steps, SeesWholeMap);
 
     protected override void OnInitialized() => Pace.Changed += OnPaceChanged;
 
@@ -90,12 +83,6 @@
     private Task SwitchVisionAsync(bool value)
     {
         View.IsVisionShown = value;
-        return ViewSwitched.InvokeAsync();
-    }
-
-    private Task SwitchEnemyVisionAsync(bool value)
-    {
-        View.IsEnemyVisionShown = value;
         return ViewSwitched.InvokeAsync();
     }
 

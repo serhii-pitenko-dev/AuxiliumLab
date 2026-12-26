@@ -27,4 +27,10 @@ public sealed record EnemySettingsDto
 
     /// <summary>One of <see cref="EnemyOptionsDto.Brains"/>.</summary>
     public string? Brain { get; init; }
+
+    /// <summary>
+    /// The id of a <see cref="ModelDto"/> of the enemies. Given exactly with the brain TrainedModel. The vision radius is then the
+    /// one of the model: omitted it is filled in, another one is refused.
+    /// </summary>
+    public long? ModelId { get; init; }
 }

@@ -6,7 +6,7 @@ public sealed record OptionsDto
     /// <summary>The number of logical processors of Host's computer.</summary>
     public required int Processors { get; init; }
 
-    /// <summary>The brains that can play the hero. TrainedModel needs a model, see <see cref="ModelDto"/>.</summary>
+    /// <summary>The brains that can play the hero. TrainedModel needs one of the hero, see <see cref="ModelDto"/>.</summary>
     public required IReadOnlyList<string> Brains { get; init; }
 
     public required string DefaultBrain { get; init; }

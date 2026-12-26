@@ -15,5 +15,6 @@ internal sealed class EnemySettingsDtoValidator : AbstractValidator<EnemySetting
         RuleFor(dto => dto.Speed).InclusiveBetween(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed);
         RuleFor(dto => dto.VisionRadius).InclusiveBetween(EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius);
         RuleFor(dto => dto.Brain).MustBeABrainOf(ActorSide.Enemy);
+        this.ModelMustFit(dto => dto.ModelId, dto => dto.Brain);
     }
 }

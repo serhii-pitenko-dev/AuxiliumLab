@@ -34,11 +34,11 @@ public sealed class PresetsController : ControllerBase
             dto.Name!,
             dto.ToSettings(),
             dto.UsesRadiusOfModel(),
-            useRadiusOfEnemyModel: false,
+            dto.UsesRadiusOfEnemyModel(),
             cancellationToken);
 
         // Without a location: a preset has no address of its own.
-        var preset = new Preset(added.Id, dto.Name!, added.Settings, added.ModelName);
+        var preset = new Preset(added.Id, dto.Name!, added.Settings, added.ModelName, added.EnemyModelName);
         return StatusCode(StatusCodes.Status201Created, preset.ToDto());
     }
 
