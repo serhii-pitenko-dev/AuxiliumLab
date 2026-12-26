@@ -162,7 +162,7 @@ internal sealed class QueueCoordinator(
             if (choice.NextTraining is { } training)
             {
                 logger.Started(training);
-                currentRun = trainingRuns.Start(training);
+                currentRun = trainingRuns.Start(training, choice.OpponentModel);
                 return currentRun;
             }
 
@@ -196,7 +196,10 @@ internal sealed class QueueCoordinator(
                 runLogger,
                 next.Series.Settings.ModelId is null
                     ? null
-                    : () => modelLoader.LoadSaved(next.Model, next.Series.Settings.VisionRadius));
+                    : () => modelLoader.LoadSaved(next.Model, next.Series.Settings.VisionRadius),
+                next.Series.Settings.Enemies.ModelId is null
+                    ? null
+                    : () => modelLoader.LoadSaved(next.EnemyModel, next.Series.Settings.Enemies.VisionRadius));
             return currentRun;
         }
         catch (DatabaseLostException lost)
@@ -395,7 +398,10 @@ internal sealed class QueueCoordinator(
         if (nextTraining is not null && (next is null || nextTraining.QueuePosition < next.QueuePosition))
         {
             nextTraining.Start(timeProvider.GetUtcNow());
-            return new Choice(withoutRun, NextTraining: nextTraining);
+            var chosen = nextTraining.Settings;
+            var opponentModel = await FindModelAsync(chosen.ModelId, ActorSide.Hero)
+                ?? await FindModelAsync(chosen.Enemies.ModelId, ActorSide.Enemy);
+            return new Choice(withoutRun, NextTraining: nextTraining, OpponentModel: opponentModel);
         }
 
         if (next is null)
@@ -415,9 +421,8 @@ internal sealed class QueueCoordinator(
             return new Choice(withoutRun, Unreadable: new UnreadableSeries(next, problem));
         }
 
-        var model = next.Settings.ModelId is { } modelId
-            ? await unitOfWork.FindModelAsync(modelId, cancellationToken)
-            : null;
+        var model = await FindModelAsync(next.Settings.ModelId, ActorSide.Hero);
+        var enemyModel = await FindModelAsync(next.Settings.Enemies.ModelId, ActorSide.Enemy);
         var savedEpisodeNumbers = next.Won + next.Lost > 0
             ? await unitOfWork.GetSavedEpisodeNumbersAsync(next.Id, cancellationToken)
             : [];
@@ -431,7 +436,18 @@ internal sealed class QueueCoordinator(
         return new Choice(
             withoutRun,
             new NextSeries(
-                next, readyMap, model, threads, configuredThreads, savedEpisodeNumbers, savedRecordings, failedEpisodesLimit));
+                next,
+                readyMap,
+                model,
+                enemyModel,
+                threads,
+                configuredThreads,
+                savedEpisodeNumbers,
+                savedRecordings,
+                failedEpisodesLimit));
+
+        async Task<SavedModel?> FindModelAsync(long? id, ActorSide side) =>
+            id is { } given ? await unitOfWork.FindModelAsync(given, side, cancellationToken) : null;
     }
 
     /// <exception cref="RecordingUnreadableException">The map is damaged or missing.</exception>
@@ -445,25 +461,29 @@ internal sealed class QueueCoordinator(
         return RecordingFormat.ReadReadyMap(saved.FormatVersion, saved.Body);
     }
 
-    /// <summary>At most one of the last three.</summary>
+    /// <summary>At most one of series, training and unreadable series.</summary>
     /// <param name="WithoutRun">See <see cref="EndWithoutRun"/>.</param>
+    /// <param name="OpponentModel">Of the training. Null when it needs none, and when the one it needs is missing.</param>
     private sealed record Choice(
         QueueContent WithoutRun,
         NextSeries? NextSeries = null,
         Training? NextTraining = null,
+        SavedModel? OpponentModel = null,
         UnreadableSeries? Unreadable = null);
 
     /// <summary>It was the turn of this series, but its ready map cannot be read.</summary>
     private sealed record UnreadableSeries(Series Series, RecordingUnreadableException Problem);
 
     /// <param name="ReadyMap">Null when every episode generates its own map.</param>
-    /// <param name="Model">Null when the series needs none, and when the one it needs is missing.</param>
+    /// <param name="Model">Of the hero. Null when it needs none, and when the one it needs is missing.</param>
+    /// <param name="EnemyModel">As the one of the hero.</param>
     /// <param name="Threads">Before it was brought within the limits of this computer.</param>
     /// <param name="ConfiguredThreads">Null when the series has its own number.</param>
     private sealed record NextSeries(
         Series Series,
         WorldState? ReadyMap,
         SavedModel? Model,
+        SavedModel? EnemyModel,
         int Threads,
         SeriesSetting? ConfiguredThreads,
         IReadOnlyList<int> SavedEpisodeNumbers,

@@ -9,7 +9,7 @@ public sealed class InvalidEpisodeSetupException(string setting, string message)
     /// The name of the property that is not valid: of <see cref="EpisodeSetup"/>, <see cref="MapSettings"/>,
     /// <see cref="SeriesSettings"/>, <see cref="RecordingSettings"/>, <see cref="StartSeriesCommand"/>,
     /// <see cref="PresetSettings"/>, <see cref="Preset"/> (its name), <see cref="LiveRunSettings"/>,
-    /// <see cref="TrainingSettings"/>, <see cref="TrainingStageSettings"/> (after the place of the stage, for example
+    /// <see cref="TrainingSettings"/> (of a part like <c>Enemies.Count</c>), <see cref="TrainingStageSettings"/> (after the place of the stage, for example
     /// <c>Stages[1].MaxTurns</c>) or <see cref="StartTrainingCommand"/>.
     /// Every problem of a ready state has the name of its source: <see cref="EpisodeSetup.InitialState"/>,
     /// <see cref="StartSeriesCommand.Map"/> or <see cref="StartSeriesCommand.StartFrom"/>.

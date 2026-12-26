@@ -35,10 +35,12 @@ internal sealed class LiveRunKeeper(
     /// <summary>Returns the id without waiting for the episode.</summary>
     /// <param name="settings">Of the episode.</param>
     /// <param name="seed">Of the live run.</param>
-    /// <param name="model">Null with a brain that needs none.</param>
+    /// <param name="model">Of the hero. Null with a brain that needs none.</param>
+    /// <param name="enemyModel">As the one of the hero.</param>
     /// <exception cref="InvalidEpisodeSetupException">A setting is outside its limits.</exception>
     /// <exception cref="LiveRunStateException">Another one is running.</exception>
-    public Guid Start(LiveRunSettings settings, long seed, LiveRunModel? model = null)
+    public Guid Start(
+        LiveRunSettings settings, long seed, LiveRunModel? model = null, LiveRunModel? enemyModel = null)
     {
         var setup = EpisodeSetupValidator.Validate(new EpisodeSetup
         {
@@ -65,10 +67,12 @@ internal sealed class LiveRunKeeper(
             }
 
             var entry = new Entry(
-                gate, ids.Create(), settings with { Map = map!, Enemies = enemies }, seed, model?.Name);
+                gate, ids.Create(), settings with { Map = map!, Enemies = enemies }, seed, model?.Name, enemyModel?.Name);
 
             // On another thread: nothing of the episode runs under the lock. The trace of the request goes with it.
-            entry.Completion = Task.Run(() => RunAsync(entry, setup, model?.Load), CancellationToken.None);
+            entry.Completion = Task.Run(
+                () => RunAsync(entry, setup with { Enemies = enemies }, model?.Load, enemyModel?.Load),
+                CancellationToken.None);
             kept = entry;
             return entry.Id;
         }
@@ -227,7 +231,8 @@ internal sealed class LiveRunKeeper(
         }
     }
 
-    private async Task RunAsync(Entry entry, EpisodeSetup setup, Func<ITrainedModel>? loadModel)
+    private async Task RunAsync(
+        Entry entry, EpisodeSetup setup, Func<ITrainedModel>? loadModel, Func<ITrainedModel>? loadEnemyModel)
     {
         using var scope = logger.BeginLiveRun(entry.Id);
         logger.LiveRunStarted(entry.Id, entry.Settings, entry.Seed);
@@ -236,11 +241,11 @@ internal sealed class LiveRunKeeper(
         var state = LiveRunState.Completed;
         EpisodeResult? result = null;
         LiveRunFailure? failure = null;
-        ITrainedModel? model = null;
+        LoadedModels? models = null;
         try
         {
-            model = loadModel?.Invoke();
-            result = await episodeRunner.RunAsync(setup with { Model = model }, entry, entry.Token);
+            models = new LoadedModels(loadModel, loadEnemyModel);
+            result = await episodeRunner.RunAsync(models.AddTo(setup), entry, entry.Token);
             logger.LiveRunCompleted(entry.Id, result.Outcome, result.Turns, result.Steps, result.AllSteps);
         }
         catch (OperationCanceledException) when (entry.Token.IsCancellationRequested)
@@ -261,7 +266,7 @@ internal sealed class LiveRunKeeper(
         }
         finally
         {
-            model?.Dispose();
+            models?.Dispose();
         }
 
         bool isGivenUp;
@@ -306,8 +311,12 @@ internal sealed class LiveRunKeeper(
     }
 
     /// <summary>Called under the lock.</summary>
-    private LiveRun ToLiveRun(Entry entry) =>
-        entry.ToLiveRun(entry.Settings.ModelId is { } modelId && deletedModels.Contains(modelId));
+    private LiveRun ToLiveRun(Entry entry)
+    {
+        return entry.ToLiveRun(IsDeleted(entry.Settings.ModelId), IsDeleted(entry.Settings.Enemies.ModelId));
+
+        bool IsDeleted(long? modelId) => modelId is { } id && deletedModels.Contains(id);
+    }
 
     /// <summary>Notes the read. Before the end it has no effect: the end is later. Called under the lock.</summary>
     private Entry Read(Entry entry)
@@ -355,8 +364,10 @@ internal sealed class LiveRunKeeper(
 
     /// <summary>One live run. As the listener of its episode it is called only by the thread that plays it.</summary>
     /// <param name="gate">The lock of the keeper.</param>
-    /// <param name="modelName">Null without a model.</param>
-    private sealed class Entry(Lock gate, Guid id, LiveRunSettings settings, long seed, string? modelName)
+    /// <param name="modelName">Of the hero. Null without a model.</param>
+    /// <param name="enemyModelName">Of the enemies.</param>
+    private sealed class Entry(
+        Lock gate, Guid id, LiveRunSettings settings, long seed, string? modelName, string? enemyModelName)
         : IEpisodeListener, IDisposable
     {
         private readonly CancellationTokenSource cancellation = new();
@@ -395,7 +406,7 @@ internal sealed class LiveRunKeeper(
         /// <summary>Ends the episode.</summary>
         public CancellationToken Token => cancellation.Token;
 
-        public LiveRun ToLiveRun(bool isModelDeleted)
+        public LiveRun ToLiveRun(bool isModelDeleted, bool isEnemyModelDeleted)
         {
             var (allSteps, stepsOfHero) = Episode?.Counts ?? (0, 0);
             return new LiveRun
@@ -404,6 +415,9 @@ internal sealed class LiveRunKeeper(
                 State = State,
                 Settings = settings,
                 Model = settings.ModelId is null ? null : new UsedModel(modelName, isModelDeleted),
+                EnemyModel = settings.Enemies.ModelId is null
+                    ? null
+                    : new UsedModel(enemyModelName, isEnemyModelDeleted),
                 Seed = seed,
                 Steps = stepsOfHero,
                 AllSteps = allSteps,

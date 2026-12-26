@@ -19,6 +19,7 @@ public sealed class ResultsApiTests
         State = SeriesState.Completed,
         Settings = new SeriesSettings { Episodes = 4 },
         Model = null,
+        EnemyModel = null,
         ReadyMap = null,
         Recording = null,
         Recordings = 0,

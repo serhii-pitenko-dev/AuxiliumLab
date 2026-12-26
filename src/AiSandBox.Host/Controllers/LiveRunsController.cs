@@ -26,7 +26,7 @@ public sealed class LiveRunsController : ControllerBase
 
         var seed = dto.Seed ?? RandomSeed.Create();
         var id = await startLiveRun.ExecuteAsync(
-            dto.ToSettings(), seed, dto.UsesRadiusOfModel(), cancellationToken);
+            dto.ToSettings(), seed, dto.UsesRadiusOfModel(), useRadiusOfEnemyModel: false, cancellationToken);
         return CreatedAtAction(nameof(Get), new { id }, new LiveRunStartedDto(id, seed));
     }
 

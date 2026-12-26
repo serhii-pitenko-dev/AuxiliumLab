@@ -64,7 +64,7 @@ public sealed class TrainingStorageTests
             ["1 2 3000000 02"],
             await QueryAsync(scenario, "SELECT concat_ws(' ', training_id, stage, length(onnx), encode(substr(onnx, 1, 1), 'hex')) "
                 + "FROM simulation.trained_models"));
-        Assert.AreEqual(new ModelSummary(1, "Yours", 5, false), (await ListModelsAsync(scenario)).Single());
+        Assert.AreEqual(new ModelSummary(1, "Yours", ActorSide.Hero, 5, SeesEnemies: false, TrainingFailed: false), (await ListModelsAsync(scenario)).Single());
 
         await Get<ICancelTraining>(scenario).ExecuteAsync(started.Id, TestContext.CancellationToken);
         Assert.AreSequenceEqual(

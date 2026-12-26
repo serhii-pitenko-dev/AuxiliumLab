@@ -31,7 +31,11 @@ public sealed class PresetsController : ControllerBase
         validator.ValidateAndThrow(dto);
 
         var added = await savePreset.ExecuteAsync(
-            dto.Name!, dto.ToSettings(), dto.UsesRadiusOfModel(), cancellationToken);
+            dto.Name!,
+            dto.ToSettings(),
+            dto.UsesRadiusOfModel(),
+            useRadiusOfEnemyModel: false,
+            cancellationToken);
 
         // Without a location: a preset has no address of its own.
         var preset = new Preset(added.Id, dto.Name!, added.Settings, added.ModelName);

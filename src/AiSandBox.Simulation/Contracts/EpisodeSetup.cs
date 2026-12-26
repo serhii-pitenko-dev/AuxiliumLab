@@ -40,4 +40,8 @@ public sealed record EpisodeSetup
 
     /// <summary>Of all enemies. Their number comes with the world.</summary>
     public EnemySettings Enemies { get; init; } = new();
+
+    /// <summary>Of the enemies, as <see cref="Model"/> of the hero.</summary>
+    [JsonIgnore]
+    public ITrainedModel? EnemyModel { get; init; }
 }

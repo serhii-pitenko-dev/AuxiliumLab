@@ -28,7 +28,7 @@ internal sealed class PresetList(IEnumerable<SavedPreset> saved)
             ActorBrain = settings.ActorBrain,
             Enemies = settings.Enemies,
         });
-        ModelChoice.Check(settings.ActorBrain, settings.ModelId);
+        ModelChoice.Check(settings.ActorBrain, settings.ModelId, settings.Enemies);
 
         var (map, enemies) = EnemyRules.ToSaved(settings.Map, settings.Enemies, settings.Map.EnemyCount);
         var added = new SavedPreset(name, settings with { Map = map!, Enemies = enemies });
@@ -61,10 +61,10 @@ internal sealed class PresetList(IEnumerable<SavedPreset> saved)
         return removed;
     }
 
-    /// <summary>The names of the presets that use this model, in their order.</summary>
+    /// <summary>The names of the presets in which a model of this training plays, in their order.</summary>
     public IReadOnlyList<string> GetNamesWithModel(long modelId) =>
     [
-        .. presets.Where(preset => preset.Settings.ModelId == modelId)
+        .. presets.Where(preset => preset.Settings.ModelId == modelId || preset.Settings.Enemies.ModelId == modelId)
             .OrderBy(preset => preset.NormalizedName, StringComparer.Ordinal)
             .Select(preset => preset.Name),
     ];

@@ -41,6 +41,8 @@ public sealed class SavedSeriesTests
             Settings = new SeriesSettings { Episodes = episodes },
             ModelName = null,
             DeletedModelName = null,
+            EnemyModelName = null,
+            DeletedEnemyModelName = null,
             ReadyMap = null,
             Recording = null,
             Recordings = 0,

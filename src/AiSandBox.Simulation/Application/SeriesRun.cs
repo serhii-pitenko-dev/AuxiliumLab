@@ -150,6 +150,7 @@ internal sealed class SeriesRun : IQueueRun, IDisposable
     /// Called once, by the run, which disposes the model after its last episode. When it throws a
     /// <see cref="ModelUnreadableException"/> the series fails. Null with a brain that needs none.
     /// </param>
+    /// <param name="loadEnemyModel">As the one of the hero.</param>
     public static SeriesRun Start(
         Series series,
         WorldState? readyMap,
@@ -161,7 +162,8 @@ internal sealed class SeriesRun : IQueueRun, IDisposable
         IEpisodeRunner episodeRunner,
         TimeProvider timeProvider,
         ILogger<SeriesRun> logger,
-        Func<ITrainedModel>? loadModel = null)
+        Func<ITrainedModel>? loadModel = null,
+        Func<ITrainedModel>? loadEnemyModel = null)
     {
         var run = new SeriesRun(
             series,
@@ -174,7 +176,7 @@ internal sealed class SeriesRun : IQueueRun, IDisposable
             episodeRunner,
             timeProvider,
             logger);
-        run.Completion = Task.Run(() => run.RunAsync(loadModel));
+        run.Completion = Task.Run(() => run.RunAsync(loadModel, loadEnemyModel));
         return run;
     }
 
@@ -225,14 +227,14 @@ internal sealed class SeriesRun : IQueueRun, IDisposable
     /// <summary>The run calls it itself after its end; nobody else has to.</summary>
     public void Dispose() => episodesCancellation.Dispose();
 
-    private async Task<QueueRunEnd> RunAsync(Func<ITrainedModel>? loadModel)
+    private async Task<QueueRunEnd> RunAsync(Func<ITrainedModel>? loadModel, Func<ITrainedModel>? loadEnemyModel)
     {
-        ITrainedModel? model = null;
+        LoadedModels? models = null;
         var episodes = Task.CompletedTask;
         try
         {
-            model = loadModel?.Invoke();
-            episodeSetup = episodeSetup with { Model = model };
+            models = new LoadedModels(loadModel, loadEnemyModel);
+            episodeSetup = models.AddTo(episodeSetup);
 
             // Not Parallel.ForEachAsync: it throws when it is cancelled, while a stop is a normal end of a run. And it takes
             // the numbers from a source, so the pause while a full batch waits would have to be hidden in that source. Here
@@ -264,7 +266,7 @@ internal sealed class SeriesRun : IQueueRun, IDisposable
             }
 
             // On every way to here all episodes have ended.
-            model?.Dispose();
+            models?.Dispose();
             _ = DisposeAfterCancellationAsync();
         }
     }

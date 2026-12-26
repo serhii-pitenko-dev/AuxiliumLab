@@ -178,7 +178,7 @@ public sealed class TrainingRunTests
         Assert.AreSequenceEqual(
             [TrainingStageState.Reached, TrainingStageState.Running], progress.Stages.Select(stage => stage.State));
         Assert.AreEqual(1, host.Store.FindModel(id)!.Stage);
-        Assert.AreEqual(new ModelSummary(id, progress.Name, 10, true), (await host.ListModelsAsync()).Single());
+        Assert.AreEqual(new ModelSummary(id, progress.Name, ActorSide.Hero, 10, SeesEnemies: false, TrainingFailed: true), (await host.ListModelsAsync()).Single());
         Assert.IsTrue(host.Trainer.Sessions.Single().IsDisposed);
         var error = host.Log.Entries.Single(entry => entry.Level == LogLevel.Error);
         Assert.IsNotNull(error.Exception);

@@ -143,5 +143,6 @@ internal sealed class Episode
         {
             Speed = setup.Enemies.Speed,
             VisionRadius = setup.Enemies.VisionRadius,
+            Model = setup.EnemyModel,
         };
 }

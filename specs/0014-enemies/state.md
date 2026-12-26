@@ -13,7 +13,7 @@ baseline: 2428 passed in 6 projects, all green              # unit tests before 
 updated: 2026-12-26
 
 ## Next step
-- T-12 to T-15 (T-9 to T-11 are done), then the pass (b) of test round 1, OC-4 for part (b). The tester also repairs TD-1 there. Texts for the Architect after (d): see the end of reports/implement-4.md
+- T-14 and T-15 (T-9 to T-13 are done), then the pass (b) of test round 1, OC-4 for part (b). The tester also repairs TD-1 there. Texts for the Architect after (d): see the end of reports/implement-4.md and implement-5.md
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -101,3 +101,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-26: decision of the user, for all models and algorithms: development checks that the program does exactly what the settings say, plus one small control task with a known answer; how well a model learns is explored by the user in the product, a bad result is no defect and holds no feature up. No criterion of this spec asks for a result of a training (AC-23 says so already), so the spec stays; the checks are in `plan.md` after the test tasks. The general rule goes into the workflow on a branch of its own
 - 2026-12-26: T-9 to T-11 done (reports/implement-4.md); build, references, 2638 unit tests green, tests of `ml/` 24 green in the image `aisandbox-trainer:0014` (run of the implementer). Rollouts without enemies stay games x steps as in spec 0013 (16,384 with 8 games); "2,048 per learning" in my task was wrong. The random numbers of a training differ from before for the same seed (one learner for all stages); no requirement forbids it
 - 2026-12-26: OC-1 passed: slowest of 10 answers 171 ms (limit 1 s). For information: 300 steps on 150x100 at 5 per second without enemies 60.0 s, as in 0015; with 50 enemies 64.1 s (TD-4)
+- 2026-12-26: T-12 and T-13 done (reports/implement-5.md); build, references and 2722 unit tests green; the migration `TrainingSides` has not run on a database yet (tester). Reading: the penalty for being caught has no meaning with 0 enemies, so it is refused then (requirement 16)

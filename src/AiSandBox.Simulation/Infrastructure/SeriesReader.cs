@@ -43,6 +43,10 @@ internal sealed class SeriesReader(DatabaseReader database)
                 context.Trainings
                     .Where(training => training.Id == preset.Settings.ModelId)
                     .Select(training => training.Name)
+                    .FirstOrDefault(),
+                context.Trainings
+                    .Where(training => training.Id == preset.Settings.Enemies.ModelId)
+                    .Select(training => training.Name)
                     .FirstOrDefault()))
             .ToListAsync(cancellationToken));
 
@@ -173,6 +177,11 @@ internal sealed class SeriesReader(DatabaseReader database)
                 .Select(training => training.Name)
                 .FirstOrDefault(),
             DeletedModelName = series.DeletedModelName,
+            EnemyModelName = context.Trainings
+                .Where(training => training.Id == series.Settings.Enemies.ModelId)
+                .Select(training => training.Name)
+                .FirstOrDefault(),
+            DeletedEnemyModelName = series.DeletedEnemyModelName,
             ReadyMap = series.ReadyMap,
             Recording = series.Recording,
             Recordings = context.Recordings.Count(recording => recording.SeriesId == series.Id),

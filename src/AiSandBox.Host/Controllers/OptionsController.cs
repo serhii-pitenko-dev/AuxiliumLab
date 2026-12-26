@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.Host.Validation;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,7 +19,7 @@ public sealed class OptionsController : ControllerBase
         return new OptionsDto
         {
             Processors = processors.Value,
-            Brains = [.. SideBrains.Get(ActorSide.Hero).Select(brain => brain.ToString())],
+            Brains = [.. BrainRules.GetOffered(ActorSide.Hero).Select(brain => brain.ToString())],
             DefaultBrain = defaults.ActorBrain.ToString(),
             Episodes = new LimitsDto(SeriesLimits.MinEpisodes, SeriesLimits.MaxEpisodes, Default: null),
             Width = new LimitsDto(EpisodeLimits.MinWidth, EpisodeLimits.MaxWidth, defaults.Map.Width),
@@ -53,7 +54,7 @@ public sealed class OptionsController : ControllerBase
         Speed = new LimitsDto(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed, defaults.Enemies.Speed),
         VisionRadius = new LimitsDto(
             EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius, defaults.Enemies.VisionRadius),
-        Brains = [.. SideBrains.Get(ActorSide.Enemy).Select(brain => brain.ToString())],
+        Brains = [.. BrainRules.GetOffered(ActorSide.Enemy).Select(brain => brain.ToString())],
         DefaultBrain = defaults.Enemies.Brain.ToString(),
     };
 
@@ -71,8 +72,9 @@ public sealed class OptionsController : ControllerBase
             VisionRadius = new LimitsDto(
                 TrainingLimits.MinVisionRadius, TrainingLimits.MaxVisionRadius, defaults.VisionRadius),
             ExitReward = new DecimalLimitsDto(
-                TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward, defaults.ExitReward),
-            Penalty = new DecimalLimitsDto(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty, defaults.Penalty),
+                TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward, defaults.ExitReward!.Value),
+            Penalty = new DecimalLimitsDto(
+                TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty, defaults.Penalty!.Value),
             RewardDecimals = TrainingLimits.MaxRewardDecimals,
             ThresholdPercent = new LimitsDto(
                 TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent, defaults.ThresholdPercent),

@@ -42,6 +42,7 @@ internal static partial class TrainingLog
             stage.State,
             stage.Episodes,
             stage.LatestWon,
+            stage.LatestCaught,
             stage.LatestEpisodes,
             stage.RunningTime);
     }
@@ -67,7 +68,7 @@ internal static partial class TrainingLog
             return;
         }
 
-        var (width, height, _, _) = training.Stages[stage - 1].Settings;
+        var (width, height, _, _, _) = training.Stages[stage - 1].Settings;
         if (failure.TrainerText is { } text)
         {
             logger.TrainingFailedWithText(
@@ -81,9 +82,9 @@ internal static partial class TrainingLog
 
     private static string Describe(TrainingStage stage)
     {
-        var (width, height, episodes, maxTurns) = stage.Settings;
+        var (width, height, episodes, maxTurns, withEnemies) = stage.Settings;
         return FormattableString.Invariant(
-            $"{stage.Number}. {width}x{height} ({episodes} episodes, {maxTurns} turns)");
+            $"{stage.Number}. {width}x{height} ({episodes} episodes, {maxTurns} turns{(withEnemies ? ", enemies" : "")})");
     }
 
     [LoggerMessage(LogLevel.Error, "Training {TrainingId} failed: {FailureReason}, and this could not be saved")]
@@ -109,7 +110,7 @@ internal static partial class TrainingLog
     [LoggerMessage(
         LogLevel.Information,
         "Stage {Stage} ({Width}x{Height}) of training {TrainingId} ended: {Result}, {Episodes} episodes, "
-        + "{Won} of the last {Latest} won, running time {RunningTime}")]
+        + "{Won} of the last {Latest} won, {Caught} caught, running time {RunningTime}")]
     private static partial void TrainingStageEnded(
         this ILogger logger,
         int stage,
@@ -119,6 +120,7 @@ internal static partial class TrainingLog
         TrainingStageState result,
         long episodes,
         int won,
+        int caught,
         int latest,
         TimeSpan runningTime);
 

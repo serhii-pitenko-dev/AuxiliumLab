@@ -35,8 +35,14 @@ public sealed record TrainingProgress
     /// <summary>Only when the training is failed.</summary>
     public required TrainingFailure? Failure { get; init; }
 
-    /// <summary>Its model can be chosen as a brain.</summary>
-    public required bool HasUsableModel { get; init; }
+    /// <summary>The sides that learn, the hero first.</summary>
+    public required IReadOnlyList<LearningSideProgress> Sides { get; init; }
+
+    /// <summary>The model that the opponent plays with; its id is in the settings. Null without one.</summary>
+    public required UsedModel? OpponentModel { get; init; }
+
+    /// <summary>At least one of its models can be chosen as a brain.</summary>
+    public bool HasUsableModel => Sides.Any(side => side.HasUsableModel);
 
     /// <summary>Only while the training is queued.</summary>
     public required QueuePlace? Queue { get; init; }

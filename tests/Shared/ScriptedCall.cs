@@ -46,8 +46,8 @@ internal sealed class ScriptedCall
     public bool IsOver => CancellationToken.IsCancellationRequested;
 
     /// <summary>
-    /// How often each side has learned, a part of every answer. <see cref="PlayAsync"/> sets the sides; the numbers stay 0 unless
-    /// the script changes them.
+    /// How often each side has learned, a part of every answer. <see cref="PlayAsync"/> sets the sides and counts one
+    /// learning of each at the end of every stage; the script can change the numbers.
     /// </summary>
     public Dictionary<Side, int> Learnings { get; } = new() { [Side.Hero] = 0 };
 
@@ -88,6 +88,11 @@ internal sealed class ScriptedCall
 
             if (message.Step is { FinishStage: true })
             {
+                foreach (var side in Learnings.Keys.ToList())
+                {
+                    Learnings[side]++;
+                }
+
                 await SendModelAsync(model);
                 continue;
             }

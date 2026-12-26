@@ -150,7 +150,11 @@ public sealed class LargerMapsApiTests
         public PresetSettings? Saved { get; private set; }
 
         public Task<AddedPreset> ExecuteAsync(
-            string name, PresetSettings settings, bool useRadiusOfModel, CancellationToken cancellationToken)
+            string name,
+            PresetSettings settings,
+            bool useRadiusOfModel,
+            bool useRadiusOfEnemyModel,
+            CancellationToken cancellationToken)
         {
             Saved = settings;
             return Task.FromResult(new AddedPreset(5, settings, null));

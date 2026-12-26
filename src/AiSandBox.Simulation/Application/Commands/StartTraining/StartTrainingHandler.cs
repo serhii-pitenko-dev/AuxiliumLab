@@ -72,6 +72,8 @@ internal sealed class StartTrainingHandler(
     private async Task<Training> CreateAsync(
         StartTrainingCommand command, ISeriesUnitOfWork unitOfWork, CancellationToken cancellationToken)
     {
+        TrainingSettingsValidator.CheckCommon(command.Settings);
+        command = command with { Settings = await AddRadiusOfModelAsync(command, unitOfWork, cancellationToken) };
         var endOfQueue = await unitOfWork.GetEndOfQueueAsync(cancellationToken);
         while (true)
         {
@@ -89,5 +91,22 @@ internal sealed class StartTrainingHandler(
 
             // Somebody has given the default name with this id to another training. The next id has another name.
         }
+    }
+
+    /// <summary>What is saved, with the vision radius of the model that the opponent plays with, when there is one.</summary>
+    private static async Task<TrainingSettings> AddRadiusOfModelAsync(
+        StartTrainingCommand command, ISeriesUnitOfWork unitOfWork, CancellationToken cancellationToken)
+    {
+        var settings = TrainingSettingsValidator.ToSaved(command.Settings);
+        var enemies = settings.Enemies;
+        var used = await ModelsToUse.FindAsync(unitOfWork, settings.ModelId, enemies.ModelId, cancellationToken);
+        return settings with
+        {
+            VisionRadius = used.GetRadiusOfHero(settings.ModelId, settings.VisionRadius, command.UseRadiusOfModel),
+            Enemies = enemies with
+            {
+                VisionRadius = used.GetRadiusOfEnemies(enemies.ModelId, enemies.VisionRadius, command.UseRadiusOfModel),
+            },
+        };
     }
 }

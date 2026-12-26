@@ -53,6 +53,7 @@ public sealed class LiveRunTests
                 State = LiveRunState.Completed,
                 Settings = Large,
                 Model = null,
+                EnemyModel = null,
                 Seed = Seed,
                 Steps = result.Steps,
                 AllSteps = result.Steps,

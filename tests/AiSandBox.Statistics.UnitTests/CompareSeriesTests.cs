@@ -248,6 +248,23 @@ public sealed class CompareSeriesTests
     }
 
     /// <summary>They have no id any more.</summary>
+    /// <summary>The model of the enemies is a part of their brain, as that of the hero.</summary>
+    [TestMethod]
+    public async Task EnemiesWithAnotherModelAreAnotherBrain()
+    {
+        var first = WithEnemyModel(BrainKind.Random, 1);
+
+        await AssertSameAsync(true, first, WithEnemyModel(BrainKind.Random, 2));
+        await AssertSameAsync(true, first, WithEnemyModel(BrainKind.GoRight, 1));
+        await AssertSameAsync(false, first, WithEnemyModel(BrainKind.GoRight, 2));
+        await AssertSameAsync(true, first, WithBrains(BrainKind.Random, BrainKind.Chaser));
+        await AssertSameAsync(false, first, WithBrains(BrainKind.GoRight, BrainKind.Chaser));
+
+        static SeriesResults WithEnemyModel(BrainKind hero, long modelId) => WithSettings(
+            WithBrains(hero, BrainKind.TrainedModel),
+            settings => settings with { Enemies = settings.Enemies with { ModelId = modelId } });
+    }
+
     [TestMethod]
     public async Task DeletedModelsAreToldApartByTheirNames()
     {

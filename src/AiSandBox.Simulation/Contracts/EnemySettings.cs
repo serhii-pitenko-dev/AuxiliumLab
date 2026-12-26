@@ -11,4 +11,10 @@ public sealed record EnemySettings
 
     /// <summary>One of <see cref="SideBrains"/> of the enemies.</summary>
     public BrainKind Brain { get; init; } = BrainKind.Chaser;
+
+    /// <summary>
+    /// The id of the training whose model of the enemies plays. Null with every other brain. The engine does not read it: it gets
+    /// the loaded model in <see cref="EpisodeSetup.EnemyModel"/>.
+    /// </summary>
+    public long? ModelId { get; init; }
 }

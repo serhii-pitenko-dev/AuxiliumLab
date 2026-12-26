@@ -3,7 +3,7 @@ using AiSandBox.Simulation.Contracts;
 namespace AiSandBox.Simulation.Domain;
 
 /// <summary>
-/// One model that learns in stages, each on maps of one size. Has the results of the stages and every change of
+/// A side that learns in stages, each on maps of one size, and its model. Has the results of the stages and every change of
 /// <see cref="TrainingState"/>. A wrong call of the program is an <see cref="InvalidOperationException"/>.
 /// </summary>
 internal sealed class Training
@@ -18,7 +18,7 @@ internal sealed class Training
     {
     }
 
-    /// <summary>Also the id of its model. Taken from the database before the training is saved, because the name has it.</summary>
+    /// <summary>Also the id of its models, one per side that learns. Taken from the database before the training is saved, because the name has it.</summary>
     public long Id { get; private set; }
 
     /// <summary>
@@ -64,12 +64,29 @@ internal sealed class Training
     /// <summary>Null before the first stage and after the end, unless the training has failed in it.</summary>
     public TrainingStage? RunningStage => stages.Find(stage => stage.State == TrainingStageState.Running);
 
-    /// <summary>The vision radius of its model. Null while the training has no model that can be chosen.</summary>
-    public int? ModelRadius =>
-        State is TrainingState.Completed or TrainingState.Failed
-        && stages.Exists(stage => stage.State is TrainingStageState.Reached or TrainingStageState.NotReached)
-            ? Settings.VisionRadius
-            : null;
+    /// <summary>
+    /// How often the hero has learned until the last save. Null when it does not learn, and in trainings of before feature 0014,
+    /// which did not count.
+    /// </summary>
+    public int? HeroLearnings { get; private set; }
+
+    /// <summary>As <see cref="HeroLearnings"/>, all enemies together.</summary>
+    public int? EnemyLearnings { get; private set; }
+
+    /// <summary>
+    /// The number of the stage whose model of the hero is saved. Null when there is none: the hero does not learn, or it had not
+    /// learned yet when the last finished stage ended.
+    /// </summary>
+    public int? HeroModelStage { get; private set; }
+
+    /// <summary>As <see cref="HeroModelStage"/>.</summary>
+    public int? EnemyModelStage { get; private set; }
+
+    /// <summary>The last name of the model of the opponent. Null as long as that exists, and without one.</summary>
+    public string? DeletedOpponentName { get; private set; }
+
+    /// <summary>It will not play any more.</summary>
+    public bool HasEnded => State is TrainingState.Completed or TrainingState.Failed;
 
     /// <summary>A new training, queued.</summary>
     /// <param name="queuePosition">Behind all series and trainings.</param>
@@ -80,10 +97,11 @@ internal sealed class Training
     {
         var settings = command.Settings;
         TrainingSettingsValidator.CheckCommon(settings);
+        settings = TrainingSettingsValidator.ToSaved(settings);
 
-        // The proposal needs a valid speed.
+        // The proposal needs valid settings.
         var stageSettings = command.Stages ?? ProposedStages.Create(
-            TrainingLimits.DefaultWidth, TrainingLimits.DefaultHeight, settings.ActorSpeed);
+            TrainingLimits.DefaultWidth, TrainingLimits.DefaultHeight, settings);
         TrainingSettingsValidator.CheckStages(settings, stageSettings);
         if (command.RequestKey is { } requestKey)
         {
@@ -103,12 +121,30 @@ internal sealed class Training
             State = TrainingState.Queued,
             QueuePosition = queuePosition,
             Created = now,
+            HeroLearnings = settings.Learns.Learns(ActorSide.Hero) ? 0 : null,
+            EnemyLearnings = settings.Learns.Learns(ActorSide.Enemy) ? 0 : null,
         };
         training.SetName(command.Name ?? CreateDefaultName(settings, stageSettings, id));
         training.stages.AddRange(stageSettings.Select((stage, index) => new TrainingStage(
-            id, index + 1, stage, RolloutSize.Calculate(stage.MaxTurns * settings.ActorSpeed))));
+            id,
+            index + 1,
+            stage,
+            settings.Enemies.Count > 0
+                ? RolloutSize.WithEnemies
+                : RolloutSize.Calculate(stage.MaxTurns * settings.ActorSpeed))));
         return training;
     }
+
+    public int? GetLearnings(ActorSide side) => side == ActorSide.Hero ? HeroLearnings : EnemyLearnings;
+
+    public int? GetModelStage(ActorSide side) => side == ActorSide.Hero ? HeroModelStage : EnemyModelStage;
+
+    /// <summary>
+    /// The vision radius of the model of a side. Null when there is none that can be chosen: before the end of the training, and
+    /// when the side has never learned.
+    /// </summary>
+    public int? GetModelRadius(ActorSide side) =>
+        HasEnded && GetModelStage(side) is not null ? Settings.GetVisionRadius(side) : null;
 
     /// <exception cref="InvalidEpisodeSetupException">The name is not valid.</exception>
     public void Rename(string name)
@@ -143,17 +179,37 @@ internal sealed class Training
         Revision++;
     }
 
+    /// <param name="learnings">Of every side that learns, since the start of the training.</param>
+    public void SetLearnings(IReadOnlyDictionary<ActorSide, int> learnings)
+    {
+        Require(TrainingState.Running);
+        HeroLearnings = Get(ActorSide.Hero);
+        EnemyLearnings = Get(ActorSide.Enemy);
+        Revision++;
+
+        int? Get(ActorSide side) => Settings.Learns.Learns(side) ? learnings[side] : null;
+    }
+
     /// <summary>
-    /// Ends the running stage, whose progress was set. Then the next one starts, or the training is completed. Its model is saved
-    /// together with it.
+    /// Ends the running stage, whose progress and learnings were set. Then the next one starts, or the training is completed. The
+    /// models of the sides that have learned are saved together with it.
     /// </summary>
     public void FinishStage(DateTimeOffset now)
     {
         var stage = RequireRunningStage();
-        stage.Finish(Settings.ThresholdPercent);
+        stage.Finish(
+            Settings.Learns.GetSides()[0],
+            Settings.GetThreshold(stage.Settings)
+                ?? throw new InvalidOperationException($"Training {Id} has no threshold for its stages."));
+        HeroModelStage = HeroLearnings > 0 ? stage.Number : HeroModelStage;
+        EnemyModelStage = EnemyLearnings > 0 ? stage.Number : EnemyModelStage;
         Revision++;
 
-        var last = stages.Take(stage.Number).TakeLast(MaxStagesBelowThreshold).ToList();
+        // In a training with enemies a stage without them is as if it were not there.
+        var last = stages.Take(stage.Number)
+            .Where(item => Settings.Enemies.Count == 0 || item.Settings.WithEnemies)
+            .TakeLast(MaxStagesBelowThreshold)
+            .ToList();
         ThresholdNotReached = last.Count == MaxStagesBelowThreshold
             && last.TrueForAll(item => item.State == TrainingStageState.NotReached);
         if (ThresholdNotReached || stage.Number == stages.Count)
@@ -181,12 +237,33 @@ internal sealed class Training
         Revision++;
     }
 
+    /// <summary>The model that its opponent has played with is deleted. The training keeps the id and the last name.</summary>
+    public void KeepOpponentName(string name)
+    {
+        if (!HasEnded || (Settings.ModelId ?? Settings.Enemies.ModelId) is null)
+        {
+            throw new InvalidOperationException($"The model of the opponent in training {Id} cannot be deleted.");
+        }
+
+        DeletedOpponentName = name;
+        Revision++;
+    }
+
     private static string CreateDefaultName(
         TrainingSettings settings, IReadOnlyList<TrainingStageSettings> stages, long id)
     {
         var largest = GetLargest(stages);
+        var (learner, enemies) = settings.Enemies.Count == 0
+            ? ("", "")
+            : (settings.Learns switch
+            {
+                LearningMode.Hero => "hero ",
+                LearningMode.Enemies => "enemies ",
+                _ => "both ",
+            }, $" e{settings.Enemies.Count}");
+        var radius = settings.GetVisionRadius(settings.Learns.GetSides()[0]);
         return FormattableString.Invariant(
-            $"PPO {largest.Width}x{largest.Height} b{settings.BlockSharePercent} r{settings.VisionRadius} #{id}");
+            $"PPO {learner}{largest.Width}x{largest.Height} b{settings.BlockSharePercent} r{radius}{enemies} #{id}");
     }
 
     /// <summary>The largest stage: the one with the most cells, the first of several.</summary>

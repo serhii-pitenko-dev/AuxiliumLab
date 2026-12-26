@@ -56,25 +56,41 @@ internal static class EpisodeSetupValidator
     /// <summary>
     /// Not a part of <see cref="Validate"/>: that also checks settings to be saved, and a model is loaded only to be played with.
     /// </summary>
-    /// <exception cref="InvalidEpisodeSetupException">The model is missing, or does not fit to the other settings.</exception>
+    /// <exception cref="InvalidEpisodeSetupException">A model is missing, or does not fit to the other settings.</exception>
     public static void CheckModel(EpisodeSetup setup)
     {
-        if ((setup.ActorBrain == BrainKind.TrainedModel) != (setup.Model is not null))
+        CheckModel(
+            nameof(EpisodeSetup.Model),
+            setup.Model,
+            setup.ActorBrain,
+            nameof(EpisodeSetup.VisionRadius),
+            setup.VisionRadius);
+        CheckModel(
+            nameof(EpisodeSetup.EnemyModel),
+            setup.EnemyModel,
+            setup.Enemies.Brain,
+            $"{nameof(EpisodeSetup.Enemies)}.{nameof(EnemySettings.VisionRadius)}",
+            setup.Enemies.VisionRadius);
+    }
+
+    private static void CheckModel(
+        string setting, ITrainedModel? model, BrainKind brain, string radiusSetting, int radius)
+    {
+        if ((brain == BrainKind.TrainedModel) != (model is not null))
         {
             throw new InvalidEpisodeSetupException(
-                nameof(EpisodeSetup.Model),
-                $"Model must be given exactly with the brain {BrainKind.TrainedModel}, but the brain is {setup.ActorBrain}.");
+                setting, $"{setting} must be given exactly with the brain {BrainKind.TrainedModel}, but the brain is {brain}.");
         }
 
-        if (setup.Model is { } model && model.VisionRadius != setup.VisionRadius)
+        if (model is not null && model.VisionRadius != radius)
         {
             throw new InvalidEpisodeSetupException(
-                nameof(EpisodeSetup.VisionRadius),
-                $"VisionRadius is {setup.VisionRadius}, but the model was trained with {model.VisionRadius}.");
+                radiusSetting, $"{radiusSetting} is {radius}, but the model was trained with {model.VisionRadius}.");
         }
     }
 
-    private static void CheckBrain(string setting, BrainKind brain, ActorSide side)
+    /// <exception cref="InvalidEpisodeSetupException">The brain cannot play the side.</exception>
+    public static void CheckBrain(string setting, BrainKind brain, ActorSide side)
     {
         if (!SideBrains.Get(side).Contains(brain))
         {

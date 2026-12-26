@@ -220,7 +220,11 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
             [
                 .. presets.OrderBy(preset => preset.NormalizedName, StringComparer.Ordinal)
                     .Select(preset => new Preset(
-                        preset.Id, preset.Name, preset.Settings, GetModelName(preset.Settings.ModelId))),
+                        preset.Id,
+                        preset.Name,
+                        preset.Settings,
+                        GetModelName(preset.Settings.ModelId),
+                        GetModelName(preset.Settings.Enemies.ModelId))),
             ]);
         }
     }
@@ -331,6 +335,8 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
         Settings = series.Settings,
         ModelName = GetModelName(series.Settings.ModelId),
         DeletedModelName = series.DeletedModelName,
+        EnemyModelName = GetModelName(series.Settings.Enemies.ModelId),
+        DeletedEnemyModelName = series.DeletedEnemyModelName,
         ReadyMap = series.ReadyMap,
         Recording = series.Recording,
         Recordings = recordings.Keys.Count(key => key.SeriesId == series.Id),
@@ -548,7 +554,7 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
             {
                 Trainings = [.. addedTrainings, .. GetChangedTrainings()],
                 RemovedTrainings = [.. removedTrainings.Select(training => training.Id)],
-                Model = addedModel,
+                Models = [.. addedModels.Select(item => item.Model)],
             };
             if (save.Series.Count + save.Removed.Count + save.Results + save.Recordings + save.RemovedRecordings
                 + save.Presets + save.Trainings.Count + save.RemovedTrainings.Count == 0)
@@ -730,8 +736,11 @@ internal sealed record SeriesSave(
     /// <summary>The ids of deleted ones.</summary>
     public IReadOnlyList<long> RemovedTrainings { get; init; } = [];
 
-    /// <summary>Null when no stage is finished.</summary>
-    public SavedModel? Model { get; init; }
+    /// <summary>Of a finished stage, one for each side that has learned.</summary>
+    public IReadOnlyList<SavedModel> Models { get; init; } = [];
+
+    /// <summary>The only one. Null when there is none.</summary>
+    public SavedModel? Model => Models.SingleOrDefault();
 
     /// <summary>Saves this state of any training.</summary>
     public bool Has(TrainingState state) => Trainings.Any(training => training.State == state);

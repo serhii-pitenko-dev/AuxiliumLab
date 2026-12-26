@@ -10,8 +10,11 @@ public sealed record TrainingStageProgress
     /// <summary>How many games run at the same time.</summary>
     public required int Games { get; init; }
 
-    /// <summary>The steps of every game in a rollout.</summary>
-    public required int StepsPerGame { get; init; }
+    /// <summary>
+    /// The steps of every game in a rollout. Null in a training with enemies: there a side learns from
+    /// <see cref="RolloutRules.DecisionsWithEnemies"/> decisions.
+    /// </summary>
+    public required int? StepsPerGame { get; init; }
 
     public required TrainingStageState State { get; init; }
 
@@ -19,9 +22,15 @@ public sealed record TrainingStageProgress
     public required long Episodes { get; init; }
 
     /// <summary>
-    /// Won / all of the last <see cref="TrainingLimits.LatestEpisodes"/> episodes, not rounded. Null when none has ended.
+    /// Found exits / all of the last <see cref="TrainingLimits.LatestEpisodes"/> episodes, not rounded. Null when none has ended.
     /// </summary>
     public required double? FoundExitRate { get; init; }
+
+    /// <summary>Those among these episodes in which the hero was caught, like <see cref="FoundExitRate"/>.</summary>
+    public required double? CaughtRate { get; init; }
+
+    /// <summary>Those among these episodes that the turn limit has ended, like <see cref="FoundExitRate"/>.</summary>
+    public required double? TurnLimitRate { get; init; }
 
     /// <summary>Of the won ones among these episodes. Null when none was won.</summary>
     public required double? AverageWonSteps { get; init; }

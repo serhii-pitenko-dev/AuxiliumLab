@@ -47,6 +47,7 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
                 enemies.Property(item => item.Speed).HasColumnName("enemy_speed");
                 enemies.Property(item => item.VisionRadius).HasColumnName("enemy_vision_radius");
                 enemies.Property(item => item.Brain).HasColumnName("enemy_brain");
+                enemies.Property(item => item.ModelId).HasColumnName("enemy_model_id");
             });
         });
 
@@ -90,6 +91,8 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
         builder.Property(series => series.LastErrorCode).HasColumnName("last_error_code");
         builder.Property(series => series.DeletedModelName)
             .HasColumnName("deleted_model_name").HasMaxLength(TrainingLimits.MaxNameLength);
+        builder.Property(series => series.DeletedEnemyModelName)
+            .HasColumnName("deleted_enemy_model_name").HasMaxLength(TrainingLimits.MaxNameLength);
 
         // A save that was given up can still be committed later. With the token, either the recovery sees it or it fails
         // as a whole. Npgsql maps it to the system column xmin, so the table has no column for it.

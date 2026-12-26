@@ -42,6 +42,7 @@ internal sealed class SavedPresetMapping : IEntityTypeConfiguration<SavedPreset>
                 enemies.Property(item => item.Speed).HasColumnName("enemy_speed");
                 enemies.Property(item => item.VisionRadius).HasColumnName("enemy_vision_radius");
                 enemies.Property(item => item.Brain).HasColumnName("enemy_brain");
+                enemies.Property(item => item.ModelId).HasColumnName("enemy_model_id");
             });
         });
     }

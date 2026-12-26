@@ -13,6 +13,9 @@ public sealed record SeriesProgress
     /// <summary>Only with the brain <see cref="BrainKind.TrainedModel"/>.</summary>
     public required UsedModel? Model { get; init; }
 
+    /// <summary>Of the enemies, as <see cref="Model"/> of the hero.</summary>
+    public required UsedModel? EnemyModel { get; init; }
+
     /// <summary>Where the map of all episodes came from. Null when every episode generates its own.</summary>
     public required ReadyMapSource? ReadyMap { get; init; }
 

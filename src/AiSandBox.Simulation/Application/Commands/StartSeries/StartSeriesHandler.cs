@@ -44,8 +44,9 @@ internal sealed class StartSeriesHandler(
                 return (earlier, false);
             }
 
-            var settings = await GetSettingsAsync(command, unitOfWork, token);
+            ModelChoice.Check(command.Settings.ActorBrain, command.Settings.ModelId, command.Settings.Enemies);
             var readyMap = await GetReadyMapAsync(command, unitOfWork, token);
+            var settings = await GetSettingsAsync(command, readyMap, unitOfWork, token);
             var created = Series.Create(
                 settings,
                 readyMap,
@@ -91,29 +92,43 @@ internal sealed class StartSeriesHandler(
         }
     }
 
-    /// <summary>With the vision radius of the model, when there is one.</summary>
+    /// <summary>With the vision radius of the models, when there are some.</summary>
+    /// <param name="command">The start.</param>
+    /// <param name="readyMap">Null when every episode generates its own map.</param>
+    /// <param name="unitOfWork">Of the start.</param>
+    /// <param name="cancellationToken">Of the start.</param>
     private static async Task<SeriesSettings> GetSettingsAsync(
-        StartSeriesCommand command, ISeriesUnitOfWork unitOfWork, CancellationToken cancellationToken)
+        StartSeriesCommand command,
+        ReadyMap? readyMap,
+        ISeriesUnitOfWork unitOfWork,
+        CancellationToken cancellationToken)
     {
         var settings = command.Settings;
-        ModelChoice.Check(settings.ActorBrain, settings.ModelId);
-        if (settings.ModelId is not { } modelId)
-        {
-            return settings;
-        }
 
-        var training = await unitOfWork.FindModelToUseAsync(modelId, cancellationToken);
-        if (training is null && LiveRunRequestKey.IsOfLiveRun(command.RequestKey))
+        // Without enemies their settings have no effect.
+        var enemyCount = readyMap?.State.CountEnemies() ?? settings.Map!.EnemyCount;
+        var enemies = enemyCount > 0 ? settings.Enemies : new EnemySettings();
+        var used = await ModelsToUse.FindAsync(unitOfWork, settings.ModelId, enemies.ModelId, cancellationToken);
+        if (LiveRunRequestKey.IsOfLiveRun(command.RequestKey))
         {
-            // The live run has played with it, so it was there.
-            throw new ModelDeletedException(modelId);
+            // The live run has played with them, so they were there.
+            ThrowIfDeleted(settings.ModelId, used.OfHero);
+            ThrowIfDeleted(enemies.ModelId, used.OfEnemies);
         }
 
         return settings with
         {
-            VisionRadius = ModelChoice.GetVisionRadius(
-                modelId, training?.ModelRadius, command.UseRadiusOfModel ? null : settings.VisionRadius),
+            VisionRadius = used.GetRadiusOfHero(settings.ModelId, settings.VisionRadius, command.UseRadiusOfModel),
+            Enemies = used.AddRadiusTo(enemies, command.UseRadiusOfEnemyModel),
         };
+    }
+
+    private static void ThrowIfDeleted(long? modelId, Training? training)
+    {
+        if (modelId is { } id && training is null)
+        {
+            throw new ModelDeletedException(id);
+        }
     }
 
     /// <summary>Null when every episode generates its own map.</summary>

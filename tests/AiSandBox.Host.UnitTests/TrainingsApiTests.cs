@@ -33,6 +33,8 @@ public sealed class TrainingsApiTests
                 State = TrainingStageState.Running,
                 Episodes = 120,
                 FoundExitRate = 0.25,
+                CaughtRate = 0,
+                TurnLimitRate = 0.75,
                 AverageWonSteps = 12.5,
                 RunningSeconds = 61,
             },
@@ -46,7 +48,8 @@ public sealed class TrainingsApiTests
         ThresholdNotReached = false,
         Failure = new TrainingFailure(
             TrainingFailureReason.TrainerFailed, Time, Stage: 1, Episodes: 120, "0123456789abcdef0123456789abcdef", "<b>text</b>"),
-        HasUsableModel = false,
+        Sides = [new LearningSideProgress(ActorSide.Hero, 3, HasUsableModel: false)],
+        OpponentModel = null,
         Queue = null,
     };
 
@@ -281,7 +284,7 @@ public sealed class TrainingsApiTests
     [TestMethod]
     public async Task ModelInUseNamesWhatUsesIt()
     {
-        var trainings = new FakeTrainings { Failure = new ModelInUseException(7, [3, 4], ["Large", "Small"]) };
+        var trainings = new FakeTrainings { Failure = new ModelInUseException(7, [3, 4], ["Large", "Small"], []) };
         await using var host = new SeriesApi(trainings.Register);
 
         using var response = await host.SendAsync(HttpMethod.Delete, $"{Path}/7", null, TestContext.CancellationToken);
@@ -425,7 +428,7 @@ public sealed class TrainingsApiTests
         }
 
         public Task<IReadOnlyList<ModelSummary>> ExecuteAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<ModelSummary>>([new ModelSummary(7, "Mine", 5, true)]);
+            Task.FromResult<IReadOnlyList<ModelSummary>>([new ModelSummary(7, "Mine", ActorSide.Hero, 5, SeesEnemies: false, TrainingFailed: true)]);
     }
 
     private sealed class FakeTrainer(TrainerStatus status) : ITrainer

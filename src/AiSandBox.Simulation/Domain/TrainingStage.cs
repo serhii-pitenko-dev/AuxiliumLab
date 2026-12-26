@@ -29,7 +29,8 @@ internal sealed class TrainingStage
 
     public int Games { get; private set; }
 
-    public int StepsPerGame { get; private set; }
+    /// <summary>See <see cref="RolloutSize"/>.</summary>
+    public int? StepsPerGame { get; private set; }
 
     public TrainingStageState State { get; private set; }
 
@@ -42,9 +43,11 @@ internal sealed class TrainingStage
 
     public long LatestWonSteps { get; private set; }
 
+    public int LatestCaught { get; private set; }
+
     public TimeSpan RunningTime { get; private set; }
 
-    /// <summary>It has a result, and its model was saved with it.</summary>
+    /// <summary>It has a result, and the models that have learned were saved with it.</summary>
     public bool IsFinished => State is TrainingStageState.Reached or TrainingStageState.NotReached;
 
     public void Start()
@@ -59,12 +62,14 @@ internal sealed class TrainingStage
     {
         Require(TrainingStageState.Running);
         ArgumentOutOfRangeException.ThrowIfLessThan(elapsed, TimeSpan.Zero);
-        (Episodes, LatestEpisodes, LatestWon, LatestWonSteps) = counts;
+        (Episodes, LatestEpisodes, LatestWon, LatestWonSteps, LatestCaught) = counts;
         RunningTime += elapsed;
     }
 
-    /// <summary>Compares the share of found exits, not rounded, with the threshold.</summary>
-    public void Finish(int thresholdPercent)
+    /// <summary>Compares the share of the success, not rounded, with the threshold.</summary>
+    /// <param name="side">The one that learns: exits for the hero, catches for the enemies.</param>
+    /// <param name="thresholdPercent">Of this stage.</param>
+    public void Finish(ActorSide side, int thresholdPercent)
     {
         Require(TrainingStageState.Running);
         if (Episodes < Settings.Episodes)
@@ -73,7 +78,8 @@ internal sealed class TrainingStage
                 $"Stage {Number} of training {TrainingId} has {Episodes} of {Settings.Episodes} episodes.");
         }
 
-        State = 100L * LatestWon >= (long)thresholdPercent * LatestEpisodes
+        var counts = new StageCounts(Episodes, LatestEpisodes, LatestWon, LatestWonSteps, LatestCaught);
+        State = 100L * counts.GetLatestSuccess(side) >= (long)thresholdPercent * LatestEpisodes
             ? TrainingStageState.Reached
             : TrainingStageState.NotReached;
     }

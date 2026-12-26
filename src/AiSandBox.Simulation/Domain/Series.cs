@@ -69,8 +69,11 @@ internal sealed class Series
     /// <summary>The error code of the last counted failed episode.</summary>
     public string? LastErrorCode { get; private set; }
 
-    /// <summary>The last name of its model. Null as long as the model exists, and without one.</summary>
+    /// <summary>The last name of the model of the hero. Null as long as the model exists, and without one.</summary>
     public string? DeletedModelName { get; private set; }
+
+    /// <summary>As <see cref="DeletedModelName"/>, of the enemies.</summary>
+    public string? DeletedEnemyModelName { get; private set; }
 
     /// <summary>It will not play any more.</summary>
     public bool HasEnded => State is SeriesState.Completed or SeriesState.Failed;
@@ -110,7 +113,7 @@ internal sealed class Series
             ActorBrain = settings.ActorBrain,
             Enemies = settings.Enemies,
         });
-        ModelChoice.Check(settings.ActorBrain, settings.ModelId);
+        ModelChoice.Check(settings.ActorBrain, settings.ModelId, settings.Enemies);
         if (recording is not null)
         {
             RecordingFilter.Check(recording);
@@ -301,15 +304,19 @@ internal sealed class Series
         LastErrorCode = null;
     }
 
-    /// <summary>The model it was played with is deleted. The series keeps its id and its last name.</summary>
-    public void KeepModelName(string name)
+    /// <summary>
+    /// A training is deleted with whose models it was played, on one side or both. The series keeps the id and the last name.
+    /// </summary>
+    public void KeepModelName(long modelId, string name)
     {
-        if (!HasEnded || Settings.ModelId is null)
+        var (isOfHero, isOfEnemies) = (Settings.ModelId == modelId, Settings.Enemies.ModelId == modelId);
+        if (!HasEnded || !(isOfHero || isOfEnemies))
         {
             throw new InvalidOperationException($"The model of series {Id} cannot be deleted.");
         }
 
-        DeletedModelName = name;
+        DeletedModelName = isOfHero ? name : DeletedModelName;
+        DeletedEnemyModelName = isOfEnemies ? name : DeletedEnemyModelName;
     }
 
     private void Fail(SeriesFailureReason reason, DateTimeOffset now)

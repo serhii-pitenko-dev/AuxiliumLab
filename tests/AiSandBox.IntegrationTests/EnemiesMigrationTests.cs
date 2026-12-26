@@ -12,7 +12,13 @@ namespace AiSandBox.IntegrationTests;
 public sealed class EnemiesMigrationTests
 {
     private const string NewSeriesColumns =
-        "map_enemy_count,map_enemy_distance,ready_map_enemy_count,enemy_speed,enemy_vision_radius,enemy_brain";
+        "map_enemy_count,map_enemy_distance,ready_map_enemy_count,enemy_speed,enemy_vision_radius,enemy_brain,"
+        + "enemy_model_id,deleted_enemy_model_name";
+
+    private const string NewTrainingColumns =
+        "learns,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
+        + "caught_penalty,enemy_catch_reward,enemy_catch_bonus,enemy_exit_penalty,enemy_penalty,hero_learnings,enemy_learnings,"
+        + "hero_model_stage,enemy_model_stage,deleted_opponent_name";
 
     private static readonly EnemiesDto NoEnemies =
         new() { Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
@@ -25,9 +31,9 @@ public sealed class EnemiesMigrationTests
         "SELECT (to_jsonb(item) - '{all_steps,caught_by}'::text[])::text FROM simulation.episode_results item ORDER BY series_id, number",
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.recordings item ORDER BY series_id, number",
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.ready_maps item ORDER BY series_id",
-        "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.trainings item ORDER BY id",
-        "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.training_stages item ORDER BY training_id, number",
-        "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.trained_models item ORDER BY training_id",
+        $"SELECT (to_jsonb(item) - '{{{NewTrainingColumns}}}'::text[])::text FROM simulation.trainings item ORDER BY id",
+        "SELECT (to_jsonb(item) - '{with_enemies,latest_caught}'::text[])::text FROM simulation.training_stages item ORDER BY training_id, number",
+        "SELECT (to_jsonb(item) - '{side}'::text[])::text FROM simulation.trained_models item ORDER BY training_id",
     ];
 
     private static PostgresServer server = null!;
@@ -64,7 +70,7 @@ public sealed class EnemiesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 1), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 2), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         var after = await ReadOldRowsAsync();
         foreach (var (rows, expected, actual) in OldRows.Zip(before, after))
         {
@@ -93,6 +99,21 @@ public sealed class EnemiesMigrationTests
                 """
                 SELECT concat_ws(' ', steps, all_steps, coalesce(caught_by::text, '-')) FROM simulation.episode_results
                 ORDER BY steps
+                """));
+
+        // The hero has learned, without enemies, and its model is that of the last finished stage.
+        Assert.AreSequenceEqual(
+            ["1 0 5 2 5 2 1 false 0"],
+            await QueryAsync(
+                """
+                SELECT DISTINCT concat_ws(' ', learns, enemy_count, enemy_distance, enemy_speed, enemy_vision_radius,
+                    hero_model_stage, model.side, with_enemies::text, latest_caught)
+                FROM simulation.trainings training
+                JOIN simulation.training_stages stage ON stage.training_id = training.id
+                JOIN simulation.trained_models model ON model.training_id = training.id
+                WHERE num_nulls(actor_brain, model_id, enemy_brain, enemy_model_id, caught_penalty, enemy_catch_reward,
+                    enemy_catch_bonus, enemy_exit_penalty, enemy_penalty, hero_learnings, enemy_learnings, enemy_model_stage,
+                    deleted_opponent_name) = 13
                 """));
         Assert.AreSequenceEqual(
             [],

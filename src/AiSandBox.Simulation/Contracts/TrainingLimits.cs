@@ -21,17 +21,22 @@ public static class TrainingLimits
 
     public const int DefaultHeight = 30;
 
-    /// <summary>The input of the model has one size, so there is no radius for the whole map.</summary>
+    /// <summary>Of a side that learns. The input of the model has one size, so there is no radius for the whole map.</summary>
     public const int MinVisionRadius = 1;
 
     public const int MaxVisionRadius = 10;
 
+    // Of the exit for the hero and of a catch for the enemies.
     public const decimal MinExitReward = 0.1m;
     public const decimal MaxExitReward = 100;
+    // For the steps, for the hero that is caught, and for the enemies when it reaches the exit.
     public const decimal MinPenalty = -100;
     public const decimal MaxPenalty = 0;
 
-    /// <summary>Of both rewards.</summary>
+    public const decimal MinCatchBonus = 0;
+    public const decimal MaxCatchBonus = 100;
+
+    /// <summary>Of all rewards and penalties.</summary>
     public const int MaxRewardDecimals = 2;
 
     public const int MinThresholdPercent = 1;
@@ -45,7 +50,7 @@ public static class TrainingLimits
     public const int MinTurns = EpisodeLimits.MinTurns;
     public const int MaxTurns = EpisodeLimits.MaxTurns;
 
-    /// <summary>The most steps of the longest possible episode of a stage: turns x speed.</summary>
+    /// <summary>The most steps of a side that learns in the longest possible episode of a stage: turns x speed.</summary>
     public const int MaxEpisodeSteps = 20_000;
 
     public const int MinNameLength = 1;
@@ -58,6 +63,6 @@ public static class TrainingLimits
     /// <summary>See <see cref="TrainingFailure.TrainerText"/>.</summary>
     public const int MaxTrainerTextLength = 4000;
 
-    /// <summary>Found exits and average steps of a stage are those of its last episodes, at most this many.</summary>
+    /// <summary>Success and average steps of a stage are those of its last episodes, at most this many.</summary>
     public const int LatestEpisodes = 1000;
 }

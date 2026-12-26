@@ -102,6 +102,17 @@ public sealed class TrainingRulesTests
         Assert.AreEqual($"PPO {largest} b20 r5 #3", Create(new StartTrainingCommand(new TrainingSettings(), 1, stages)).Name);
     }
 
+    private static readonly ActorId Hero = new(0);
+
+    private static EpisodeResult End(EpisodeOutcome outcome, ActorId? caughtBy = null) =>
+        new(outcome, 1, 1, 0, 1, 1) { CaughtBy = caughtBy };
+
+    private static TrainingReward CreateReward(decimal exitReward, decimal penalty, int maxTurns, int speed) =>
+        TrainingReward.Create(
+            ActorSide.Hero,
+            new TrainingSettings { ExitReward = exitReward, Penalty = penalty, ActorSpeed = speed },
+            maxTurns);
+
     [TestMethod]
     [DataRow(100, 2048, 8)]
     [DataRow(600, 2048, 8)]
@@ -122,10 +133,11 @@ public sealed class TrainingRulesTests
     [DataRow(300, 0.5)]
     public void EpisodeWithTheExitGetsItsRewardWithoutTheUsedSteps(int moves, double expected)
     {
-        var reward = new TrainingReward(1, -1, 600);
+        var reward = CreateReward(exitReward: 1, penalty: -1, maxTurns: 200, speed: 3);
 
         var sum = Enumerable.Range(0, moves).Sum(
-            move => (double)reward.Calculate(ActorAction.Up, 3 - (move % 3), exitReached: move == moves - 1));
+            move => (double)reward.Calculate(
+                Hero, ActorAction.Up, 3 - (move % 3), move == moves - 1 ? End(EpisodeOutcome.ExitReached) : null));
 
         Assert.AreEqual(expected, sum, 0.0001);
     }
@@ -141,7 +153,7 @@ public sealed class TrainingRulesTests
         {
             foreach (var stage in ProposedStages.Create(150, 100, speed))
             {
-                var reward = new TrainingReward(5, penalty, stage.MaxTurns * speed);
+                var reward = CreateReward(exitReward: 5, penalty, stage.MaxTurns, speed);
                 double sum = 0;
                 for (var number = 0; number < stage.MaxTurns; number++)
                 {
@@ -149,7 +161,7 @@ public sealed class TrainingRulesTests
                     for (var step = 0; left > 0; step++)
                     {
                         var action = turn[step % turn.Length];
-                        sum += reward.Calculate(action, left, exitReached: false);
+                        sum += reward.Calculate(Hero, action, left, end: null);
                         left = action == ActorAction.Stay ? 0 : left - 1;
                     }
                 }

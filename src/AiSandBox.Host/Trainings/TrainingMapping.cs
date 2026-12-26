@@ -31,6 +31,7 @@ internal static class TrainingMapping
             requestKey);
     }
 
+    /// <summary>The API has only trainings of the hero without enemies yet, and in them all these settings are given.</summary>
     public static TrainingDto ToDto(this TrainingProgress training) => new()
     {
         Id = training.Id,
@@ -39,9 +40,9 @@ internal static class TrainingMapping
         BlockSharePercent = training.Settings.BlockSharePercent,
         ActorSpeed = training.Settings.ActorSpeed,
         VisionRadius = training.Settings.VisionRadius,
-        ExitReward = RecordingMapping.WithoutZerosAtTheEnd(training.Settings.ExitReward),
-        Penalty = RecordingMapping.WithoutZerosAtTheEnd(training.Settings.Penalty),
-        ThresholdPercent = training.Settings.ThresholdPercent,
+        ExitReward = RecordingMapping.WithoutZerosAtTheEnd(training.Settings.ExitReward.GetValueOrDefault()),
+        Penalty = RecordingMapping.WithoutZerosAtTheEnd(training.Settings.Penalty.GetValueOrDefault()),
+        ThresholdPercent = training.Settings.ThresholdPercent.GetValueOrDefault(),
         Seed = training.Seed,
         Stages = [.. training.Stages.Select(ToDto)],
         LearningParameters = training.Trainer?.LearningParameters,
@@ -96,7 +97,7 @@ internal static class TrainingMapping
         EpisodesToPlay = stage.Settings.Episodes,
         MaxTurns = stage.Settings.MaxTurns,
         Games = stage.Games,
-        StepsPerGame = stage.StepsPerGame,
+        StepsPerGame = stage.StepsPerGame.GetValueOrDefault(),
         State = stage.State.ToString(),
         Episodes = stage.Episodes,
         FoundExitRate = stage.FoundExitRate,

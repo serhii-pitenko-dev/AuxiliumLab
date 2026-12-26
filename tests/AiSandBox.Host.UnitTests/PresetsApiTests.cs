@@ -145,7 +145,11 @@ public sealed class PresetsApiTests
 
         /// <summary>The model has the radius 7.</summary>
         public Task<AddedPreset> ExecuteAsync(
-            string name, PresetSettings settings, bool useRadiusOfModel, CancellationToken cancellationToken)
+            string name,
+            PresetSettings settings,
+            bool useRadiusOfModel,
+            bool useRadiusOfEnemyModel,
+            CancellationToken cancellationToken)
         {
             if (Failure is not null)
             {

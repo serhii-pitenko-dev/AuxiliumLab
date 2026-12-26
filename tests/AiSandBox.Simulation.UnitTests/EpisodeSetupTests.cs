@@ -114,7 +114,6 @@ public sealed class EpisodeSetupTests
     [DataRow("Enemies.VisionRadius", 101)]
     [DataRow("Enemies.Brain", 0)]
     [DataRow("Enemies.Brain", (int)BrainKind.GoRight)]
-    [DataRow("Enemies.Brain", (int)BrainKind.TrainedModel)]
     public async Task EpisodeSettingOutsideItsLimitsIsRejectedForBothSources(string setting, int value)
     {
         var generated = new EpisodeSetup { Seed = 1, Map = SmallMap };
@@ -138,6 +137,27 @@ public sealed class EpisodeSetupTests
         var decisions = await RunStayingAsync(trained);
         Assert.AreSame(model, decisions.Setups.Single().Actors.Single().Model);
         Assert.IsFalse(model.IsDisposed);
+    }
+
+    [TestMethod]
+    public async Task ModelOfTheEnemiesIsGivenExactlyWithItsBrainAndItsRadius()
+    {
+        using var model = new FakeModel { VisionRadius = 5 };
+        var chaser = new EpisodeSetup { Seed = 1, InitialState = TextWorld.Parse("A1.E"), MaxTurns = 1 };
+        var trained = chaser with
+        {
+            Enemies = new EnemySettings { Brain = BrainKind.TrainedModel, VisionRadius = 5 }, EnemyModel = model,
+        };
+
+        await AssertRejectedAsync(trained with { EnemyModel = null }, "EnemyModel");
+        await AssertRejectedAsync(chaser with { EnemyModel = model }, "EnemyModel");
+        await AssertRejectedAsync(
+            trained with { Enemies = trained.Enemies with { VisionRadius = 4 } }, "Enemies.VisionRadius");
+
+        var decisions = await RunStayingAsync(trained);
+        var (hero, enemy) = (decisions.Setups.Single().Actors[0], decisions.Setups.Single().Actors[1]);
+        Assert.IsNull(hero.Model);
+        Assert.AreSame(model, enemy.Model);
     }
 
     [TestMethod]

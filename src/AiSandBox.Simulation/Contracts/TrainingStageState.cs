@@ -8,9 +8,9 @@ public enum TrainingStageState
     /// <summary>Also the stage in which a training has failed.</summary>
     Running = 2,
 
-    /// <summary>Finished, with enough found exits.</summary>
+    /// <summary>Finished, with enough success of the side that learns.</summary>
     Reached = 3,
 
-    /// <summary>Finished, with too few found exits.</summary>
+    /// <summary>Finished, with too little success.</summary>
     NotReached = 4,
 }

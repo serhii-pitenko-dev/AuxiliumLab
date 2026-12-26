@@ -22,6 +22,11 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
 
     public Func<Turn, ActorAction> Choose { get; set; } = GoToExit;
 
+    /// <summary>
+    /// Whether a side learns when it has enough decisions, as the real trainer does. The count is all that changes.
+    /// </summary>
+    public bool Learns { get; set; } = true;
+
     /// <summary>Called before the answer to every message. Can throw or wait.</summary>
     public Func<Message, Task> OnMessage { get; set; } = _ => Task.CompletedTask;
 
@@ -89,8 +94,12 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
     }
 
     /// <summary>One action to choose.</summary>
-    /// <param name="Episode">From 1 through the whole training, in the order in which the episodes start.</param>
-    public readonly record struct Turn(int Stage, int Game, int Episode, ReadOnlyMemory<float> Input);
+    /// <param name="Episode">From 1 through the whole training, in the order in which the episodes start.
+    /// Without those that have ended before a side that learns had a turn.</param>
+    public readonly record struct Turn(int Stage, int Game, int Episode, DecidingActor Actor)
+    {
+        public ReadOnlyMemory<float> Input => Actor.Input;
+    }
 
     /// <param name="Stage">From 1.</param>
     /// <param name="Number">From 0 in every stage: the first one has only deciders.</param>
@@ -110,6 +119,9 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
         private readonly List<TrainerStage> stages = [];
         private readonly List<Message> messages = [];
         private int[] episodes = [];
+        private readonly Dictionary<(int Game, ActorId Actor), ActorSide> open = [];
+        private readonly Dictionary<ActorSide, int> learnings = start.Sides.ToDictionary(side => side.Side, _ => 0);
+        private readonly Dictionary<ActorSide, int> collected = start.Sides.ToDictionary(side => side.Side, _ => 0);
         private int lastEpisode;
         private int number;
 
@@ -129,6 +141,12 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
             TrainerStage stage, IReadOnlyList<DecidingActor> deciders, CancellationToken cancellationToken)
         {
             stages.Add(stage);
+            open.Clear();
+            foreach (var side in start.Sides)
+            {
+                collected[side.Side] = 0;
+            }
+
             number = 0;
             episodes = [.. Enumerable.Range(0, stage.Games).Select(_ => ++lastEpisode)];
             await AcceptAsync(new TrainerStep([], deciders), finishesStage: false, cancellationToken);
@@ -139,6 +157,7 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
         {
             CountEnds(gameSteps);
             await AcceptAsync(gameSteps, finishesStage: false, cancellationToken);
+            Learn(stages[^1].RolloutDecisions);
             return ChooseAll(gameSteps.Deciders);
         }
 
@@ -146,6 +165,7 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
         {
             CountEnds(gameSteps);
             await AcceptAsync(gameSteps, finishesStage: true, cancellationToken);
+            Learn(stages[^1].MinLastDecisions);
             return new TrainerModels(
                 start.Sides.ToDictionary(side => side.Side, _ => trainer.GetModel(stages.Count)), GetLearnings());
         }
@@ -169,6 +189,7 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
         {
             Assert.IsFalse(IsDisposed);
             cancellationToken.ThrowIfCancellationRequested();
+            Check(step);
             var message = trainer.KeepsMessages
                 ? new Message(
                     stages.Count,
@@ -188,10 +209,56 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
         }
 
         private TrainerActions ChooseAll(IReadOnlyList<DecidingActor> deciders) => new(
-            [.. deciders.Select(actor => trainer.Choose(new Turn(stages.Count, actor.Game, episodes[actor.Game], actor.Input)))],
+            [.. deciders.Select(actor => trainer.Choose(new Turn(stages.Count, actor.Game, episodes[actor.Game], actor)))],
             GetLearnings());
 
-        private Dictionary<ActorSide, int> GetLearnings() => start.Sides.ToDictionary(side => side.Side, _ => 0);
+        private Dictionary<ActorSide, int> GetLearnings() => new(learnings);
+
+        private void Learn(int needed)
+        {
+            foreach (var side in start.Sides.Select(item => item.Side).Where(side => trainer.Learns && collected[side] >= needed))
+            {
+                learnings[side]++;
+                collected[side] = 0;
+            }
+        }
+
+        /// <summary>The rules of a message that the real trainer relies on.</summary>
+        private void Check(TrainerStep step)
+        {
+            foreach (var decision in step.Completed)
+            {
+                Assert.IsTrue(
+                    open.Remove((decision.Game, decision.ActorId), out var side), "Only a decision that is open is completed.");
+                collected[side]++;
+                Assert.IsTrue(
+                    decision.Ended || IsDecider(step, decision.Game, decision.ActorId), "It is completed when the actor decides again.");
+            }
+
+            foreach (var game in step.Completed.Where(decision => decision.Ended).Select(decision => decision.Game).Distinct())
+            {
+                Assert.IsFalse(open.Keys.Any(item => item.Game == game), "An ended episode has no open decision.");
+            }
+
+            foreach (var actor in step.Deciders)
+            {
+                Assert.IsTrue(learnings.ContainsKey(actor.Side), "Only sides that learn are asked.");
+                Assert.IsTrue(open.TryAdd((actor.Game, actor.ActorId), actor.Side), "The last decision is completed first.");
+            }
+        }
+
+        private static bool IsDecider(TrainerStep step, int game, ActorId actor)
+        {
+            foreach (var decider in step.Deciders)
+            {
+                if (decider.Game == game && decider.ActorId == actor)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 }
 

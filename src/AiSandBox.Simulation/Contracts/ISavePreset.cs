@@ -8,6 +8,7 @@ public interface ISavePreset
     /// <param name="useRadiusOfModel">
     /// With a trained model: no vision radius was asked for, so <see cref="PresetSettings.VisionRadius"/> is replaced.
     /// </param>
+    /// <param name="useRadiusOfEnemyModel">The same for the enemies.</param>
     /// <param name="cancellationToken">Ends only the waiting.</param>
     /// <exception cref="InvalidEpisodeSetupException">
     /// The name or a setting is outside its limits, the name has spaces at its ends, or the model cannot be chosen or has
@@ -18,5 +19,9 @@ public interface ISavePreset
     /// <exception cref="DatabaseNotReadyException">The database cannot be used now; nothing was changed.</exception>
     /// <exception cref="DatabaseLostException">Lost while saving; whether the command has happened is unknown.</exception>
     Task<AddedPreset> ExecuteAsync(
-        string name, PresetSettings settings, bool useRadiusOfModel, CancellationToken cancellationToken);
+        string name,
+        PresetSettings settings,
+        bool useRadiusOfModel,
+        bool useRadiusOfEnemyModel,
+        CancellationToken cancellationToken);
 }

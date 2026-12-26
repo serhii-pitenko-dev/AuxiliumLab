@@ -6,7 +6,8 @@ public static class SideBrains
     private static readonly IReadOnlyList<BrainKind> OfHero =
         Array.AsReadOnly([BrainKind.Random, BrainKind.GoRight, BrainKind.TrainedModel]);
 
-    private static readonly IReadOnlyList<BrainKind> OfEnemies = Array.AsReadOnly([BrainKind.Random, BrainKind.Chaser]);
+    private static readonly IReadOnlyList<BrainKind> OfEnemies =
+        Array.AsReadOnly([BrainKind.Random, BrainKind.Chaser, BrainKind.TrainedModel]);
 
     public static IReadOnlyList<BrainKind> Get(ActorSide side) => side switch
     {

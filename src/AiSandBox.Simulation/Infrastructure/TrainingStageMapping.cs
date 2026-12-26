@@ -20,6 +20,7 @@ internal sealed class TrainingStageMapping : IEntityTypeConfiguration<TrainingSt
             settings.Property(item => item.Height).HasColumnName("height");
             settings.Property(item => item.Episodes).HasColumnName("wanted_episodes");
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
+            settings.Property(item => item.WithEnemies).HasColumnName("with_enemies");
         });
         builder.Property(stage => stage.Games).HasColumnName("games");
         builder.Property(stage => stage.StepsPerGame).HasColumnName("steps_per_game");
@@ -28,6 +29,7 @@ internal sealed class TrainingStageMapping : IEntityTypeConfiguration<TrainingSt
         builder.Property(stage => stage.LatestEpisodes).HasColumnName("latest_episodes");
         builder.Property(stage => stage.LatestWon).HasColumnName("latest_won");
         builder.Property(stage => stage.LatestWonSteps).HasColumnName("latest_won_steps");
+        builder.Property(stage => stage.LatestCaught).HasColumnName("latest_caught");
         builder.Property(stage => stage.RunningTime).HasColumnName("running_time");
     }
 }

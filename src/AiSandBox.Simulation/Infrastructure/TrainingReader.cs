@@ -17,7 +17,7 @@ internal sealed class TrainingReader(DatabaseReader database)
         database.ReadSnapshotAsync(
             async context =>
             {
-                var found = await Project(context.Trainings.Where(training => training.Id == id))
+                var found = await Project(context, context.Trainings.Where(training => training.Id == id))
                     .SingleOrDefaultAsync(cancellationToken);
                 return found is null ? null : (await AddPlacesAsync(context, [found], cancellationToken))[0];
             },
@@ -27,7 +27,8 @@ internal sealed class TrainingReader(DatabaseReader database)
         database.ReadSnapshotAsync(
             async context =>
             {
-                var page = await Project(context.Trainings.OrderByDescending(training => training.Id).Skip(skip).Take(take))
+                var page = await Project(
+                        context, context.Trainings.OrderByDescending(training => training.Id).Skip(skip).Take(take))
                     .ToListAsync(cancellationToken);
                 return new SavedTrainingsPage(
                     await AddPlacesAsync(context, page, cancellationToken),
@@ -36,14 +37,35 @@ internal sealed class TrainingReader(DatabaseReader database)
             cancellationToken);
 
     public Task<IReadOnlyList<ModelSummary>> ListModelsAsync(CancellationToken cancellationToken) =>
-        database.ReadAsync<IReadOnlyList<ModelSummary>>(async context => await SelectWithModel(context)
-            .OrderByDescending(training => training.Id)
-            .Select(training => new ModelSummary(
-                training.Id,
-                training.Name,
-                training.Settings.VisionRadius,
-                training.State == TrainingState.Failed))
-            .ToListAsync(cancellationToken));
+        database.ReadAsync<IReadOnlyList<ModelSummary>>(async context =>
+        {
+            var trainings = await SelectEnded(context)
+                .Where(training => training.HeroModelStage != null || training.EnemyModelStage != null)
+                .OrderByDescending(training => training.Id)
+                .Select(training => new
+                {
+                    training.Id,
+                    training.Name,
+                    training.Settings,
+                    training.State,
+                    training.HeroModelStage,
+                    training.EnemyModelStage,
+                })
+                .ToListAsync(cancellationToken);
+            return
+            [
+                .. from training in trainings
+                   from side in new[] { ActorSide.Hero, ActorSide.Enemy }
+                   where (side == ActorSide.Hero ? training.HeroModelStage : training.EnemyModelStage) is not null
+                   select new ModelSummary(
+                       training.Id,
+                       training.Name,
+                       side,
+                       training.Settings.GetVisionRadius(side),
+                       SeesEnemies: training.Settings.Enemies.Count > 0,
+                       TrainingFailed: training.State == TrainingState.Failed),
+            ];
+        });
 
     public Task<StartedTraining?> FindStartedAsync(string requestKey, CancellationToken cancellationToken) =>
         database.ReadAsync(context => context.Trainings
@@ -51,24 +73,26 @@ internal sealed class TrainingReader(DatabaseReader database)
             .Select(training => new StartedTraining(training.Id, training.Name, training.Seed, false))
             .SingleOrDefaultAsync(cancellationToken));
 
-    public Task<ModelToPlay?> FindModelToPlayAsync(long id, CancellationToken cancellationToken) =>
+    public Task<ModelToPlay?> FindModelToPlayAsync(long id, ActorSide side, CancellationToken cancellationToken) =>
         database.ReadSnapshotAsync(
-            async context => await SelectWithModel(context)
-                .Where(training => training.Id == id)
-                .Select(training => new { training.Name, training.Settings.VisionRadius })
+            async context => await SelectEnded(context)
+                .Where(training => training.Id == id
+                    && (side == ActorSide.Hero ? training.HeroModelStage : training.EnemyModelStage) != null)
+                .Select(training => new { training.Name, training.Settings })
                 .SingleOrDefaultAsync(cancellationToken) is { } found
                 ? new ModelToPlay(
                     found.Name,
-                    found.VisionRadius,
-                    await context.Models.SingleOrDefaultAsync(model => model.TrainingId == id, cancellationToken))
+                    found.Settings.GetVisionRadius(side),
+                    await context.Models.SingleOrDefaultAsync(
+                        model => model.TrainingId == id && model.Side == side, cancellationToken))
                 : null,
             cancellationToken);
 
-    /// <summary>The trainings whose model can be chosen, the same as those with a <see cref="Training.ModelRadius"/>.</summary>
-    private static IQueryable<Training> SelectWithModel(SimulationDbContext context) => context.Trainings.Where(training =>
-        (training.State == TrainingState.Completed || training.State == TrainingState.Failed)
-        && training.Stages.Any(stage =>
-            stage.State == TrainingStageState.Reached || stage.State == TrainingStageState.NotReached));
+    /// <summary>
+    /// Only their models can be chosen, those with a stage. The same as those with a radius in <see cref="Training.GetModelRadius"/>.
+    /// </summary>
+    private static IQueryable<Training> SelectEnded(SimulationDbContext context) => context.Trainings.Where(training =>
+        training.State == TrainingState.Completed || training.State == TrainingState.Failed);
 
     private static async Task<IReadOnlyList<SavedTraining>> AddPlacesAsync(
         SimulationDbContext context, IReadOnlyList<SavedTraining> trainings, CancellationToken cancellationToken)
@@ -82,7 +106,7 @@ internal sealed class TrainingReader(DatabaseReader database)
         return [.. trainings.Select(training => training with { Queue = queue.Find(QueueItemKind.Training, training.Id) })];
     }
 
-    private static IQueryable<SavedTraining> Project(IQueryable<Training> selected) =>
+    private static IQueryable<SavedTraining> Project(SimulationDbContext context, IQueryable<Training> selected) =>
         selected.Select(training => new SavedTraining
         {
             Id = training.Id,
@@ -103,6 +127,7 @@ internal sealed class TrainingReader(DatabaseReader database)
                     LatestEpisodes = stage.LatestEpisodes,
                     LatestWon = stage.LatestWon,
                     LatestWonSteps = stage.LatestWonSteps,
+                    LatestCaught = stage.LatestCaught,
                     RunningTime = stage.RunningTime,
                 })
                 .ToList(),
@@ -112,5 +137,16 @@ internal sealed class TrainingReader(DatabaseReader database)
             Ended = training.Ended,
             ThresholdNotReached = training.ThresholdNotReached,
             Failure = training.Failure,
+            HeroLearnings = training.HeroLearnings,
+            EnemyLearnings = training.EnemyLearnings,
+            HeroModelStage = training.HeroModelStage,
+            EnemyModelStage = training.EnemyModelStage,
+
+            // At most one side plays with a saved model.
+            OpponentName = context.Trainings
+                .Where(other => other.Id == training.Settings.ModelId || other.Id == training.Settings.Enemies.ModelId)
+                .Select(other => other.Name)
+                .FirstOrDefault(),
+            DeletedOpponentName = training.DeletedOpponentName,
         });
 }

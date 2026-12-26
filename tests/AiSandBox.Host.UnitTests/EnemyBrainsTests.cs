@@ -18,7 +18,8 @@ public sealed class EnemyBrainsTests
         var runner = factory.Services.GetRequiredService<IEpisodeRunner>();
         foreach (var hero in new[] { BrainKind.Random, BrainKind.GoRight })
         {
-            foreach (var enemy in SideBrains.Get(ActorSide.Enemy))
+            // As for the hero without the trained model, which needs a file.
+            foreach (var enemy in SideBrains.Get(ActorSide.Enemy).Where(brain => brain != BrainKind.TrainedModel))
             {
                 var first = new List<string>();
                 for (var seed = 1; seed <= Seeds; seed++)
