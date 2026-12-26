@@ -335,19 +335,26 @@ public sealed class TrainingOverGrpcTests
     }
 
     /// <summary>
-    /// Spec 0014, AC-17 and requirement 19: both models of every stage are saved together, or none of them. The marks of the stages
-    /// are read again by another Host.
+    /// Spec 0014, AC-14, AC-17 and requirement 19: both models of every stage are saved together, or none of them, also when an
+    /// action of one of the actors is missing. The marks of the stages are read again by another Host.
     /// </summary>
     [TestMethod]
-    [DataRow(null)]
-    [DataRow("missing")]
-    [DataRow("twice")]
-    [DataRow("damaged")]
-    public async Task ModelsOfBothSidesInTurnsAreThoseOfOneStage(string? fault)
+    [DataRow("BothInTurns", 7, null)]
+    [DataRow("BothInTurns", 7, "missing")]
+    [DataRow("BothInTurns", 7, "twice")]
+    [DataRow("BothInTurns", 7, "damaged")]
+    [DataRow("BothInTurns", 7, "action")]
+    [DataRow("BothAtOnce", null, null)]
+    [DataRow("BothAtOnce", null, "missing")]
+    [DataRow("BothAtOnce", null, "twice")]
+    [DataRow("BothAtOnce", null, "damaged")]
+    [DataRow("BothAtOnce", null, "action")]
+    public async Task ModelsOfBothSidesAreThoseOfOneStage(string mode, int? learningsPerPhase, string? fault)
     {
         var file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "model-v2-r3.onnx"));
         var starts = new List<StartTraining>();
         var stage = 0;
+        HostMessage? sentAfterTheFault = null;
         await using var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(file, ChooseMove, async message =>
         {
             stage += message.StartStage is null ? 0 : 1;
@@ -356,7 +363,19 @@ public sealed class TrainingOverGrpcTests
                 starts.Add(start);
             }
 
-            if (fault is null || stage != 2 || message.Step is not { FinishStage: true })
+            if (fault is null || stage != 2 || message.Step is not { } step)
+            {
+                return false;
+            }
+
+            if (fault == "action")
+            {
+                await call.SendActionsAsync([.. step.Deciders.Skip(1).Select(_ => 1)]);
+                sentAfterTheFault = await call.ReadAsync();
+                return true;
+            }
+
+            if (!step.FinishStage)
             {
                 return false;
             }
@@ -383,15 +402,15 @@ public sealed class TrainingOverGrpcTests
                     Learnings = { new Learnings { Side = Side.Hero, Count = 2 }, new Learnings { Side = Side.Enemy, Count = 2 } },
                 },
             });
-            Assert.IsNull(await call.ReadAsync(), "Host closes its side.");
+            sentAfterTheFault = await call.ReadAsync();
             return true;
         }));
         await using var scenario = await StartAsync(trainer.Address);
         var id = (await StartTrainingAsync(scenario, new StartTrainingDto
         {
             Name = "Both",
-            Learns = "BothInTurns",
-            LearningsPerPhase = 7,
+            Learns = mode,
+            LearningsPerPhase = learningsPerPhase,
             Seed = Seed,
             VisionRadius = Radius,
             Enemies = new EnemySettingsDto { Count = 2, Distance = 3, VisionRadius = Radius },
@@ -403,11 +422,12 @@ public sealed class TrainingOverGrpcTests
         })).Id;
         await WaitForEndAsync(scenario, id);
         await scenario.RestartAsync();
+        Assert.IsNull(sentAfterTheFault, "Host has nothing more to say, so nothing of that message was played.");
 
         var training = await GetTrainingAsync(scenario, id);
         var savedStage = fault is null ? 2 : 1;
         Assert.AreEqual(
-            (fault is null ? "Completed" : "Failed", "BothInTurns", 7, null),
+            (fault is null ? "Completed" : "Failed", mode, learningsPerPhase, null),
             (training.State, training.Learns, training.LearningsPerPhase, training.ThresholdPercent));
         Assert.AreEqual(fault is null ? null : "TrainerFailed", training.Failure?.Code);
         Assert.AreSequenceEqual(
@@ -423,7 +443,7 @@ public sealed class TrainingOverGrpcTests
             await scenario.QueryAsync("SELECT concat_ws(' ', side, stage) FROM simulation.trained_models ORDER BY side"));
         Assert.HasCount(2, await scenario.ReadAsync<ModelDto[]>("/models"));
         var sent = starts.Single();
-        Assert.AreEqual((7, 2), (sent.LearningsPerPhase, sent.InputVersion));
+        Assert.AreEqual((learningsPerPhase ?? 0, 2), (sent.LearningsPerPhase, sent.InputVersion));
         Assert.AreSequenceEqual([Side.Hero, Side.Enemy], sent.Sides.Select(item => item.Side));
     }
 

@@ -45,10 +45,12 @@ public sealed class ModelsOfBothSidesTests
 
     /// <summary>Everything finds a model by id and side.</summary>
     [TestMethod]
-    public async Task EachSidePlaysItsOwnModelOfOneTraining()
+    [DataRow("BothInTurns")]
+    [DataRow("BothAtOnce")]
+    public async Task EachSidePlaysItsOwnModelOfOneTraining(string mode)
     {
         await using var scenario = await StartAsync();
-        var id = await TrainAsync(scenario, CreateJoint("Both"));
+        var id = await TrainAsync(scenario, CreateJoint("Both", mode));
         Assert.AreSequenceEqual(
             [
                 new ModelDto(id, "Both", ActorSides.Hero, Radius, SeesEnemies: true, TrainingFailed: false),
@@ -90,11 +92,13 @@ public sealed class ModelsOfBothSidesTests
 
     /// <summary>AC-17: one use of one of the two models is enough, and both stay then.</summary>
     [TestMethod]
-    public async Task PairIsInUseWhileOneOfItsModelsIs()
+    [DataRow("BothInTurns")]
+    [DataRow("BothAtOnce")]
+    public async Task PairIsInUseWhileOneOfItsModelsIs(string mode)
     {
         var trainer = new Trainer();
         await using var scenario = await StartAsync(trainer);
-        var id = await TrainAsync(scenario, CreateJoint("Both"));
+        var id = await TrainAsync(scenario, CreateJoint("Both", mode));
         foreach (var isHero in new[] { true, false })
         {
             var (heroBrain, heroModel) = isHero ? (Brain, (long?)id) : ("Random", null);
@@ -158,9 +162,11 @@ public sealed class ModelsOfBothSidesTests
     /// is damaged. Then the hero of the first stage stays alone.
     /// </summary>
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public async Task SideThatHasNeverLearnedCannotBeChosen(bool isDamaged)
+    [DataRow("BothInTurns", false)]
+    [DataRow("BothInTurns", true)]
+    [DataRow("BothAtOnce", false)]
+    [DataRow("BothAtOnce", true)]
+    public async Task SideThatHasNeverLearnedCannotBeChosen(string mode, bool isDamaged)
     {
         var trainer = new Trainer
         {
@@ -168,7 +174,7 @@ public sealed class ModelsOfBothSidesTests
             SecondModel = isDamaged ? () => [0] : null,
         };
         await using var scenario = await StartAsync(trainer);
-        var command = CreateJoint("Both");
+        var command = CreateJoint("Both", mode);
         var id = Read<TrainingStartedDto>(await scenario.PostAsync(
             "/trainings", command with { Stages = [command.Stages![0], command.Stages[0]] })).Id;
         var training = await WaitForEndAsync(scenario, id);
@@ -208,9 +214,11 @@ public sealed class ModelsOfBothSidesTests
     /// stage is saved.
     /// </summary>
     [TestMethod]
-    [DataRow(1)]
-    [DataRow(2)]
-    public async Task PairIsSavedAsAWholeOrNotAtAll(int refusedSide)
+    [DataRow("BothInTurns", 1)]
+    [DataRow("BothInTurns", 2)]
+    [DataRow("BothAtOnce", 1)]
+    [DataRow("BothAtOnce", 2)]
+    public async Task PairIsSavedAsAWholeOrNotAtAll(string mode, int refusedSide)
     {
         await using var scenario = await StartAsync(new Trainer { GetLearnings = (stage, _) => stage });
         await scenario.ExecuteAsync(
@@ -220,7 +228,7 @@ public sealed class ModelsOfBothSidesTests
                 FOR EACH ROW WHEN (NEW.side = {refusedSide}) EXECUTE FUNCTION refuse_model()
             """);
         scenario.Brain.Know(1 ^ 0x547261696E696E67, 500);
-        var command = CreateJoint("Both");
+        var command = CreateJoint("Both", mode);
         var id = Read<TrainingStartedDto>(await scenario.PostAsync(
             "/trainings", command with { Stages = [command.Stages![0], command.Stages[0]] })).Id;
 
@@ -461,7 +469,7 @@ public sealed class ModelsOfBothSidesTests
         for (var round = 0; round < rounds; round++)
         {
             var model = isPair
-                ? await TrainAsync(scenario, CreateJoint($"Both {round}"))
+                ? await TrainAsync(scenario, CreateJoint($"Both {round}", round % 2 == 0 ? "BothInTurns" : "BothAtOnce"))
                 : await TrainAsync(scenario, $"Hunters {round}", enemiesLearn: true);
             var use = CreateUse(path, model, $"x {round}");
             if (isPair)
@@ -601,11 +609,11 @@ public sealed class ModelsOfBothSidesTests
         Stages = [new StartTrainingStageDto { Width = 10, Height = 10, Episodes = 100, MaxTurns = 1 }],
     };
 
-    private static StartTrainingDto CreateJoint(string name) => new()
+    private static StartTrainingDto CreateJoint(string name, string mode) => new()
     {
         Name = name,
-        Learns = "BothInTurns",
-        LearningsPerPhase = 1,
+        Learns = mode,
+        LearningsPerPhase = mode == "BothInTurns" ? 1 : null,
         VisionRadius = Radius,
         Seed = 1,
         Enemies = new EnemySettingsDto { Count = 1, VisionRadius = Radius },

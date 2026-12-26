@@ -9,8 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace AiSandBox.IntegrationTests;
 
 /// <summary>
-/// Spec 0014, AC-11, AC-13, AC-14 and AC-16 for one side that learns and for both in turns: whole trainings from the request to
-/// the messages of gRPC, with the real database and the real brains. Every number that the trainer gets is compared with that of
+/// Spec 0014, AC-11, AC-13, AC-14 and AC-16 for every mode: whole trainings from the request to the messages of gRPC, with the
+/// real database and the real brains. Every number that the trainer gets is compared with that of
 /// <see cref="TrainingBySpec"/>. The actions are chosen by number of the message and game, so one that is given to another actor
 /// changes everything that comes after it.
 /// </summary>
@@ -96,13 +96,30 @@ public sealed class TrainingBySpecTests
         new EnemiesDto { Count = 2, Distance = 3, Speed = 3, VisionRadius = Radius - 1, Brain = null },
         learningsPerPhase: 2);
 
-    /// <param name="learningsPerPhase">0: only one side learns.</param>
+    /// <summary>
+    /// Here the hero has the greater speed, and again no two values are equal. Each side learns when it has enough itself: the
+    /// enemies more often in the second stage. The last stage is too short for the hero, so there only the enemies learn.
+    /// </summary>
+    [TestMethod]
+    public Task BothLearnAtOnce() => CheckAsync(
+        """
+        {"learns":"BothAtOnce","blockSharePercent":11,"actorSpeed":2,"visionRadius":2,"seed":77,
+         "enemies":{"count":3,"distance":4,"speed":1,"visionRadius":3},"exitReward":1.75,"caughtPenalty":-2.5,"penalty":-0.65,
+         "enemyRewards":{"catchReward":2.25,"catchBonus":0.4,"exitPenalty":-3.5,"penalty":-0.85},
+         "stages":[{"width":10,"height":11,"episodes":120,"maxTurns":20},{"width":12,"height":10,"episodes":1100,"maxTurns":30},
+                   {"width":10,"height":10,"episodes":100,"maxTurns":1}]}
+        """,
+        hero: new(Radius - 1, new(HeroAtExit: 1.75, HeroCaught: -2.5, Bonus: 0, Steps: -0.65)),
+        learnerOfEnemies: new(Radius, new(HeroAtExit: -3.5, HeroCaught: 2.25, Bonus: 0.4, Steps: -0.85)),
+        new EnemiesDto { Count = 3, Distance = 4, Speed = 1, VisionRadius = Radius, Brain = null });
+
+    /// <param name="learningsPerPhase">0: one side learns, or both at the same time.</param>
     private async Task CheckAsync(
         string request, LearnerBySpec? hero, LearnerBySpec? learnerOfEnemies, EnemiesDto enemies, int learningsPerPhase = 0)
     {
-        var isJoint = learningsPerPhase > 0;
+        var isJoint = hero is not null && learnerOfEnemies is not null;
         var messages = new List<HostMessage>();
-        var phasesOfTrainer = isJoint ? new PhasesBySpec(learningsPerPhase) : null;
+        var learningsOfTrainer = isJoint ? new LearningsBySpec(learningsPerPhase) : null;
         await using var trainer = await ScriptedTrainer.StartAsync(call =>
         {
             // A trainer that learns when it has to, but never changes. The model of a side is only its radius then.
@@ -111,10 +128,10 @@ public sealed class TrainingBySpecTests
             return call.PlayAsync(Model, Choose, message =>
             {
                 messages.Add(message);
-                if (phasesOfTrainer is not null && message.StartTraining is null)
+                if (learningsOfTrainer is not null && message.StartTraining is null)
                 {
-                    phasesOfTrainer.Receive(message);
-                    (call.Learnings[Side.Hero], call.Learnings[Side.Enemy]) = phasesOfTrainer.Learnings;
+                    learningsOfTrainer.Receive(message);
+                    (call.Learnings[Side.Hero], call.Learnings[Side.Enemy]) = learningsOfTrainer.Learnings;
                 }
 
                 return Task.FromResult(false);
@@ -163,7 +180,7 @@ public sealed class TrainingBySpecTests
         }
 
         Assert.AreSequenceEqual(sides, start.Sides.Select(side => (side.Side, side.InputSize)));
-        var phases = isJoint ? new PhasesBySpec(learningsPerPhase) : null;
+        var learnings = isJoint ? new LearningsBySpec(learningsPerPhase) : null;
         var next = 1;
         var lastEpisode = 0;
         foreach (var stage in training.Stages)
@@ -186,7 +203,7 @@ public sealed class TrainingBySpecTests
             var deciders = expected.Start(Games, lastEpisode);
             var place = $"Stage {stage.Number}, start";
             AssertDeciders(deciders, startStage.Deciders, place);
-            phases?.StartStage(deciders);
+            learnings?.StartStage(deciders);
             for (var number = 0; ; number++)
             {
                 var step = messages[next++].Step;
@@ -195,7 +212,7 @@ public sealed class TrainingBySpecTests
                     deciders, [.. deciders.Select(decider => Choose(number, decider.Game))]);
                 AssertCompleted(completed, step.Completed, place);
                 AssertDeciders(following, step.Deciders, place);
-                phases?.Play(completed.Select(item => (item.Game, item.Actor)), following, step.FinishStage);
+                learnings?.Play(completed.Select(item => (item.Game, item.Actor)), following, step.FinishStage);
 
                 // Not later and not earlier: with the message in which the number is reached.
                 Assert.AreEqual(expected.Outcomes.Count >= stage.EpisodesToPlay, step.FinishStage, place);
@@ -214,23 +231,44 @@ public sealed class TrainingBySpecTests
         }
 
         Assert.HasCount(next, messages);
-        if (phases is not null)
+        if (learnings is not null)
         {
-            await AssertSidesAsync(scenario, training, phases, [(byte)hero!.Radius, (byte)learnerOfEnemies!.Radius]);
+            TestContext.WriteLine($"Learnings: {string.Join(", ", learnings.Log)}");
+            if (learningsPerPhase > 0)
+            {
+                Assert.IsGreaterThanOrEqualTo(3, learnings.Phase, "The sides have changed three times.");
+            }
+            else
+            {
+                AssertRhythms(learnings);
+            }
+
+            await AssertSidesAsync(scenario, training, learnings, [(byte)hero!.Radius, (byte)learnerOfEnemies!.Radius]);
         }
     }
 
     private static int GetInputSize(int radius) => (7 * ((2 * radius) + 1) * ((2 * radius) + 1)) + 6;
 
-    /// <summary>How often each side has learned, and that each has the model of its own.</summary>
-    private async Task AssertSidesAsync(SeriesScenario scenario, TrainingDto training, PhasesBySpec phases, byte[] models)
+    /// <summary>Otherwise the test would say nothing of these cases.</summary>
+    private static void AssertRhythms(LearningsBySpec learnings)
     {
-        TestContext.WriteLine($"Learnings: {string.Join(", ", phases.Log)}");
-        Assert.IsGreaterThanOrEqualTo(3, phases.Phase, "The sides have changed three times.");
+        var second = learnings.Log.IndexOf("stage", 1);
+        var last = learnings.Log.LastIndexOf("stage");
+        Assert.AreEqual(2, second, "The first stage has only the learning at its end.");
+        Assert.Contains(" + ", learnings.Log[1], "It is one of both sides.");
+        var sides = learnings.Log[second..last].Where(entry => !entry.Contains('+')).Select(entry => entry.Split(' ')[0]).ToHashSet();
+        Assert.IsTrue(sides.IsSupersetOf(["hero", "enemies"]), "In the second stage each side also learns without the other.");
+        Assert.HasCount(last + 2, learnings.Log);
+        Assert.StartsWith("enemies ", learnings.Log[^1]);
+    }
+
+    /// <summary>How often each side has learned, and that each has the model of its own.</summary>
+    private static async Task AssertSidesAsync(SeriesScenario scenario, TrainingDto training, LearningsBySpec learnings, byte[] models)
+    {
         Assert.AreSequenceEqual(
             [
-                new TrainingSideDto(ActorSides.Hero, phases.Learnings.Hero, HasUsableModel: true, SeesEnemies: true),
-                new TrainingSideDto(ActorSides.Enemy, phases.Learnings.Enemies, HasUsableModel: true, SeesEnemies: true),
+                new TrainingSideDto(ActorSides.Hero, learnings.Learnings.Hero, HasUsableModel: true, SeesEnemies: true),
+                new TrainingSideDto(ActorSides.Enemy, learnings.Learnings.Enemies, HasUsableModel: true, SeesEnemies: true),
             ],
             training.Sides);
         Assert.AreEqual((null, null, null), (training.ThresholdPercent, training.Brain, training.ModelId));

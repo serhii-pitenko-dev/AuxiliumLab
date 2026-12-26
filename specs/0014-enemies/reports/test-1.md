@@ -336,3 +336,149 @@ The pages of part (c) in the browser (list in `implement-7.md`), and OC-2 when i
 
 ### Manual checks for the user
 Nothing new; AC-25 as in pass (a).
+
+## Pass (d)
+
+Result: **no defect found in production code**. Every criterion with the method `test` passes, AC-23 and AC-24 pass. One thing is for the Architect to decide: the control task of the plan did **not** reach its expected "nearly always" with 20,000 episodes (75% and 73%). The cause is the number of episodes in the plan, not the chain (TD-5 below).
+
+Scope: `BothAtOnce` (TT-9), OC-2, OC-3, `Down` of `TrainingPhases`. Product code of commit `37c9266`; nothing is committed, no production code was changed.
+
+### Coverage
+\* new or extended in this pass; the others are those of the implementers, which I read against the spec.
+
+| Criterion | Method | Tests or check | Result |
+|---|---|---|---|
+| AC-3, the mode | test | `TrainingsApiTests` (no enemies, learnings per phase, brains, model, threshold, radii, a stage without enemies), `EnemyTrainingRulesTests.SettingThatDoesNotFitIsRefused`, `EnemyTrainingStagesTests.SumOfTheStepsIsLimited` (48 and 50 enemies) | pass |
+| AC-11, AC-13 for this mode | test | `TrainingBySpecTests.BothLearnAtOnce`\* (every input and reward of both sides, unequal rewards, speeds and radii) | pass |
+| AC-14 | test | `BothLearnAtOnce`\*, `TrainingOverGrpcTests.ModelsOfBothSidesAreThoseOfOneStage`\* (an action missing, both joint modes), `EnemyTrainingRunTests.BothSidesAreAskedAllTheTimeAndTheirModelsAreSavedTogether` | pass |
+| AC-15 | test, trainer | `test_sides.py` (at once: own decisions, both in one message, own rhythm with a pending decision, rests of 256 and 255), `test_service.py` | pass |
+| AC-16 | test | `EnemyTrainingRulesTests.TrainingOfBothSidesPlaysAllStagesAndMarksThemFinished`, `ModelsOfBothSidesAreThoseOfOneStage`\* (read again after a restart), `BothLearnAtOnce`\* | pass |
+| AC-17 | test | `ModelsOfBothSidesTests`\*, `ModelsOfBothSidesAreThoseOfOneStage`\* (missing, twice, damaged), `EnemyTrainingRunTests.DamagedModelOfOneSideKeepsThePairOfTheStageBefore` | pass |
+| AC-21 | test | `TrainingWithEnemiesPageTests.EveryValueOfBothSidesIsSentAsItStandsInTheForm`, `TrainingsApiTests.EverySettingOfBothSidesArrivesInTheCommand`, `BothLearnAtOnce`\* (request, saved training, message to the trainer) | pass; in the browser: for the Architect (OC-4) |
+| AC-26 | test | `EnemyTrainingStagesTests.EveryProposalFollowsTheSpec`, `TrainingsApiTests` (proposal and start without a list) | pass |
+| AC-19 | one-off | `Down` and `Up`, below | pass |
+| AC-23 | one-off | OC-2, below | pass |
+| AC-24 | one-off | OC-3, below | pass |
+
+### What the new tests do
+- **`BothLearnAtOnce`**: three stages with 3 enemies. `LearningsBySpec` (before: `PhasesBySpec`) now also knows this mode: a count per side, everything completed counts. The test itself checks that its cases occur: both learn from their rest in one message (stage 1: 4,027 and 6,328 decisions), each side learns without the other (stage 2), and a side with fewer than 256 at the end does not learn (hero in stage 3; enemies with 306 do).
+- **Both joint modes** now run in `ModelsOfBothSidesAreThoseOfOneStage`, `EachSidePlaysItsOwnModelOfOneTraining`, `PairIsInUseWhileOneOfItsModelsIs`, `SideThatHasNeverLearnedCannotBeChosen`, `PairIsSavedAsAWholeOrNotAtAll`, and by turns in the 12 races of cancel and start.
+
+**Do the tests notice faults?** 12 deliberate faults in a scratch copy, 11 noticed at once, 1 after I had sharpened the test.
+- Host (7): in turns instead of at once; end of a stage one episode late; learnings of the hero for both sides; model without learning saved; radius of the hero for both; *not reached* instead of *finished*; a missing action filled up with *stay*.
+- The last one was not noticed at first: the check "Host sends nothing more" stood inside the script of the trainer, where its failure only ended the call, which looks like the expected failure of the training. The test now asserts it itself. This was also so for *missing*, *twice* and *damaged* since part (c), where other assertions notice the fault.
+- Trainer (5): only one side learns per message; both learn when one has enough; enemies do not learn at the end; learning from one decision too late; pending decisions get another value after a learning.
+
+### OC-2 (AC-23)
+Real trainer: a container of my own from `aisandbox-trainer:0014` (removed; its Python files are those of the repository, compared), Host and PostgreSQL of a throwaway test in a scratch copy.
+
+**Control task.** 2x1, no blocks, hero with speed 1, radius 3, 1 turn; rewards: exit 1, steps -0.5. On all 20 maps that I looked at the hero stands in (0, 0) and the exit in (1, 0); of the nine actions exactly **1** (*right*) leads there. So a random hero has 11.1%. The scratch copy allows maps from 2x1 (`TrainingLimits`); nothing else is changed.
+
+| | Seed 1 | Seed 2 |
+|---|---|---|
+| Random, 9,000 episodes | 11.2% | 11.4% |
+| Training with 20,000 episodes (32,768 played, whole rollouts): learnings | 2 | 2 |
+| Exits in its last 1,000 episodes, played by the model after 1 learning | 38.7% | 38.4% |
+| Finished model, 9,000 new episodes | **74.7%** | **73.2%** |
+
+"Nearly always" is **not** reached, so I looked for the fault:
+- **The chain is right.** The same task with the library alone (its own `learn` and environments, nothing of `ml/trainer` or Host, the input written by hand from the spec) gives for the seeds 1 and 2 the same 38.7% and 38.4%, and probabilities of the right action of 74.0% and 73.5%; over 8 seeds 72% to 76%. An error in rewards, actions, inputs or the model file would show as a difference.
+- **The number in the plan is wrong for this product.** Without enemies one learning takes 16,384 decisions, so 20,000 episodes of one decision are only 2 learnings (`state.md` already notes that "2,048 per learning" was wrong). The library needs more than that.
+- For information, one run with 100,000 episodes (7 learnings, 34 s): 99.9% in the last 1,000 episodes, 8,999 of 9,000 with the finished model.
+
+**Four trainings**, 10x10, one enemy, all other settings the defaults, one stage. The number of episodes was raised from 100 in steps of 20 until each learning side had learned twice.
+
+| Mode | Episodes | Learnings | Time | Live runs with the models |
+|---|---|---|---|---|
+| `Hero` | 240 | hero 2 | 4 s | hero against Chaser |
+| `Enemies` | 1,140 | enemies 2 | 5 s | enemies against GoRight |
+| `BothInTurns`, 1 per phase | 200 | hero 2, enemies 2, so three changes of the sides | 28 s | each alone, both together |
+| `BothAtOnce` | 100 | hero 2, enemies 2 | 16 s | each alone, both together |
+
+All models are in the list and usable; all 8 live runs ended as *Completed* without a failure. **Pass.**
+
+### Other one-off checks
+**OC-3**, on the final tests: `dotnet build AiSandBox.slnx --no-incremental`: 0 warnings, 0 errors. `pwsh -NoProfile -File engineering/check-references.ps1`: exit code 0. `dotnet ef migrations has-pending-model-changes --project src/AiSandBox.Migrations` for `SimulationDbContext` and `StatisticsDbContext`: no changes. (The last two ran before the last change of `TrainingOverGrpcTests.cs`, the build was repeated after it.)
+
+**`Down` of `TrainingPhases` with `learns` 3 and 4**, SQL made by `dotnet ef migrations script`, in a PostgreSQL 18 container of my own (removed); one training per joint mode with 2 stages and a pair, and 2 waiting trainings, 4 series and 2 presets that use them:
+- `Down` deletes exactly the 2 joint trainings, their 4 stages and 4 models. All rows from before stay unchanged, also trainings that wait with a deleted opponent. The schema is that of before `Up`.
+- `Up` runs again: the schema is that of the first `Up`, the rows stay.
+
+### Changed existing tests
+| Test or helper | Change | Reason |
+|---|---|---|
+| `PhasesBySpec` | renamed to `LearningsBySpec`, both joint modes | the calculation for turns is the same, `BothLearnInTurns` is unchanged and green |
+| `ModelsOfBothSidesInTurnsAreThoseOfOneStage` | renamed to `ModelsOfBothSidesAreThoseOfOneStage`, mode as a parameter, case *action*, assertion outside of the script | above |
+| `ModelsOfBothSidesTests` | mode as a parameter in 4 tests, alternating in the races of a pair | assertions unchanged |
+
+### Full test run of the feature
+On the final tests, uncommitted on `37c9266`. Command: `dotnet test --solution AiSandBox.slnx`.
+
+| Project | Passed | Failed | Skipped |
+|---|---|---|---|
+| Simulation.UnitTests | 1488 | 0 | 0 |
+| UI.Web.UnitTests | 713 | 0 | 0 |
+| Host.UnitTests | 522 | 0 | 0 |
+| Decision.UnitTests | 92 | 0 | 0 |
+| Integrations.AI.UnitTests | 62 | 0 | 0 |
+| Statistics.UnitTests | 20 | 0 | 0 |
+| IntegrationTests | 221 | 0 | 0 |
+| Total | 3118 | 0 | 0 |
+
+**Exit code 0**, 11 min 21 s.
+
+Trainer: `docker run --rm aisandbox-trainer:0014 python -m unittest discover -s tests`: **exit code 0**, 36 tests, 120 s. The tests in the image are those of the repository (compared); I changed none in `ml/`.
+
+Changed test files, all in `tests/AiSandBox.IntegrationTests`: `LearningsBySpec.cs` (new, instead of `PhasesBySpec.cs`), `TrainingBySpecTests.cs`, `TrainingOverGrpcTests.cs`, `ModelsOfBothSidesTests.cs`.
+
+### Open findings from earlier rounds
+TD-1 stays fixed (all projects at once). TD-4 stays (`minor-left`).
+
+### New defects
+None in production code.
+
+**TD-5, minor, in the plan (OC-2), not in code:** the control task expects "nearly always" after about 20,000 episodes. Steps, expected and actual: above. Proposal: change the number in the plan to about 100,000, or accept the comparison with the library. Whether the check counts as passed is for the Architect to decide; AC-23 itself does not depend on it.
+
+### Environment problems
+None.
+
+### For the Architect
+- TD-5.
+- OC-4 for part (d): the pages with `BothAtOnce` in the browser (list in `implement-8.md`).
+
+### Manual checks for the user
+Nothing new; AC-25 as in pass (a).
+
+Scratch copies and logs of this pass: `C:/Users/Serhii/AppData/Local/Temp/claude/s/622774440087/scratchpad/test-d`. My containers are removed.
+
+## Whole feature
+Test round 1, passes (a) to (d). *Test* means that the tests are green in the full run of pass (d).
+
+| Criterion | Method | Result | Main tests or check |
+|---|---|---|---|
+| AC-1 | test | pass | `EpisodesWithoutEnemiesTests`, `EnemyPlacingTests`, `GeneratedMapHashesTests` |
+| AC-2 | test | pass | `EnemyMapsAndSightTests.PlacesOfTheEnemiesAreRightOnEverySize` |
+| AC-3 | test | pass | `EnemiesApiTests`, `EpisodeSetupTests`, `TrainingsApiTests`, `EnemyTrainingRulesTests`, `EnemyTrainingStagesTests`, `ModelsOfBothSidesTests` |
+| AC-4 | test | pass | `EnemyEpisodeTests.HeroMakesAllItsStepsThenEveryEnemyAllOfItsOwn` |
+| AC-5 | test | pass | `EnemyEpisodeTests` |
+| AC-6 | test | pass | `EnemyEpisodeTests`, `EnemyMapsAndSightTests`, `EnemiesTests`, `EnemiesApiTests`, `EnemyPagesTests` |
+| AC-7 | test | pass | `EnemyMapsAndSightTests.EnemiesSeeAndAreSeenAsInThePictures`, `EnemyEpisodeTests` |
+| AC-8 | test | pass | `ChaserTests`, `BrainsByTheSpecTests` |
+| AC-9 | test | pass | `GoRightCasesTests`, `GoRightWithEnemiesTests`, `BrainsByTheSpecTests` |
+| AC-10 | test | pass | `EnemyBrainsTests`, `ChaserTests`, `TrainedModelEpisodeTests` |
+| AC-11 | test | pass | `ModelInputWithEnemiesTests`, `TrainingBySpecTests`, `TrainingOverGrpcTests`, `OnnxModelEvaluatorTests` |
+| AC-12 | test | pass | `TrainedModelEpisodeTests`, `ModelsOfBothSidesTests`, `TrainingSidesMigrationTests` |
+| AC-13 | test | pass | `EnemyTrainingRulesTests`, `EnemyTrainingRunTests`, `TrainingBySpecTests` |
+| AC-14 | test | pass, all four modes | `TrainingBySpecTests`, `EnemyTrainingRunTests`, `GrpcTrainerTests`, `TrainingOverGrpcTests` |
+| AC-15 | test, trainer | pass | `ml/tests/test_sides.py`, `test_rollout.py`, `test_stages.py`, `test_service.py` |
+| AC-16 | test | pass | `EnemyTrainingRulesTests`, `EnemyTrainingStagesTests`, `EnemyTrainingRunTests`, `TrainingOverGrpcTests` |
+| AC-17 | test | pass | `ModelsOfBothSidesTests`, `TrainingOverGrpcTests.ModelsOfBothSidesAreThoseOfOneStage`, `EnemyTrainingRunTests` |
+| AC-18 | test | pass | `EnemiesTests`, `EnemySeriesTests`, `RecordingFormatTests`, `SavedFormatTests`, `RecordingFilterTests`, `EpisodeSetupTests`, `CompareSeriesTests` |
+| AC-19 | test, one-off | pass | `EnemiesMigrationTests`, `TrainingSidesMigrationTests`, `TrainingPhasesMigrationTests`; `Up` and `Down` of the three migrations on data |
+| AC-20 | test | pass | `EnemyPagesTests`, `EnemyViewTests`, `MapViewTests`, `TrailTests`, `HeroJournalTests`, `JournalTextsTests` |
+| AC-21 | test | pass | `EnemyFieldsTests`, `ModelChoiceTests`, `TrainingWithEnemiesPageTests`, `EnemiesTests` |
+| AC-22 | one-off (Architect) | pass | OC-1: slowest answer 171 ms |
+| AC-23 | one-off | pass | OC-2, pass (d); its control task: TD-5 |
+| AC-24 | one-off | pass | OC-3, pass (d) |
+| AC-25 | manual | for the user | steps in pass (a) |
+| AC-26 | test | pass | `EnemyTrainingStagesTests`, `EnemyTrainingRulesTests`, `TrainingWithEnemiesPageTests`, `TrainingsApiTests` |
