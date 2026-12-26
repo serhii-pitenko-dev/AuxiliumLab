@@ -1,19 +1,31 @@
 # State: 0019-statistics-charts
 
-stage: preflight       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress    # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
-branch:                # feature/NNNN-short-name
+branch: feature/0019-statistics-charts   # feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
-base commit:           # HEAD after the dependency merges; the reviewer diffs against it
+base commit: 81067006b86b7b0deea220b90abce2cb1487c4f7   # HEAD after the dependency merges; the reviewer diffs against it
 test round: 0          # max 6
 review round: 0        # max 6
-baseline:              # unit tests before the feature, e.g. "128 passed, all green"
+baseline: 2899 passed in 6 projects, all green   # unit tests before the feature, e.g. "128 passed, all green"
 updated: 2026-12-26
 
 ## Next step
-- Preflight, after 0014 is finished.
+- Part (a): T-1 to T-4, then the first pass of the tester
+
+## Tasks
+| Id | Status |
+|---|---|
+| T-1 | open |
+| T-2 | open |
+| T-3 | open |
+| T-4 | open |
+| T-5 | open |
+| T-6 | open |
+| T-7 | open |
+| T-8 | open |
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -32,3 +44,4 @@ updated: 2026-12-26
 - 2026-12-26: external review round 1: 14 findings, 8 accepted, 5 partly, 1 decided by the user. Written by Claude claude-opus-5-6, effort medium; reviewer gpt-6.3-astra, effort high
 - 2026-12-26: trial of the drawing (results in `spec.md`): own SVG
 - 2026-12-26: approved by the user
+- 2026-12-26: 0014 merged into `main`; preflight without FAIL (database WARN: the Compose database is stopped, not needed); spec compared with the finished code of 0014, nothing differs; plan written
