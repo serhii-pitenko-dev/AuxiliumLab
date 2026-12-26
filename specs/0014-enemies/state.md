@@ -13,7 +13,7 @@ baseline: 2428 passed in 6 projects, all green              # unit tests before 
 updated: 2026-12-26
 
 ## Next step
-- OC-1 (the computer must be quiet, tell the user before); T-12 to T-15 (T-9 to T-11 are done), then the pass (b) of test round 1, OC-4 for part (b). The tester also repairs TD-1 there. Texts for the Architect after (d): see the end of reports/implement-4.md
+- T-12 to T-15 (T-9 to T-11 are done), then the pass (b) of test round 1, OC-4 for part (b). The tester also repairs TD-1 there. Texts for the Architect after (d): see the end of reports/implement-4.md
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -58,6 +58,7 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 | TD-1 | test 1 | minor | In the tests, older than this feature: concurrency tests of Simulation reach their limit of 30 s when all test projects run at once; `--max-parallel-test-modules 1` is green | open |
 | TD-2 | test 1 (OC-4) | minor | Player: no space between the position and *Seen by an enemy* ("Enemy 3Seen by an enemy: no"); the class `column-gap-4` does not exist (`PlayerStatus.razor`) | open |
 | TD-3 | test 1 (OC-4) | minor | Player at 1700 px with enemies: the third switch goes to a line of its own and the map loses a line of height. Fix: *Show enemy vision* stands in the line of *Seen by an enemy* | open |
+| TD-4 | test 1 (OC-1) | minor | With 50 enemies on 150x100 the player stops for up to 1.7 s when it reads the next 100 steps (1.4 MB): 300 steps at 5 per second take 64.1 s instead of 60. No requirement has a limit for it | minor-left |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -99,3 +100,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-26: OC-4 for part (a) done in headless Edge: pass, two minor defects of the look (TD-2, TD-3), to be fixed with T-15. T-9 to T-11 are with the implementer; OC-1 waits for a quiet computer
 - 2026-12-26: decision of the user, for all models and algorithms: development checks that the program does exactly what the settings say, plus one small control task with a known answer; how well a model learns is explored by the user in the product, a bad result is no defect and holds no feature up. No criterion of this spec asks for a result of a training (AC-23 says so already), so the spec stays; the checks are in `plan.md` after the test tasks. The general rule goes into the workflow on a branch of its own
 - 2026-12-26: T-9 to T-11 done (reports/implement-4.md); build, references, 2638 unit tests green, tests of `ml/` 24 green in the image `aisandbox-trainer:0014` (run of the implementer). Rollouts without enemies stay games x steps as in spec 0013 (16,384 with 8 games); "2,048 per learning" in my task was wrong. The random numbers of a training differ from before for the same seed (one learner for all stages); no requirement forbids it
+- 2026-12-26: OC-1 passed: slowest of 10 answers 171 ms (limit 1 s). For information: 300 steps on 150x100 at 5 per second without enemies 60.0 s, as in 0015; with 50 enemies 64.1 s (TD-4)

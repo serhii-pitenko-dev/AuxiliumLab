@@ -121,3 +121,8 @@ Host in Release from a clone of `01aa885` with a throwaway PostgreSQL, headless 
 
 - **TD-2, minor:** no space before *Seen by an enemy* (`column-gap-4` is no class of MudBlazor).
 - **TD-3, minor:** at 1700 px *Show explored* goes to a second line, so the map is one line lower than without enemies.
+
+## OC-1, AC-22 (Architect, 2026-12-26)
+Quiet computer, Host in Release, throwaway PostgreSQL; recording 150 x 100 with 50 enemies, 29,109 steps. After one warm-up 10 times the last 100 steps, each time after another recording was read: 89 to **171 ms**, 1.46 MB per answer (limit 1 second). **Pass.**
+
+For information, playing 300 steps at 5 per second in headless Edge: without enemies 60.0 s (as in 0015), with 50 enemies 64.1 s; the player stops for up to 1.7 s when it reads the next page (TD-4, minor).
