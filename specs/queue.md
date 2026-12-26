@@ -19,10 +19,15 @@ Rules:
 | 0009 | Actor vision: limited sight, objects that are not transparent block it (before the first trained model) | 0005, 0011 |
 | 0012 | Go-right brain: a simple algorithm without learning that uses the vision and remembers what it has seen | 0009, 0011 |
 | 0013 | Model training: a model learns in a Python container and plays as a brain; training in the UI, one queue with the series | 0009, 0011, 0012 |
-| 0006 | Basic end-to-end tests (Playwright), separate test project | 0005 |
 | 0010 | Small improvements of the UI, collected in one spec | 0005, 0009, 0013 |
 | 0015 | Maps up to 150x100 and free stages of a training | 0010, 0013 |
 | 0014 | Enemies: they catch the hero; brains Random, Chaser and trained models; training of the hero, the enemies or both | 0009, 0011, 0012, 0013, 0015 |
+| 0016 | Ready map in the UI: start a series from a step of a recording or from a map given as JSON | 0014 |
+| 0017 | A new ability of the actors with stamina (running) | 0014 |
+| 0019 | Charts in the statistics: how a training goes, how different brains compare on different maps | 0014 |
+| 0018 | The other algorithms of Stable-Baselines3 for discrete actions, chosen for the hero and for the enemies in runs, series and the viewer | 0014, 0017 |
+| 0020 | Saving charts that the user has set up in the statistics (optional, for later; how they are saved is open) | 0019 |
+| 0006 | Basic end-to-end tests (Playwright), separate test project (optional, for later) | 0005 |
 
 First batch run: `/architect queue 0002 0003 0004` (user decision, 2026-12-21).
 Next batch run: `/architect queue 0010 0015 0014`, in this order (user decision, 2026-12-25).
