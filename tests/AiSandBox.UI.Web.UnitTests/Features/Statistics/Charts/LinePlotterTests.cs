@@ -57,6 +57,120 @@ public sealed class LinePlotterTests
         }
     }
 
+    /// <summary>
+    /// Two points of a line in one place, and two lines with the same places on the axis. The heights are 50%, 100%, 0% and 20%, 70%.
+    /// </summary>
+    [TestMethod]
+    public void PointsWithTheSamePlaceLieAboveEachOther()
+    {
+        TrainingPointDto[] one = [Uneven[0], Uneven[0] with { Number = 2, Exits = 10 }, Uneven[2]];
+        TrainingPointDto[] other = [Uneven[0] with { Exits = 2 }, Uneven[2] with { Exits = 7 }];
+        foreach (var axis in TrainingAxis.All)
+        {
+            var plot = Plot(new LinePlotter(), [Line(one, 1), Line(other, 2)], "Success", axis);
+
+            Assert.AreSequenceEqual(
+                ["M86 156L86 20L1086 292", "M86 237.6L1086 101.6"], plot.Lines.Select(line => line.Drawing.Path), axis.Name);
+        }
+    }
+
+    /// <summary>9 episodes: 3 exits, 4 catches, 2 turn limits. The field is 272 high, and its lower side is at 292.</summary>
+    [TestMethod]
+    [DataRow("Success", ActorSides.Hero, 201.3333, "33.3%")]
+    [DataRow("Success", ActorSides.Enemy, 171.1111, "44.4%")]
+    [DataRow("Found exits", ActorSides.Hero, 201.3333, "33.3%")]
+    [DataRow("Caught", ActorSides.Hero, 171.1111, "44.4%")]
+    [DataRow("Turn limit", ActorSides.Hero, 231.5556, "22.2%")]
+    public void SharesAreCalculatedFromTheCounts(string value, string side, double y, string text)
+    {
+        var point = Uneven[0] with { Episodes = 9, Exits = 3, Catches = 4, TurnLimits = 2 };
+
+        var plot = Plot(new LinePlotter(), [Line([point]) with { Side = side }], value);
+
+        Assert.AreEqual(y, plot.Lines.Single().Drawing.Y.Single(), 1e-3);
+        var tooltip = LineTooltip.Create(plot, new LineHit(0, 0));
+        Assert.AreEqual(($"{value}: {text}", "9 episodes"), (tooltip.Vertical, tooltip.Episodes));
+    }
+
+    /// <summary>
+    /// One point of a joint training on every value: 5 exits, 3 catches and 2 turn limits; the hero earns 10 in 10 episodes, the
+    /// enemies 2 in 4.
+    /// </summary>
+    [TestMethod]
+    [DataRow("Success", "156", "210.4")]
+    [DataRow("Found exits", "156", null)]
+    [DataRow("Caught", "210.4", null)]
+    [DataRow("Turn limit", "237.6", null)]
+    // 10 alone is in the middle.
+    [DataRow("Average steps", "156", null)]
+    // 1 and 0.5 are the ends of the axis.
+    [DataRow("Average reward", "20", "292")]
+    // 80% and 40%.
+    [DataRow("Randomness", "74.4", "183.2")]
+    // 50% and -25% on an axis from -100%.
+    [DataRow("Prediction", "88", "190")]
+    public void EverySideHasItsOwnValues(string name, string first, string? second)
+    {
+        var trainings = new TrainingSet();
+        trainings.Add(3, "Both", BothSides, BothSides);
+        var point = ChartData.Point(
+            1, 5, 1, ChartData.Side(ActorSides.Hero, 10, 10, 0.8, 0.5), ChartData.Side(ActorSides.Enemy, 2, 4, 0.4, -0.25)) with
+        {
+            Catches = 3, TurnLimits = 2,
+        };
+        trainings.Items[0].Take(TestData.CreateTraining(3, TrainingStates.Running) with
+        {
+            Sides = [ChartData.LearningSide(ActorSides.Hero), ChartData.LearningSide(ActorSides.Enemy)],
+        }, [point], 0);
+
+        var plot = Plot(new LinePlotter(), ChartLine.GetAll(trainings, TrainingValue.All.Single(value => value.Name == name)), name);
+
+        string[] expected = second is null ? [$"M1086 {first}"] : [$"M1086 {first}", $"M1086 {second}"];
+        Assert.AreSequenceEqual(expected, plot.Lines.Select(line => line.Drawing.Path));
+        // A single point is seen as a mark.
+        Assert.IsTrue(plot.Lines.All(line => line.Drawing.Marks is [0]));
+    }
+
+    /// <summary>Without a value there is no point; 0 is one. What is far below the axis is on its edge.</summary>
+    [TestMethod]
+    public void MissingZeroAndHugeNegativePredictionsAreThreeDifferentThings()
+    {
+        TrainingPointDto[] points =
+        [
+            Get(1, double.MinValue), Get(2, null), Get(3, 0), Get(4, -1e30), Get(5, null) with { Sides = [] },
+        ];
+
+        var plot = Plot(new LinePlotter(), [Line(points)], "Prediction");
+
+        // 1, 3 and 4 of 5 seconds, 202 pixels each.
+        Assert.AreEqual("M278 292L682 156L884 292", plot.Lines.Single().Drawing.Path);
+        Assert.AreSequenceEqual(
+            ["Prediction: -1.80E+310%", "Prediction: 0.0%", "Prediction: -1.00E+32%"],
+            Enumerable.Range(0, 3).Select(index => LineTooltip.Create(plot, new LineHit(0, index)).Vertical));
+
+        static TrainingPointDto Get(int number, double? prediction) =>
+            ChartData.Point(number, 5, 1, ChartData.Side(ActorSides.Hero, prediction: prediction));
+    }
+
+    /// <summary>The last point of a stage can have only a learning.</summary>
+    [TestMethod]
+    [DataRow("Success")]
+    [DataRow("Found exits")]
+    [DataRow("Caught")]
+    [DataRow("Turn limit")]
+    [DataRow("Average steps")]
+    [DataRow("Average reward")]
+    public void PointWithoutEpisodesHasOnlyTheFiguresOfTheAlgorithm(string value)
+    {
+        var point = ChartData.Point(1, 0, 1, ChartData.Side(ActorSides.Hero, 0, 0, 0.5, 0.5)) with
+        {
+            Episodes = 0, Catches = 0, Steps = 0,
+        };
+
+        Assert.IsFalse(Plot(new LinePlotter(), [Line([point])], value).HasValues);
+        Assert.AreEqual("M1086 156", Plot(new LinePlotter(), [Line([point])], "Randomness").Lines.Single().Drawing.Path);
+    }
+
     [TestMethod]
     public void FirstDrawnPointOfAStageHasTheMarkAlsoWhenAnEarlierOneHasNoValue()
     {

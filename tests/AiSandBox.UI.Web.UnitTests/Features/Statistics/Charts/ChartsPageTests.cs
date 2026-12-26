@@ -19,13 +19,8 @@ namespace AiSandBox.UI.Web.UnitTests.Features.Statistics.Charts;
 
 /// <summary>Spec 0019, the page. The browser does not say how wide it is, so a drawing has 800 pixels.</summary>
 [TestClass]
-public sealed class ChartsPageTests
+public sealed class ChartsPageTests : ChartsPageTestBase
 {
-    private const string Html = "<b id=\"evil\">bold</b>";
-
-    private readonly Dictionary<long, TrainingDto> trainings = [];
-    private readonly Dictionary<long, List<TrainingPointDto>> points = [];
-    private readonly List<SeriesDto> series = [];
 
     [TestMethod]
     public async Task PageStartsEmptyAndSaysSo()
@@ -56,8 +51,8 @@ public sealed class ChartsPageTests
         Assert.AreEqual("points 3 after 2", context.Api.Calls[^1]);
         Assert.AreEqual(renders, page.FindComponents<LineChart>().Single().RenderCount);
 
-        points[3].AddRange([ChartData.Point(3, 0), ChartData.Point(4, 5)]);
-        trainings[3] = trainings[3] with { State = TrainingStates.Completed };
+        Points[3].AddRange([ChartData.Point(3, 0), ChartData.Point(4, 5)]);
+        Trainings[3] = Trainings[3] with { State = TrainingStates.Completed };
         await context.AdvanceAsync(page, 6);
         page.WaitForAssertion(() => Assert.AreSequenceEqual(["M252 156L428 20L604 292L780 156"], GetPaths(page)));
         var calls = context.Api.Calls.Count;
@@ -107,7 +102,7 @@ public sealed class ChartsPageTests
         Assert.IsEmpty(context.History.Entries.Where(entry => entry.Text.Contains("longer", StringComparison.Ordinal)));
 
         context.Api.Training = available;
-        trainings.Remove(3);
+        Trainings.Remove(3);
         await context.AdvanceAsync(page, 10);
         page.WaitForAssertion(() => Assert.HasCount(1, GetPaths(page)));
         await context.AdvanceAsync(page, 10);
@@ -140,7 +135,7 @@ public sealed class ChartsPageTests
         AddTraining(3, TrainingStates.Queued);
         AddTraining(4, TrainingStates.Running);
         AddTraining(5, TrainingStates.Completed, ChartData.Point(1, 3, 1, ChartData.Side(ActorSides.Hero), ChartData.Side(ActorSides.Enemy)));
-        trainings[5] = trainings[5] with
+        Trainings[5] = Trainings[5] with
         {
             Sides = [ChartData.LearningSide(ActorSides.Hero), ChartData.LearningSide(ActorSides.Enemy)],
         };
@@ -187,7 +182,7 @@ public sealed class ChartsPageTests
         page.WaitForAssertion(() => Assert.HasCount(6, GetPaths(page)));
         Assert.AreEqual("M428 101.6L780 101.6", GetPaths(page)[1]);
 
-        await page.InvokeAsync(() => page.FindComponent<MudSelect<TrainingAxis>>().Instance.ValueChanged.InvokeAsync(TrainingAxis.Steps));
+        await ChooseAxisAsync(page, TrainingAxis.Steps);
         Assert.HasCount(6, page.FindAll(".chart-axis-name").Where(name => name.TextContent == "Steps"));
         page.FindAll("[aria-label='Remove chart']")[0].Click();
         Assert.HasCount(5, GetPaths(page));
@@ -198,7 +193,7 @@ public sealed class ChartsPageTests
     {
         await using var context = CreateContext();
         AddTraining(3, TrainingStates.Completed, ChartData.Point(1, 5), ChartData.Point(2, 10, 2));
-        trainings[3] = trainings[3] with { Name = Html };
+        Trainings[3] = Trainings[3] with { Name = Html };
         var page = Open(context, "?training=3");
         page.WaitForAssertion(() => Assert.HasCount(1, GetPaths(page)));
         var (grid, line) = (page.FindComponent<ChartGrid>(), page.FindComponent<LinePath>());
@@ -219,8 +214,8 @@ public sealed class ChartsPageTests
     public async Task RunsAreReadOnceAndAGoneOneIsNamed()
     {
         await using var context = CreateContext();
-        series.AddRange([ChartData.Series(5, 10, 10), ChartData.Series(6), ChartData.Series(7), ChartData.Series(8)]);
-        series[3] = series[3] with { State = SeriesStates.Stopped };
+        Series.AddRange([ChartData.Series(5, 10, 10), ChartData.Series(6), ChartData.Series(7), ChartData.Series(8)]);
+        Series[3] = Series[3] with { State = SeriesStates.Stopped };
         var page = Open(context, "?series=5&series=6&series=7&series=8");
 
         page.WaitForAssertion(() => Assert.HasCount(3, page.FindAll(".chart-bar")));
@@ -232,7 +227,7 @@ public sealed class ChartsPageTests
         await context.AdvanceAsync(page, 30);
         Assert.HasCount(1, context.Api.Calls);
 
-        series.RemoveAt(1);
+        Series.RemoveAt(1);
         page.Click("Refresh");
         page.WaitForAssertion(() => Assert.HasCount(2, page.FindAll(".chart-bar")));
         Assert.HasCount(1, context.History.Entries.Where(entry => entry.Text.StartsWith("Series 6 no longer", StringComparison.Ordinal)));
@@ -242,7 +237,7 @@ public sealed class ChartsPageTests
     public async Task ReadyMapIsNotDrawnWithTheShareOfBlocksAndIsBackAfterwards()
     {
         await using var context = CreateContext();
-        series.AddRange(
+        Series.AddRange(
         [
             ChartData.Series(5),
             ChartData.Series(6) with { BlockSharePercent = null, MapSource = new MapSourceDto(MapSourceDto.Json) },
@@ -251,23 +246,20 @@ public sealed class ChartsPageTests
         page.WaitForAssertion(() => Assert.HasCount(2, page.FindAll(".chart-bar")));
         Assert.Contains("Generated and ready maps are together within a map size.", page.Find(".chart-warnings").TextContent);
 
-        await ChooseAxisAsync(RunAxis.BlockShare);
+        await ChooseAxisAsync(page, RunAxis.BlockShare);
         Assert.HasCount(1, page.FindAll(".chart-bar"));
         Assert.IsEmpty(page.FindAll(".chart-warnings"));
         Assert.Contains("series 6.", page.Find(".chart-not-drawn").TextContent);
 
-        await ChooseAxisAsync(RunAxis.MapSize);
+        await ChooseAxisAsync(page, RunAxis.MapSize);
         Assert.HasCount(2, page.FindAll(".chart-bar"));
-
-        Task ChooseAxisAsync(RunAxis axis) =>
-            page.InvokeAsync(() => page.FindComponent<MudSelect<RunAxis>>().Instance.ValueChanged.InvokeAsync(axis));
     }
 
     [TestMethod]
     public async Task SeriesAreAddedWithTheDialog()
     {
         await using var context = CreateContext();
-        series.AddRange([ChartData.Series(5), ChartData.Series(6)]);
+        Series.AddRange([ChartData.Series(5), ChartData.Series(6)]);
         var page = Open(context, "?series=5");
         page.WaitForAssertion(() => Assert.HasCount(1, page.FindAll(".chart-bar")));
 
@@ -284,7 +276,7 @@ public sealed class ChartsPageTests
     public async Task ShowChartOfSeriesFiguresOpensTheTickedOnes()
     {
         await using var context = CreateContext();
-        series.AddRange(Enumerable.Range(1, 31).Select(id => ChartData.Series(id)));
+        Series.AddRange(Enumerable.Range(1, 31).Select(id => ChartData.Series(id)));
         var page = context.RenderPage<SeriesFiguresPage>();
         AssertReason("Tick the series to show");
 
@@ -304,7 +296,7 @@ public sealed class ChartsPageTests
         await page.GetInput("Select series 31").ChangeAsync(true);
         AssertReason("At most 30 series can be shown");
 
-        void AssertReason(string? reason) => ChartsPageTests.AssertReason(page, reason);
+        void AssertReason(string? reason) => ChartsPageTestBase.AssertReason(page, reason);
     }
 
     [TestMethod]
@@ -315,7 +307,7 @@ public sealed class ChartsPageTests
     {
         await using var context = CreateContext();
         AddTraining(3, state);
-        trainings[3] = trainings[3] with { Points = count };
+        Trainings[3] = Trainings[3] with { Points = count };
 
         var page = context.RenderPage<TrainingPage>(("Id", 3L));
 
@@ -325,68 +317,5 @@ public sealed class ChartsPageTests
             page.Click("Show chart");
             Assert.EndsWith("/charts?training=3", context.Services.GetRequiredService<NavigationManager>().Uri);
         }
-    }
-
-    private static void AssertReason(IRenderedComponent<MainLayout> page, string? reason)
-    {
-        var button = page.GetButton("Show chart");
-        Assert.AreEqual(reason is not null, button.IsDisabled());
-        Assert.AreEqual(reason, button.ParentElement!.GetAttribute("title"));
-    }
-
-    private static IRenderedComponent<MainLayout> Open(UiTestContext context, string query)
-    {
-        context.Services.GetRequiredService<NavigationManager>().NavigateTo($"/charts{query}");
-        return context.RenderPage<ChartsPage>();
-    }
-
-    private static string?[] GetPaths(IRenderedComponent<MainLayout> page) =>
-        [.. page.FindAll(".chart-line").Select(line => line.GetAttribute("d"))];
-
-    private static Task ShowAsync(IRenderedComponent<MainLayout> page, ChartKind kind) =>
-        page.InvokeAsync(() => page.FindComponent<MudToggleGroup<ChartKind>>().Instance.ValueChanged.InvokeAsync(kind));
-
-    private static Task ChooseAsync(IRenderedComponent<MainLayout> page, int chart, TrainingValue value) => page.InvokeAsync(
-        () => page.FindComponents<MudSelect<TrainingValue>>()[chart].Instance.ValueChanged.InvokeAsync(value));
-
-    private static Task MoveAsync(IRenderedComponent<MainLayout> page, double x, double y) => page.Find(".chart-pointer")
-        .TriggerEventAsync("onpointermove", new PointerEventArgs { OffsetX = x, OffsetY = y });
-
-    private static async Task AddAsync(IRenderedComponent<MainLayout> page, string line)
-    {
-        page.Click("Add trainings");
-        page.WaitForAssertion(() => Assert.HasCount(1, page.GetInputs(line)));
-        await page.GetInput(line).ChangeAsync(true);
-        page.ClickDialog("Add");
-    }
-
-    private void AddTraining(long id, string state, params TrainingPointDto[] saved)
-    {
-        trainings[id] = TestData.CreateTraining(id, state);
-        points[id] = [.. saved];
-    }
-
-    private UiTestContext CreateContext()
-    {
-        var context = new UiTestContext();
-        context.Api.Training = (id, _) => trainings.TryGetValue(id, out var training)
-            ? Task.FromResult(training)
-            : throw new ApiException(ErrorCodes.TrainingNotFound, 404);
-        context.Api.Points = (id, after, _) =>
-            Task.FromResult<IReadOnlyList<TrainingPointDto>>([.. points[id].Where(point => point.Number > after)]);
-        context.Api.Trainings = (skip, take, _) => Task.FromResult(new PagedListDto<TrainingSummaryDto>(
-            [
-                .. trainings.Values.OrderByDescending(training => training.Id).Skip(skip).Take(take).Select(training =>
-                    ChartData.Summary(training.Id, training.State, points[training.Id].Count, [.. training.Sides.Select(side => side.Side)])),
-            ],
-            trainings.Count));
-        context.Api.Series = (id, _) => Task.FromResult(series.Find(item => item.Id == id) ?? throw TestData.SeriesNotFound());
-        context.Api.Figures = (ids, _) => Task.FromResult(new SeriesComparisonDto(
-            true,
-            [.. ids.Select(id => ChartData.Figures(series.Find(item => item.Id == id) ?? throw TestData.SeriesNotFound()))],
-            []));
-        context.Api.FiguresList = (skip, take, _) => Task.FromResult(new PagedListDto<SeriesFiguresDto>(
-            [.. series.Skip(skip).Take(take).Select(ChartData.Figures)], series.Count));
-        return context;
     }
 }

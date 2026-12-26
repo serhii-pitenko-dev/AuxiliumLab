@@ -31,6 +31,7 @@ updated: 2026-12-26
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
 | TD-1 | test 1 | minor | Six integration test classes expected the number of migrations without `TrainingPoints` (tests only) | fixed |
+| TD-2 | test 1 | minor | OC-4: the last label of the horizontal axis is cut at the right side when it is long and lies on the end of the axis (7,000,000 steps) | open |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -49,3 +50,5 @@ updated: 2026-12-26
 - 2026-12-26: T-1 to T-4 done (reports/implement-1.md); build, references and 2923 unit tests green, `ml/` 40. Equal returns other than 0 give a finite, very low prediction of the library because of rounding: it is saved as it is (requirement 3) and drawn on the edge (requirement 15)
 - 2026-12-26: T-5 to T-8 done (reports/implement-2.md); rebuild 0 warnings, references and 3018 unit tests green
 - 2026-12-26: pass (a) of test round 1: AC-1 to AC-8, AC-17 and the API part of AC-16 passed, no defect in the program; full run 3183 passed, `ml/` 43 (reports/test-1.md). Written in a clone while the page was built, taken over with the page
+- 2026-12-26: the user looked at the page (own axis for each chart, common one above; *Refresh*): both axes in one row and no *Refresh* were proposed, the user leaves it as it is for now
+- 2026-12-26: pass (b) of test round 1: AC-9 to AC-16 and AC-18 passed, no defect; full run on `d01649e` with the new tests 3339 passed, `ml/` 43 (reports/test-1.md). OC-1 passed: two real trainings, sums of the points equal the episodes of all four stages (500, 400, 604, 451), the line of a running training grows. OC-4: all values and axes of both kinds in headless Edge, TD-2

@@ -117,6 +117,40 @@ public sealed class BarPlotTests
         Assert.AreSequenceEqual([0, 1, 2, 0], plot.Groups.Take(4).Select(group => group.Line));
     }
 
+    /// <summary>Also the one on the axis. A ready map has no share of blocks to name.</summary>
+    [TestMethod]
+    public void TooltipNamesOnlySettingsThatDifferBetweenTheDrawnSeries()
+    {
+        var enemies = TestData.NoEnemies with { Count = 2 };
+        var plot = Create(
+            RunAxis.MapSize, RunValue.Success,
+            ChartData.Series(1) with { Enemies = enemies, VisionRadius = -1 },
+            ChartData.Series(2, 30, 10) with { Enemies = enemies with { Speed = 9 }, BlockSharePercent = 30 },
+            Ready(3) with { Enemies = enemies with { Distance = null } });
+
+        var bars = plot.Bars.OrderBy(bar => bar.Figures.Series.Id).Select(bar => BarTooltip.GetLines(plot, bar)).ToList();
+
+        (string, string)[] end = [("Episodes with a result", "9"), ("Episodes without a result", "1"), ("Success", "33.3%")];
+        Assert.AreSequenceEqual(
+            [
+                ("Brains", "Random against Chaser"), ("Map size", "20x20"), ("Share of blocks", "20%"), ("Map source", "Generated"),
+                ("Vision radius of the hero", "whole map"), ("Speed of the enemies", "2"), .. end,
+            ],
+            bars[0]);
+        Assert.AreSequenceEqual(
+            [
+                ("Brains", "Random against Chaser"), ("Map size", "30x10"), ("Share of blocks", "30%"), ("Map source", "Generated"),
+                ("Vision radius of the hero", "5 cells"), ("Speed of the enemies", "9"), .. end,
+            ],
+            bars[1]);
+        Assert.AreSequenceEqual(
+            [
+                ("Brains", "Random against Chaser"), ("Map size", "20x20"), ("Map source", "Given as JSON"),
+                ("Vision radius of the hero", "5 cells"), ("Speed of the enemies", "2"), .. end,
+            ],
+            bars[2]);
+    }
+
     private static SeriesDto Ready(long id) =>
         ChartData.Series(id) with { BlockSharePercent = null, MapSource = new MapSourceDto(MapSourceDto.Json) };
 

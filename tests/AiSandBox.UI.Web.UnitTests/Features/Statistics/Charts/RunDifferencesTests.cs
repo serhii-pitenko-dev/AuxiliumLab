@@ -92,6 +92,79 @@ public sealed class RunDifferencesTests
             Find(RunAxis.VisionRadius, maps, [.. ready, One with { Id = 4 }]).Warnings);
     }
 
+    [TestMethod]
+    public void EveryDifferenceIsNamedAndThoseOnTheAxisAreNot()
+    {
+        var other = One with
+        {
+            Id = 2, ActorSpeed = 9, VisionRadius = 9, BlockSharePercent = 9, Width = 9, Episodes = 9, MaxTurns = 9, Seed = 9,
+            Enemies = One.Enemies with { Count = 9, Speed = 9, VisionRadius = 9, Distance = 9 },
+        };
+
+        foreach (var axis in RunAxis.All)
+        {
+            var found = Find(axis, [], One, other);
+
+            Assert.AreSequenceEqual(
+                Settings.Where(setting => setting.Axis != axis).Select(setting => setting.Text).Order(),
+                found.Warnings.Order(),
+                axis.Name);
+            Assert.AreSequenceEqual(["The seeds of the generated maps are different."], found.Remarks);
+        }
+    }
+
+    /// <summary>Equal ready maps can come from different places, and their seeds make no maps.</summary>
+    [TestMethod]
+    public void EqualReadyMapsAreNotNamed()
+    {
+        SeriesDto[] equal =
+        [
+            Ready with { Seed = 1 },
+            Ready with { Id = 2, Seed = 2, MapSource = new(MapSourceDto.Recording, 5, 6, 7) },
+            Ready with { Id = 3, Seed = 3, MapSource = new(MapSourceDto.Recording, 8, 9, 0) },
+        ];
+
+        foreach (var axis in RunAxis.All)
+        {
+            var found = Find(axis, [[3, 2, 1]], equal);
+            Assert.IsEmpty(found.Warnings, axis.Name);
+            Assert.IsEmpty(found.Remarks, axis.Name);
+
+            // One that cannot be read is alone in its group.
+            Assert.AreSequenceEqual(
+                [axis == RunAxis.MapSize ? "The ready maps are different within a map size." : "The ready maps are different."],
+                Find(axis, [[1, 2], [3]], equal).Warnings,
+                axis.Name);
+        }
+    }
+
+    /// <summary>A generated map in a group with two equal ready ones, and one with different ones in it.</summary>
+    [TestMethod]
+    public void MixedMapsAreOneSentenceWithinAMapSize()
+    {
+        SeriesDto[] series = [Ready, Ready with { Id = 2 }, One with { Id = 3 }, Ready with { Id = 4, Width = 9 }];
+
+        Assert.AreSequenceEqual(
+            ["Generated and ready maps are together within a map size."], Find(RunAxis.MapSize, [[1, 2], [4]], series).Warnings);
+        Assert.AreSequenceEqual(
+            ["Generated and ready maps are together within a map size, and there are different ready maps."],
+            Find(RunAxis.MapSize, [[1], [2], [4]], series).Warnings);
+    }
+
+    [TestMethod]
+    public void SettingsOfEnemiesThatAreNotThereAreNotNamed()
+    {
+        var without = One with { Enemies = TestData.NoEnemies };
+
+        var found = Find(
+            RunAxis.MapSize,
+            [],
+            without,
+            without with { Id = 2, Enemies = TestData.NoEnemies with { Speed = 9, VisionRadius = 9, Distance = 9, Brain = "Random" } });
+
+        Assert.IsEmpty(found.Warnings);
+    }
+
     private static RunDifferences Find(RunAxis axis, IReadOnlyList<IReadOnlyList<long>> maps, params SeriesDto[] series) =>
         RunDifferences.Find(series, axis, maps);
 }
