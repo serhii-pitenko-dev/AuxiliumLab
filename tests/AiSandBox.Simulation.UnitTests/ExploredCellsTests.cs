@@ -134,7 +134,8 @@ public sealed class ExploredCellsTests
             seed);
         await host.Watch.UntilAsync(() => host.GetLiveRun(id).Steps > 0, "the live run plays");
 
-        var readers = Enumerable.Range(0, 4).Select(number => Task.Run(() =>
+        // Threads of their own: in a busy test run the pool can give them none for longer than the live run waits.
+        var readers = Enumerable.Range(0, 4).Select(number => Task.Factory.StartNew(() =>
         {
             var own = new Random(number);
             var states = new List<(int Step, string? Cells)>();
@@ -152,7 +153,7 @@ public sealed class ExploredCellsTests
             }
 
             return (States: states, Steps: steps);
-        })).ToArray();
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
         var answers = await Task.WhenAll(readers).WaitAsync(StateWatch.HangLimit, TestContext.CancellationToken);
 
         var total = (await host.UntilLiveRunEndedAsync(id)).Steps;

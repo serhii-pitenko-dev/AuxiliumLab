@@ -1,7 +1,7 @@
 # State: 0014-enemies
 
 stage: implement            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: in progress  # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0014-enemies                # feature/NNNN-short-name
 from: batch/2026-12-25-1710             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -10,10 +10,10 @@ base commit: 45d8f51c29aac46b52837beeda4bc81ca4a02145           # HEAD after the
 test round: 1          # max 6
 review round: 0        # max 6
 baseline: 2428 passed in 6 projects, all green              # unit tests before the feature, e.g. "128 passed, all green"
-updated: 2026-12-25
+updated: 2026-12-26
 
 ## Next step
-- Paused by the user on 2026-12-25, goes on on 2026-12-26 with the same test round 1: a tester finishes the pass (a) from the unfinished tests on this branch (see the last entry of the Log). In all: the pass (a) (tests, the migration `Enemies` on a real database, OC-1, OC-4 in the browser), then T-9 to T-17 as planned. T-1 to T-8 are done. The points to look at in the browser are in reports/implement-3.md.
+- OC-4 for part (a) in the browser and OC-1 (the computer must be quiet, tell the user before), T-9 to T-15 (part (b)), then the pass (b) of test round 1. The tester also repairs TD-1 there. T-1 to T-8 are done. The points to look at in the browser are in reports/implement-3.md.
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -55,6 +55,7 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| TD-1 | test 1 | minor | In the tests, older than this feature: concurrency tests of Simulation reach their limit of 30 s when all test projects run at once; `--max-parallel-test-modules 1` is green | open |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -90,4 +91,6 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: the user cleared the blocker: the sentence about a ready map in the forms (requirement 27) and its part of AC-21 are taken out of the spec, commit `df2267a` is the approval of this version. The choice of a ready map in the UI becomes a spec of its own (0016)
 - 2026-12-25: goes on upon the word of the user on the branch as it is: the run with 0010 and 0015 is not accepted yet, so nothing was rebased. When the user accepts the whole run, `main` contains the base commit and nothing has to move; otherwise do Moving a feature to main (stages/batch.md) first
 - 2026-12-25: test round 1 started with the pass (a)
-- 2026-12-25: paused on the word of the user in the middle of the pass (a). The tester was stopped; its tests are committed unfinished: they build, but no full run and no report `test-1.md` exist, and nobody has checked them against TT-1 to TT-5. Its last words: three red integration tests had old test data and were adapted, the new and changed integration classes were to be run next. Open: the changed number of episodes in `SeriesReadyMapsTests` (2 to 3) needs its reason in the report. No program or container of the run is left
+- 2026-12-25: paused on the word of the user in the middle of the pass (a). The tester was stopped; its tests are committed unfinished: they build, but no full run and no report `test-1.md` exist, and nobody has checked them against TT-1 to TT-5. Its last words: three red integration tests had old test data and were adapted, the new and changed integration classes were to be run next. The changed value in `SeriesReadyMapsTests` (2 to 3) is the version of the format that does not exist, not a number of episodes. No program or container of the run is left
+- 2026-12-26: the user continues; the same tester goes on with the pass (a)
+- 2026-12-26: test round 1, pass (a) done (reports/test-1.md): no defect in the product, 2776 tests green one project after another (exit code 0); two runs with all projects at once had 3 timeouts each. Decision: the run one after another has every project and no filter, so it counts for this pass; TD-1 goes to the tester with the pass (b), and the last full run of the feature is made with the plain command

@@ -107,6 +107,8 @@ public sealed class RecordingFilterTests
         AssertRejected(new RecordingSettings { PathFrom = 1.51m, PathTo = 1.5m }, "PathFrom");
         AssertRejected(new RecordingSettings { Outcome = Lost, PathFrom = 1 }, "Outcome");
         AssertRejected(new RecordingSettings { Outcome = Lost, PathTo = 2 }, "Outcome");
+        AssertRejected(new RecordingSettings { Outcome = EpisodeOutcome.Caught, PathFrom = 1 }, "Outcome");
+        AssertRejected(new RecordingSettings { Outcome = EpisodeOutcome.Caught, PathTo = 2 }, "Outcome");
         RecordingFilter.Check(new RecordingSettings { StepsFrom = 5, StepsTo = 5, PathFrom = 2, PathTo = 2, Outcome = Won });
     }
 

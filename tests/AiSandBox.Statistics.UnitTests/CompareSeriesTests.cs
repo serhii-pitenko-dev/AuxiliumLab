@@ -227,6 +227,26 @@ public sealed class CompareSeriesTests
             results with { Progress = results.Progress with { Id = id } };
     }
 
+    [TestMethod]
+    public async Task EverySettingOfTheEnemiesIsACondition()
+    {
+        var series = WithSettings(
+            Generated(), settings => settings with { Map = settings.Map! with { EnemyCount = 2, EnemyDistance = 4 } });
+
+        await AssertSameAsync(true, series, series);
+        Func<SeriesSettings, SeriesSettings>[] changes =
+        [
+            settings => settings with { Map = settings.Map! with { EnemyCount = 3 } },
+            settings => settings with { Map = settings.Map! with { EnemyDistance = 5 } },
+            settings => settings with { Enemies = settings.Enemies with { Speed = 3 } },
+            settings => settings with { Enemies = settings.Enemies with { VisionRadius = 6 } },
+        ];
+        foreach (var change in changes)
+        {
+            await AssertSameAsync(false, series, WithSettings(series, change));
+        }
+    }
+
     /// <summary>They have no id any more.</summary>
     [TestMethod]
     public async Task DeletedModelsAreToldApartByTheirNames()

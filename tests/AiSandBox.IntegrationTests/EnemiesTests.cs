@@ -285,6 +285,27 @@ public sealed class EnemiesTests
         var expected = new EnemiesDto { Count = 3, Distance = 2, Speed = 1, VisionRadius = -1, Brain = "Chaser" };
         var preset = await scenario.PostAsync("/presets", new SavePresetDto { Name = "both", Brain = "GoRight", Enemies = enemies });
         Assert.IsTrue(preset.Code is null, preset.Text);
+
+        // AC-3: every limit itself is accepted for a preset too.
+        EnemiesDto[] limits =
+        [
+            new() { Count = 1, Distance = 100, Speed = 10, VisionRadius = 100, Brain = "Chaser" },
+            new() { Count = 50, Distance = 1, Speed = 1, VisionRadius = -1, Brain = "Random" },
+        ];
+        foreach (var limit in limits)
+        {
+            var answer = await scenario.PostAsync("/presets", new SavePresetDto
+            {
+                Name = $"limit {limit.Count}",
+                Enemies = new EnemySettingsDto
+                {
+                    Count = limit.Count, Distance = limit.Distance, Speed = limit.Speed,
+                    VisionRadius = limit.VisionRadius, Brain = limit.Brain,
+                },
+            });
+            Assert.IsTrue(answer.Code is null, answer.Text);
+        }
+
         scenario.Brain.Know(5, 1);
         var (status, text, _) = await scenario.PostAsync(
             "/live-runs", new StartLiveRunDto { Seed = 5, Brain = "GoRight", Enemies = enemies });
@@ -305,7 +326,12 @@ public sealed class EnemiesTests
         await scenario.WaitForStateAsync(id, "Completed");
         await scenario.RestartAsync();
 
-        var kept = (await scenario.ReadAsync<PresetDto[]>("/presets")).Single(item => item.Name == "both");
+        var presets = await scenario.ReadAsync<PresetDto[]>("/presets");
+        Assert.AreSequenceEqual(
+            limits,
+            presets.Where(item => item.Name.StartsWith("limit", StringComparison.Ordinal))
+                .Select(item => item.Enemies).OrderBy(item => item.Count));
+        var kept = presets.Single(item => item.Name == "both");
         Assert.AreEqual(("GoRight", expected), (kept.Brain, kept.Enemies));
         var series = await scenario.GetAsync(id);
         Assert.AreEqual(("GoRight", expected), (series.Brain, series.Enemies));

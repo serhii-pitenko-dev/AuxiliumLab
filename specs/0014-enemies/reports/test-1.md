@@ -1,0 +1,105 @@
+# Test report 1: 0014-enemies
+
+## Pass (a)
+
+Result: no defect found in production code; every criterion of part (a) with the method `test` passes. The plain full run `dotnet test --solution AiSandBox.slnx` was red twice, each time with 3 timeouts in `Simulation.UnitTests`; the same run with the projects one after another is green (2,776 tests, exit code 0). The timeouts exist on the base commit too (T-1 below). Whether the green run counts as the required one is for the Architect to decide.
+
+Scope: TT-1 to TT-5 and OC-3. Trainings with enemies, enemy models and input version 2 are not tested here.
+
+### Coverage
+Tests marked * are new or extended in this round; the others are those of the implementers, which I read against the spec.
+
+| Criterion | Method | Tests or check | Result |
+|---|---|---|---|
+| AC-1 | test | `EpisodesWithoutEnemiesTests`* (maps, steps and results of the seeds 1 to 1,000 against base commit `45d8f51`; 0, 1, 3, 50 enemies), `EnemyPlacingTests`, `GeneratedMapHashesTests`, the reference episodes of 0011 and 0012 | pass |
+| AC-2 | test | `EnemyMapsAndSightTests.PlacesOfTheEnemiesAreRightOnEverySize`* (2x1 to 150x100, shares 0/20/50, distances 1/5/100, union-find of its own), `EnemyPlacingTests` | pass |
+| AC-3 | test | `EnemiesApiTests` (outside the limits; ready map with a number, also 0; `EveryLimitIsAccepted`*, `LongestEpisodeCountsTheStepsOfAllActors`*), `EnemiesTests.PresetAndSavedLiveRunKeepBothSides`* (limits of a preset), `EpisodeSetupTests`, `LiveRunsApiTests`, `SeriesApiTests` (Chaser for the hero) | pass; open: trainings, stage width, models of the wrong side |
+| AC-4 | test | `EnemyEpisodeTests.HeroMakesAllItsStepsThenEveryEnemyAllOfItsOwn` | pass |
+| AC-5 | test | `EnemyEpisodeTests` (4 kinds of *blocked*, caught both ways and in the middle of a turn, exit next to an enemy) | pass |
+| AC-6 | test | `EnemyEpisodeTests.ResultCountsTheStepsOfTheHeroAndAllSteps`, `EnemyMapsAndSightTests.NumbersAndChangesOfTheStepsGiveEveryState`*, `EnemiesTests.EveryOutcomeIsSavedCountedFilteredAndViewed`*, `EnemiesApiTests`, `EnemyPagesTests` | pass |
+| AC-7 | test | `EnemyMapsAndSightTests.EnemiesSeeAndAreSeenAsInThePictures`*, `EnemyEpisodeTests` (own sight only, late read) | pass |
+| AC-8 | test | `ChaserTests` (maps by hand), `BrainsByTheSpecTests`* (the rules written a second time from the spec, 3,000 seeds per pair of brains) | pass |
+| AC-9 | test | `GoRightCasesTests` (the 26 cases), `GoRightWithEnemiesTests`, `BrainsByTheSpecTests`* | pass |
+| AC-10 | test | `EnemyBrainsTests`, `ChaserTests.EveryEnemyHasItsOwnMemory`, `TrainedModelEpisodeTests.EpisodesAgainstEnemiesAreTheSameAgainAlsoInParallel`* | pass; open: enemies with a model |
+| AC-12 | test | only: a model of version 1 plays the hero against enemies (`TrainedModelEpisodeTests`*, `GoRightWithEnemiesTests.InputOfVersion1IsTheSameWithAndWithoutEnemies`) | this part passes; the rest is open |
+| AC-18 | test | `EnemiesTests`* (outcomes, figures, filter, recording and series from a step, through the database), `EnemySeriesTests`, `SavedFormatTests`, `RecordingFormatTests`, `RecordingFilterTests`*, `EpisodeSetupTests` (corridor, walled in, 51 enemies, two in one cell), `CompareSeriesTests` (`EverySettingOfTheEnemiesIsACondition`*) | pass; open: two models of the enemies |
+| AC-19 | test | `EnemiesMigrationTests`* (0015 to `Enemies`), `EnemiesTests.ResumedSeriesPlaysAsIfItHadNeverStopped`*, `OldSeriesTests`, `LargerMapsTests` (older versions) | pass; open: migration of the trainings |
+| AC-20 | test | `EnemyPagesTests`, `EnemyViewTests`, `MapViewTests`*, `TrailTests`, `HeroJournalTests`*, `JournalTextsTests` | pass; in the browser: for the Architect (OC-4) |
+| AC-21 | test | `EnemyFieldsTests`, `ModelChoiceTests.ModelOfTheHeroLocksOnlyItsOwnRadius`*, `EnemiesTests.PresetAndSavedLiveRunKeepBothSides`* | pass; open: New training, lists of opponents |
+| AC-22 | one-off | OC-1 | for the Architect |
+| AC-24 | one-off | OC-3, below | pass for part (a) |
+| AC-25 | manual | below | for the user |
+
+AC-11, AC-13 to AC-17, AC-23 and AC-26 belong wholly to later passes.
+
+### One-off checks
+**OC-3**, on the final tests: `dotnet build AiSandBox.slnx --no-incremental`: 0 warnings, 0 errors. `pwsh -NoProfile -File engineering/check-references.ps1`: exit code 0. `dotnet ef migrations has-pending-model-changes --project src/AiSandBox.Migrations` for `SimulationDbContext` and `StatisticsDbContext`: no changes.
+
+**Migration `Enemies` on data**, in a PostgreSQL 18 container of my own (removed): schema of 0015 with series on generated and ready maps, presets, results, recordings, ready maps, a training and a model.
+- `Up`, `Down`, `Up`: the old columns of all rows in the 8 tables are the same after each step. The schema after `Down` is that of before, and after the second `Up` that of the first.
+- Old rows have the values of the spec; no default is left on a column (`EnemiesMigrationTests`).
+- `Down` with enemies in the rows works, but loses them, as removing the columns must: after `Up` the series has 0 enemies, and a *caught* result stays *caught* without the enemy that caught.
+
+### Where the expected values come from
+- `Shared/Fixtures/episodes-before-enemies.txt`: written by the code of `45d8f51`, exported with `git archive` into the scratch folder; no branch was switched.
+- `Fixtures/schema-0015.sql`: `schema-0013.sql` plus the output of `dotnet ef migrations script Training TrainingStageSize` in the same export.
+- Not reported as defects, by the readings of the Architect: the Chaser keeps the remembered place while it sees a hero without a way; in the retreat of GoRight the ways of enemies also go through the exit.
+
+### Changed values in existing tests
+By me:
+| Test | Change | Reason |
+|---|---|---|
+| `SeriesReadyMapsTests.SavedReadyMapOfVersion1RunsAndADamagedOneFailsOnlyItsSeries` | 2 to 3 | This is **not a number of episodes** but the `format_version` written into `ready_maps`. The test needs a version that does not exist; 2 exists since this feature. The number of episodes is unchanged |
+| `SeriesRequestKeyTests.CommitThatComesLateIsFoundAndIsNoLossOfTheDatabase` | 5 new columns in its raw `INSERT` | They are `NOT NULL` without a default. The assertions are unchanged |
+| `ExploredCellsTests.ReadersOfALiveRunThatGoesOnGetTheUnionOfTheirStep` | the 4 readers get threads of their own | T-1. The assertions are unchanged |
+
+By the implementers, looked through in the diff to `45d8f51`:
+- unknown format versions 3 to 4 (recordings) and 2 to 3 (ready maps); saved recordings have version 3;
+- one more migration in the counts of `MigrationRunnerTests`, `OldSeriesTests` and `LargerMapsTests`;
+- new fields in answers, log messages, records and SQL.
+
+All follow from requirements 7, 22, 23 and 28. One is slightly looser: `SeriesFiguresTests` and `SeriesResultsTests` now pick the loss *turn limit* instead of asserting that it is the only one. `CompareSeriesTests.CaughtIsAWayToLose` checks the whole list.
+
+### Full test run
+Commit `4880a88` plus uncommitted changes in `EnemiesTests.cs`, `ExploredCellsTests.cs`, `RecordingFilterTests.cs`, `CompareSeriesTests.cs`. No filter in any run.
+
+| Run | Command | Result |
+|---|---|---|
+| 1 | `dotnet test --solution AiSandBox.slnx`, before the change of `ExploredCellsTests` | exit code 2; 2,773 passed, 3 failed, all `ReadersOfALiveRunThatGoesOnGetTheUnionOfTheirStep` |
+| 2 | the same, final tests | exit code 2; 2,773 passed, 3 failed: `EndAndStartAtTheSameTimeLeaveNothingOfIt`, `SeriesRunsToCompletedWithEveryResultOnce (1)`, `StartsAtTheSameTimeCreateOne` |
+| 3 | the same with `--max-parallel-test-modules 1`, final tests | **exit code 0**, 14 min 5 s |
+
+| Project (run 3) | Passed | Failed | Skipped |
+|---|---|---|---|
+| Simulation.UnitTests | 1347 | 0 | 0 |
+| UI.Web.UnitTests | 672 | 0 | 0 |
+| Host.UnitTests | 450 | 0 | 0 |
+| Decision.UnitTests | 69 | 0 | 0 |
+| Integrations.AI.UnitTests | 47 | 0 | 0 |
+| Statistics.UnitTests | 19 | 0 | 0 |
+| IntegrationTests | 172 | 0 | 0 |
+| Total | 2776 | 0 | 0 |
+
+### Open findings from earlier rounds
+None.
+
+### New defects
+**T-1, minor, in tests, not in production code and not from this feature: tests of `Simulation.UnitTests` run into their limit of 30 s when the test projects run at once.**
+- Steps: `dotnet test --solution AiSandBox.slnx`, or start the six unit test projects at the same time.
+- Expected: green. Actual: sometimes 3 or 4 timeouts, not always the same tests.
+- Alone, `Simulation.UnitTests` was green 3 of 3 times. With all six unit test projects at once and the old `ExploredCellsTests`, 2 of 4 rounds were red here and 1 of 3 on the base commit, where that test is the same.
+- Likely cause, not proven: these tests block or keep busy threads of the pool while they wait for work that needs one too. In `ExploredCellsTests` I gave the readers threads of their own; after that this test was green in 3 rounds under load and in runs 2 and 3. The other three tests are unchanged, so the problem as a whole is **not** fixed.
+- Load: my new tests make `Host.UnitTests` about 35 s longer (about 1:26 on the base commit, 2:00 to 2:15 now), which may make it more frequent. During runs 2 and 3 another program of the user also took part of the processor (all together about 18% when I looked after run 2); it was not running during run 1.
+- Until it is fixed: use `--max-parallel-test-modules 1` for the full run.
+
+### Environment problems
+None that blocks a criterion.
+
+### For the Architect
+- OC-1 (AC-22) and OC-4 (AC-20 and the pages of part (a) in a real browser).
+- Decide on T-1: accept run 3, or have the remaining tests repaired first.
+
+### Manual checks for the user
+| Criterion | Steps | Expected |
+|---|---|---|
+| AC-25 | Run with 3 enemies, start, watch the episode, switch both areas off and on | The two areas, their overlap and the actors can be told apart; it is clear whether the hero is seen |
