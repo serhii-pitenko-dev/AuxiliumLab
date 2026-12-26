@@ -1,0 +1,21 @@
+@* Something that was added to the charts, with the button that removes it. The names are only text. *@
+<span class="chart-item" title="@FullName">
+    @ChildContent
+    <span>@ShortName</span>
+    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="OnRemove" aria-label="@($"Remove {FullName}")" />
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string ShortName { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string FullName { get; set; } = "";
+
+    /// <summary>The mark of its colour.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+}

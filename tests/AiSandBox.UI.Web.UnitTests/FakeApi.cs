@@ -33,6 +33,9 @@ internal sealed class FakeApi : IApiClient
 
     public Func<long, CancellationToken, Task<TrainingDto>>? Training { get; set; }
 
+    /// <summary>Of a training: its id, after which number.</summary>
+    public Func<long, int, CancellationToken, Task<IReadOnlyList<TrainingPointDto>>>? Points { get; set; }
+
     /// <summary>The stages of 30x30 by default, whatever is asked for.</summary>
     public Func<ProposedStagesQueryDto, CancellationToken, Task<IReadOnlyList<ProposedStageDto>>> ProposedStages { get; set; } =
         (_, _) => Task.FromResult(TestData.ProposedStages);
@@ -132,6 +135,10 @@ internal sealed class FakeApi : IApiClient
 
     public Task<TrainingDto> GetTrainingAsync(long id, CancellationToken cancellationToken) =>
         Record($"training {id}", Training)(id, cancellationToken);
+
+    public Task<IReadOnlyList<TrainingPointDto>> GetTrainingPointsAsync(
+        long id, int after, CancellationToken cancellationToken) =>
+        Record($"points {id} after {after}", Points)(id, after, cancellationToken);
 
     /// <summary>For example <c>propose 30x30 3</c>, with enemies <c>propose 30x30 3 Hero, 2 enemies, speed 2, distance 5</c>.</summary>
     public Task<IReadOnlyList<ProposedStageDto>> GetProposedStagesAsync(

@@ -27,6 +27,12 @@ internal interface IApiClient
 
     Task<TrainingDto> GetTrainingAsync(long id, CancellationToken cancellationToken);
 
+    /// <summary>The points of a training for the charts, in their order. Empty when it has none.</summary>
+    /// <param name="id">Of the training.</param>
+    /// <param name="after">Only points with a higher number. 0: all.</param>
+    /// <param name="cancellationToken">Ends the request.</param>
+    Task<IReadOnlyList<TrainingPointDto>> GetTrainingPointsAsync(long id, int after, CancellationToken cancellationToken);
+
     /// <summary>The stages that Host proposes for a new training. Needs no database.</summary>
     Task<IReadOnlyList<ProposedStageDto>> GetProposedStagesAsync(
         ProposedStagesQueryDto query, CancellationToken cancellationToken);
@@ -133,7 +139,7 @@ internal interface IApiClient
     // Statistics
 
     /// <summary>
-    /// The figures of 1 to 10 different series, in the order of the ids. Read it with <see cref="ApiReader.FiguresLimit"/>.
+    /// The figures of 1 to 30 different series, in the order of the ids. Read it with <see cref="ApiReader.FiguresLimit"/>.
     /// </summary>
     Task<SeriesComparisonDto> GetFiguresAsync(IReadOnlyList<long> seriesIds, CancellationToken cancellationToken);
 

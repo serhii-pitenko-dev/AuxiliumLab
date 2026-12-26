@@ -1,0 +1,13 @@
+@attribute [Route(Routes.Charts)]
+@* Another address is a new visit, which starts from the defaults and drops the answers for the old one. *@
+<ChartsView @key="@($"{Training} {string.Join(',', Series ?? [])}")" Training="Training" Series="@(Series ?? [])" />
+
+@code {
+    /// <summary>The training that <i>Show chart</i> was pressed for.</summary>
+    [SupplyParameterFromQuery(Name = Routes.TrainingParameter)]
+    public long? Training { get; set; }
+
+    /// <summary>The series that <i>Show chart</i> was pressed for.</summary>
+    [SupplyParameterFromQuery(Name = Routes.SeriesParameter)]
+    public long[]? Series { get; set; }
+}

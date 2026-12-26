@@ -79,6 +79,7 @@ internal static class TrainingMapping
             Started = training.Started,
             Ended = training.Ended,
             RunningSeconds = training.RunningSeconds,
+            Points = training.Points,
             ThresholdNotReached = training.ThresholdNotReached,
             Failure = training.Failure is { } failure
                 ? new TrainingFailureDto(

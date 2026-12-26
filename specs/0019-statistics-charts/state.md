@@ -13,7 +13,7 @@ baseline: 2899 passed in 6 projects, all green   # unit tests before the feature
 updated: 2026-12-26
 
 ## Next step
-- Pass (a) of test round 1 (tester, in a clone of the repository in the scratchpad) and T-5 to T-8 (implementer) at the same time
+- Pass (a) of test round 1 (tester, in a clone in the scratchpad) is running; then pass (b) for the page, OC-1, OC-2, OC-4
 
 ## Tasks
 | Id | Status |
@@ -22,10 +22,10 @@ updated: 2026-12-26
 | T-2 | done |
 | T-3 | done |
 | T-4 | done |
-| T-5 | open |
-| T-6 | open |
-| T-7 | open |
-| T-8 | open |
+| T-5 | done |
+| T-6 | done |
+| T-7 | done |
+| T-8 | done |
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -46,3 +46,4 @@ updated: 2026-12-26
 - 2026-12-26: approved by the user
 - 2026-12-26: 0014 merged into `main`; preflight without FAIL (database WARN: the Compose database is stopped, not needed); spec compared with the finished code of 0014, nothing differs; plan written
 - 2026-12-26: T-1 to T-4 done (reports/implement-1.md); build, references and 2923 unit tests green, `ml/` 40. Equal returns other than 0 give a finite, very low prediction of the library because of rounding: it is saved as it is (requirement 3) and drawn on the edge (requirement 15)
+- 2026-12-26: T-5 to T-8 done (reports/implement-2.md); rebuild 0 warnings, references and 3018 unit tests green

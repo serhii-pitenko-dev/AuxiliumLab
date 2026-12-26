@@ -1,5 +1,6 @@
 @attribute [Route(Routes.Training)]
 @using AiSandBox.SharedKernel
+@using AiSandBox.UI.Web.Features.Statistics.Charts.Trainings
 @inherits PollingComponent
 @inject IDialogService Dialogs
 @inject NavigationManager Navigation
@@ -20,6 +21,7 @@
                 Start series@(GetModelText(side))
             </MudButton>
         }
+        <ShowChartButton Reason="@TrainingChoice.GetReason(training.Points, training.State)" Href="@Routes.GetTrainingCharts(Id)" />
     }
     <MudLink Href="@Routes.Trainings">Trainings</MudLink>
 </PageHeader>

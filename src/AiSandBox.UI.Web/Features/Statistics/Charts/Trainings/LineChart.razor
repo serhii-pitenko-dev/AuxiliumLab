@@ -1,0 +1,81 @@
+@* One chart of trainings: the axes, a line for every side or training, the tooltip and the legend. *@
+<ChartFrame WidthChanged="SetWidth">
+    @if (plot is { HasValues: true })
+    {
+        <svg width="@ChartTexts.Number(plot.Area.Width)" height="@ChartTexts.Number(ChartArea.Height)" role="img"
+             aria-label="@($"{Vertical.Name} over {Horizontal.Name}")">
+            <ChartGrid Area="plot.Area" Vertical="plot.VerticalLabels" Horizontal="plot.HorizontalLabels"
+                       HorizontalName="@plot.Horizontal.Name" />
+            @foreach (var (line, drawing) in plot.Lines)
+            {
+                <LinePath @key="line.Key" Drawing="drawing" />
+            }
+        </svg>
+        <LinePointer Plot="plot" />
+    }
+    else if (plot is not null)
+    {
+        <MudText Class="chart-empty">@EmptyText</MudText>
+    }
+</ChartFrame>
+@if (plot is { HasValues: true })
+{
+    <div class="chart-legend">
+        @foreach (var (line, _) in plot.Lines)
+        {
+            <span @key="line.Key" class="chart-legend-item">
+                <ChartMark Color="line.Color" IsDashed="line.IsDashed" />
+                <span>@line.ShortName</span>
+            </span>
+        }
+    </div>
+}
+
+@code {
+    private readonly LinePlotter plotter = new();
+    private LinePlot? plot;
+    private double? width;
+    private (LinePlot? Plot, string EmptyText) drawn;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChartLine> Lines { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public TrainingAxis Horizontal { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public TrainingValue Vertical { get; set; } = null!;
+
+    /// <summary>Why nothing is drawn, when there is no value.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = "";
+
+    protected override void OnParametersSet() => Draw();
+
+    /// <summary>The first time the frame is empty, because only the browser knows how wide it is.</summary>
+    protected override bool ShouldRender()
+    {
+        var now = (plot, EmptyText);
+        if (drawn == now)
+        {
+            return false;
+        }
+
+        drawn = now;
+        return true;
+    }
+
+    private void SetWidth(double value)
+    {
+        width = value;
+        Draw();
+    }
+
+    private void Draw()
+    {
+        if (width is { } known)
+        {
+            plot = plotter.Plot(Lines, Horizontal, Vertical, known);
+        }
+    }
+}

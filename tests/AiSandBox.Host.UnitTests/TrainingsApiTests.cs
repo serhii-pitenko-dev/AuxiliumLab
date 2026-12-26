@@ -45,6 +45,7 @@ public sealed class TrainingsApiTests
         Started = Time,
         Ended = Time,
         RunningSeconds = 61,
+        Points = 7,
         ThresholdNotReached = false,
         Failure = new TrainingFailure(
             TrainingFailureReason.TrainerFailed, Time, Stage: 1, Episodes: 120, "0123456789abcdef0123456789abcdef", "<b>text</b>"),
@@ -73,7 +74,7 @@ public sealed class TrainingsApiTests
             "episodes":120,"foundExitRate":0.25,"caughtRate":0,"turnLimitRate":0.75,"averageWonSteps":12.5,"runningSeconds":61}],
             "learningParameters":{"batch_size":"256"},"versions":{"torch":"2.16.0"},
             "created":"2026-12-22T10:00:00+00:00","started":"2026-12-22T10:00:00+00:00","ended":"2026-12-22T10:00:00+00:00",
-            "runningSeconds":61,"thresholdNotReached":false,
+            "runningSeconds":61,"points":7,"thresholdNotReached":false,
             "failure":{"code":"TrainerFailed","time":"2026-12-22T10:00:00+00:00","stage":1,"episodes":120,
             "traceId":"0123456789abcdef0123456789abcdef","trainerText":"<b>text</b>"},
             "hasUsableModel":false,"queue":null}

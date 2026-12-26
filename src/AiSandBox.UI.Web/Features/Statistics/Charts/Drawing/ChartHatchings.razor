@@ -1,0 +1,17 @@
+@* The hatched fills, once for all charts of the page. It takes no room, but it is there: what is not shown gives no fill. *@
+<svg class="chart-hatchings" width="0" height="0" aria-hidden="true">
+    <defs>
+        @foreach (var number in Enumerable.Range(ChartColors.Count, ChartColors.FillCount - ChartColors.Count))
+        {
+            <pattern @key="number" id="@ChartColors.GetHatchingId(number)" width="7" height="7" patternUnits="userSpaceOnUse"
+                     patternTransform="rotate(45)">
+                <rect width="7" height="7" fill="@ChartColors.GetColor(number)" />
+                <path d="@(ChartColors.IsCrossed(number) ? "M0 1H7M1 0V7" : "M1 0V7")" stroke="#ffffff" stroke-width="2" />
+            </pattern>
+        }
+    </defs>
+</svg>
+
+@code {
+    protected override bool ShouldRender() => false;
+}

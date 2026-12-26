@@ -63,6 +63,7 @@ internal sealed record SavedTraining
         Started = Started,
         Ended = Ended,
         RunningSeconds = GetRunningSeconds(),
+        Points = Points,
         ThresholdNotReached = ThresholdNotReached,
         Failure = Failure,
         Sides = [.. Settings.Learns.GetSides().Select(ToSide)],

@@ -1,0 +1,70 @@
+@* The charts of runs: what was added, the axes, what is not equal in the series, the charts. *@
+<ChartHatchings />
+<div class="d-flex flex-wrap align-center gap-4 mb-2">
+    <BusyButton Text="Add series" OnClick="OnAdd" />
+    <MudText Typo="Typo.body2">@Runs.Items.Count of at most @RunSet.Max series</MudText>
+</div>
+<div class="chart-items mb-4">
+    @foreach (var run in Runs.Items)
+    {
+        <ShownItem @key="run" ShortName="@GetName(run, BrainPair.GetShortName)" FullName="@GetName(run, BrainPair.GetFullName)"
+                   OnRemove="@(() => Runs.Remove(run))">
+            @if (run.Figures is not null)
+            {
+                <ChartMark Color="run.Fill" IsBar="true" />
+            }
+        </ShownItem>
+    }
+</div>
+<AxisSelect Axes="RunAxis.All" @bind-Value="Panels.Horizontal" />
+@if (NotDrawn is [_, ..] notDrawn)
+{
+    <MudText Class="chart-not-drawn mb-4" Typo="Typo.body2">
+        Not drawn, because a ready map has no share of blocks: series @string.Join(", ", notDrawn).
+    </MudText>
+}
+@if (Differences is var differences && differences.Warnings.Count > 0)
+{
+    <MudAlert Class="chart-warnings mb-4" Severity="Severity.Warning" Dense="true">
+        @foreach (var text in differences.Warnings)
+        {
+            <div @key="text">@text</div>
+        }
+    </MudAlert>
+}
+@foreach (var text in differences.Remarks)
+{
+    <MudText @key="text" Class="chart-remark mb-4" Typo="Typo.body2">@text</MudText>
+}
+<ChartPanelList Panels="Panels" Values="RunValue.All" Context="value">
+    <BarChart Runs="Runs.Items" Horizontal="Panels.Horizontal" Vertical="value" EmptyText="@EmptyText" />
+</ChartPanelList>
+
+@code {
+    [Parameter, EditorRequired]
+    public RunSet Runs { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public ChartPanels<RunAxis, RunValue> Panels { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnAdd { get; set; }
+
+    private IEnumerable<SeriesDto> Read => Runs.Items.Select(run => run.Figures?.Series).OfType<SeriesDto>();
+
+    private IReadOnlyList<long> NotDrawn =>
+        [.. Read.Where(series => Panels.Horizontal.GetGroup(series) is null).Select(series => series.Id).Order()];
+
+    private RunDifferences Differences => RunDifferences.Find(
+        [.. Read.Where(series => Panels.Horizontal.GetGroup(series) is not null)], Panels.Horizontal, Runs.ReadyMapGroups);
+
+    private string EmptyText => Runs.Items switch
+    {
+        [] => "No series is added yet.",
+        var items when items.Any(run => run.Figures is null) => "Reading the figures...",
+        _ => $"No added series has a value for {Panels.Horizontal.Name}.",
+    };
+
+    private static string GetName(ShownRun run, Func<SeriesDto, string> getPair) =>
+        run.Figures is { Series: var series } ? $"Series {run.Id}: {getPair(series)}" : $"Series {run.Id}";
+}

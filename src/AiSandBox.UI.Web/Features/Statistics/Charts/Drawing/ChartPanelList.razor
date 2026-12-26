@@ -1,0 +1,53 @@
+@* The charts of one kind below each other: the vertical axis of each one, the button that removes it, and the one that adds another. *@
+@typeparam THorizontal where THorizontal : class, IAxisChoice
+@typeparam TVertical where TVertical : class, IAxisChoice
+
+@foreach (var panel in Panels.All)
+{
+    <MudPaper @key="panel" Class="chart-panel pa-4 mb-4" Outlined="true" Elevation="0">
+        <div class="d-flex align-center justify-space-between mb-2">
+            <div style="width: 18rem">
+                <MudSelect T="TVertical" Label="Vertical axis" Dense="true" Value="panel.Vertical"
+                           ValueChanged="@(value => Choose(panel, value))" ToStringFunc="@(value => value?.Name)">
+                    @foreach (var value in Values)
+                    {
+                        <MudSelectItem @key="value" T="TVertical" Value="value">@value.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+            @if (Panels.CanRemove(panel))
+            {
+                <BusyIconButton Text="Remove chart" Icon="@Icons.Material.Filled.Close" OnClick="@(() => Panels.Remove(panel))" />
+            }
+        </div>
+        @ChildContent(panel.Vertical)
+    </MudPaper>
+}
+<div class="d-flex align-center gap-4">
+    <BusyButton Text="Add chart" Disabled="@(!Panels.CanAdd)" OnClick="Panels.Add" />
+    @if (!Panels.CanAdd)
+    {
+        <MudText Typo="Typo.body2">At most @(ChartPanels<THorizontal, TVertical>.Max) charts.</MudText>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ChartPanels<THorizontal, TVertical> Panels { get; set; } = null!;
+
+    /// <summary>All that the vertical axis can show.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TVertical> Values { get; set; } = [];
+
+    /// <summary>The chart of a value.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TVertical> ChildContent { get; set; } = null!;
+
+    private static void Choose(ChartPanel<TVertical> panel, TVertical? value)
+    {
+        if (value is not null)
+        {
+            panel.Vertical = value;
+        }
+    }
+}

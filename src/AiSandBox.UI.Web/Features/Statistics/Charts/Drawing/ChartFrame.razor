@@ -1,0 +1,62 @@
+@* The place of a drawing. It says how wide it is, first after it was shown and then whenever that changes: the observer of MudBlazor,
+   used as in MudTabs. *@
+@using MudBlazor.Interop
+@using MudBlazor.Services
+@implements IAsyncDisposable
+@inject IResizeObserverFactory Observers
+
+<div @ref="element" class="chart" style="height: @(ChartTexts.Number(ChartArea.Height))px">@ChildContent</div>
+
+@code {
+    /// <summary>When the browser does not say it.</summary>
+    private const double UsualWidth = 800;
+
+    private IResizeObserver? observer;
+    private ElementReference element;
+    private double reported;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Gets whole pixels.</summary>
+    [Parameter]
+    public EventCallback<double> WidthChanged { get; set; }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (observer is not null)
+        {
+            observer.OnResized -= OnResized;
+            await observer.DisposeAsync();
+        }
+    }
+
+    protected override void OnInitialized() => observer = Observers.Create();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await observer!.Observe(element);
+            observer.OnResized += OnResized;
+            await ReportAsync();
+        }
+    }
+
+    private void OnResized(IDictionary<ElementReference, BoundingClientRect> sizes) => _ = InvokeAsync(ReportAsync);
+
+    private async Task ReportAsync()
+    {
+        var width = Math.Floor(observer!.GetWidth(element));
+        if (width <= 0)
+        {
+            width = reported > 0 ? reported : UsualWidth;
+        }
+
+        if (width != reported)
+        {
+            reported = width;
+            await WidthChanged.InvokeAsync(width);
+        }
+    }
+}

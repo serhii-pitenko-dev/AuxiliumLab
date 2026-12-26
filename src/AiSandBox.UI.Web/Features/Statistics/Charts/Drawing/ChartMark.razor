@@ -1,0 +1,23 @@
+@* The colour of a line or of a bar beside its name, which is never coloured itself. *@
+<svg class="chart-mark" width="24" height="12" aria-hidden="true">
+    @if (IsBar)
+    {
+        <rect x="6" y="0" width="12" height="12" rx="2" fill="@ChartColors.GetFill(Color)" />
+    }
+    else
+    {
+        <path d="M0 6H24" stroke="@ChartColors.GetColor(Color)" stroke-width="2" stroke-dasharray="@(IsDashed ? "6 4" : null)" />
+    }
+</svg>
+
+@code {
+    /// <summary>A number of <see cref="ChartColors"/>.</summary>
+    [Parameter, EditorRequired]
+    public int Color { get; set; }
+
+    [Parameter]
+    public bool IsDashed { get; set; }
+
+    [Parameter]
+    public bool IsBar { get; set; }
+}

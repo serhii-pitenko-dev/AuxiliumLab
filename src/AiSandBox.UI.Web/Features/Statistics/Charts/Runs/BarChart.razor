@@ -1,0 +1,111 @@
+@* One chart of runs: a bar for every series, in groups, with the tooltip and the legend of the pairs of brains. *@
+<ChartFrame WidthChanged="SetWidth">
+    @if (plot is { Groups.Count: > 0 })
+    {
+        <svg width="@ChartTexts.Number(plot.Area.Width)" height="@ChartTexts.Number(ChartArea.Height)" role="img"
+             aria-label="@($"{Vertical.Name} by {Horizontal.Name}")">
+            <ChartGrid Area="plot.Area" Vertical="plot.VerticalLabels" Horizontal="[]" HorizontalName="@plot.Horizontal.Name" />
+            @foreach (var group in plot.Groups)
+            {
+                <g @key="group.Text" class="chart-group">
+                    @foreach (var bar in group.Bars)
+                    {
+                        <g @key="bar.Figures.Series.Id">
+                            @if (bar.Value is not null)
+                            {
+                                <rect class="chart-bar" fill="@ChartColors.GetFill(bar.Fill)"
+                                      x="@ChartTexts.Number(bar.Center - (plot.BarWidth / 2))" y="@ChartTexts.Number(bar.Top)"
+                                      width="@ChartTexts.Number(plot.BarWidth)"
+                                      height="@ChartTexts.Number(plot.Area.Base - bar.Top)" />
+                            }
+                            @if (bar.Text is not null)
+                            {
+                                <g>
+                                    <text class="chart-label chart-bar-value" text-anchor="middle"
+                                          x="@ChartTexts.Number(bar.Center)" y="@ChartTexts.Number(bar.Top - 5)">@bar.Text</text>
+                                </g>
+                            }
+                        </g>
+                    }
+                    <text class="chart-label chart-group-name" text-anchor="middle" x="@ChartTexts.Number(group.Center)"
+                          y="@ChartTexts.Number(plot.Area.Base + 18 + (group.Line * BarPlot.LineHeight))">@group.Text</text>
+                </g>
+            }
+        </svg>
+        <BarPointer Plot="plot" />
+    }
+    else if (plot is not null)
+    {
+        <MudText Class="chart-empty">@EmptyText</MudText>
+    }
+</ChartFrame>
+@if (plot is { Groups.Count: > 0 })
+{
+    <div class="chart-legend">
+        @foreach (var bar in plot.Bars.DistinctBy(bar => bar.Fill).OrderBy(bar => bar.Fill))
+        {
+            <span @key="bar.Fill" class="chart-legend-item" title="@BrainPair.GetFullName(bar.Figures.Series)">
+                <ChartMark Color="bar.Fill" IsBar="true" />
+                <span>@BrainPair.GetShortName(bar.Figures.Series)</span>
+            </span>
+        }
+    </div>
+}
+
+@code {
+    private BarPlot? plot;
+    private double? width;
+
+    /// <summary>What <see cref="plot"/> was made from.</summary>
+    private IReadOnlyList<object?> source = [];
+
+    private (BarPlot? Plot, string EmptyText) drawn;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ShownRun> Runs { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public RunAxis Horizontal { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public RunValue Vertical { get; set; } = null!;
+
+    /// <summary>Why nothing is drawn, when there is no series.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = "";
+
+    protected override void OnParametersSet() => Draw();
+
+    protected override bool ShouldRender()
+    {
+        var now = (plot, EmptyText);
+        if (drawn == now)
+        {
+            return false;
+        }
+
+        drawn = now;
+        return true;
+    }
+
+    private void SetWidth(double value)
+    {
+        width = value;
+        Draw();
+    }
+
+    private void Draw()
+    {
+        if (width is not { } known)
+        {
+            return;
+        }
+
+        object?[] now = [Horizontal, Vertical, known, .. Runs, .. Runs.Select(run => run.Figures)];
+        if (!now.SequenceEqual(source))
+        {
+            source = now;
+            plot = BarPlot.Create(Runs, Horizontal, Vertical, known);
+        }
+    }
+}

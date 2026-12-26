@@ -1,0 +1,52 @@
+@* The lines of the grid with their texts, and the name of the horizontal axis. That of the vertical one is over the chart. *@
+@foreach (var label in Vertical)
+{
+    <g>
+        <path class="@(label.IsZero ? "chart-zero" : "chart-line-of-grid")"
+              d="M@(ChartTexts.Number(ChartArea.Left)) @(ChartTexts.Number(label.Position))H@(ChartTexts.Number(Area.FieldEnd))" />
+        <text class="chart-label" text-anchor="end" dominant-baseline="central" x="@ChartTexts.Number(ChartArea.Left - 8)"
+              y="@ChartTexts.Number(label.Position)">@label.Text</text>
+    </g>
+}
+@foreach (var label in Horizontal)
+{
+    <g>
+        <path class="chart-line-of-grid"
+              d="M@(ChartTexts.Number(label.Position)) @(ChartTexts.Number(ChartArea.Top))V@(ChartTexts.Number(Area.Base))" />
+        <text class="chart-label" text-anchor="middle" x="@ChartTexts.Number(label.Position)"
+              y="@ChartTexts.Number(Area.Base + 18)">@label.Text</text>
+    </g>
+}
+<path class="chart-axis" d="M@(ChartTexts.Number(ChartArea.Left)) @(ChartTexts.Number(ChartArea.Top))V@(ChartTexts.Number(Area.Base))H@(ChartTexts.Number(Area.FieldEnd))" />
+<g>
+    <text class="chart-axis-name" text-anchor="middle" x="@ChartTexts.Number(ChartArea.Left + (Area.FieldWidth / 2))"
+          y="@ChartTexts.Number(ChartArea.Height - 8)">@HorizontalName</text>
+</g>
+
+@code {
+    private (ChartArea, IReadOnlyList<AxisLabel>, IReadOnlyList<AxisLabel>, string) drawn;
+    private bool hasChanged;
+
+    [Parameter, EditorRequired]
+    public ChartArea Area { get; set; } = null!;
+
+    /// <summary>The same object for as long as nothing in it has changed, like <see cref="Horizontal"/>.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AxisLabel> Vertical { get; set; } = [];
+
+    /// <summary>None when the horizontal axis has groups instead of a scale.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AxisLabel> Horizontal { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string HorizontalName { get; set; } = "";
+
+    protected override void OnParametersSet()
+    {
+        var now = (Area, Vertical, Horizontal, HorizontalName);
+        hasChanged = drawn != now;
+        drawn = now;
+    }
+
+    protected override bool ShouldRender() => hasChanged;
+}

@@ -1,0 +1,73 @@
+@* Lies over the drawing and names the nearest point and all that lie on it. Events of the pointer, not of the mouse, as in the map
+   of the player. Moving it draws nothing but this layer. *@
+<div class="chart-pointer" style="width: @(ChartTexts.Number(Plot.Area.Width))px" @onpointermove="Move" @onpointerdown="Move"
+     @onpointerleave="Leave">
+    @if (hits is [var first, ..])
+    {
+        var (x, y) = LineHits.GetPlace(Plot, first);
+        <div class="chart-pointer-point" style="left: @(ChartTexts.Number(x))px; top: @(ChartTexts.Number(y))px"></div>
+        <ChartTooltip X="x" Y="y" Width="Plot.Area.Width">
+            <table>
+                <tbody>
+                    @foreach (var text in hits.Select(hit => LineTooltip.Create(Plot, hit)))
+                    {
+                        <tr @key="text.Line.Key">
+                            <td><ChartMark Color="text.Line.Color" IsDashed="text.Line.IsDashed" /></td>
+                            <td class="chart-tooltip-name">@text.Line.FullName</td>
+                            <td>@text.Stage</td>
+                            <td>@text.Horizontal</td>
+                            <td>@text.Vertical</td>
+                            <td>@text.Episodes</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </ChartTooltip>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<LineHit> hits = [];
+    private LinePlot? drawn;
+    private bool hasChanged;
+
+    /// <summary>Where the pointer is in the drawing. Null when it is somewhere else.</summary>
+    private (double X, double Y)? place;
+
+    [Parameter, EditorRequired]
+    public LinePlot Plot { get; set; } = null!;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(drawn, Plot))
+        {
+            drawn = Plot;
+            // What is under the pointer can be something else now.
+            Find();
+            hasChanged = true;
+        }
+    }
+
+    protected override bool ShouldRender() => hasChanged;
+
+    protected override void OnAfterRender(bool firstRender) => hasChanged = false;
+
+    private void Move(PointerEventArgs pointer)
+    {
+        place = (pointer.OffsetX, pointer.OffsetY);
+        Find();
+    }
+
+    private void Leave()
+    {
+        place = null;
+        Find();
+    }
+
+    private void Find()
+    {
+        var now = place is var (x, y) ? LineHits.Find(Plot, x, y) : [];
+        hasChanged |= !now.SequenceEqual(hits);
+        hits = now;
+    }
+}
