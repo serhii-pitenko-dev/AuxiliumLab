@@ -60,6 +60,7 @@ builder.Services.AddSingleton<IValidator<MapAfterStepDto>, MapAfterStepDtoValida
 builder.Services.AddSingleton<IValidator<SavePresetDto>, SavePresetDtoValidator>();
 builder.Services.AddSingleton<IValidator<StartTrainingDto>, StartTrainingDtoValidator>();
 builder.Services.AddSingleton<IValidator<RenameTrainingDto>, RenameTrainingDtoValidator>();
+builder.Services.AddSingleton<IValidator<ProposedStagesQueryDto>, ProposedStagesQueryDtoValidator>();
 
 builder.Services
     .AddSimulation(builder.Configuration)

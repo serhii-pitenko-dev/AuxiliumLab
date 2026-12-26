@@ -12,6 +12,9 @@ public sealed class SavedFormatTests
 {
     private const string World = "..#./A#.E/....";
 
+    private const string WorldWithEnemies =
+        "4x3: Exit 2 at (3, 2), Enemy 4 at (0, 2), Block 5 at (1, 1), Actor 7 at (0, 0), Enemy 9 at (3, 0)";
+
     [TestMethod]
     public void RecordingOfVersion1IsReadable()
     {
@@ -74,6 +77,34 @@ public sealed class SavedFormatTests
     [TestMethod]
     public void ReadyMapOfVersion1IsReadable() =>
         AssertWorld(World, RecordingFormat.ReadReadyMap(1, ReadFile("ready-map-v1.json")));
+
+    /// <summary>With two enemies, the second of which catches the actor.</summary>
+    [TestMethod]
+    public void RecordingOfVersion3IsReadable()
+    {
+        var recorded = RecordingFormat.ReadRecording(3, ReadFile("recording-v3.json"));
+
+        Assert.AreEqual(WorldWithEnemies, TextWorld.Describe(recorded.InitialState));
+        string[] steps =
+        [
+            "1 1 actor 7 Right Moved 7 to (1, 0)",
+            "2 1 actor 7 Up Blocked",
+            "3 1 actor 4 Right Moved 4 to (1, 2)",
+            "4 1 actor 9 Left Moved 9 to (2, 0)",
+            "5 2 actor 7 Stay Stayed",
+            "6 2 actor 7 UpRight Moved 7 to (2, 1)",
+            "7 2 actor 4 Stay Stayed",
+            "8 2 actor 9 Up Moved 9 to (2, 1)",
+        ];
+        Assert.AreSequenceEqual(steps, recorded.Steps.Select(TextWorld.Describe));
+        Assert.AreEqual(
+            "4x3: Exit 2 at (3, 2), Enemy 4 at (1, 2), Block 5 at (1, 1), Actor 7 at (2, 1), Enemy 9 at (2, 1)",
+            TextWorld.Describe(recorded.GetStateAfter(steps.Length)));
+    }
+
+    [TestMethod]
+    public void ReadyMapOfVersion2IsReadable() => Assert.AreEqual(
+        WorldWithEnemies, TextWorld.Describe(RecordingFormat.ReadReadyMap(2, ReadFile("ready-map-v2.json"))));
 
     /// <summary>The ids of the file are not those that <see cref="TextWorld"/> gives.</summary>
     private static void AssertWorld(string expected, WorldState state)

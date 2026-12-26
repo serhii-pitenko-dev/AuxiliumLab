@@ -25,55 +25,54 @@ public sealed class TrainingRunTests
         await host.Store.UntilTrainingStateAsync(id, TrainingState.Completed);
 
         var session = host.Trainer.Sessions.Single();
-        Assert.AreEqual(new TrainerStart(5, 7, TestModelInputs.Size), session.Request);
-        Assert.AreEqual(new TrainerStage(3, 5400), session.Stages.Single());
+        var start = session.Request;
+        Assert.AreEqual((5L, ModelInputVersion.WithoutEnemies, 0), (start.Seed, start.InputVersion, start.LearningsPerPhase));
+        Assert.AreSequenceEqual([new LearningSide(ActorSide.Hero, TestModelInputs.Size)], start.Sides);
+        Assert.AreEqual(new TrainerStage(3, 3 * 5400, 3 * 5400), session.Stages.Single());
         await host.Trainer.UntilClosedAsync();
         var messages = session.Messages;
         Assert.HasCount(5401, messages);
-        Assert.IsEmpty(messages[0].Ended);
+        Assert.IsEmpty(messages[0].Completed);
         Assert.IsTrue(messages[^1].FinishesStage);
 
-        const int size = TestModelInputs.Size;
         long ended = 0;
         for (var number = 1; number < messages.Count; number++)
         {
             var (before, message) = (messages[number - 1], messages[number]);
-            Assert.HasCount(3, message.Rewards);
-            Assert.HasCount(3 * size, message.Inputs);
-            Assert.HasCount(message.Ended.Count(item => item) * size, message.LastInputs);
-            var last = 0;
+            Assert.AreSequenceEqual([0, 1, 2], message.Completed.Select(decision => decision.Game));
+            Assert.AreSequenceEqual([0, 1, 2], message.Deciders.Select(actor => actor.Game));
+            Assert.IsTrue(message.Deciders.All(
+                actor => actor.Side == ActorSide.Hero && actor.Input.Length == TestModelInputs.Size));
             for (var game = 0; game < 3; game++)
             {
-                var (inputBefore, input) = (Row(before.Inputs, game), Row(message.Inputs, game));
-                if (!message.Ended[game])
+                var (inputBefore, input) = (before.Deciders[game].Input.ToArray(), message.Deciders[game].Input.ToArray());
+                var (_, actor, reward, hasEnded) = message.Completed[game];
+                Assert.AreEqual(before.Deciders[game].ActorId, actor);
+                if (!hasEnded)
                 {
                     Assert.AreEqual(inputBefore[5] + 1, input[5], "The episode goes on.");
-                    Assert.AreEqual(-1f / 1800, message.Rewards[game]);
+                    Assert.AreEqual(-1f / 1800, reward);
                     continue;
                 }
 
                 // The end of the old episode and the start of the next one in the same message.
                 ended++;
-                var lastInput = Row(message.LastInputs, last++);
-                Assert.AreEqual(inputBefore[5] + 1, lastInput[5]);
                 Assert.AreEqual(1, input[5]);
                 if (game == 1)
                 {
-                    Assert.AreEqual((1801f, 0f), (lastInput[5], lastInput[2]));
-                    Assert.AreEqual(-1f / 1800, message.Rewards[game]);
+                    Assert.AreEqual((1800f, 1f), (inputBefore[5], inputBefore[2]), "The last step of the last turn.");
+                    Assert.AreEqual(-1f / 1800, reward);
                 }
                 else
                 {
-                    Assert.AreEqual((0f, 0f), (lastInput[3], lastInput[4]), "On the exit.");
-                    Assert.AreEqual(1 - (1f / 1800), message.Rewards[game], 0.00001f);
+                    Assert.AreEqual(1, Math.Max(Math.Abs(inputBefore[3]), Math.Abs(inputBefore[4])), "Next to the exit.");
+                    Assert.AreEqual(1 - (1f / 1800), reward, 0.00001f);
                 }
             }
         }
 
         var stage = host.Store.FindTraining(id)!.Stages.Single();
         Assert.AreEqual((ended, 1000), (stage.Episodes, stage.LatestEpisodes));
-
-        static float[] Row(float[] all, int index) => all[(index * size)..((index + 1) * size)];
     }
 
     /// <summary>With the same actions the maps are the same in the same order, also when games end in the same step.</summary>
@@ -98,17 +97,22 @@ public sealed class TrainingRunTests
                 Enumerable.Range(1, seeds.Count).Select(number => $"{EpisodeSeed.DeriveForTraining(5, number)}"), seeds);
         }
 
-        Assert.IsTrue(all[0].Any(message => message.Ended.Count(item => item) > 1), "Games end in the same step.");
+        Assert.IsTrue(
+            all[0].Any(message => message.Completed.Count(decision => decision.Ended) > 1), "Games end in the same step.");
         Assert.HasCount(all[0].Count, all[1]);
         foreach (var (first, second) in all[0].Zip(all[1]))
         {
-            Assert.AreSequenceEqual(first.Inputs, second.Inputs);
-            Assert.AreSequenceEqual(first.Rewards, second.Rewards);
-            Assert.AreSequenceEqual(first.LastInputs, second.LastInputs);
+            Assert.AreSequenceEqual(first.Completed, second.Completed);
+            Assert.AreSequenceEqual(first.Deciders.Select(Describe), second.Deciders.Select(Describe));
         }
+
+        static string Describe(DecidingActor actor) =>
+            $"{actor.Game} {actor.ActorId} {actor.Side}: {string.Join(' ', actor.Input.ToArray())}";
     }
 
+    // As ManyStartsAtTheSameTimeRunOneAfterAnotherInTheirOrder: a long calculation.
     [TestMethod]
+    [DoNotParallelize]
     public async Task ProgressIsSavedAfterEveryRolloutAndTheModelWithTheResult()
     {
         await using var host = await StartHostAsync();
@@ -135,7 +139,7 @@ public sealed class TrainingRunTests
         Assert.AreEqual((TrainingStageState.NotReached, 102L, 10L), (stage.State, stage.Episodes, stage.RunningSeconds));
         Assert.IsTrue(progress.HasUsableModel);
         var model = host.Store.FindModel(id)!;
-        Assert.AreEqual((1, 7), (model.Stage, model.InputVersion));
+        Assert.AreEqual((1, ModelInputVersion.WithoutEnemies), (model.Stage, model.InputVersion));
         Assert.HasCount(1, host.Store.Saves.Where(save => save.Model is not null));
         Assert.IsTrue(host.Store.Saves.Single(save => save.Model is not null).Has(TrainingState.Completed));
         Assert.AreEqual(0, host.Models.Loaded);
@@ -176,7 +180,7 @@ public sealed class TrainingRunTests
         Assert.AreSequenceEqual(
             [TrainingStageState.Reached, TrainingStageState.Running], progress.Stages.Select(stage => stage.State));
         Assert.AreEqual(1, host.Store.FindModel(id)!.Stage);
-        Assert.AreEqual(new ModelSummary(id, progress.Name, 10, true), (await host.ListModelsAsync()).Single());
+        Assert.AreEqual(new ModelSummary(id, progress.Name, ActorSide.Hero, 10, SeesEnemies: false, TrainingFailed: true), (await host.ListModelsAsync()).Single());
         Assert.IsTrue(host.Trainer.Sessions.Single().IsDisposed);
         var error = host.Log.Entries.Single(entry => entry.Level == LogLevel.Error);
         Assert.IsNotNull(error.Exception);
@@ -349,9 +353,9 @@ public sealed class TrainingRunTests
     }
 
     internal static StartTrainingCommand Create(int maxTurns, int stages) => new(
-        new TrainingSettings { LargestMap = 10 * stages, BlockSharePercent = 0, ActorSpeed = 1, VisionRadius = 10 },
+        new TrainingSettings { BlockSharePercent = 0, ActorSpeed = 1, VisionRadius = 10 },
         Seed: 5,
-        [.. Enumerable.Range(1, stages).Select(number => new TrainingStageSettings(10 * number, 100, maxTurns))]);
+        [.. Enumerable.Range(1, stages).Select(number => new TrainingStageSettings(10 * number, 10 * number, 100, maxTurns))]);
 
     internal static async Task<SeriesTestHost> StartHostAsync()
     {

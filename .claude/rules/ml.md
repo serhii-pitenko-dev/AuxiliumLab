@@ -8,7 +8,8 @@ paths:
 - The trainer: PPO of Stable-Baselines3 on PyTorch for the CPU, in Python, only in its container (ADR 0006). Nothing of Python is installed on Windows.
 - Host plays the games and makes inputs and rewards; the trainer only chooses actions and learns. No rule of the world, no map and no reward here.
 - The trainer keeps nothing: no volume, no file. Host saves settings, seed, learning parameters, versions, progress and models in the database.
-- The end of a stage is decided by Host, so `collect_rollouts` and `train` of the library are called one by one instead of `learn`. The library is fixed to one version; check these calls when it changes.
+- The trainer collects the decisions itself (`training.py`, `learner.py`, `rollout.py`) and calls only `train` of the library, with a `RolloutBuffer` that has exactly the completed decisions of one side. Neither `learn` nor `collect_rollouts`. The library is fixed to one version; check these calls when it changes.
+- Each learning side has its own network, optimizer and rollout. A side that waits for its turn stays unchanged bit by bit, and its decisions are never learned from (spec 0014, requirement 18).
 - One training at a time. The work has its own thread; the call sends a sign of life every 10 seconds, also while the trainer learns. The trainer is busy until that thread has ended.
 - Actions are 1 to 9 in every message (`ActorAction`) and 0 to 8 in the model; only the trainer and `TrainedModelDecisionMaker` convert.
 - All versions are fixed in `requirements.txt` and `requirements-build.txt`; a new package only when the plan names it.

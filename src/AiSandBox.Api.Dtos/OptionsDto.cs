@@ -6,7 +6,7 @@ public sealed record OptionsDto
     /// <summary>The number of logical processors of Host's computer.</summary>
     public required int Processors { get; init; }
 
-    /// <summary>The known brains. TrainedModel needs a model, see <see cref="ModelDto"/>.</summary>
+    /// <summary>The brains that can play the hero. TrainedModel needs one of the hero, see <see cref="ModelDto"/>.</summary>
     public required IReadOnlyList<string> Brains { get; init; }
 
     public required string DefaultBrain { get; init; }
@@ -29,6 +29,14 @@ public sealed record OptionsDto
 
     /// <summary>The default is what a series without a number of its own would get now.</summary>
     public required LimitsDto Threads { get; init; }
+
+    public required EnemyOptionsDto Enemies { get; init; }
+
+    /// <summary>
+    /// The most steps of all actors in the longest episode: turns x (speed of the hero + number of enemies x speed of the
+    /// enemies). With a map that is not generated its own enemies count.
+    /// </summary>
+    public required int MaxEpisodeSteps { get; init; }
 
     public required RecordingOptionsDto Recording { get; init; }
 

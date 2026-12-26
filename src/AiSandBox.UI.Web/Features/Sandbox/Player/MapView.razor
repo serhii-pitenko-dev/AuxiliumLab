@@ -2,13 +2,26 @@
 <div class="map" style="aspect-ratio: @geometry.AspectRatio; width: @geometry.LargestWidth">
     <svg viewBox="@geometry.ViewBox" preserveAspectRatio="none" role="img" aria-label="The map after the shown step">
         <MapFloor Width="Map.Width" Height="Map.Height" />
+        @if (grey is not null)
+        {
+            <MapExplored Shown="grey" Geometry="geometry" />
+        }
+        <MapGrid Width="Map.Width" Height="Map.Height" />
         <MapThings Shown="Map.Things" Geometry="geometry" />
+        @if (IsEnemyVisionShown && Map.EnemyView is { SeesWholeMap: false } enemies)
+        {
+            <MapEnemyVision Shown="enemies.Cells" Geometry="geometry" />
+        }
         @if (IsVisionShown && Map.Visible is { } visible)
         {
             <MapVision Shown="visible" Geometry="geometry" />
         }
+        @if (Map.HasEnemies)
+        {
+            <MapEnemies Shown="Map.Enemies" Geometry="geometry" />
+        }
         <MapActors Shown="Map.Actors" Geometry="geometry" />
-        <MapTrail Shown="Trail" Geometry="geometry" />
+        <MapTrail Shown="Trail" Geometry="geometry" HasCasing="Map.HasEnemies" />
         <MapLabels Width="Map.Width" Height="Map.Height" />
     </svg>
     <MapPointer Map="Map" Geometry="geometry" />
@@ -17,22 +30,43 @@
 @code {
     private MapGeometry geometry = null!;
 
+    /// <summary>The explored cells without those that are tinted. Null when they are not shown.</summary>
+    private CellSet? grey;
+
+    /// <summary>What <see cref="grey"/> was made from.</summary>
+    private (CellSet? Explored, IReadOnlyList<CellRunDto>? Tinted) greyOf;
+
     [Parameter, EditorRequired]
     public EpisodeMap Map { get; set; } = null!;
 
     [Parameter, EditorRequired]
     public Trail Trail { get; set; } = Trail.Empty;
 
-    /// <summary>The cells that the actor sees are tinted.</summary>
+    /// <summary>The cells that the hero sees are tinted.</summary>
     [Parameter]
     public bool IsVisionShown { get; set; } = true;
 
-    /// <summary>Another object only when the size has changed, so the layers can compare it.</summary>
+    /// <summary>The cells that at least one enemy sees are tinted, under the tint of the hero.</summary>
+    [Parameter]
+    public bool IsEnemyVisionShown { get; set; } = true;
+
+    /// <summary>The cells that the hero has seen before are grey, without vision also those that it sees now.</summary>
+    [Parameter]
+    public bool IsExploredShown { get; set; } = true;
+
+    /// <summary>Other objects only when something has changed, so the layers can compare them.</summary>
     protected override void OnParametersSet()
     {
         if (geometry?.Width != Map.Width || geometry.Height != Map.Height)
         {
             geometry = new MapGeometry(Map.Width, Map.Height);
+        }
+
+        var now = (IsExploredShown ? Map.Explored : null, IsVisionShown ? Map.Visible : null);
+        if (greyOf != now)
+        {
+            greyOf = now;
+            grey = greyOf.Explored?.Without(greyOf.Tinted ?? []);
         }
     }
 }

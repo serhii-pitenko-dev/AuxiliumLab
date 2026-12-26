@@ -47,7 +47,7 @@ internal sealed class OnnxModelEvaluatorFactory : IModelEvaluatorFactory
         }
     }
 
-    /// <summary>Checks the inputs and outputs against <c>StageModel</c> of the contract.</summary>
+    /// <summary>Checks the inputs and outputs against <c>SideModel</c> of the contract.</summary>
     private static int GetInputSize(InferenceSession session)
     {
         var inputSize = GetWidth(session.InputMetadata, OnnxModelEvaluator.InputName, "input");

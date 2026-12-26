@@ -23,4 +23,7 @@ public sealed record SavePresetDto : IEpisodeSettingsDto
 
     /// <inheritdoc/>
     public long? ModelId { get; init; }
+
+    /// <inheritdoc/>
+    public EnemySettingsDto? Enemies { get; init; }
 }

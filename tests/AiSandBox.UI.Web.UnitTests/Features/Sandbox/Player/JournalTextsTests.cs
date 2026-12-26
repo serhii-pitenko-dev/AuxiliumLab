@@ -58,5 +58,33 @@ public sealed class JournalTextsTests
             JournalTexts.GetEnd(new(3, Failure: new("InvalidDecision", 7, null)), 6));
     }
 
+    /// <summary>Spec 0014, requirement 26. The number of an enemy is its place by id, not its id.</summary>
+    [TestMethod]
+    public void WithEnemiesTheActorIsNamed()
+    {
+        var map = EpisodeMap.From(new TestEpisode(0, enemies: 2).GetMap(0));
+
+        Assert.AreEqual(
+            "Step 2 · Turn 1 · Hero: stay, turn ended",
+            JournalTexts.GetLine(new ViewedStepDto(2, 1, 1, new(3, 3), "stay", "stayed", []), Exit, map));
+        Assert.AreEqual(
+            "Step 4 · Turn 1 · Enemy 2: right, blocked at (4,3)",
+            JournalTexts.GetLine(new ViewedStepDto(4, 1, 6, new(4, 3), "right", "blocked", []), Exit, map));
+    }
+
+    [TestMethod]
+    public void EndWithEnemiesSaysWhoseStepsAreMeant()
+    {
+        Assert.AreEqual(
+            "Caught by enemy 2 after 1 turn, 1 step of the hero, 3 of all actors",
+            JournalTexts.GetEnd(new(1, "Caught", CaughtBy: 2, HeroSteps: 1), 3));
+        Assert.AreEqual(
+            "Exit reached in 5 turns, 15 steps of the hero, 1,031 of all actors",
+            JournalTexts.GetEnd(new(5, "ExitReached", HeroSteps: 15), 1031));
+        Assert.AreEqual(
+            "Stopped after 5 steps of the hero, 9 of all actors", JournalTexts.GetEnd(new(5, HeroSteps: 5), 9));
+        Assert.AreEqual("Exit reached in 1 turn, 2 steps", JournalTexts.GetEnd(new(1, "ExitReached", HeroSteps: 2), 2));
+    }
+
     private static string GetLine(ViewedStepDto step) => JournalTexts.GetLine(step, Exit);
 }

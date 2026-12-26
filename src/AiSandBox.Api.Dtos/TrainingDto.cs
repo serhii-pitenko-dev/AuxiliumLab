@@ -3,7 +3,7 @@ namespace AiSandBox.Api.Dtos;
 /// <summary>A training with its settings and its progress, as it was saved last.</summary>
 public sealed record TrainingDto
 {
-    /// <summary>Also the id of its model.</summary>
+    /// <summary>Also the id of its models, one for each side that learns.</summary>
     public required long Id { get; init; }
 
     public required string Name { get; init; }
@@ -11,19 +11,48 @@ public sealed record TrainingDto
     /// <summary>Queued, Running, Completed or Failed.</summary>
     public required string State { get; init; }
 
-    public required int LargestMap { get; init; }
+    /// <summary>Who learns, one of <see cref="TrainingOptionsDto.Modes"/>.</summary>
+    public required string Learns { get; init; }
+
+    /// <summary>After how many learnings the sides change. Null unless they learn in turns.</summary>
+    public required int? LearningsPerPhase { get; init; }
+
+    /// <summary>The sides that learn, the hero first.</summary>
+    public required IReadOnlyList<TrainingSideDto> Sides { get; init; }
 
     public required int BlockSharePercent { get; init; }
 
     public required int ActorSpeed { get; init; }
 
+    /// <summary>Of the hero, in cells. -1: the whole map.</summary>
     public required int VisionRadius { get; init; }
 
-    public required decimal ExitReward { get; init; }
+    /// <summary>Of the hero. Null when it learns.</summary>
+    public required string? Brain { get; init; }
 
-    public required decimal Penalty { get; init; }
+    /// <summary>Of the hero, only with the brain TrainedModel.</summary>
+    public required long? ModelId { get; init; }
 
-    public required int ThresholdPercent { get; init; }
+    /// <summary>The current one, or the last one of a deleted model. Only with a model of the hero.</summary>
+    public required string? ModelName { get; init; }
+
+    public required bool ModelDeleted { get; init; }
+
+    public required EnemiesDto Enemies { get; init; }
+
+    /// <summary>Null when the hero does not learn, as the two below.</summary>
+    public required decimal? ExitReward { get; init; }
+
+    /// <summary>Null also without enemies.</summary>
+    public required decimal? CaughtPenalty { get; init; }
+
+    public required decimal? Penalty { get; init; }
+
+    /// <summary>Null when the enemies do not learn.</summary>
+    public required EnemyRewardsDto? EnemyRewards { get; init; }
+
+    /// <summary>Null when both sides learn. The one of a single stage is in <see cref="Stages"/>.</summary>
+    public required int? ThresholdPercent { get; init; }
 
     public required long Seed { get; init; }
 
@@ -52,7 +81,7 @@ public sealed record TrainingDto
     /// <summary>Only of a failed training.</summary>
     public required TrainingFailureDto? Failure { get; init; }
 
-    /// <summary>The model can be chosen as a brain.</summary>
+    /// <summary>At least one of its models can be chosen as a brain.</summary>
     public required bool HasUsableModel { get; init; }
 
     /// <summary>Only while the training is queued.</summary>

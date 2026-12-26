@@ -173,7 +173,7 @@ public sealed class ModelInPlayTests
         var run = await host.StartLiveRunAsync(liveRun, Seed + 1, useRadiusOfModel: true);
         Assert.AreEqual(Radius, host.GetLiveRun(run).Settings.VisionRadius);
         var added = await host.SavePresetForAnswerAsync("a", preset, useRadiusOfModel: true);
-        Assert.AreEqual((Radius, "Mine"), (added.VisionRadius, added.ModelName));
+        Assert.AreEqual((Radius, "Mine"), (added.Settings.VisionRadius, added.ModelName));
         Assert.AreEqual(
             new Preset(added.Id, "a", preset with { VisionRadius = Radius }, "Mine"),
             (await host.ListPresetsAsync()).Single(item => item.Name == "a"));

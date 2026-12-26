@@ -2,22 +2,41 @@ using AiSandBox.Simulation.Contracts;
 
 namespace AiSandBox.Statistics.Application.Queries.CompareSeries;
 
-/// <summary>Whether the results of several series can be compared fairly: only their brains differ.</summary>
+/// <summary>
+/// Whether the results of several series can be compared fairly: only the brains of one side differ. The order of the series
+/// does not matter.
+/// </summary>
 internal static class SameConditions
 {
     /// <summary>
     /// One series always has the same conditions, also when its ready map cannot be read.
     /// </summary>
     public static bool AreMet(IReadOnlyList<SeriesResults> series) =>
-        series.Skip(1).All(other => HaveSameSettings(series[0], other) && HaveSameMaps(series[0], other));
+        series.Skip(1).All(other => HaveSameSettings(series[0], other) && HaveSameMaps(series[0], other))
+        && (AreAllEqual(series, settings => (settings.ActorBrain, settings.ModelId))
+            || AreAllEqual(series, settings => (settings.Enemies.Brain, settings.Enemies.ModelId)));
+
+    /// <summary>Over all series together: with pairs, two different sides could be equal in two pairs.</summary>
+    private static bool AreAllEqual<T>(IReadOnlyList<SeriesResults> series, Func<SeriesSettings, T> getBrain) =>
+        series.Select(results => getBrain(results.Progress.Settings)).Distinct().Count() <= 1;
 
     /// <summary>
-    /// The whole records, so that a setting that is added later is compared too. The model is a part of the brain.
+    /// Without the brains of both sides. The whole records, so that a setting that is added later is compared too. The model is
+    /// a part of the brain.
     /// </summary>
     private static bool HaveSameSettings(SeriesResults one, SeriesResults other)
     {
         var (settings, others) = (one.Progress.Settings, other.Progress.Settings);
-        return settings with { ActorBrain = others.ActorBrain, ModelId = others.ModelId } == others;
+        return settings with
+        {
+            ActorBrain = others.ActorBrain,
+            ModelId = others.ModelId,
+            Enemies = settings.Enemies with
+            {
+                Brain = others.Enemies.Brain,
+                ModelId = others.Enemies.ModelId,
+            },
+        } == others;
     }
 
     private static bool HaveSameMaps(SeriesResults one, SeriesResults other) =>

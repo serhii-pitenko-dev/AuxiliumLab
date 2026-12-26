@@ -19,6 +19,7 @@ internal static class LiveRunMapping
             VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
             ActorBrain = dto.ToBrain() ?? defaults.ActorBrain,
             ModelId = dto.ModelId,
+            Enemies = dto.ToEnemies(),
         };
     }
 
@@ -36,10 +37,13 @@ internal static class LiveRunMapping
         ModelId = liveRun.Settings.ModelId,
         ModelName = liveRun.Model?.Name,
         ModelDeleted = liveRun.Model?.IsDeleted is true,
+        Enemies = liveRun.Settings.Enemies.ToDto(liveRun.Settings.Map, liveRun.EnemyModel),
         Seed = liveRun.Seed,
         Steps = liveRun.Steps,
+        AllSteps = liveRun.AllSteps,
         Turns = liveRun.Turns,
         Outcome = liveRun.Outcome?.ToString(),
+        CaughtBy = liveRun.CaughtBy,
         Failure = liveRun.Failure is { } failure
             ? new LiveRunFailureDto(failure.Code, failure.Step, failure.TraceId)
             : null,

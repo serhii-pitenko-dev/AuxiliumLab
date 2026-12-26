@@ -1,4 +1,6 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.Host.Trainings;
+using AiSandBox.Host.Validation;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,7 +20,7 @@ public sealed class OptionsController : ControllerBase
         return new OptionsDto
         {
             Processors = processors.Value,
-            Brains = Enum.GetNames<BrainKind>(),
+            Brains = [.. SideBrains.Get(ActorSide.Hero).Select(brain => brain.ToString())],
             DefaultBrain = defaults.ActorBrain.ToString(),
             Episodes = new LimitsDto(SeriesLimits.MinEpisodes, SeriesLimits.MaxEpisodes, Default: null),
             Width = new LimitsDto(EpisodeLimits.MinWidth, EpisodeLimits.MaxWidth, defaults.Map.Width),
@@ -30,6 +32,8 @@ public sealed class OptionsController : ControllerBase
             VisionRadius = new LimitsDto(
                 EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius, defaults.VisionRadius),
             Threads = new LimitsDto(SeriesLimits.MinThreads, processors.Value, getDefaultThreads.Execute()),
+            Enemies = GetEnemyOptions(defaults),
+            MaxEpisodeSteps = EpisodeLimits.MaxEpisodeSteps,
             Recording = new RecordingOptionsDto
             {
                 Outcomes = Enum.GetNames<EpisodeOutcome>(),
@@ -43,35 +47,57 @@ public sealed class OptionsController : ControllerBase
         };
     }
 
+    private static EnemyOptionsDto GetEnemyOptions(LiveRunSettings defaults) => new()
+    {
+        Count = new LimitsDto(EpisodeLimits.MinEnemies, EpisodeLimits.MaxEnemies, defaults.Map.EnemyCount),
+        Distance = new LimitsDto(
+            EpisodeLimits.MinEnemyDistance, EpisodeLimits.MaxEnemyDistance, defaults.Map.EnemyDistance),
+        Speed = new LimitsDto(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed, defaults.Enemies.Speed),
+        VisionRadius = new LimitsDto(
+            EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius, defaults.Enemies.VisionRadius),
+        Brains = [.. SideBrains.Get(ActorSide.Enemy).Select(brain => brain.ToString())],
+        DefaultBrain = defaults.Enemies.Brain.ToString(),
+    };
+
     private static TrainingOptionsDto GetTrainingOptions()
     {
         var defaults = new TrainingSettings();
         return new TrainingOptionsDto
         {
-            LargestMap = new LimitsDto(TrainingLimits.SideStep, TrainingLimits.MaxSide, defaults.LargestMap),
-            SideStep = TrainingLimits.SideStep,
+            Modes = [.. LearningModes.All.Select(mode => mode.ToDto())],
+            LearningsPerPhase = new LimitsDto(
+                TrainingLimits.MinLearningsPerPhase,
+                TrainingLimits.MaxLearningsPerPhase,
+                TrainingSettings.GetDefaults(LearningMode.BothInTurns, enemyCount: 1).LearningsPerPhase),
+            Width = new LimitsDto(TrainingLimits.MinWidth, TrainingLimits.MaxWidth, TrainingLimits.DefaultWidth),
+            Height = new LimitsDto(TrainingLimits.MinHeight, TrainingLimits.MaxHeight, TrainingLimits.DefaultHeight),
+            Stages = new LimitsDto(TrainingLimits.MinStages, TrainingLimits.MaxStages, Default: null),
             BlockSharePercent = new LimitsDto(
                 EpisodeLimits.MinBlockSharePercent, EpisodeLimits.MaxBlockSharePercent, defaults.BlockSharePercent),
             ActorSpeed = new LimitsDto(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed, defaults.ActorSpeed),
             VisionRadius = new LimitsDto(
                 TrainingLimits.MinVisionRadius, TrainingLimits.MaxVisionRadius, defaults.VisionRadius),
             ExitReward = new DecimalLimitsDto(
-                TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward, defaults.ExitReward),
-            Penalty = new DecimalLimitsDto(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty, defaults.Penalty),
+                TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward, defaults.ExitReward!.Value),
+            Penalty = new DecimalLimitsDto(
+                TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty, defaults.Penalty!.Value),
+            CatchBonus = new DecimalLimitsDto(
+                TrainingLimits.MinCatchBonus, TrainingLimits.MaxCatchBonus, new EnemyRewardSettings().CatchBonus),
             RewardDecimals = TrainingLimits.MaxRewardDecimals,
             ThresholdPercent = new LimitsDto(
                 TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent, defaults.ThresholdPercent),
             Episodes = new LimitsDto(
-                TrainingLimits.MinEpisodes, TrainingLimits.MaxEpisodes, TrainingStageSettings.DefaultEpisodes),
+                TrainingLimits.MinEpisodes, TrainingLimits.MaxEpisodes, ProposedStages.DefaultEpisodes),
             MaxTurns = new LimitsDto(TrainingLimits.MinTurns, TrainingLimits.MaxTurns, Default: null),
-            DefaultTurnsPerSide = TrainingStageSettings.DefaultTurnsPerSide,
             MaxEpisodeSteps = TrainingLimits.MaxEpisodeSteps,
             Rollout = new RolloutRulesDto(
                 RolloutRules.EpisodesPerGame,
                 RolloutRules.MinStepsPerGame,
                 RolloutRules.Steps,
                 RolloutRules.MinGames,
-                RolloutRules.MaxGames),
+                RolloutRules.MaxGames,
+                RolloutRules.GamesWithEnemies,
+                RolloutRules.DecisionsWithEnemies),
             MaxNameLength = TrainingLimits.MaxNameLength,
         };
     }

@@ -2,8 +2,8 @@ namespace AiSandBox.Api.Dtos;
 
 /// <summary>
 /// A new series. Only the number of episodes is required; Host fills in the default of everything else. The maps have one
-/// source: generated (the default), <see cref="StartFrom"/> or <see cref="Map"/>. With one of the last two, width, height and
-/// block share must be omitted.
+/// source: generated (the default), <see cref="StartFrom"/> or <see cref="Map"/>. With one of the last two, width, height,
+/// block share and the number and distance of the enemies must be omitted.
 /// </summary>
 public sealed record StartSeriesDto : IEpisodeSettingsDto
 {
@@ -27,6 +27,9 @@ public sealed record StartSeriesDto : IEpisodeSettingsDto
 
     /// <inheritdoc/>
     public long? ModelId { get; init; }
+
+    /// <inheritdoc/>
+    public EnemySettingsDto? Enemies { get; init; }
 
     /// <summary>Any 64-bit number. Omitted: a random one, which the answer returns.</summary>
     public long? Seed { get; init; }

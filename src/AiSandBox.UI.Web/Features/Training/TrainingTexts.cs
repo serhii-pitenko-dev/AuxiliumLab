@@ -1,5 +1,6 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Series;
 using AiSandBox.UI.Web.Shell;
 
@@ -8,11 +9,51 @@ namespace AiSandBox.UI.Web.Features.Training;
 /// <summary>The values of a <see cref="TrainingDto"/> in words.</summary>
 internal static class TrainingTexts
 {
-    /// <summary>30x30</summary>
-    public static string GetMap(int side) => $"{side}x{side}";
+    private static readonly (string Label, string Value)[] NoLines = [];
+
+    /// <summary>Under the stages, before and after the start.</summary>
+    public const string EpisodesRemark =
+        "The number of episodes is a minimum: the last rollout is played to its end.";
+
+    /// <summary>The same on the page of a training with enemies: there a stage does not wait for a rollout.</summary>
+    public const string EpisodesRemarkWithEnemies =
+        "A stage ends as soon as it has its number of episodes. Episodes that end at the same moment count too.";
+
+    /// <summary>50x10</summary>
+    public static string GetSize(int? width, int? height) => $"{width}x{height}";
+
+    /// <summary>2. 50x10: a training can have the same size twice.</summary>
+    public static string GetStage(TrainingStageDto stage) =>
+        $"{stage.Number}. {GetSize(stage.Width, stage.Height)}";
+
+    /// <summary>For the form of a new training with enemies.</summary>
+    public static string GetRolloutRemark(RolloutRulesDto rules) =>
+        $"{EpisodesRemarkWithEnemies} A side learns when it has at least {Format.Count(rules.DecisionsWithEnemies)} decisions, "
+        + "those of all enemies together.";
+
+    /// <param name="sides">Those that learn. A threshold is there only when it is one.</param>
+    public static string GetThresholdLabel(IReadOnlyList<string> sides) => $"Threshold, % of {GetWins(sides)}";
+
+    /// <summary>What the success of a side is measured by: <c>found exits</c> or <c>catches</c>.</summary>
+    private static string GetWins(IReadOnlyList<string> sides) => sides is [ActorSides.Enemy] ? "catches" : "found exits";
+
+    /// <summary>
+    /// The success of the side that learns: <c>99.8%</c>, of the enemies <c>31.5% catches</c>, of both
+    /// <c>59.0% exits, 31.5% catches</c>.
+    /// </summary>
+    public static string GetSuccess(TrainingSummaryDto training)
+    {
+        var catches = training.CurrentStage?.CaughtRate is { } caught ? $"{Format.Percent(caught)} catches" : Format.None;
+        return training.Sides switch
+        {
+            [ActorSides.Enemy] => catches,
+            [_, _] when training.CurrentStage?.FoundExitRate is { } found => $"{Format.Percent(found)} exits, {catches}",
+            _ => GetShare(training.CurrentStage?.FoundExitRate),
+        };
+    }
 
     /// <summary>99.8%</summary>
-    public static string GetFoundExits(double? share) => share is { } value ? Format.Percent(value) : Format.None;
+    public static string GetShare(double? share) => share is { } value ? Format.Percent(value) : Format.None;
 
     /// <summary><c>10,412 / 10,000</c></summary>
     public static string GetEpisodes(TrainingStageDto stage) =>
@@ -29,10 +70,11 @@ internal static class TrainingTexts
         TrainingStageStates.Running => training.State == TrainingStates.Failed ? "failed" : "running",
         TrainingStageStates.Reached => "reached",
         TrainingStageStates.NotReached => "not reached",
+        TrainingStageStates.Finished => "finished",
         _ => stage.State,
     };
 
-    /// <summary>The stage that the model learns on now, null when it does not learn.</summary>
+    /// <summary>The stage that is played now, null when nothing learns.</summary>
     public static TrainingStageDto? GetCurrentStage(TrainingDto training) =>
         training.State == TrainingStates.Running
             ? training.Stages.FirstOrDefault(stage => stage.State == TrainingStageStates.Running)
@@ -43,11 +85,12 @@ internal static class TrainingTexts
     {
         TrainingStates.Queued => "Queued.",
         TrainingStates.Running => GetCurrentStage(training) is { } stage
-            ? $"Running: the model learns on {GetMap(stage.Side)} now, stage {stage.Number} of {training.Stages.Count}."
+            ? $"Running: {(training.Sides.Count > 1 ? "the models of both sides learn" : "the model learns")} in stage "
+                + $"{GetStage(stage)} now. The training has {training.Stages.Count} stages."
             : "Running: the next stage is about to start.",
         TrainingStates.Completed when training.ThresholdNotReached =>
-            "Completed early, threshold not reached: two stages one after another have found fewer than "
-            + $"{training.ThresholdPercent}% of the exits.",
+            "Completed early, threshold not reached: two stages one after another have fewer than "
+            + $"{training.ThresholdPercent}% {GetWins(GetSides(training))}.",
         TrainingStates.Completed => "Completed: all stages are done.",
         TrainingStates.Failed => "Failed.",
         _ => training.State,
@@ -76,7 +119,7 @@ internal static class TrainingTexts
         [
             ("Code", failure.Code),
             ("Time", Format.LocalTime(failure.Time, zone)),
-            ("Stage", stage is null ? "before the first one" : $"{stage.Number}, {GetMap(stage.Side)}"),
+            ("Stage", stage is null ? "before the first one" : GetStage(stage)),
             ("Saved episodes of the stage", failure.Episodes is { } episodes ? Format.Count(episodes) : Format.None),
         ];
     }
@@ -85,13 +128,31 @@ internal static class TrainingTexts
     public static IReadOnlyList<(string Label, string Value)> GetSettings(TrainingDto training, TimeZoneInfo zone) =>
     [
         ("Id", training.Id.ToString(Format.Culture)),
-        ("Largest map", GetMap(training.LargestMap)),
+        ("Who learns", training.Learns),
+        .. training.LearningsPerPhase is { } perPhase
+            ? [("Learnings per phase", $"{Format.Count(perPhase)}, the hero begins")]
+            : NoLines,
+        .. training.Sides.Select(side => (
+            side.Side == ActorSides.Hero ? "Learnings of the hero" : "Learnings of the enemies",
+            side.Learnings is { } learnings ? Format.Count(learnings) : Format.None)),
+        .. training.Sides.Any(side => side.SeesEnemies) ? NoLines : [("Model", ModelList.SeesNoEnemies)],
         ("Block share", $"{training.BlockSharePercent}%"),
         ("Actor speed", $"{training.ActorSpeed} steps per turn"),
         ("Vision radius", SeriesTexts.GetVision(training.VisionRadius)),
-        ("Reward for the exit", training.ExitReward.ToString("0.##", Format.Culture)),
-        ("Penalty for an episode without the exit", training.Penalty.ToString("0.##", Format.Culture)),
-        ("Threshold", $"{training.ThresholdPercent}% of found exits"),
+        .. training.Brain is { } brain
+            ? [("Brain of the hero", SeriesTexts.GetBrain(brain, training.ModelName, training.ModelDeleted))]
+            : NoLines,
+        ("Enemies", SeriesTexts.GetEnemies(training.Enemies)),
+        .. GetReward("Reward for the exit", training.ExitReward),
+        .. GetReward("Penalty for being caught", training.CaughtPenalty),
+        .. GetReward("Penalty for an episode without the exit", training.Penalty),
+        .. GetReward("Reward of every enemy for a catch", training.EnemyRewards?.CatchReward),
+        .. GetReward("Bonus of the enemy that catches", training.EnemyRewards?.CatchBonus),
+        .. GetReward("Penalty of an enemy when the hero reaches the exit", training.EnemyRewards?.ExitPenalty),
+        .. GetReward("Penalty of an enemy for an episode without a catch", training.EnemyRewards?.Penalty),
+        .. training.ThresholdPercent is { } threshold
+            ? [("Threshold", $"{threshold}% of {GetWins(GetSides(training))}")]
+            : NoLines,
         ("Seed", training.Seed.ToString(Format.Culture)),
         ("Created", Format.LocalTime(training.Created, zone)),
         ("Started", GetTime(training.Started, zone)),
@@ -104,6 +165,12 @@ internal static class TrainingTexts
         values is null
             ? []
             : [.. values.OrderBy(value => value.Key, StringComparer.Ordinal).Select(value => (value.Key, value.Value))];
+
+    private static string[] GetSides(TrainingDto training) => [.. training.Sides.Select(side => side.Side)];
+
+    /// <summary>No line when the reward has no meaning in this training.</summary>
+    private static (string Label, string Value)[] GetReward(string label, decimal? reward) =>
+        reward is { } value ? [(label, value.ToString("0.##", Format.Culture))] : NoLines;
 
     private static string GetTime(DateTimeOffset? time, TimeZoneInfo zone) =>
         time is { } value ? Format.LocalTime(value, zone) : Format.None;

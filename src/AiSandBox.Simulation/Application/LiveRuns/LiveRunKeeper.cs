@@ -35,10 +35,12 @@ internal sealed class LiveRunKeeper(
     /// <summary>Returns the id without waiting for the episode.</summary>
     /// <param name="settings">Of the episode.</param>
     /// <param name="seed">Of the live run.</param>
-    /// <param name="model">Null with a brain that needs none.</param>
+    /// <param name="model">Of the hero. Null with a brain that needs none.</param>
+    /// <param name="enemyModel">As the one of the hero.</param>
     /// <exception cref="InvalidEpisodeSetupException">A setting is outside its limits.</exception>
     /// <exception cref="LiveRunStateException">Another one is running.</exception>
-    public Guid Start(LiveRunSettings settings, long seed, LiveRunModel? model = null)
+    public Guid Start(
+        LiveRunSettings settings, long seed, LiveRunModel? model = null, LiveRunModel? enemyModel = null)
     {
         var setup = EpisodeSetupValidator.Validate(new EpisodeSetup
         {
@@ -48,7 +50,9 @@ internal sealed class LiveRunKeeper(
             ActorSpeed = settings.ActorSpeed,
             VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
+            Enemies = settings.Enemies,
         });
+        var (map, enemies) = EnemyRules.ToSaved(settings.Map, settings.Enemies, settings.Map.EnemyCount);
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(closed, this);
@@ -62,10 +66,13 @@ internal sealed class LiveRunKeeper(
                 Forget(kept);
             }
 
-            var entry = new Entry(gate, ids.Create(), settings, seed, model?.Name);
+            var entry = new Entry(
+                gate, ids.Create(), settings with { Map = map!, Enemies = enemies }, seed, model?.Name, enemyModel?.Name);
 
             // On another thread: nothing of the episode runs under the lock. The trace of the request goes with it.
-            entry.Completion = Task.Run(() => RunAsync(entry, setup, model?.Load), CancellationToken.None);
+            entry.Completion = Task.Run(
+                () => RunAsync(entry, setup with { Enemies = enemies }, model?.Load, enemyModel?.Load),
+                CancellationToken.None);
             kept = entry;
             return entry.Id;
         }
@@ -224,7 +231,8 @@ internal sealed class LiveRunKeeper(
         }
     }
 
-    private async Task RunAsync(Entry entry, EpisodeSetup setup, Func<ITrainedModel>? loadModel)
+    private async Task RunAsync(
+        Entry entry, EpisodeSetup setup, Func<ITrainedModel>? loadModel, Func<ITrainedModel>? loadEnemyModel)
     {
         using var scope = logger.BeginLiveRun(entry.Id);
         logger.LiveRunStarted(entry.Id, entry.Settings, entry.Seed);
@@ -233,17 +241,17 @@ internal sealed class LiveRunKeeper(
         var state = LiveRunState.Completed;
         EpisodeResult? result = null;
         LiveRunFailure? failure = null;
-        ITrainedModel? model = null;
+        LoadedModels? models = null;
         try
         {
-            model = loadModel?.Invoke();
-            result = await episodeRunner.RunAsync(setup with { Model = model }, entry, entry.Token);
-            logger.LiveRunCompleted(entry.Id, result.Outcome, result.Turns, result.Steps);
+            models = new LoadedModels(loadModel, loadEnemyModel);
+            result = await episodeRunner.RunAsync(models.AddTo(setup), entry, entry.Token);
+            logger.LiveRunCompleted(entry.Id, result.Outcome, result.Turns, result.Steps, result.AllSteps);
         }
         catch (OperationCanceledException) when (entry.Token.IsCancellationRequested)
         {
             state = LiveRunState.Stopped;
-            logger.LiveRunStopped(entry.Id, entry.Steps);
+            logger.LiveRunStopped(entry.Id, entry.AllSteps);
         }
         catch (Exception exception)
         {
@@ -252,19 +260,19 @@ internal sealed class LiveRunKeeper(
             // The logger takes the TraceId from the same place.
             failure = new LiveRunFailure(
                 (exception as AppException)?.Code ?? ErrorCodes.Unexpected,
-                entry.Steps + 1,
+                entry.AllSteps + 1,
                 Activity.Current?.TraceId.ToHexString());
             logger.LiveRunFailed(exception, entry.Id, failure.Step, entry.Seed, entry.Settings);
         }
         finally
         {
-            model?.Dispose();
+            models?.Dispose();
         }
 
         bool isGivenUp;
         lock (gate)
         {
-            entry.End(state, result?.Outcome, failure);
+            entry.End(state, result, failure);
             isGivenUp = entry.IsGivenUp;
             if (kept == entry && isGivenUp)
             {
@@ -303,8 +311,12 @@ internal sealed class LiveRunKeeper(
     }
 
     /// <summary>Called under the lock.</summary>
-    private LiveRun ToLiveRun(Entry entry) =>
-        entry.ToLiveRun(entry.Settings.ModelId is { } modelId && deletedModels.Contains(modelId));
+    private LiveRun ToLiveRun(Entry entry)
+    {
+        return entry.ToLiveRun(IsDeleted(entry.Settings.ModelId), IsDeleted(entry.Settings.Enemies.ModelId));
+
+        bool IsDeleted(long? modelId) => modelId is { } id && deletedModels.Contains(id);
+    }
 
     /// <summary>Notes the read. Before the end it has no effect: the end is later. Called under the lock.</summary>
     private Entry Read(Entry entry)
@@ -352,14 +364,16 @@ internal sealed class LiveRunKeeper(
 
     /// <summary>One live run. As the listener of its episode it is called only by the thread that plays it.</summary>
     /// <param name="gate">The lock of the keeper.</param>
-    /// <param name="modelName">Null without a model.</param>
-    private sealed class Entry(Lock gate, Guid id, LiveRunSettings settings, long seed, string? modelName)
+    /// <param name="modelName">Of the hero. Null without a model.</param>
+    /// <param name="enemyModelName">Of the enemies.</param>
+    private sealed class Entry(
+        Lock gate, Guid id, LiveRunSettings settings, long seed, string? modelName, string? enemyModelName)
         : IEpisodeListener, IDisposable
     {
         private readonly CancellationTokenSource cancellation = new();
         private Task cancelling = Task.CompletedTask;
         private int lastTurn;
-        private EpisodeOutcome? outcome;
+        private EpisodeResult? result;
         private LiveRunFailure? failure;
 
         public Guid Id => id;
@@ -374,7 +388,8 @@ internal sealed class LiveRunKeeper(
         /// <summary>Null until there is an initial state.</summary>
         public ViewedEpisode? Episode { get; private set; }
 
-        public int Steps => Episode?.Total ?? 0;
+        /// <summary>The steps of all actors until now.</summary>
+        public int AllSteps => Episode?.Total ?? 0;
 
         /// <summary>Ends after the end of the episode was decided. Never fails.</summary>
         public Task Completion { get; set; } = null!;
@@ -391,18 +406,27 @@ internal sealed class LiveRunKeeper(
         /// <summary>Ends the episode.</summary>
         public CancellationToken Token => cancellation.Token;
 
-        public LiveRun ToLiveRun(bool isModelDeleted) => new()
+        public LiveRun ToLiveRun(bool isModelDeleted, bool isEnemyModelDeleted)
         {
-            Id = id,
-            State = State,
-            Settings = settings,
-            Model = settings.ModelId is null ? null : new UsedModel(modelName, isModelDeleted),
-            Seed = seed,
-            Steps = Steps,
-            Turns = State == LiveRunState.Running ? null : lastTurn,
-            Outcome = outcome,
-            Failure = failure,
-        };
+            var (allSteps, stepsOfHero) = Episode?.Counts ?? (0, 0);
+            return new LiveRun
+            {
+                Id = id,
+                State = State,
+                Settings = settings,
+                Model = settings.ModelId is null ? null : new UsedModel(modelName, isModelDeleted),
+                EnemyModel = settings.Enemies.ModelId is null
+                    ? null
+                    : new UsedModel(enemyModelName, isEnemyModelDeleted),
+                Seed = seed,
+                Steps = stepsOfHero,
+                AllSteps = allSteps,
+                Turns = State == LiveRunState.Running ? null : lastTurn,
+                Outcome = result?.Outcome,
+                CaughtBy = result?.CaughtByNumber,
+                Failure = failure,
+            };
+        }
 
         /// <summary>Only while it is running. Called under the lock.</summary>
         public void Cancel()
@@ -415,16 +439,19 @@ internal sealed class LiveRunKeeper(
         }
 
         /// <summary>Called once, under the lock.</summary>
-        public void End(LiveRunState state, EpisodeOutcome? episodeOutcome, LiveRunFailure? liveRunFailure)
+        /// <param name="state">The last one.</param>
+        /// <param name="episodeResult">Only when it is completed.</param>
+        /// <param name="liveRunFailure">Only when it is failed.</param>
+        public void End(LiveRunState state, EpisodeResult? episodeResult, LiveRunFailure? liveRunFailure)
         {
             State = state;
-            outcome = episodeOutcome;
+            result = episodeResult;
             failure = liveRunFailure;
         }
 
         public ValueTask OnStartedAsync(WorldState initialState)
         {
-            var episode = new ViewedEpisode(initialState, settings.VisionRadius);
+            var episode = new ViewedEpisode(initialState, settings.VisionRadius, settings.Enemies.VisionRadius);
             lock (gate)
             {
                 Episode = episode;

@@ -11,12 +11,35 @@ public sealed class OldSeriesTests
 {
     private const string Series = "SELECT to_jsonb(series)::text FROM (SELECT * FROM simulation.series) series";
 
-    /// <summary>What the series had before the vision radius (feature 0009) and the trained models (feature 0013).</summary>
+    /// <summary>The settings of the enemies (feature 0014).</summary>
+    private const string EnemyColumns =
+        "map_enemy_count,map_enemy_distance,ready_map_enemy_count,enemy_speed,enemy_vision_radius,enemy_brain,"
+        + "enemy_model_id,deleted_enemy_model_name";
+
+    /// <summary>
+    /// What the series had before the vision radius (feature 0009), the trained models (feature 0013) and the enemies.
+    /// </summary>
     private const string EarlierSeries =
-        "SELECT (to_jsonb(series) - '{vision_radius,model_id,deleted_model_name}'::text[])::text "
+        "SELECT (to_jsonb(series) - '{vision_radius,model_id,deleted_model_name," + EnemyColumns + "}'::text[])::text "
         + "FROM simulation.series series ORDER BY series.id";
 
     private const string Results = "SELECT to_jsonb(result)::text FROM simulation.episode_results result";
+
+    /// <summary>What the results had before the enemies.</summary>
+    private const string EarlierResults =
+        "SELECT (to_jsonb(result) - '{all_steps,caught_by}'::text[])::text FROM simulation.episode_results result";
+
+    /// <summary>What the migration of the enemies has set in every series, preset and result.</summary>
+    private const string EnemyValues =
+        """
+        SELECT concat_ws(' ', 'series', map_enemy_count, map_enemy_distance, coalesce(ready_map_enemy_count::text, '-'),
+            enemy_speed, enemy_vision_radius, enemy_brain) FROM simulation.series
+        UNION SELECT concat_ws(' ', 'preset', map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain)
+            FROM simulation.presets
+        UNION SELECT concat_ws(' ', 'result', all_steps = steps, coalesce(caught_by::text, '-')) FROM simulation.episode_results
+        ORDER BY 1
+        """;
+
     private const string ReadyMaps = "SELECT to_jsonb(map)::text FROM simulation.ready_maps map";
     private const string Recordings = "SELECT to_jsonb(recording)::text FROM simulation.recordings recording";
 
@@ -25,7 +48,7 @@ public sealed class OldSeriesTests
 
     /// <summary>What the presets had before the same features.</summary>
     private const string EarlierPresets =
-        "SELECT (to_jsonb(preset) - '{vision_radius,model_id}'::text[])::text FROM simulation.presets preset ORDER BY 1";
+        "SELECT (to_jsonb(preset) - '{vision_radius,model_id," + EnemyColumns + "}'::text[])::text FROM simulation.presets preset ORDER BY 1";
 
     private static PostgresServer server = null!;
 
@@ -73,7 +96,7 @@ public sealed class OldSeriesTests
             """);
         var presets = await QueryAsync(EarlierPresets);
         var series = await QueryAsync(EarlierSeries);
-        string[] others = [Results, Recordings];
+        string[] others = [EarlierResults, Recordings];
         var before = new List<string[]>();
         foreach (var rows in others)
         {
@@ -82,7 +105,7 @@ public sealed class OldSeriesTests
 
         var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
 
-        Assert.AreEqual((0, 2), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 6), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(presets, await QueryAsync(EarlierPresets));
         Assert.AreSequenceEqual(series, await QueryAsync(EarlierSeries));
         foreach (var (rows, expected) in others.Zip(before))
@@ -90,7 +113,26 @@ public sealed class OldSeriesTests
             Assert.AreSequenceEqual(expected, await QueryAsync(rows));
         }
 
+        Assert.AreSequenceEqual(["preset 0 5 2 5 4", "result t -", "series 0 5 - 2 5 4"], await QueryAsync(EnemyValues));
+
         // The database has no value of its own that could take the place of one of the program.
+        Assert.AreSequenceEqual(
+            [
+                "episode_results all_steps NO -", "episode_results caught_by YES -",
+                "presets enemy_brain NO -", "presets enemy_model_id YES -", "presets enemy_speed NO -", "presets enemy_vision_radius NO -",
+                "presets map_enemy_count NO -", "presets map_enemy_distance NO -",
+                "series deleted_enemy_model_name YES -",
+                "series enemy_brain NO -", "series enemy_model_id YES -", "series enemy_speed NO -", "series enemy_vision_radius NO -",
+                "series map_enemy_count YES -", "series map_enemy_distance YES -", "series ready_map_enemy_count YES -",
+            ],
+            await QueryAsync(
+                """
+                SELECT concat_ws(' ', table_name, column_name, is_nullable, coalesce(column_default, '-'))
+                FROM information_schema.columns
+                WHERE table_schema = 'simulation' AND table_name IN ('series', 'presets', 'episode_results')
+                    AND (column_name LIKE '%enemy%' OR column_name IN ('all_steps', 'caught_by'))
+                ORDER BY table_name COLLATE "C", column_name COLLATE "C"
+                """));
         Assert.AreSequenceEqual(
             ["presets NO -", "series NO -", "trainings NO -"],
             await QueryAsync(
@@ -181,15 +223,16 @@ public sealed class OldSeriesTests
             """);
         var series = await ReadAsync("series");
         var presets = await ReadAsync("presets");
-        var results = await QueryAsync(Results);
+        var results = await QueryAsync(EarlierResults);
         Assert.AreEqual((6, 2, 4), (series.Length, presets.Length, results.Length));
 
         var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
 
-        Assert.AreEqual((0, 1), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 5), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(series, await ReadAsync("series"));
         Assert.AreSequenceEqual(presets, await ReadAsync("presets"));
-        Assert.AreSequenceEqual(results.Order(), (await QueryAsync(Results)).Order());
+        Assert.AreSequenceEqual(results.Order(), (await QueryAsync(EarlierResults)).Order());
+        Assert.AreSequenceEqual(["preset 0 5 2 5 4", "result t -", "series 0 5 - 2 5 4"], await QueryAsync(EnemyValues));
         Assert.AreSequenceEqual(
             ["0 0 0"],
             await QueryAsync(
@@ -239,7 +282,7 @@ public sealed class OldSeriesTests
 
         // Without the columns that are new.
         Task<string[]> ReadAsync(string table) => QueryAsync(
-            $"SELECT (to_jsonb(item) - '{{model_id,deleted_model_name}}'::text[])::text FROM simulation.{table} item ORDER BY item.id");
+            $"SELECT (to_jsonb(item) - '{{model_id,deleted_model_name,{EnemyColumns}}}'::text[])::text FROM simulation.{table} item ORDER BY item.id");
     }
 
     /// <summary>
@@ -247,9 +290,9 @@ public sealed class OldSeriesTests
     /// and 4 waits in the queue.
     /// </summary>
     [TestMethod]
-    [DataRow("0007", 5)]
-    [DataRow("0008", 4)]
-    [DataRow("0005", 3, DisplayName = "0005, the last one before the diagonal moves")]
+    [DataRow("0007", 9)]
+    [DataRow("0008", 8)]
+    [DataRow("0005", 7, DisplayName = "0005, the last one before the diagonal moves")]
     public async Task EarlierSeriesAreDeletedAndPresetsStay(string feature, int migrations)
     {
         var database = await server.CreateDatabaseAsync(TestContext.CancellationToken);

@@ -49,10 +49,14 @@ internal sealed class UiTestContext : BunitContext
 
     /// <summary>Opens the list of the field <i>Brain</i>, clicks one and returns the texts of all that were in the list.</summary>
     /// <param name="part">The part of the page with the field.</param>
-    public static string[] ChooseBrain<T>(IRenderedComponent<MainLayout> page, IRenderedComponent<T> part, string brain)
+    /// <param name="brain">The text of the one to choose.</param>
+    /// <param name="label">Of the field.</param>
+    public static string[] ChooseBrain<T>(
+        IRenderedComponent<MainLayout> page, IRenderedComponent<T> part, string brain, string label = "Brain")
         where T : class, IComponent
     {
-        part.FindComponent<MudSelect<BrainChoice>>().Find("div.mud-input-control").MouseDown();
+        part.FindComponents<MudSelect<BrainChoice>>().Single(select => select.Instance.Label == label)
+            .Find("div.mud-input-control").MouseDown();
         var items = page.WaitForElements(".mud-popover-open .mud-list-item");
         var texts = items.Select(item => item.TextContent.Trim()).ToArray();
         items.Single(item => item.TextContent.Trim() == brain).Click();

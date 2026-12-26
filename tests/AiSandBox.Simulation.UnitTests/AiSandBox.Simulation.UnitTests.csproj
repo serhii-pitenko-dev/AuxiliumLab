@@ -4,6 +4,9 @@
     <!-- Both are needed by dotnet test in Microsoft.Testing.Platform mode (global.json). -->
     <OutputType>Exe</OutputType>
     <EnableMSTestRunner>true</EnableMSTestRunner>
+    <!-- MSTest runs one test per processor on threads of the pool. By default the pool has no more threads at once and adds others
+         slowly, so what a test waits for could wait for a minute until the calculations of others leave a thread. -->
+    <ThreadPoolMinThreads>256</ThreadPoolMinThreads>
   </PropertyGroup>
 
   <ItemGroup>

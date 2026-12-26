@@ -76,11 +76,11 @@ public sealed class GoRightDecisionTests
 
     [TestMethod]
     public void UnknownBrainIsRefusedAlsoNextToAKnownOne() => Assert.ThrowsExactly<ArgumentOutOfRangeException>(
-        () => Start(GoRight(First), new ActorSetup(Second, (BrainKind)99)));
+        () => Start(GoRight(First), new ActorSetup(Second, ActorSide.Hero, (BrainKind)99)));
 
-    private static ActorSetup GoRight(ActorId actor) => new(actor, BrainKind.GoRight);
+    private static ActorSetup GoRight(ActorId actor) => new(actor, ActorSide.Hero, BrainKind.GoRight);
 
-    private static ActorSetup Random(ActorId actor) => new(actor, BrainKind.Random);
+    private static ActorSetup Random(ActorId actor) => new(actor, ActorSide.Hero, BrainKind.Random);
 
     private static IEpisodeDecisions Start(params ActorSetup[] actors) =>
         new DecisionService().StartEpisode(new DecisionSetup(Seed, actors));

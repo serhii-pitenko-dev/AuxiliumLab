@@ -81,7 +81,7 @@ public sealed class DecisionServiceTests
     }
 
     private static IEpisodeDecisions Start(long seed, params ActorId[] actors) => new DecisionService().StartEpisode(
-        new DecisionSetup(seed, [.. actors.Select(actor => new ActorSetup(actor, BrainKind.Random))]));
+        new DecisionSetup(seed, [.. actors.Select(actor => new ActorSetup(actor, ActorSide.Hero, BrainKind.Random))]));
 
     private static Observation Observe(ActorId actor) => new(
         actor,

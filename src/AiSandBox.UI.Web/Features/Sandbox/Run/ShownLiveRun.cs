@@ -46,21 +46,24 @@ public sealed class ShownLiveRun : IDisposable
     /// <summary>
     /// The saved series would need the model. One that was saved before stays as it is, and a save answers with it.
     /// </summary>
-    internal bool IsSaveLostWithModel => State.ModelDeleted && SavedAs is null;
+    internal bool IsSaveLostWithModel => (State.ModelDeleted || State.Enemies.ModelDeleted) && SavedAs is null;
 
     public void Dispose() => Player.Dispose();
 
     internal static EpisodeProgress GetProgress(LiveRunDto liveRun) => new(
-        liveRun.Steps,
+        liveRun.AllSteps,
         liveRun.State == LiveRunStates.Running
             ? null
-            : new EpisodeEnd(liveRun.Turns ?? 0, liveRun.Outcome, liveRun.Failure));
+            : new EpisodeEnd(
+                liveRun.Turns ?? 0, liveRun.Outcome, liveRun.Failure, liveRun.CaughtBy, HeroSteps: liveRun.Steps));
 
     /// <summary>The state of a live run that Host has just started.</summary>
     /// <param name="start">With all its settings.</param>
     /// <param name="started">The answer.</param>
-    /// <param name="modelName">Of its model, null when it has none or its name is not known.</param>
-    internal static LiveRunDto CreateState(StartLiveRunDto start, LiveRunStartedDto started, string? modelName) => new()
+    /// <param name="modelName">Of the model of the hero, null when it has none or its name is not known.</param>
+    /// <param name="enemyModelName">The same for the enemies.</param>
+    internal static LiveRunDto CreateState(
+        StartLiveRunDto start, LiveRunStartedDto started, string? modelName, string? enemyModelName) => new()
     {
         Id = started.Id,
         State = LiveRunStates.Running,
@@ -74,10 +77,23 @@ public sealed class ShownLiveRun : IDisposable
         ModelId = start.ModelId,
         ModelName = modelName,
         ModelDeleted = false,
+        // Without enemies the other values have no meaning. The first answer of Host has its defaults.
+        Enemies = new EnemiesDto
+        {
+            Count = start.Enemies?.Count ?? 0,
+            Distance = start.Enemies?.Distance,
+            Speed = start.Enemies?.Speed ?? 0,
+            VisionRadius = start.Enemies?.VisionRadius ?? 0,
+            Brain = start.Enemies?.Brain ?? "",
+            ModelId = start.Enemies?.ModelId,
+            ModelName = enemyModelName,
+        },
         Seed = started.Seed,
         Steps = 0,
+        AllSteps = 0,
         Turns = null,
         Outcome = null,
+        CaughtBy = null,
         Failure = null,
     };
 
@@ -91,14 +107,19 @@ public sealed class ShownLiveRun : IDisposable
 
         // Also after the end, and it never comes back.
         var isModelDeleted = State.ModelDeleted || state.ModelDeleted;
-        var isOlder = state.State == LiveRunStates.Running && state.Steps < State.Steps;
+        var isEnemyModelDeleted = State.Enemies.ModelDeleted || state.Enemies.ModelDeleted;
+        var isOlder = state.State == LiveRunStates.Running && state.AllSteps < State.AllSteps;
         if (State.State == LiveRunStates.Running && !isOlder)
         {
             State = state;
             Player.Report(GetProgress(state));
         }
 
-        State = State with { ModelDeleted = isModelDeleted };
+        State = State with
+        {
+            ModelDeleted = isModelDeleted,
+            Enemies = State.Enemies with { ModelDeleted = isEnemyModelDeleted },
+        };
     }
 
     internal void MarkGone(ApiException exception)

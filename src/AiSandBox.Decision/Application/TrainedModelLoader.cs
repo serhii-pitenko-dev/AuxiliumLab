@@ -8,17 +8,16 @@ internal sealed class TrainedModelLoader(IModelEvaluatorFactory evaluatorFactory
 {
     public ITrainedModel Load(TrainedModelFile file)
     {
-        if (file.InputVersion != ModelInput.Version)
+        if (!ModelInput.IsKnown(file.InputVersion))
         {
-            throw new ModelUnreadableException(
-                $"it needs version {file.InputVersion} of the input, but there is only version {ModelInput.Version}");
+            throw new ModelUnreadableException($"it needs version {file.InputVersion} of the input, which does not exist");
         }
 
         var evaluator = evaluatorFactory.Load(file.Onnx);
         try
         {
-            Check(evaluator, ModelInput.GetSize(file.VisionRadius));
-            return new TrainedModel(evaluator, file.VisionRadius);
+            Check(evaluator, ModelInput.GetSize(file.InputVersion, file.VisionRadius));
+            return new TrainedModel(evaluator, file.VisionRadius, file.InputVersion);
         }
         catch
         {

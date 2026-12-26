@@ -9,14 +9,15 @@
     {
         <BusyButton Text="Rename" Disabled="IsCancelling" OnClick="RenameAsync" />
         <BusyButton Text="Cancel" Color="Color.Error" Busy="IsCancelling" OnClick="CancelAsync" />
-        @if (training.HasUsableModel)
+        @foreach (var side in training.Sides.Where(side => side.HasUsableModel).Select(side => side.Side))
         {
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Href="@Routes.GetRun(Id)">
-                Run
+            <MudButton @key="@($"run {side}")" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       Href="@Routes.GetRun(Id, side)">
+                Run@(GetModelText(side))
             </MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                       Href="@Routes.GetStartSeries(Id)">
-                Start series
+            <MudButton @key="@($"series {side}")" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       Href="@Routes.GetStartSeries(Id, side)">
+                Start series@(GetModelText(side))
             </MudButton>
         }
     }
@@ -46,10 +47,17 @@ else
         <MudSimpleTable Class="mt-4" Dense="true" Elevation="0">
             <thead>
                 <tr>
-                    <th scope="col">Map</th>
+                    <th scope="col">Stage</th>
                     <th scope="col" style="text-align: right">Episodes</th>
                     <th scope="col" style="text-align: right">Maximum turns</th>
-                    <th scope="col" style="text-align: right">Steps per game in a rollout</th>
+                    @if (training.Enemies.Count > 0)
+                    {
+                        <th scope="col">With enemies</th>
+                    }
+                    else
+                    {
+                        <th scope="col" style="text-align: right">Steps per game in a rollout</th>
+                    }
                     <th scope="col" style="text-align: right">Games at the same time</th>
                 </tr>
             </thead>
@@ -57,10 +65,19 @@ else
                 @foreach (var stage in training.Stages)
                 {
                     <tr @key="stage.Number">
-                        <th scope="row">@TrainingTexts.GetMap(stage.Side)</th>
+                        <th scope="row">@TrainingTexts.GetStage(stage)</th>
                         <td style="text-align: right">@Format.Count(stage.EpisodesToPlay)</td>
                         <td style="text-align: right">@Format.Count(stage.MaxTurns)</td>
-                        <td style="text-align: right">@Format.Count(stage.StepsPerGame)</td>
+                        @if (training.Enemies.Count > 0)
+                        {
+                            <td>@(stage.WithEnemies ? "yes" : "no")</td>
+                        }
+                        else
+                        {
+                            <td style="text-align: right">
+                                @(stage.StepsPerGame is { } steps ? Format.Count(steps) : Format.None)
+                            </td>
+                        }
                         <td style="text-align: right">@Format.Count(stage.Games)</td>
                     </tr>
                 }
@@ -98,6 +115,10 @@ else
     public long Id { get; set; }
 
     private bool IsCancelling => cancelling == Id;
+
+    /// <summary>For the buttons of a training that makes two models.</summary>
+    private string GetModelText(string side) => training!.Sides.Count == 1 ? ""
+        : side == ActorSides.Hero ? " with the hero" : " with the enemies";
 
     protected override void OnInitialized()
     {
@@ -165,8 +186,8 @@ else
     private async Task CancelAsync()
     {
         var (id, name) = (Id, training!.Name);
-        var question =
-            $"Cancel training {name}? It will be deleted with all its data and its model. This cannot be undone.";
+        var models = training.Sides.Count > 1 ? "both its models" : "its model";
+        var question = $"Cancel training {name}? It will be deleted with all its data and {models}. This cannot be undone.";
         if (!await ConfirmDialog.AskAsync(Dialogs, "Cancel training", question, "Cancel training"))
         {
             return;

@@ -37,7 +37,8 @@ public sealed class CompareSeriesTests
         var figures = await GetFiguresAsync(Generated() with { Outcomes = [lost, won] });
 
         Assert.AreEqual(0.75, figures.SuccessRate);
-        Assert.AreSequenceEqual([new LossCount(EpisodeOutcome.TurnLimitReached, 1)], figures.Losses);
+        Assert.AreSequenceEqual(
+            [new LossCount(EpisodeOutcome.TurnLimitReached, 1), new LossCount(EpisodeOutcome.Caught, 0)], figures.Losses);
         Assert.AreEqual(new ValueSpread(17 / 3.0, 5, 2, 10), figures.WonSteps);
         Assert.AreEqual(new ValueSpread(7 / 3.0, 2, 1, 4), figures.WonTurns);
         Assert.AreEqual(0.25, figures.BlockedStepShare);
@@ -50,7 +51,8 @@ public sealed class CompareSeriesTests
         var figures = await GetFiguresAsync(Generated());
 
         Assert.IsNull(figures.SuccessRate);
-        Assert.AreSequenceEqual([new LossCount(EpisodeOutcome.TurnLimitReached, 0)], figures.Losses);
+        Assert.AreSequenceEqual(
+            [new LossCount(EpisodeOutcome.TurnLimitReached, 0), new LossCount(EpisodeOutcome.Caught, 0)], figures.Losses);
         Assert.IsNull(figures.WonSteps);
         Assert.IsNull(figures.WonTurns);
         Assert.IsNull(figures.BlockedStepShare);
@@ -64,7 +66,7 @@ public sealed class CompareSeriesTests
             Generated() with { Outcomes = [Totals(EpisodeOutcome.TurnLimitReached, episodes: 2, steps: 8, blocked: 2)] });
 
         Assert.AreEqual(0.0, figures.SuccessRate);
-        Assert.AreEqual(2, figures.Losses.Single().Episodes);
+        Assert.AreEqual(2, figures.Losses.Single(loss => loss.Outcome == EpisodeOutcome.TurnLimitReached).Episodes);
         Assert.IsNull(figures.WonSteps);
         Assert.IsNull(figures.WonTurns);
         Assert.AreEqual(0.25, figures.BlockedStepShare);
@@ -195,6 +197,106 @@ public sealed class CompareSeriesTests
         await AssertSameAsync(false, model, WithSettings(model, settings => settings with { ModelId = 2, VisionRadius = 3 }));
     }
 
+    /// <summary>In every order: over all series together either the heroes or the enemies must be the same.</summary>
+    [TestMethod]
+    public async Task OnlyTheBrainsOfOneSideMayDiffer()
+    {
+        var random = WithBrains(BrainKind.Random, BrainKind.Random);
+        var goRight = WithBrains(BrainKind.GoRight, BrainKind.Random);
+        var chaser = WithBrains(BrainKind.Random, BrainKind.Chaser);
+        var model = WithBrains(BrainKind.TrainedModel, BrainKind.Random, modelId: 1);
+
+        await AssertSameAsync(true, random, goRight);
+        await AssertSameAsync(true, random, chaser);
+        await AssertSameAsync(false, goRight, chaser);
+        await AssertSameAsync(true, model, WithBrains(BrainKind.TrainedModel, BrainKind.Random, modelId: 2));
+        await AssertSameAsync(true, model, WithBrains(BrainKind.TrainedModel, BrainKind.Chaser, modelId: 1));
+        await AssertSameAsync(false, model, WithBrains(BrainKind.TrainedModel, BrainKind.Chaser, modelId: 2));
+        await AssertSameAsync(false, random, WithSettings(
+            random, settings => settings with { Enemies = settings.Enemies with { Speed = 3 } }));
+
+        // Every pair with the first one is fair, all three are not.
+        SeriesResults[] three = [Numbered(random, 1), Numbered(goRight, 2), Numbered(chaser, 3)];
+        int[][] orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+        foreach (var order in orders)
+        {
+            Assert.IsFalse((await CompareAsync([.. order.Select(index => three[index])])).SameConditions);
+        }
+
+        static SeriesResults Numbered(SeriesResults results, long id) =>
+            results with { Progress = results.Progress with { Id = id } };
+    }
+
+    [TestMethod]
+    public async Task EverySettingOfTheEnemiesIsACondition()
+    {
+        var series = WithSettings(
+            Generated(), settings => settings with { Map = settings.Map! with { EnemyCount = 2, EnemyDistance = 4 } });
+
+        await AssertSameAsync(true, series, series);
+        Func<SeriesSettings, SeriesSettings>[] changes =
+        [
+            settings => settings with { Map = settings.Map! with { EnemyCount = 3 } },
+            settings => settings with { Map = settings.Map! with { EnemyDistance = 5 } },
+            settings => settings with { Enemies = settings.Enemies with { Speed = 3 } },
+            settings => settings with { Enemies = settings.Enemies with { VisionRadius = 6 } },
+        ];
+        foreach (var change in changes)
+        {
+            await AssertSameAsync(false, series, WithSettings(series, change));
+        }
+    }
+
+    /// <summary>The model of the enemies is a part of their brain, as that of the hero.</summary>
+    [TestMethod]
+    public async Task EnemiesWithAnotherModelAreAnotherBrain()
+    {
+        var first = WithEnemyModel(BrainKind.Random, 1);
+
+        await AssertSameAsync(true, first, WithEnemyModel(BrainKind.Random, 2));
+        await AssertSameAsync(true, first, WithEnemyModel(BrainKind.GoRight, 1));
+        await AssertSameAsync(false, first, WithEnemyModel(BrainKind.GoRight, 2));
+        await AssertSameAsync(true, first, WithBrains(BrainKind.Random, BrainKind.Chaser));
+        await AssertSameAsync(false, first, WithBrains(BrainKind.GoRight, BrainKind.Chaser));
+
+        static SeriesResults WithEnemyModel(BrainKind hero, long modelId) => WithSettings(
+            WithBrains(hero, BrainKind.TrainedModel),
+            settings => settings with { Enemies = settings.Enemies with { ModelId = modelId } });
+    }
+
+    /// <summary>A series keeps the id of its deleted model. The names can be equal.</summary>
+    [TestMethod]
+    public async Task DeletedModelsAreToldApartByTheirIds()
+    {
+        await AssertSameAsync(true, Deleted(1, BrainKind.Random), Deleted(1, BrainKind.Chaser));
+        await AssertSameAsync(true, Deleted(1, BrainKind.Random), Deleted(2, BrainKind.Random));
+        await AssertSameAsync(false, Deleted(1, BrainKind.Random), Deleted(2, BrainKind.Chaser));
+
+        static SeriesResults Deleted(long modelId, BrainKind enemies)
+        {
+            var results = WithBrains(BrainKind.TrainedModel, enemies, modelId);
+            return results with { Progress = results.Progress with { Model = new UsedModel("Mine", IsDeleted: true) } };
+        }
+    }
+
+    [TestMethod]
+    public async Task CaughtIsAWayToLose()
+    {
+        var figures = await GetFiguresAsync(Generated() with
+        {
+            Outcomes =
+            [
+                Totals(EpisodeOutcome.Caught, episodes: 3, steps: 6, blocked: 0),
+                Totals(EpisodeOutcome.ExitReached, episodes: 1, steps: 2, blocked: 0),
+            ],
+        });
+
+        Assert.AreEqual(0.25, figures.SuccessRate);
+        Assert.AreSequenceEqual(
+            [new LossCount(EpisodeOutcome.TurnLimitReached, 0), new LossCount(EpisodeOutcome.Caught, 3)], figures.Losses);
+        Assert.AreEqual(2.0, figures.WonSteps?.Average);
+    }
+
     [TestMethod]
     public async Task OneDifferentSeriesOfThreeIsEnough()
     {
@@ -212,11 +314,18 @@ public sealed class CompareSeriesTests
         {
             Progress = generated.Progress with
             {
-                ReadyMap = new ReadyMapSource { Width = map.Width, Height = map.Height },
+                ReadyMap = new ReadyMapSource { Width = map.Width, Height = map.Height, EnemyCount = 0 },
             },
             ReadyMap = map,
         };
     }
+
+    private static SeriesResults WithBrains(BrainKind hero, BrainKind enemies, long? modelId = null) => WithSettings(
+        Generated(),
+        settings => settings with
+        {
+            ActorBrain = hero, ModelId = modelId, Enemies = settings.Enemies with { Brain = enemies },
+        });
 
     private static SeriesResults WithSettings(SeriesResults results, Func<SeriesSettings, SeriesSettings> change) =>
         results with { Progress = results.Progress with { Settings = change(results.Progress.Settings) } };

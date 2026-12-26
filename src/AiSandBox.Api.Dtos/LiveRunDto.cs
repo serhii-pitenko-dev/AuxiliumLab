@@ -32,17 +32,28 @@ public sealed record LiveRunDto
     /// <summary>The live run cannot be saved any more, unless it was saved before.</summary>
     public required bool ModelDeleted { get; init; }
 
+    public required EnemiesDto Enemies { get; init; }
+
     /// <summary>The given or the random one, as in <see cref="LiveRunStartedDto"/>.</summary>
     public required long Seed { get; init; }
 
-    /// <summary>The steps that Host has played until now. No step is added after the live run has ended.</summary>
+    /// <summary>The steps of the hero that Host has played until now.</summary>
     public required int Steps { get; init; }
+
+    /// <summary>
+    /// The steps of all actors that Host has played until now: the number of the last one. No step is added after the live run
+    /// has ended.
+    /// </summary>
+    public required int AllSteps { get; init; }
 
     /// <summary>The turn of the last step, 0 when there is none. Null while it is running.</summary>
     public required int? Turns { get; init; }
 
-    /// <summary>Only of a completed one: ExitReached or TurnLimitReached.</summary>
+    /// <summary>Only of a completed one: ExitReached, TurnLimitReached or Caught.</summary>
     public required string? Outcome { get; init; }
+
+    /// <summary>The number of the enemy that has caught the hero: 1 is the enemy with the lowest id. Only with Caught.</summary>
+    public required int? CaughtBy { get; init; }
 
     /// <summary>Only of a failed one.</summary>
     public required LiveRunFailureDto? Failure { get; init; }

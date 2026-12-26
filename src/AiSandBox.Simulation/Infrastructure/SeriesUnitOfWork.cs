@@ -137,9 +137,9 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
     public Task<Training?> FindTrainingToDeleteAsync(long id, CancellationToken cancellationToken) =>
         FindLockedTrainingAsync(LockTrainingToDelete, id, cancellationToken);
 
-    public Task<SavedModel?> FindModelAsync(long trainingId, CancellationToken cancellationToken) =>
+    public Task<SavedModel?> FindModelAsync(long trainingId, ActorSide side, CancellationToken cancellationToken) =>
         DatabaseErrors.GuardAsync(() => context.Models.AsNoTracking().SingleOrDefaultAsync(
-            model => model.TrainingId == trainingId, cancellationToken));
+            model => model.TrainingId == trainingId && model.Side == side, cancellationToken));
 
     public Task<Training?> FindTrainingByRequestKeyAsync(string requestKey, CancellationToken cancellationToken) =>
         DatabaseErrors.GuardAsync(() => TrainingsWithStages.SingleOrDefaultAsync(
@@ -156,19 +156,26 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
     public Task<IReadOnlyList<Series>> GetByModelAsync(long modelId, CancellationToken cancellationToken) =>
         DatabaseErrors.GuardAsync<IReadOnlyList<Series>>(
             async () => await context.Series
-                .Where(series => series.Settings.ModelId == modelId)
+                .Where(series => series.Settings.ModelId == modelId || series.Settings.Enemies.ModelId == modelId)
                 .OrderBy(series => series.Id)
+                .ToListAsync(cancellationToken));
+
+    public Task<IReadOnlyList<Training>> GetTrainingsByModelAsync(long modelId, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync<IReadOnlyList<Training>>(
+            async () => await TrainingsWithStages
+                .Where(training => training.Settings.ModelId == modelId || training.Settings.Enemies.ModelId == modelId)
+                .OrderBy(training => training.Id)
                 .ToListAsync(cancellationToken));
 
     public void Add(Training training) => context.Trainings.Add(training);
 
-    /// <summary>The database deletes the model, which is not loaded for it.</summary>
+    /// <summary>The database deletes the models, which are not loaded for it.</summary>
     public void Remove(Training training) => context.Trainings.Remove(training);
 
-    public void SetModel(SavedModel model)
+    public void SetModel(SavedModel model, bool isFirst)
     {
-        // Every finished stage has saved one, so from the second stage on there is a row. When it is gone, the save fails.
-        if (model.Stage == 1)
+        // When the earlier one is gone, the save fails.
+        if (isFirst)
         {
             context.Models.Add(model);
         }

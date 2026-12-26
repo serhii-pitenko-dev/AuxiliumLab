@@ -20,4 +20,7 @@ public sealed record PresetSettings
 
     /// <summary>See <see cref="SeriesSettings.ModelId"/>.</summary>
     public long? ModelId { get; init; }
+
+    /// <summary>Of all enemies. Their number belongs to the map.</summary>
+    public EnemySettings Enemies { get; init; } = new();
 }

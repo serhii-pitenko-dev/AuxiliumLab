@@ -12,13 +12,11 @@ public sealed class TrainingRulesTests
 
     public static IEnumerable<TestDataRow<(StartTrainingCommand Command, string Setting)>> Invalid =>
     [
-        Case(new TrainingSettings { LargestMap = 0 }, "LargestMap"),
-        Case(new TrainingSettings { LargestMap = 35 }, "LargestMap"),
-        Case(new TrainingSettings { LargestMap = 110 }, "LargestMap"),
         Case(new TrainingSettings { BlockSharePercent = -1 }, "BlockSharePercent"),
         Case(new TrainingSettings { BlockSharePercent = 51 }, "BlockSharePercent"),
         Case(new TrainingSettings { ActorSpeed = 0 }, "ActorSpeed"),
         Case(new TrainingSettings { ActorSpeed = 11 }, "ActorSpeed"),
+        new((new StartTrainingCommand(new TrainingSettings { ActorSpeed = 0 }, 1, []), "ActorSpeed")),
         Case(new TrainingSettings { VisionRadius = 0 }, "VisionRadius"),
         Case(new TrainingSettings { VisionRadius = 11 }, "VisionRadius"),
         Case(new TrainingSettings { ExitReward = 0.09m }, "ExitReward"),
@@ -29,13 +27,17 @@ public sealed class TrainingRulesTests
         Case(new TrainingSettings { ThresholdPercent = 0 }, "ThresholdPercent"),
         Case(new TrainingSettings { ThresholdPercent = 101 }, "ThresholdPercent"),
         Case([], "Stages"),
-        Case([new(10, 100, 1), new(20, 100, 1), new(30, 100, 1), new(40, 100, 1)], "Stages"),
-        Case([new(10, 100, 1), new(30, 100, 1), new(20, 100, 1)], "Stages[1].Side"),
-        Case([new(10, 99, 1), new(20, 100, 1), new(30, 100, 1)], "Stages[0].Episodes"),
-        Case([new(10, 100, 1), new(20, 1_000_001, 1), new(30, 100, 1)], "Stages[1].Episodes"),
-        Case([new(10, 100, 1), new(20, 100, 1), new(30, 100, 0)], "Stages[2].MaxTurns"),
-        Case([new(10, 100, 1), new(20, 100, 1), new(30, 100, 10_001)], "Stages[2].MaxTurns"),
-        Case([new(10, 100, 1), new(20, 100, 6667), new(30, 100, 1)], "Stages[1].MaxTurns"),
+        Case([.. Enumerable.Repeat(new TrainingStageSettings(10, 10, 100, 1), 11)], "Stages"),
+        Case([new(10, 10, 100, 1), new(9, 10, 100, 1)], "Stages[1].Width"),
+        Case([new(10, 10, 100, 1), new(151, 10, 100, 1)], "Stages[1].Width"),
+        Case([new(10, 9, 100, 1)], "Stages[0].Height"),
+        Case([new(10, 101, 100, 1)], "Stages[0].Height"),
+        Case([new(10, 10, 100, 6667), new(10, 101, 100, 1)], "Stages[1].Height"),
+        Case([new(10, 10, 99, 1), new(20, 20, 100, 1), new(30, 30, 100, 1)], "Stages[0].Episodes"),
+        Case([new(10, 10, 100, 1), new(20, 20, 1_000_001, 1), new(30, 30, 100, 1)], "Stages[1].Episodes"),
+        Case([new(10, 10, 100, 1), new(20, 20, 100, 1), new(30, 30, 100, 0)], "Stages[2].MaxTurns"),
+        Case([new(10, 10, 100, 1), new(20, 20, 100, 1), new(30, 30, 100, 10_001)], "Stages[2].MaxTurns"),
+        Case([new(10, 10, 100, 1), new(20, 20, 100, 6667), new(30, 30, 100, 1)], "Stages[1].MaxTurns"),
         new((new StartTrainingCommand(new(), 1, Name: ""), "Name")),
         new((new StartTrainingCommand(new(), 1, Name: " a"), "Name")),
         new((new StartTrainingCommand(new(), 1, Name: new string('a', 51)), "Name")),
@@ -56,17 +58,18 @@ public sealed class TrainingRulesTests
     {
         var lowest = new TrainingSettings
         {
-            LargestMap = 10, BlockSharePercent = 0, ActorSpeed = 1, VisionRadius = 1, ExitReward = 0.1m, Penalty = -100, ThresholdPercent = 1,
+            BlockSharePercent = 0, ActorSpeed = 1, VisionRadius = 1, ExitReward = 0.1m, Penalty = -100, ThresholdPercent = 1,
         };
         var highest = new TrainingSettings
         {
-            LargestMap = 100, BlockSharePercent = 50, ActorSpeed = 10, VisionRadius = 10, ExitReward = 100, Penalty = 0, ThresholdPercent = 100,
+            BlockSharePercent = 50, ActorSpeed = 10, VisionRadius = 10, ExitReward = 100, Penalty = 0, ThresholdPercent = 100,
         };
 
-        Assert.HasCount(1, Create(new StartTrainingCommand(lowest, 1, [new(10, 100, 10_000)], "a")).Stages);
-        Assert.HasCount(10, Create(new StartTrainingCommand(highest, 1, Name: new string('a', 50))).Stages);
+        Assert.HasCount(1, Create(new StartTrainingCommand(lowest, 1, [new(10, 10, 100, 10_000)], "a")).Stages);
+        Assert.HasCount(10, Create(new StartTrainingCommand(
+            highest, 1, [.. Enumerable.Repeat(new TrainingStageSettings(150, 100, 100, 2000), 10)], new string('a', 50))).Stages);
         Assert.AreEqual(1, Create(new StartTrainingCommand(
-            lowest with { ActorSpeed = 2 }, 1, [new(10, 1_000_000, 10_000)])).Stages[0].Games);
+            lowest with { ActorSpeed = 2 }, 1, [new(10, 10, 1_000_000, 10_000)])).Stages[0].Games);
     }
 
     [TestMethod]
@@ -77,12 +80,38 @@ public sealed class TrainingRulesTests
         Assert.AreEqual("PPO 30x30 b20 r5 #3", training.Name);
         Assert.AreSequenceEqual(
             [
-                (new TrainingStageSettings(10, 10_000, 200), 8, 2048),
-                (new TrainingStageSettings(20, 10_000, 400), 4, 3600),
-                (new TrainingStageSettings(30, 10_000, 600), 3, 5400),
+                (new TrainingStageSettings(10, 10, 10_000, 200), 8, 2048),
+                (new TrainingStageSettings(20, 20, 10_000, 400), 4, 3600),
+                (new TrainingStageSettings(30, 30, 10_000, 600), 3, 5400),
             ],
             training.Stages.Select(stage => (stage.Settings, stage.Games, stage.StepsPerGame)));
     }
+
+    [TestMethod]
+    [DataRow("10x50 50x10 20x20", "10x50")]
+    [DataRow("20x20 50x10 10x50", "50x10")]
+    [DataRow("150x10 40x40 10x10", "40x40")]
+    public void NameHasTheLargestStage(string sizes, string largest)
+    {
+        TrainingStageSettings[] stages =
+        [
+            .. sizes.Split(' ').Select(size => size.Split('x').Select(int.Parse).ToArray())
+                .Select(size => new TrainingStageSettings(size[0], size[1], 100, 1)),
+        ];
+
+        Assert.AreEqual($"PPO {largest} b20 r5 #3", Create(new StartTrainingCommand(new TrainingSettings(), 1, stages)).Name);
+    }
+
+    private static readonly ActorId Hero = new(0);
+
+    private static EpisodeResult End(EpisodeOutcome outcome, ActorId? caughtBy = null) =>
+        new(outcome, 1, 1, 0, 1, 1) { CaughtBy = caughtBy };
+
+    private static TrainingReward CreateReward(decimal exitReward, decimal penalty, int maxTurns, int speed) =>
+        TrainingReward.Create(
+            ActorSide.Hero,
+            new TrainingSettings { ExitReward = exitReward, Penalty = penalty, ActorSpeed = speed },
+            maxTurns);
 
     [TestMethod]
     [DataRow(100, 2048, 8)]
@@ -104,10 +133,11 @@ public sealed class TrainingRulesTests
     [DataRow(300, 0.5)]
     public void EpisodeWithTheExitGetsItsRewardWithoutTheUsedSteps(int moves, double expected)
     {
-        var reward = new TrainingReward(1, -1, 600);
+        var reward = CreateReward(exitReward: 1, penalty: -1, maxTurns: 200, speed: 3);
 
         var sum = Enumerable.Range(0, moves).Sum(
-            move => (double)reward.Calculate(ActorAction.Up, 3 - (move % 3), exitReached: move == moves - 1));
+            move => (double)reward.Calculate(
+                Hero, ActorAction.Up, 3 - (move % 3), move == moves - 1 ? End(EpisodeOutcome.ExitReached) : null));
 
         Assert.AreEqual(expected, sum, 0.0001);
     }
@@ -121,9 +151,9 @@ public sealed class TrainingRulesTests
         const int speed = 3;
         foreach (var penalty in new[] { -1m, -2m, 0m })
         {
-            foreach (var stage in TrainingStageSettings.CreateDefaults(100))
+            foreach (var stage in ProposedStages.Create(150, 100, new TrainingSettings { ActorSpeed = speed }))
             {
-                var reward = new TrainingReward(5, penalty, stage.MaxTurns * speed);
+                var reward = CreateReward(exitReward: 5, penalty, stage.MaxTurns, speed);
                 double sum = 0;
                 for (var number = 0; number < stage.MaxTurns; number++)
                 {
@@ -131,7 +161,7 @@ public sealed class TrainingRulesTests
                     for (var step = 0; left > 0; step++)
                     {
                         var action = turn[step % turn.Length];
-                        sum += reward.Calculate(action, left, exitReached: false);
+                        sum += reward.Calculate(Hero, action, left, end: null);
                         left = action == ActorAction.Stay ? 0 : left - 1;
                     }
                 }

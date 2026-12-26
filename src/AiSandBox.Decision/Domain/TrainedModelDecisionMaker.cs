@@ -8,17 +8,17 @@ namespace AiSandBox.Decision.Domain;
 /// random numbers belong to one actor.
 /// </summary>
 internal sealed class TrainedModelDecisionMaker(
-    long seed, IEnumerable<ActorId> actors, TrainedModel model, int visionRadius, int actorSpeed)
+    long seed, IEnumerable<ActorSetup> actors, TrainedModel model)
     : IDecisionMaker
 {
     private readonly Dictionary<ActorId, ActorState> states = actors.ToDictionary(
-        actor => actor,
+        actor => actor.Id,
         actor => new ActorState(
-            new ModelInput(visionRadius, actorSpeed),
-            new Pcg32(unchecked((ulong)seed), (ulong)actor.Value)));
+            new ModelInput(model.InputVersion, actor.Side, model.VisionRadius, actor.Speed),
+            new Pcg32(unchecked((ulong)seed), (ulong)actor.Id.Value)));
 
     // Used again for every decision of this episode.
-    private readonly float[] input = new float[ModelInput.GetSize(visionRadius)];
+    private readonly float[] input = new float[ModelInput.GetSize(model.InputVersion, model.VisionRadius)];
 
     public IReadOnlyList<ActorDecision> Decide(IReadOnlyList<Observation> observations)
     {

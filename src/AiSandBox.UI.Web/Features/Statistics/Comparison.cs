@@ -12,8 +12,8 @@ internal sealed class Comparison(IReadOnlyList<long> seriesIds, IApiClient api, 
 {
     private const int MinSeries = 2;
 
-    /// <summary>Without those that are gone.</summary>
-    public IReadOnlyList<long> SeriesIds { get; private set; } = seriesIds;
+    /// <summary>From the earliest to the latest, in whatever order they were chosen. Without those that are gone.</summary>
+    public IReadOnlyList<long> SeriesIds { get; private set; } = [.. seriesIds.Order()];
 
     /// <summary>Null before the first answer, and when fewer than two series are left.</summary>
     public SeriesComparisonDto? Answer { get; private set; }

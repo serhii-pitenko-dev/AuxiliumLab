@@ -202,7 +202,7 @@ public sealed class SeriesRecordingsTests
         (int Version, string Body)[] rows =
         [
             (1, fixture),
-            (3, fixture),
+            (4, fixture),
             (0, fixture),
             (1, fixture.Replace("\"height\": 3,", "", StringComparison.Ordinal)),
             (1, fixture.Replace("\"number\": 5,", "\"number\": 6,", StringComparison.Ordinal)),
@@ -233,8 +233,10 @@ public sealed class SeriesRecordingsTests
                 {
                     Episode = number,
                     Outcome = "ExitReached",
+                    CaughtBy = null,
                     Turns = 4,
                     Steps = 11,
+                    AllSteps = 11,
                     BlockedSteps = 1,
                     ShortestPath = 5,
                     Seed = new EpisodeKey(seed, number).Seed,

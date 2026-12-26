@@ -13,7 +13,8 @@ namespace AiSandBox.UI.Web.UnitTests.Features.EpisodeForms;
 [TestClass]
 public sealed class ModelChoiceTests
 {
-    private static readonly ModelDto Failed = new(2, "Half", VisionRadius: 3, TrainingFailed: true);
+    private static readonly ModelDto Failed = new(
+        2, "Half", ActorSides.Hero, VisionRadius: 3, SeesEnemies: true, TrainingFailed: true);
 
     private static readonly string[] Choices = ["Random", "GoRight", TestData.Model.Name, "Half (training failed)"];
 
@@ -36,6 +37,136 @@ public sealed class ModelChoiceTests
         page.Click("Run");
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
         Assert.AreEqual(("TrainedModel", 3L, 7), (sent[0].Brain, sent[0].ModelId, sent[0].VisionRadius));
+    }
+
+    /// <summary>Spec 0014, AC-21: the lock belongs to the side of the model.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ModelOfTheHeroLocksOnlyItsOwnRadius(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        var page = Render(context, isLiveRun);
+        await page.SetAsync("Number of enemies", "2");
+
+        UiTestContext.ChooseBrain(page, page, TestData.Model.Name);
+
+        page.WaitForAssertion(() => Assert.IsTrue(page.GetInput("Vision radius").IsDisabled()));
+        Assert.IsFalse(page.GetInput("Enemy vision radius").IsDisabled());
+        await page.SetAsync("Enemy vision radius", "9");
+        page.Click("Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(("TrainedModel", 3L, 7), (sent[0].Brain, sent[0].ModelId, sent[0].VisionRadius));
+        Assert.AreEqual(
+            new EnemySettingsDto { Count = 2, Distance = 5, Speed = 2, VisionRadius = 9, Brain = "Chaser" }, sent[0].Enemies);
+    }
+
+    /// <summary>AC-3 of spec 0010.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ReasonOfALockedFieldIsAlwaysShownAndConnected(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        context.Api.Presets = _ => throw TestData.NotReady();
+        var page = Render(context, isLiveRun);
+        Assert.IsTrue(page.IsHintOnlyWithFocus("Vision radius"));
+        Assert.AreEqual("-1 to 100, -1: the whole map", page.GetDescription("Vision radius").TextContent.Trim());
+
+        UiTestContext.ChooseBrain(page, page, TestData.Model.Name);
+
+        page.WaitForAssertion(() =>
+            Assert.AreEqual("The one of the model", page.GetDescription("Vision radius").TextContent.Trim()));
+        Assert.IsFalse(page.IsHintOnlyWithFocus("Vision radius"));
+        Assert.StartsWith("Presets are not available", page.GetDescription("Preset").TextContent.Trim());
+        Assert.IsFalse(page.IsHintOnlyWithFocus("Preset"));
+    }
+
+    [TestMethod]
+    public async Task ErrorOfALockedFieldKeepsItsReason()
+    {
+        await using var context = CreateContext();
+        context.Api.StartLiveRun = (_, _) => throw TestData.Refused("visionRadius", "Not seven.");
+        var page = Render(context, isLiveRun: true);
+        UiTestContext.ChooseBrain(page, page, TestData.Model.Name);
+
+        page.Click("Run");
+
+        page.WaitForAssertion(() => Assert.AreEqual(
+            "Not seven. The one of the model", page.GetDescription("Vision radius").TextContent.Trim()));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task EveryFieldAndIconHasItsFullLabel(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        var page = Render(context, isLiveRun);
+
+        string[] labels =
+        [
+            "Preset", "Brain", "Width", "Height", "Block share, %", "Maximum turns", "Actor speed, steps per turn",
+            "Vision radius", .. isLiveRun
+                ? new[] { "Seed", "Steps per second", "Pause between turns, s" }
+                : ["Seed of all series", "Episodes", "Threads"],
+        ];
+        foreach (var label in labels)
+        {
+            Assert.AreEqual(label, page.GetInput(label).GetAttribute("aria-label"));
+            Assert.StartsWith(label, page.GetInput(label).Closest("[title]")!.GetAttribute("title"));
+        }
+
+        foreach (var icon in new[] { "Save as preset", "Delete preset" })
+        {
+            Assert.AreEqual(icon, page.GetButton(icon).Closest("[title]")!.GetAttribute("title"));
+        }
+    }
+
+    /// <summary>AC-21 of spec 0014.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ModelOfTheEnemiesLocksOnlyTheirRadius(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        var old = Failed with { SeesEnemies = false };
+        context.Api.Models = _ => Task.FromResult<IReadOnlyList<ModelDto>>([TestData.Model, old, TestData.EnemyModel]);
+        var page = Render(context, isLiveRun);
+        await page.SetAsync("Number of enemies", "2");
+
+        Assert.AreSequenceEqual(
+            ["Random", "Chaser", TestData.EnemyModel.Name],
+            UiTestContext.ChooseBrain(page, page, TestData.EnemyModel.Name, "Enemy brain"));
+
+        page.WaitForAssertion(() => Assert.IsTrue(page.GetInput("Enemy vision radius").IsDisabled()));
+        Assert.AreEqual("The one of the model", page.GetDescription("Enemy vision radius").TextContent.Trim());
+        Assert.IsFalse(page.GetInput("Vision radius").IsDisabled());
+        Assert.AreSequenceEqual(
+            ["Random", "GoRight", TestData.Model.Name, "Half (training failed, does not see enemies)"],
+            UiTestContext.ChooseBrain(page, page, "GoRight"));
+        page.Click("Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(("GoRight", null), (sent[0].Brain, sent[0].ModelId));
+        Assert.AreEqual(
+            new EnemySettingsDto { Count = 2, Distance = 5, Speed = 2, VisionRadius = 9, Brain = "TrainedModel", ModelId = 3 },
+            sent[0].Enemies);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ModelOfTheEnemiesInTheAddressGetsAnEnemy(bool isLiveRun)
+    {
+        await using var context = CreateContext();
+        context.Api.Models = _ => Task.FromResult<IReadOnlyList<ModelDto>>([TestData.Model, TestData.EnemyModel]);
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo(
+            isLiveRun ? Routes.GetRun(3, ActorSides.Enemy) : Routes.GetStartSeries(3, ActorSides.Enemy));
+
+        var page = Render(context, isLiveRun);
+
+        page.WaitForAssertion(() => Assert.AreEqual(TestData.EnemyModel.Name, page.GetValue("Enemy brain")));
+        Assert.AreEqual(("1", "9", "Random"), (page.GetValue("Number of enemies"), page.GetValue("Enemy vision radius"), GetBrain(page)));
     }
 
     [TestMethod]

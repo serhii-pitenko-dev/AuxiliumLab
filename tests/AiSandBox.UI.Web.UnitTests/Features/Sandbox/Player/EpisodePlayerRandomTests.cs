@@ -265,6 +265,7 @@ public sealed class EpisodePlayerRandomTests
                 [(3, "block", new PositionDto(2, 2)), (2, "exit", new PositionDto(5, 4))],
                 map.Things.Select(item => (item.Id, item.Kind, item.Cell)));
             Assert.AreSequenceEqual(TestEpisode.GetVisible(step), map.Visible!, $"Step {step}");
+            Assert.AreSequenceEqual(TestEpisode.GetExplored(step), map.Explored!.GetRuns(), $"Step {step}");
             Assert.AreEqual(GetTrail(step), Describe(player.Trail), $"Step {step}");
             Assert.AreEqual(step, player.Journal.Count);
             Assert.AreEqual(
@@ -361,6 +362,10 @@ public sealed class EpisodePlayerRandomTests
             Assert.IsInRange(1, 100, take);
             return AnswerAsync(episode.GetSteps(from, take, Played));
         }
+
+        public Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(
+            int before, int take, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The episode has no enemies.");
 
         public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
             step <= Played

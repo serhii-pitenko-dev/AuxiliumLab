@@ -13,6 +13,9 @@ public sealed record SeriesProgress
     /// <summary>Only with the brain <see cref="BrainKind.TrainedModel"/>.</summary>
     public required UsedModel? Model { get; init; }
 
+    /// <summary>Of the enemies, as <see cref="Model"/> of the hero.</summary>
+    public required UsedModel? EnemyModel { get; init; }
+
     /// <summary>Where the map of all episodes came from. Null when every episode generates its own.</summary>
     public required ReadyMapSource? ReadyMap { get; init; }
 
@@ -33,7 +36,7 @@ public sealed record SeriesProgress
     /// <summary>Episodes that ended with <see cref="EpisodeOutcome.ExitReached"/>.</summary>
     public required int Won { get; init; }
 
-    /// <summary>Episodes that ended with <see cref="EpisodeOutcome.TurnLimitReached"/>.</summary>
+    /// <summary>Episodes that ended with any other outcome than <see cref="EpisodeOutcome.ExitReached"/>.</summary>
     public required int Lost { get; init; }
 
     /// <summary>Episodes ended by an exception. They have no result.</summary>

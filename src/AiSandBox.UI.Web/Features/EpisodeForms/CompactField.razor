@@ -1,0 +1,21 @@
+@* The place of a compact field: as wide as it needs, with room for its hint or error, so that they never move another field. *@
+<div class="compact-field" style="width: @Width" title="@Title">
+    @ChildContent
+</div>
+
+@code {
+    /// <summary>In CSS units.</summary>
+    [Parameter, EditorRequired]
+    public string Width { get; set; } = "";
+
+    /// <summary>The tooltip: everything that can be cut in the field, see <see cref="GetTitle"/>.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>The texts that are there, one in a line.</summary>
+    internal static string GetTitle(params IEnumerable<string?> lines) =>
+        string.Join('\n', lines.Where(line => !string.IsNullOrEmpty(line)));
+}

@@ -46,7 +46,7 @@ public sealed class MapViewTests
         var (thingsBefore, actorsBefore) = (things.RenderCount, actors.RenderCount);
 
         map.Render(parameters => parameters
-            .Add(view => view.Map, state.Move([(1, new(0, 1))], visible: null))
+            .Add(view => view.Map, state.Move([(1, new(0, 1))], visible: null, explored: null))
             .Add(view => view.Trail, Trail.Empty));
 
         Assert.AreEqual("1.5", map.Find(".map-actor").GetAttribute("cy"));
@@ -54,6 +54,7 @@ public sealed class MapViewTests
         Assert.AreEqual(thingsBefore, things.RenderCount);
         Assert.AreEqual(actorsBefore + 1, actors.RenderCount);
         Assert.AreEqual(1, map.FindComponent<MapFloor>().RenderCount);
+        Assert.AreEqual(1, map.FindComponent<MapGrid>().RenderCount);
         Assert.AreEqual(1, map.FindComponent<MapLabels>().RenderCount);
     }
 
@@ -101,6 +102,28 @@ public sealed class MapViewTests
         Assert.IsEmpty(map.FindAll(".map-vision"));
     }
 
+    [TestMethod]
+    public async Task ExploredCellsAreGreyWhereNothingIsTinted()
+    {
+        await using var context = new UiTestContext();
+        IReadOnlyList<CellRunDto> visible = [new(0, 0, 1)];
+        var state = CreateMap(new(0, 0), visible, [new(0, 0, 3), new(2, 1, 1)]);
+        var map = Render(context, state, Trail.Empty);
+        Assert.AreEqual("M2 2h2v1h-2zM1 0h1v1h-1z", map.Find(".map-explored").GetAttribute("d"));
+
+        // The next step shows nothing new, so the layer is not drawn again.
+        var layer = map.FindComponent<MapExplored>();
+        var before = layer.RenderCount;
+        var next = state.Move([(1, new(1, 0))], visible, state.Explored!.With([new(0, 2, 3)]));
+        map.Render(parameters => parameters.Add(view => view.Map, next));
+        Assert.AreEqual(before, layer.RenderCount);
+
+        map.Render(parameters => parameters.Add(view => view.IsVisionShown, false));
+        Assert.AreEqual("M0 2h4v1h-4zM1 0h1v1h-1z", map.Find(".map-explored").GetAttribute("d"));
+        map.Render(parameters => parameters.Add(view => view.IsExploredShown, false));
+        Assert.IsEmpty(map.FindAll(".map-explored"));
+    }
+
     /// <summary>The runs are those of the pictures of the spec, and so are the cells that are read back from the drawing.</summary>
     [TestMethod]
     public async Task CellsOfEveryCaseAreDrawnAsInThePicture()
@@ -113,7 +136,8 @@ public sealed class MapViewTests
                 vision.Width,
                 vision.Height,
                 [new MapObjectDto { Id = 1, Kind = "actor", X = vision.Actor.X, Y = vision.Actor.Y }],
-                [.. vision.Runs.Select(run => new CellRunDto(run.Y, run.From, run.To))]));
+                [.. vision.Runs.Select(run => new CellRunDto(run.Y, run.From, run.To))],
+                Explored: null));
             if (map is null)
             {
                 map = Render(context, state, Trail.Empty);
@@ -159,7 +183,7 @@ public sealed class MapViewTests
     {
         await using var context = new UiTestContext();
         context.Services.AddScoped<IResizeObserverFactory, FixedSizeObserverFactory>();
-        var map = Render(context, CreateMap(Exit, [new(0, 0, 3)]), OneMove);
+        var map = Render(context, CreateMap(Exit, [new(0, 0, 3)], [new(0, 0, 3), new(1, 0, 3)]), OneMove);
         await map.Find(".map-pointer").TriggerEventAsync("onpointermove", new PointerEventArgs { OffsetX = 350, OffsetY = 50 });
 
         // The actor is on the exit, and over it.
@@ -169,7 +193,8 @@ public sealed class MapViewTests
         var all = map.FindAll("*").ToList();
         (int First, int Last)[] layers =
         [
-            GetPlaces(".map-floor", ".map-border"), GetPlaces(".map-block", ".map-exit"),
+            GetPlaces(".map-floor", ".map-floor"), GetPlaces(".map-explored", ".map-explored"),
+            GetPlaces(".map-grid", ".map-border"), GetPlaces(".map-block", ".map-exit"),
             GetPlaces(".map-vision", ".map-vision"), GetPlaces(".map-actor", ".map-actor-id"),
             GetPlaces(".map-trail", ".map-stay"), GetPlaces(".map-label", ".map-label"), GetPlaces(".map-tooltip", ".map-tooltip"),
         ];
@@ -181,10 +206,176 @@ public sealed class MapViewTests
             (all.FindIndex(item => item.Matches(first)), all.FindLastIndex(item => item.Matches(last)));
     }
 
+    /// <summary>
+    /// Spec 0014, requirement 25: grey, then red, then blue, then the actors. A shape besides the color tells the enemies from
+    /// the hero, and in one cell with it both are seen.
+    /// </summary>
+    [TestMethod]
+    public async Task EnemiesAndTheirAreaLieBetweenTheGreyAndTheHero()
+    {
+        await using var context = new UiTestContext();
+        var map = Render(context, CreateMapWithEnemies([new(0, 0, 3)]), OneMove);
+
+        Assert.AreEqual("M0 2h4v1h-4z", map.Find(".map-enemy-vision").GetAttribute("d"));
+        Assert.AreSequenceEqual(["1", "2"], map.FindAll(".map-enemy-number").Select(number => number.TextContent));
+        Assert.IsTrue(map.FindAll(".map-enemy").All(enemy => enemy.LocalName == "rect"));
+        var all = map.FindAll("*").ToList();
+        string[] layers =
+        [
+            ".map-explored", ".map-block", ".map-enemy-vision", ".map-vision", ".map-enemy", ".map-actor",
+            ".map-trail-casing", ".map-trail",
+        ];
+        var places = layers.Select(layer => all.FindIndex(item => item.Matches(layer))).ToList();
+        Assert.DoesNotContain(-1, places);
+        Assert.AreSequenceEqual(places.Order(), places);
+    }
+
+    /// <summary>A step has lists of its own, also when they are equal: only what has changed is drawn again.</summary>
+    [TestMethod]
+    public async Task StepOfOneEnemyDrawsOnlyTheEnemiesAgain()
+    {
+        await using var context = new UiTestContext();
+        var state = CreateMapWithEnemies([new(0, 0, 3)]);
+        var map = Render(context, state, Trail.Empty);
+        int[] before = [.. GetCounts()];
+
+        map.Render(parameters => parameters.Add(view => view.Map, state.Move(
+            [(9, new(2, 2))], [new(0, 0, 1)], state.Explored, new EnemyViewDto([new(0, 0, 3)], false, false))));
+
+        Assert.AreSequenceEqual(new[] { before[0] + 1, before[1], before[2], before[3], before[4], before[5] }, GetCounts());
+        Assert.AreEqual("2.14", map.FindAll(".map-enemy")[1].GetAttribute("x"));
+
+        IEnumerable<int> GetCounts() =>
+        [
+            map.FindComponent<MapEnemies>().RenderCount, map.FindComponent<MapActors>().RenderCount,
+            map.FindComponent<MapEnemyVision>().RenderCount, map.FindComponent<MapVision>().RenderCount,
+            map.FindComponent<MapExplored>().RenderCount, map.FindComponent<MapThings>().RenderCount,
+        ];
+    }
+
+    [TestMethod]
+    public async Task TooltipSaysWhoIsThereAndWhoSeesTheCell()
+    {
+        await using var context = new UiTestContext();
+        var map = CreateMapWithEnemies([new(2, 0, 3), new(0, 0, 0)]);
+
+        Assert.AreEqual("(0,0) hero, seen by an enemy", MapTexts.GetCell(new(0, 0), map));
+        Assert.AreEqual("(0,2) enemy 2, not visible to the hero, seen by an enemy", MapTexts.GetCell(new(0, 2), map));
+        Assert.AreEqual("(1,0) empty", MapTexts.GetCell(new(1, 0), map));
+        Assert.AreEqual("(2,1) empty, not visible to the hero", MapTexts.GetCell(new(2, 1), map));
+    }
+
+    /// <summary>
+    /// AC-20: the red cells are the union of what the enemies see, the blue ones those of the hero, for any two areas. Here all
+    /// see in a circle; the union is made of single cells, and Host gives it as runs.
+    /// </summary>
+    [TestMethod]
+    public async Task EachAreaIsDrawnWithExactlyItsCellsWhereverTheyOverlap()
+    {
+        const int width = 20;
+        const int height = 14;
+        await using var context = new UiTestContext();
+        var random = new Random(3);
+        var overlaps = 0;
+        for (var round = 0; round < 60; round++)
+        {
+            var (hero, enemies) = (Pick(), Enumerable.Range(0, random.Next(1, 7)).Select(_ => Pick()).ToList());
+            var (blue, red) = (Look(hero, 5).ToHashSet(), enemies.SelectMany(enemy => Look(enemy, round % 5)).ToHashSet());
+            overlaps += blue.Overlaps(red) ? 1 : 0;
+
+            var map = Render(context, EpisodeMap.From(new(
+                width,
+                height,
+                [
+                    new MapObjectDto { Id = 1, Kind = "actor", X = hero.X, Y = hero.Y },
+                    new MapObjectDto { Id = 2, Kind = "exit", X = 0, Y = 0 },
+                    .. enemies.Select((cell, index) => new MapObjectDto { Id = 3 + index, Kind = "enemy", X = cell.X, Y = cell.Y }),
+                ],
+                ToRuns(blue),
+                ToRuns(blue),
+                new EnemyViewDto(ToRuns(red), SeesWholeMap: false, SeesHero: red.Contains(hero)))), Trail.Empty);
+
+            AssertIsDrawn(map.Find(".map-vision"), blue);
+            AssertIsDrawn(map.Find(".map-enemy-vision"), red);
+        }
+
+        Assert.IsGreaterThan(20, overlaps);
+
+        PositionDto Pick() => new(random.Next(width), random.Next(height));
+
+        static IEnumerable<PositionDto> Look(PositionDto center, int radius) =>
+            from x in Enumerable.Range(0, width)
+            from y in Enumerable.Range(0, height)
+            where ((x - center.X) * (x - center.X)) + ((y - center.Y) * (y - center.Y)) <= radius * radius
+            select new PositionDto(x, y);
+
+        static void AssertIsDrawn(IElement layer, HashSet<PositionDto> cells) => Assert.IsTrue(
+            DrawnVision.Read(layer).SetEquals(cells.Select(cell => (height - 1 - cell.Y, cell.X))));
+    }
+
+    /// <summary>Requirement 25: an area that covers the map only by its size has a tint, also with one enemy.</summary>
+    [TestMethod]
+    public async Task AreaThatCoversASmallMapIsTinted()
+    {
+        await using var context = new UiTestContext();
+        CellRunDto[] everything = [new(0, 0, 3), new(1, 0, 3), new(2, 0, 3)];
+        var map = Render(context, EpisodeMap.From(new(
+            4,
+            3,
+            [
+                new MapObjectDto { Id = 1, Kind = "actor", X = 0, Y = 0 },
+                new MapObjectDto { Id = 2, Kind = "exit", X = Exit.X, Y = Exit.Y },
+                new MapObjectDto { Id = 3, Kind = "enemy", X = 2, Y = 1 },
+            ],
+            everything,
+            everything,
+            new EnemyViewDto(everything, SeesWholeMap: false, SeesHero: true))), Trail.Empty);
+
+        foreach (var layer in new[] { ".map-vision", ".map-enemy-vision" })
+        {
+            Assert.HasCount(12, DrawnVision.Read(map.Find(layer)), layer);
+        }
+    }
+
+    private static List<CellRunDto> ToRuns(HashSet<PositionDto> cells)
+    {
+        var runs = new List<CellRunDto>();
+        foreach (var cell in cells.OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
+        {
+            if (runs.Count > 0 && runs[^1].Y == cell.Y && runs[^1].To == cell.X - 1)
+            {
+                runs[^1] = runs[^1] with { To = cell.X };
+            }
+            else
+            {
+                runs.Add(new(cell.Y, cell.X, cell.X));
+            }
+        }
+
+        return runs;
+    }
+
+    private static EpisodeMap CreateMapWithEnemies(IReadOnlyList<CellRunDto> seenByEnemies) => EpisodeMap.From(new(
+        4,
+        3,
+        [
+            new MapObjectDto { Id = 9, Kind = "enemy", X = 0, Y = 2 },
+            new MapObjectDto { Id = 1, Kind = "actor", X = 0, Y = 0 },
+            new MapObjectDto { Id = 2, Kind = "exit", X = Exit.X, Y = Exit.Y },
+            new MapObjectDto { Id = 3, Kind = "block", X = 1, Y = 1 },
+            new MapObjectDto { Id = 4, Kind = "enemy", X = 3, Y = 0 },
+        ],
+        [new(0, 0, 1)],
+        [new(0, 0, 3)],
+        new EnemyViewDto(seenByEnemies, SeesWholeMap: false, SeesHero: true)));
+
     private static IRenderedComponent<MapView> Render(UiTestContext context, EpisodeMap map, Trail trail) =>
         context.Render<MapView>(parameters => parameters.Add(view => view.Map, map).Add(view => view.Trail, trail));
 
-    private static EpisodeMap CreateMap(PositionDto actor, IReadOnlyList<CellRunDto>? visible = null) => EpisodeMap.From(new(
+    private static EpisodeMap CreateMap(
+        PositionDto actor,
+        IReadOnlyList<CellRunDto>? visible = null,
+        IReadOnlyList<CellRunDto>? explored = null) => EpisodeMap.From(new(
         4,
         3,
         [
@@ -192,7 +383,8 @@ public sealed class MapViewTests
             new MapObjectDto { Id = 2, Kind = "exit", X = Exit.X, Y = Exit.Y },
             new MapObjectDto { Id = 3, Kind = "block", X = 1, Y = 1 },
         ],
-        visible));
+        visible,
+        explored));
 
     /// <summary>Every element is 400 x 300 pixels.</summary>
     private sealed class FixedSizeObserverFactory : IResizeObserverFactory

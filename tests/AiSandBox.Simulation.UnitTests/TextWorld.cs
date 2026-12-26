@@ -5,11 +5,13 @@ namespace AiSandBox.Simulation.UnitTests;
 
 /// <summary>
 /// Worlds written as text, one character per cell, rows divided by '/' and the top row first: "..E/A#." has the actor in
-/// (0, 0). A: actor, E: exit, X: both of them in one cell, #: block, .: empty.
+/// (0, 0). A: actor, E: exit, X: both of them in one cell, #: block, .: empty. 1 to 9: enemies.
 /// </summary>
 internal static class TextWorld
 {
-    /// <summary>The actor gets the id 1, the exit 2, the blocks 3 and up in reading order.</summary>
+    private const int FirstEnemyId = 101;
+
+    /// <summary>The actor gets the id 1, the exit 2, the blocks 3 and up in reading order, enemy n the id 100 + n.</summary>
     public static WorldState Parse(string text)
     {
         var rows = text.Split('/');
@@ -29,6 +31,11 @@ internal static class TextWorld
                 if (cell is 'E' or 'X')
                 {
                     objects.Add(new(GridObjectKind.Exit, 2, position));
+                }
+
+                if (cell is >= '1' and <= '9')
+                {
+                    objects.Add(new(GridObjectKind.Enemy, FirstEnemyId + (cell - '1'), position));
                 }
 
                 if (cell is '#')
@@ -79,8 +86,9 @@ internal static class TextWorld
 
     private static string Describe(Position position) => $"({position.X}, {position.Y})";
 
-    private static char Draw(IReadOnlyList<VisibleObject> cell) =>
-        string.Join(' ', cell.Select(item => item.Kind).Order()) switch
+    private static char Draw(IReadOnlyList<VisibleObject> cell) => cell is [{ Kind: GridObjectKind.Enemy } enemy]
+        ? (char)('1' + (enemy.Id!.Value.Value - FirstEnemyId))
+        : string.Join(' ', cell.Select(item => item.Kind).Order()) switch
         {
             "" => '.',
             "Block" => '#',

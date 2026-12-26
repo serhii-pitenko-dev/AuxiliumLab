@@ -35,7 +35,7 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
             throw;
         }
 
-        LogFinished(result.Seed, result.Outcome, result.Turns, result.Steps, result.BlockedSteps);
+        LogFinished(result.Seed, result.Outcome, result.Turns, result.Steps, result.BlockedSteps, result.AllSteps);
         return result;
     }
 
@@ -46,25 +46,21 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
     {
         cancellationToken.ThrowIfCancellationRequested();
         var initialState = setup.InitialState ?? MapGenerator.Generate(setup.Map!, setup.Seed);
-        var episode = new Episode(new World(initialState, setup.VisionRadius), setup);
-        var session = decisionService.StartEpisode(
-            new DecisionSetup(setup.Seed, [new ActorSetup(episode.ActorId, setup.ActorBrain)])
-            {
-                VisionRadius = setup.VisionRadius,
-                ActorSpeed = setup.ActorSpeed,
-                Model = setup.Model,
-            });
+        var episode = new Episode(new World(initialState), setup);
+        var session = decisionService.StartEpisode(new DecisionSetup(setup.Seed, episode.Actors));
         await listener.OnStartedAsync(initialState);
 
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var side = episode.Current.Side;
             var observation = episode.Observe();
             var action = await DecideAsync(session, observation, cancellationToken);
             var step = episode.Apply(action);
             LogStep(
                 step.Number,
                 step.Turn,
+                side,
                 step.ActorId.Value,
                 observation.Position.X,
                 observation.Position.Y,
@@ -76,11 +72,6 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
             // Before the token is checked again: an episode whose last step was applied is finished, not cancelled.
             if (episode.Result is { } result)
             {
-                if (listener is ILastObservationListener lastObservationListener)
-                {
-                    await lastObservationListener.OnEndedAsync(episode.Observe());
-                }
-
                 return result;
             }
         }
@@ -132,7 +123,12 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
                 setup.MaxTurns,
                 setup.ActorSpeed,
                 setup.VisionRadius,
-                setup.ActorBrain);
+                setup.ActorBrain,
+                map.EnemyCount,
+                map.EnemyDistance,
+                setup.Enemies.Speed,
+                setup.Enemies.VisionRadius,
+                setup.Enemies.Brain);
         }
         else
         {
@@ -143,36 +139,45 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
                 setup.MaxTurns,
                 setup.ActorSpeed,
                 setup.VisionRadius,
-                setup.ActorBrain);
+                setup.ActorBrain,
+                setup.InitialState.CountEnemies(),
+                setup.Enemies.Speed,
+                setup.Enemies.VisionRadius,
+                setup.Enemies.Brain);
         }
     }
 
     [LoggerMessage(
         LogLevel.Debug,
         "Episode started: seed {Seed}, generated map {Width}x{Height} with {BlockSharePercent}% blocks, "
-        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, vision radius {VisionRadius}, brain {ActorBrain}")]
+        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, vision radius {VisionRadius}, brain {ActorBrain}, "
+        + "at most {EnemyCount} enemies from distance {EnemyDistance} on with speed {EnemySpeed}, "
+        + "vision radius {EnemyVisionRadius}, brain {EnemyBrain}")]
     private partial void LogStartedOnGeneratedMap(
         long seed, int width, int height, int blockSharePercent, int maxTurns, int actorSpeed, int visionRadius,
-        BrainKind actorBrain);
+        BrainKind actorBrain, int enemyCount, int enemyDistance, int enemySpeed, int enemyVisionRadius, BrainKind enemyBrain);
 
     [LoggerMessage(
         LogLevel.Debug,
         "Episode started: seed {Seed}, ready state {Width}x{Height}, "
-        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, vision radius {VisionRadius}, brain {ActorBrain}")]
+        + "at most {MaxTurns} turns, actor speed {ActorSpeed}, vision radius {VisionRadius}, brain {ActorBrain}, "
+        + "{EnemyCount} enemies with speed {EnemySpeed}, vision radius {EnemyVisionRadius}, brain {EnemyBrain}")]
     private partial void LogStartedFromReadyState(
         long seed, int width, int height, int maxTurns, int actorSpeed, int visionRadius,
-        BrainKind actorBrain);
+        BrainKind actorBrain, int enemyCount, int enemySpeed, int enemyVisionRadius, BrainKind enemyBrain);
 
     [LoggerMessage(
         LogLevel.Debug,
-        "Step {Step} of turn {Turn}: actor {ActorId} at ({X}, {Y}) with {StepsLeft} steps left: {Action}, {Result}")]
+        "Step {Step} of turn {Turn}: {Side} {ActorId} at ({X}, {Y}) with {StepsLeft} steps left: {Action}, {Result}")]
     private partial void LogStep(
-        int step, int turn, int actorId, int x, int y, int stepsLeft, ActorAction action, StepResult result);
+        int step, int turn, ActorSide side, int actorId, int x, int y, int stepsLeft, ActorAction action, StepResult result);
 
     [LoggerMessage(
         LogLevel.Debug,
-        "Episode finished: seed {Seed}, {Outcome}, {Turns} turns, {Steps} steps, {BlockedSteps} blocked")]
-    private partial void LogFinished(long seed, EpisodeOutcome outcome, int turns, int steps, int blockedSteps);
+        "Episode finished: seed {Seed}, {Outcome}, {Turns} turns, {Steps} steps of the hero, {BlockedSteps} blocked, "
+        + "{AllSteps} steps of all actors")]
+    private partial void LogFinished(
+        long seed, EpisodeOutcome outcome, int turns, int steps, int blockedSteps, int allSteps);
 
     [LoggerMessage(LogLevel.Debug, "Episode cancelled: seed {Seed}")]
     private partial void LogCancelled(long seed);

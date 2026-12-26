@@ -27,6 +27,10 @@
     <MudText Class="mt-4" Typo="Typo.body2">
         Share of blocked steps: <FigureValue Figure="FigureTexts.GetBlockedStepShare(Figures)" />
     </MudText>
+    @if (Figures.Series.Enemies.Count > 0)
+    {
+        <MudText Typo="Typo.body2">@SeriesTexts.OnlyHeroCounts</MudText>
+    }
 </div>
 
 @code {

@@ -25,6 +25,7 @@ internal sealed class SaveLiveRunHandler(
                     VisionRadius = settings.VisionRadius,
                     ActorBrain = settings.ActorBrain,
                     ModelId = settings.ModelId,
+                    Enemies = settings.Enemies,
                 },
                 seed,
                 Threads: null,

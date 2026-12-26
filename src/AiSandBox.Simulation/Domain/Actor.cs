@@ -3,9 +3,12 @@ using AiSandBox.Simulation.Contracts;
 
 namespace AiSandBox.Simulation.Domain;
 
-internal sealed class Actor(int id, Position position) : GridObject(id, position)
+/// <summary>The hero or an enemy. Which cells it can enter: <see cref="World"/>.</summary>
+internal sealed class Actor(int id, ActorSide side, Position position) : GridObject(id, position)
 {
-    public override GridObjectKind Kind => GridObjectKind.Actor;
+    public ActorSide Side => side;
+
+    public override GridObjectKind Kind => side == ActorSide.Hero ? GridObjectKind.Actor : GridObjectKind.Enemy;
 
     public override bool Transparent => true;
 

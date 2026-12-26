@@ -52,7 +52,7 @@ public sealed class ApiClientTests
     {
         var client = CreateClient(_ => Answer(
             HttpStatusCode.Conflict,
-            """{"status":409,"code":"ModelInUse","seriesIds":[16,9007199254740993],"presetNames":["Mine","Big"]}"""));
+            """{"status":409,"code":"ModelInUse","seriesIds":[16,9007199254740993],"presetNames":["Mine","Big"],"trainingNames":["Next"]}"""));
 
         var exception = await Assert.ThrowsExactlyAsync<ApiException>(
             () => client.CancelTrainingAsync(3, TestContext.CancellationToken));
@@ -60,6 +60,31 @@ public sealed class ApiClientTests
         Assert.AreEqual(ErrorCodes.ModelInUse, exception.Code);
         Assert.AreSequenceEqual([16, 9_007_199_254_740_993], exception.SeriesIds);
         Assert.AreSequenceEqual(["Mine", "Big"], exception.PresetNames);
+        Assert.AreSequenceEqual(["Next"], exception.TrainingNames);
+    }
+
+    [TestMethod]
+    public async Task ProposalIsAskedWithTheGivenInputs()
+    {
+        List<string> requests = [];
+        var client = CreateClient(request =>
+        {
+            requests.Add(request.RequestUri!.PathAndQuery);
+            return Answer(HttpStatusCode.OK, "[]");
+        });
+        var query = new ProposedStagesQueryDto { Width = 30, Height = 20, ActorSpeed = 3 };
+
+        await client.GetProposedStagesAsync(query, TestContext.CancellationToken);
+        await client.GetProposedStagesAsync(
+            query with { Learns = "Enemies", EnemyCount = 2, EnemySpeed = 4, EnemyDistance = 6 }, TestContext.CancellationToken);
+
+        Assert.AreSequenceEqual(
+            [
+                "/api/trainings/proposed-stages?width=30&height=20&actorSpeed=3",
+                "/api/trainings/proposed-stages?width=30&height=20&actorSpeed=3"
+                    + "&learns=Enemies&enemyCount=2&enemySpeed=4&enemyDistance=6",
+            ],
+            requests);
     }
 
     [TestMethod]
@@ -170,6 +195,7 @@ public sealed class ApiClientTests
             () => client.GetCurrentLiveRunAsync(token),
             () => client.GetLiveRunAsync(LiveRun, token),
             () => client.GetLiveRunStepsAsync(LiveRun, 101, 50, token),
+            () => client.GetLiveRunHeroStepsAsync(LiveRun, 101, 50, token),
             () => client.GetLiveRunStateAsync(LiveRun, 9, token),
             () => client.StopLiveRunAsync(LiveRun, token),
             () => client.CancelLiveRunAsync(LiveRun, token),
@@ -185,6 +211,7 @@ public sealed class ApiClientTests
             () => client.CancelSeriesAsync(16, token),
             () => client.GetRecordingsAsync(16, 0, 20, token),
             () => client.GetRecordingStepsAsync(16, 4, 1, 100, token),
+            () => client.GetRecordingHeroStepsAsync(16, 4, 101, 100, token),
             () => client.GetRecordingStateAsync(16, 4, 0, token),
             () => client.DeleteRecordingsAsync(16, token),
             () => client.GetFiguresAsync([16, 15], token),
@@ -206,6 +233,7 @@ public sealed class ApiClientTests
             "GET /api/live-runs/current",
             $"GET /api/live-runs/{LiveRun}",
             $"GET /api/live-runs/{LiveRun}/steps?from=101&take=50",
+            $"GET /api/live-runs/{LiveRun}/steps?before=101&take=50&actor=hero",
             $"GET /api/live-runs/{LiveRun}/state?step=9",
             $"POST /api/live-runs/{LiveRun}/stop",
             $"DELETE /api/live-runs/{LiveRun}",
@@ -220,6 +248,7 @@ public sealed class ApiClientTests
             "DELETE /api/series/16",
             "GET /api/series/16/recordings?skip=0&take=20",
             "GET /api/series/16/recordings/4/steps?from=1&take=100",
+            "GET /api/series/16/recordings/4/steps?before=101&take=100&actor=hero",
             "GET /api/series/16/recordings/4/state?step=0",
             "DELETE /api/series/16/recordings",
             "GET /api/statistics?seriesId=16&seriesId=15",

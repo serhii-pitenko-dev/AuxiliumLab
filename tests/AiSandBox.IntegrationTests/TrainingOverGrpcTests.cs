@@ -92,7 +92,7 @@ public sealed class TrainingOverGrpcTests
         Assert.AreSequenceEqual(training.Stages.Select(Describe), after.Stages.Select(Describe));
         Assert.AreEqual(ScriptedCallEnd.Cancelled, await (await trainer.WaitForCallAsync(Token)).Ended.WaitAsync(Token));
         Assert.AreEqual(
-            new ModelDto(id, training.Name, Radius, TrainingFailed: true),
+            new ModelDto(id, training.Name, ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: true),
             (await scenario.ReadAsync<ModelDto[]>("/models")).Single());
         await PlayAsync(scenario, id, seed: 9);
     }
@@ -156,16 +156,14 @@ public sealed class TrainingOverGrpcTests
     {
         var inputs = new List<float[]>();
         var hasEnded = false;
-        var size = 0;
         await using var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(Model, ChooseMove, message =>
         {
-            size = message.StartTraining?.InputSize ?? size;
-            if ((message.StartStage?.Inputs ?? message.Step?.Inputs) is { } sent && !hasEnded)
+            if ((message.StartStage?.Deciders ?? message.Step?.Deciders) is { } deciders && !hasEnded)
             {
-                hasEnded = message.Step is { } step && step.Ended[0];
+                hasEnded = message.Step?.Completed.Any(decision => decision is { Game: 0, Ended: true }) is true;
                 if (!hasEnded)
                 {
-                    inputs.Add([.. sent.Take(size)]);
+                    inputs.Add([.. deciders.Single(actor => actor.Game == 0).Input]);
                 }
             }
 
@@ -193,6 +191,68 @@ public sealed class TrainingOverGrpcTests
         Assert.IsTrue(hasEnded);
         Assert.IsGreaterThan(1, inputs.Count);
         Assert.AreEqual(inputs.Count, played.Steps);
+        Assert.HasCount(inputs.Count, model.Inputs);
+        for (var step = 0; step < inputs.Count; step++)
+        {
+            Assert.AreSequenceEqual(inputs[step], model.Inputs[step], $"Step {step}");
+        }
+    }
+
+    /// <summary>
+    /// Spec 0014, AC-11: as above for two enemies and version 2 of the input. Both follow the moves of one list, in the order of
+    /// their decisions; GoRight plays the hero.
+    /// </summary>
+    [TestMethod]
+    public async Task ModelOfTheEnemiesGetsTheSameInputInATrainingAndInALiveRun()
+    {
+        const int numbersPerCell = 7;
+        var inputs = new List<float[]>();
+        var hasEnded = false;
+        var file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "model-v2-r3.onnx"));
+        await using var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(file, ChooseMove, message =>
+        {
+            if ((message.StartStage?.Deciders ?? message.Step?.Deciders) is { } deciders && !hasEnded)
+            {
+                hasEnded = message.Step?.Completed.Any(decision => decision is { Game: 0, Ended: true }) is true;
+                if (!hasEnded)
+                {
+                    inputs.Add([.. deciders.Single(actor => actor.Game == 0).Input]);
+                }
+            }
+
+            return Task.FromResult(false);
+        }));
+        var model = new ScriptedModel(Radius, decision => (ActorAction)ChooseMove(decision, 0), numbersPerCell);
+        await using var scenario = await StartAsync(
+            trainer.Address, configure: services => services.AddSingleton<IModelEvaluatorFactory>(model));
+        scenario.Brain.Know(SeedOfTheMaps, 1000);
+        var id = (await StartTrainingAsync(scenario, new StartTrainingDto
+        {
+            Name = "Hunters",
+            Learns = "Enemies",
+            Seed = Seed,
+            BlockSharePercent = 10,
+            Enemies = new EnemySettingsDto { Count = 2, Distance = 3, VisionRadius = Radius },
+            Stages = [new StartTrainingStageDto { Width = 10, Height = 10, Episodes = 100, MaxTurns = MaxTurns }],
+        })).Id;
+        await WaitForEndAsync(scenario, id);
+
+        var liveRun = Read<LiveRunStartedDto>(await scenario.PostAsync("/live-runs", new StartLiveRunDto
+        {
+            Seed = SeedOfTheMaps,
+            Width = 10,
+            Height = 10,
+            BlockSharePercent = 10,
+            MaxTurns = MaxTurns,
+            Brain = "GoRight",
+            Enemies = new EnemySettingsDto { Count = 2, Distance = 3, Brain = Brain, ModelId = id },
+        }));
+        var played = await WaitForLiveRunAsync(scenario, liveRun.Id);
+
+        Assert.IsTrue(hasEnded);
+        Assert.AreEqual(played.AllSteps - played.Steps, inputs.Count);
+        Assert.AreEqual((numbersPerCell * 49) + 6, inputs[0].Length);
+        Assert.IsTrue(inputs.Any(input => input.AsSpan(5 * 49, 49).ContainsAnyExcept(0f)), "The hero is never seen.");
         Assert.HasCount(inputs.Count, model.Inputs);
         for (var step = 0; step < inputs.Count; step++)
         {
@@ -266,9 +326,125 @@ public sealed class TrainingOverGrpcTests
         Assert.IsGreaterThan(1000, training.Stages[0].Episodes);
         Assert.AreEqual("Completed", (await WaitForEndAsync(scenario, next)).State);
         Assert.AreSequenceEqual(
-            [new ModelDto(next, $"PPO 10x10 b20 r3 #{next}", Radius, false), new ModelDto(id, $"PPO 20x20 b20 r3 #{id}", Radius, true)],
+            [
+                new ModelDto(next, $"PPO 10x10 b20 r3 #{next}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: false),
+                new ModelDto(id, $"PPO 20x20 b20 r3 #{id}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: true),
+            ],
             await scenario.ReadAsync<ModelDto[]>("/models"));
         await PlayAsync(scenario, id, seed: 9);
+    }
+
+    /// <summary>
+    /// Spec 0014, AC-14, AC-17 and requirement 19: both models of every stage are saved together, or none of them, also when an
+    /// action of one of the actors is missing. The marks of the stages are read again by another Host.
+    /// </summary>
+    [TestMethod]
+    [DataRow("BothInTurns", 7, null)]
+    [DataRow("BothInTurns", 7, "missing")]
+    [DataRow("BothInTurns", 7, "twice")]
+    [DataRow("BothInTurns", 7, "damaged")]
+    [DataRow("BothInTurns", 7, "action")]
+    [DataRow("BothAtOnce", null, null)]
+    [DataRow("BothAtOnce", null, "missing")]
+    [DataRow("BothAtOnce", null, "twice")]
+    [DataRow("BothAtOnce", null, "damaged")]
+    [DataRow("BothAtOnce", null, "action")]
+    public async Task ModelsOfBothSidesAreThoseOfOneStage(string mode, int? learningsPerPhase, string? fault)
+    {
+        var file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "model-v2-r3.onnx"));
+        var starts = new List<StartTraining>();
+        var stage = 0;
+        HostMessage? sentAfterTheFault = null;
+        await using var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(file, ChooseMove, async message =>
+        {
+            stage += message.StartStage is null ? 0 : 1;
+            if (message.StartTraining is { } start)
+            {
+                starts.Add(start);
+            }
+
+            if (fault is null || stage != 2 || message.Step is not { } step)
+            {
+                return false;
+            }
+
+            if (fault == "action")
+            {
+                await call.SendActionsAsync([.. step.Deciders.Skip(1).Select(_ => 1)]);
+                sentAfterTheFault = await call.ReadAsync();
+                return true;
+            }
+
+            if (!step.FinishStage)
+            {
+                return false;
+            }
+
+            Side[] sides = fault switch
+            {
+                "missing" => [Side.Hero],
+                "twice" => [Side.Enemy, Side.Enemy],
+                _ => [Side.Hero, Side.Enemy],
+            };
+            await call.SendAsync(new TrainerMessage
+            {
+                StageModels = new StageModels
+                {
+                    Models =
+                    {
+                        sides.Select(side => new SideModel
+                        {
+                            Side = side,
+                            Onnx = Google.Protobuf.ByteString.CopyFrom(
+                                fault == "damaged" && side == Side.Enemy ? new byte[] { 1, 2, 3 } : file),
+                        }),
+                    },
+                    Learnings = { new Learnings { Side = Side.Hero, Count = 2 }, new Learnings { Side = Side.Enemy, Count = 2 } },
+                },
+            });
+            sentAfterTheFault = await call.ReadAsync();
+            return true;
+        }));
+        await using var scenario = await StartAsync(trainer.Address);
+        var id = (await StartTrainingAsync(scenario, new StartTrainingDto
+        {
+            Name = "Both",
+            Learns = mode,
+            LearningsPerPhase = learningsPerPhase,
+            Seed = Seed,
+            VisionRadius = Radius,
+            Enemies = new EnemySettingsDto { Count = 2, Distance = 3, VisionRadius = Radius },
+            Stages =
+            [
+                .. Enumerable.Repeat(
+                    new StartTrainingStageDto { Width = 10, Height = 10, Episodes = 100, MaxTurns = MaxTurns }, 2),
+            ],
+        })).Id;
+        await WaitForEndAsync(scenario, id);
+        await scenario.RestartAsync();
+        Assert.IsNull(sentAfterTheFault, "Host has nothing more to say, so nothing of that message was played.");
+
+        var training = await GetTrainingAsync(scenario, id);
+        var savedStage = fault is null ? 2 : 1;
+        Assert.AreEqual(
+            (fault is null ? "Completed" : "Failed", mode, learningsPerPhase, null),
+            (training.State, training.Learns, training.LearningsPerPhase, training.ThresholdPercent));
+        Assert.AreEqual(fault is null ? null : "TrainerFailed", training.Failure?.Code);
+        Assert.AreSequenceEqual(
+            ["Finished", fault is null ? "Finished" : "Running"], training.Stages.Select(item => item.State));
+        Assert.AreSequenceEqual(
+            [
+                new TrainingSideDto(ActorSides.Hero, savedStage, HasUsableModel: true, SeesEnemies: true),
+                new TrainingSideDto(ActorSides.Enemy, savedStage, HasUsableModel: true, SeesEnemies: true),
+            ],
+            training.Sides);
+        Assert.AreSequenceEqual(
+            [$"1 {savedStage}", $"2 {savedStage}"],
+            await scenario.QueryAsync("SELECT concat_ws(' ', side, stage) FROM simulation.trained_models ORDER BY side"));
+        Assert.HasCount(2, await scenario.ReadAsync<ModelDto[]>("/models"));
+        var sent = starts.Single();
+        Assert.AreEqual((learningsPerPhase ?? 0, 2), (sent.LearningsPerPhase, sent.InputVersion));
+        Assert.AreSequenceEqual([Side.Hero, Side.Enemy], sent.Sides.Select(item => item.Side));
     }
 
     /// <summary>
@@ -472,14 +648,13 @@ public sealed class TrainingOverGrpcTests
     /// </summary>
     private static StartTrainingDto Create(int stages) => new()
     {
-        LargestMap = 10 * stages,
         ActorSpeed = Speed,
         VisionRadius = Radius,
         Seed = Seed,
         Stages =
         [
             .. Enumerable.Range(1, stages).Select(
-                number => new StartTrainingStageDto { Side = 10 * number, Episodes = 100, MaxTurns = MaxTurns }),
+                number => new StartTrainingStageDto { Width = 10 * number, Height = 10 * number, Episodes = 100, MaxTurns = MaxTurns }),
         ],
     };
 
@@ -546,13 +721,14 @@ public sealed class TrainingOverGrpcTests
         var episodes = new List<(bool IsWon, int Steps)>();
         foreach (var step in messages.Where(message => message.Step is not null).Select(message => message.Step))
         {
-            for (var game = 0; game < steps.Length; game++)
+            Assert.AreSequenceEqual(Enumerable.Range(0, steps.Length), step.Completed.Select(decision => decision.Game));
+            foreach (var decision in step.Completed)
             {
-                steps[game]++;
-                if (step.Ended[game])
+                steps[decision.Game]++;
+                if (decision.Ended)
                 {
-                    episodes.Add((step.Rewards[game] > 0, steps[game]));
-                    steps[game] = 0;
+                    episodes.Add((decision.Reward > 0, steps[decision.Game]));
+                    steps[decision.Game] = 0;
                 }
             }
         }

@@ -58,9 +58,12 @@ public sealed class LiveRunsApiTests
                 ModelName = null,
                 ModelDeleted = false,
                 Seed = long.MinValue,
+                Enemies = new EnemiesDto { Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" },
                 Steps = ended.Steps,
+                AllSteps = ended.Steps,
                 Turns = ended.Turns,
                 Outcome = "ExitReached",
+                CaughtBy = null,
                 Failure = null,
             },
             ended);
@@ -121,9 +124,10 @@ public sealed class LiveRunsApiTests
     [DataRow("GET", Unknown + "/state?step=2147483648", null, "step")]
     [DataRow("POST", "/api/live-runs", """{"width":1,"height":0,"blockSharePercent":51,"maxTurns":0,"actorSpeed":0,"visionRadius":-2}""",
         "actorSpeed", "blockSharePercent", "height", "maxTurns", "visionRadius", "width")]
-    [DataRow("POST", "/api/live-runs", """{"width":101,"height":101,"blockSharePercent":-1,"maxTurns":10001,"actorSpeed":11,"visionRadius":101}""",
+    [DataRow("POST", "/api/live-runs", """{"width":151,"height":101,"blockSharePercent":-1,"maxTurns":10001,"actorSpeed":11,"visionRadius":101}""",
         "actorSpeed", "blockSharePercent", "height", "maxTurns", "visionRadius", "width")]
     [DataRow("POST", "/api/live-runs", """{"brain":"Clever"}""", "brain")]
+    [DataRow("POST", "/api/live-runs", """{"brain":"chaser"}""", "brain")]
     [DataRow("POST", "/api/live-runs", """{"brain":"trainedModel"}""", "modelId")]
     [DataRow("POST", "/api/live-runs", """{"modelId":1}""", "modelId")]
     [DataRow("POST", "/api/live-runs", """{"seed":9223372036854775808}""", "seed")]

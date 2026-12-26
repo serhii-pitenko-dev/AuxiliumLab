@@ -8,6 +8,7 @@ public sealed record RecordingSettings
 {
     public EpisodeOutcome? Outcome { get; init; }
 
+    /// <summary>Counts the steps of the hero, like all conditions about steps.</summary>
     public int? StepsFrom { get; init; }
 
     public int? StepsTo { get; init; }

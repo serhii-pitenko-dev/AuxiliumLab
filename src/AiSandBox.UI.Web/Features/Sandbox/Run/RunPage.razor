@@ -22,13 +22,21 @@
     else
     {
         <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
-            <EpisodeSettingsFields @ref="fields" Form="form" Presets="Presets" PresetsChanged="ReadPresetsAgain"
-                                   Models="Models" Disabled="isStarting" />
-            <MudForm @ref="seedForm" Class="mt-2" Disabled="isStarting">
-                <div style="max-width: 24rem">
-                    <SeedField Label="Seed" @bind-Value="seed" />
-                </div>
-            </MudForm>
+            <div class="compact-fields">
+                <EpisodeSettingsFields @ref="fields" Form="form" Presets="Presets" PresetsChanged="ReadPresetsAgain"
+                                       Models="Models" Disabled="isStarting">
+                    <BeforeNumbers>
+                        <MudForm @ref="seedForm" Class="compact-form" Disabled="isStarting">
+                            <SeedField Label="Seed" IsCompact="true" @bind-Value="seed" />
+                        </MudForm>
+                        <div class="compact-break"></div>
+                    </BeforeNumbers>
+                    <AfterNumbers>
+                        @* In no form: an error of the pace does not hinder the start. *@
+                        <PaceFields Pace="pace" IsCompact="true" />
+                    </AfterNumbers>
+                </EpisodeSettingsFields>
+            </div>
         </MudPaper>
     }
 </MudCollapse>
@@ -37,7 +45,7 @@
 {
     <EpisodePlayerView Player="live.Player" Pace="pace" View="view">
         <div class="d-flex flex-wrap align-center gap-4 mb-2">
-            <LiveRunProgress Player="live.Player" />
+            <LiveRunProgress Player="live.Player" HasEnemies="@(live.State.Enemies.Count > 0)" />
             @if (live.IsRunning)
             {
                 <BusyButton Text="Stop simulation" Busy="live.IsStopping" Disabled="live.IsCancelling"
@@ -119,11 +127,11 @@ else if (!isLooking)
         }
     }
 
-    private protected override void ChooseModel(BrainChoice model)
+    private protected override void ChooseModel(BrainChoice model, string side)
     {
         if (!isStarting)
         {
-            form!.Choose(model, Models);
+            form!.Choose(model, side, Models);
         }
     }
 
@@ -216,6 +224,8 @@ else if (!isLooking)
                 progress,
                 Time,
                 exception => _ = DispatchExceptionAsync(exception)));
+        // Before it is drawn: a new live run plays at once, and its first step has to wait for the right time already.
+        pace.ApplyTo(live.Player);
         _ = live.Player.OpenAsync();
     }
 
@@ -246,9 +256,11 @@ else if (!isLooking)
             VisionRadius = form.Settings.VisionRadius,
             Brain = form.Settings.Brain,
             ModelId = form.Settings.ModelId,
+            Enemies = form.Settings.ToEnemies(),
             Seed = seed,
         };
-        var modelName = Models.Find(start.ModelId)?.Name;
+        var modelName = Models.Find(start.ModelId, ActorSides.Hero)?.Name;
+        var enemyModelName = Models.Find(start.Enemies?.ModelId, ActorSides.Enemy)?.Name;
         isStarting = true;
         areSettingsChosen = false;
         try
@@ -256,7 +268,7 @@ else if (!isLooking)
             var started = await Commands.SendAsync(token => Api.StartLiveRunAsync(start, token));
             if (!closing.IsCancellationRequested)
             {
-                Show(ShownLiveRun.CreateState(start, started, modelName));
+                Show(ShownLiveRun.CreateState(start, started, modelName, enemyModelName));
                 live!.Player.Play();
                 areSettingsOpen = areSettingsChosen && areSettingsOpen;
             }

@@ -15,6 +15,11 @@ internal sealed class LiveRunSource(IApiClient api, ApiReader reader, Guid id, A
         reader.ReadUntilAvailableAsync(
             token => api.GetLiveRunStepsAsync(id, from, take, token), cancellationToken, needsDatabase: false);
 
+    public Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(
+        int before, int take, CancellationToken cancellationToken) =>
+        reader.ReadUntilAvailableAsync(
+            token => api.GetLiveRunHeroStepsAsync(id, before, take, token), cancellationToken, needsDatabase: false);
+
     public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
         reader.ReadUntilAvailableAsync(
             token => api.GetLiveRunStateAsync(id, step, token), cancellationToken, needsDatabase: false);

@@ -29,6 +29,7 @@ internal static class TestResults
             State = SeriesState.Completed,
             Settings = new SeriesSettings { Episodes = 10 },
             Model = null,
+            EnemyModel = null,
             ReadyMap = null,
             Recording = null,
             Recordings = 0,

@@ -64,6 +64,7 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
             // What the user has to end or delete first.
             extensions["seriesIds"] = inUse.SeriesIds;
             extensions["presetNames"] = inUse.PresetNames;
+            extensions["trainingNames"] = inUse.TrainingNames;
         }
 
         return extensions;

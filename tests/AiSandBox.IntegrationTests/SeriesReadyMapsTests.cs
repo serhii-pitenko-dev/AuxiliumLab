@@ -156,7 +156,7 @@ public sealed class SeriesReadyMapsTests
         (string Name, Action<JsonNode, JsonArray> Change, string Problem)[] cases =
         [
             ("Width below the limit", (state, _) => state["width"] = 1, "size"),
-            ("Width above the limit", (state, _) => state["width"] = 101, "size"),
+            ("Width above the limit", (state, _) => state["width"] = 151, "size"),
             ("Height below the limit", (state, _) => state["height"] = 0, "size"),
             ("Height above the limit", (state, _) => state["height"] = 101, "size"),
             ("No objects", (_, objects) => objects.Clear(), "Actor"),
@@ -284,19 +284,20 @@ public sealed class SeriesReadyMapsTests
         // As many objects as the API accepts. The actor is next to the exit.
         static MapDto CreateFullMap()
         {
-            const int size = 100;
+            const int width = 150;
+            const int height = 100;
             return new MapDto
             {
-                Width = size,
-                Height = size,
+                Width = width,
+                Height = height,
                 Objects =
                 [
-                    .. Enumerable.Range(0, size * size).Select(cell => new MapObjectDto
+                    .. Enumerable.Range(0, width * height).Select(cell => new MapObjectDto
                     {
                         Id = cell + 1,
                         Kind = cell switch { 0 => "actor", 1 => "exit", _ => "block" },
-                        X = cell % size,
-                        Y = cell / size,
+                        X = cell % width,
+                        Y = cell / width,
                     }),
                 ],
             };
@@ -388,7 +389,7 @@ public sealed class SeriesReadyMapsTests
         var incomplete = fixture.Replace("\"height\": 3,", "", StringComparison.Ordinal);
         Assert.AreNotEqual(fixture, incomplete);
         await scenario.BringToAsync("Running");
-        long[] damaged = [await QueueAsync(2, fixture, seed: 2000), await QueueAsync(1, incomplete, seed: 2001)];
+        long[] damaged = [await QueueAsync(3, fixture, seed: 2000), await QueueAsync(1, incomplete, seed: 2001)];
         var id = await QueueAsync(1, fixture, seed: 3000);
 
         scenario.Brain.Release();

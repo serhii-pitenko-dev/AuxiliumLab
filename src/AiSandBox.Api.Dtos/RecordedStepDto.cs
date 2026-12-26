@@ -1,6 +1,6 @@
 namespace AiSandBox.Api.Dtos;
 
-/// <param name="Number">1, 2, 3...</param>
+/// <param name="Number">1, 2, 3... over the steps of all actors.</param>
 /// <param name="Turn">From 1.</param>
 /// <param name="Actor">The id of the actor.</param>
 /// <param name="Action">up, down, left, right, up-left, up-right, down-left, down-right or stay.</param>

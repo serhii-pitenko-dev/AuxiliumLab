@@ -16,11 +16,14 @@ public sealed class GrpcTrainerTests
 {
     private static readonly TimeSpan AlmostSilent = TimeSpan.FromSeconds(119);
     private static readonly byte[] Model = [1, 2, 3];
-    private static readonly TrainerStart Start = new(Seed: -7, InputVersion: 1, InputSize: 2);
-    private static readonly TrainerStage TwoGames = new(Games: 2, StepsPerGame: 3);
-    private static readonly float[] FirstInputs = [0, 1, 0.5f, 0.25f];
+    private static readonly TrainerStart Start = new(Seed: -7, InputVersion: 1,
+    [
+        new Simulation.Contracts.LearningSide(ActorSide.Hero, InputSize: 2),
+    ]);
+    private static readonly TrainerStage TwoGames = new(Games: 2, RolloutDecisions: 6, MinLastDecisions: 4);
+    private static readonly DecidingActor[] FirstDeciders = [Hero(0, 0, 1), Hero(1, 0.5f, 0.25f)];
     private static readonly TrainerStep Step = new(
-        new float[] { 1, 2, 3, 4 }, new[] { 0.5f, -1 }, new[] { false, true }, new float[] { 5, 6 });
+        [new(0, new(1), 0.5f, Ended: false), new(1, new(1), -1, Ended: true)], [Hero(0, 1, 2), Hero(1, 3, 4)]);
 
     private static readonly TrainerMessage StartedAnswer = new() { Started = new Started() };
 
@@ -37,7 +40,7 @@ public sealed class GrpcTrainerTests
         var received = new List<HostMessage>();
         await using var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(
             Model,
-            (decision, game) => 1 + decision + game,
+            (number, game) => 1 + number + game,
             message =>
             {
                 received.Add(message);
@@ -52,30 +55,153 @@ public sealed class GrpcTrainerTests
             for (var stage = 0; stage < 2; stage++)
             {
                 Assert.AreSequenceEqual(
-                    [ActorAction.Up, ActorAction.Down], await session.StartStageAsync(TwoGames, FirstInputs, Token));
-                Assert.AreSequenceEqual([ActorAction.Down, ActorAction.Left], await session.StepAsync(Step, Token));
-                Assert.AreSequenceEqual(Model, await session.FinishStageAsync(Step, Token));
+                    [ActorAction.Up, ActorAction.Down], (await session.StartStageAsync(TwoGames, FirstDeciders, Token)).Actions);
+                Assert.AreSequenceEqual([ActorAction.Down, ActorAction.Left], (await session.StepAsync(Step, Token)).Actions);
+                var models = await session.FinishStageAsync(Step, Token);
+                Assert.AreSequenceEqual([ActorSide.Hero], models.Onnx.Keys);
+                Assert.AreSequenceEqual(Model, models.Onnx[ActorSide.Hero]);
             }
         }
 
         var end = await (await trainer.WaitForCallAsync(Token)).Ended.WaitAsync(Token);
         Assert.AreEqual(ScriptedCallEnd.ClosedByHost, end);
-        var step = new Step { Inputs = { 1, 2, 3, 4 }, Rewards = { 0.5f, -1 }, Ended = { false, true }, LastInputs = { 5, 6 } };
+        var step = new Step
+        {
+            Completed =
+            {
+                new Completed { Game = 0, Actor = 1, Reward = 0.5f },
+                new Completed { Game = 1, Actor = 1, Reward = -1, Ended = true },
+            },
+            Deciders = { ToMessage(0, 1, 2), ToMessage(1, 3, 4) },
+        };
         var lastStep = step.Clone();
         lastStep.FinishStage = true;
         HostMessage[] stageMessages =
         [
-            new() { StartStage = new StartStage { Games = 2, StepsPerGame = 3, Inputs = { FirstInputs } } },
+            new()
+            {
+                StartStage = new StartStage
+                {
+                    Games = 2,
+                    RolloutDecisions = 6,
+                    MinLastDecisions = 4,
+                    Deciders = { ToMessage(0, 0, 1), ToMessage(1, 0.5f, 0.25f) },
+                },
+            },
             new() { Step = step },
             new() { Step = lastStep },
         ];
         Assert.AreSequenceEqual(
             [
-                new() { StartTraining = new StartTraining { Seed = -7, InputVersion = 1, InputSize = 2 } },
+                new()
+                {
+                    StartTraining = new StartTraining
+                    {
+                        Seed = -7,
+                        InputVersion = 1,
+                        Sides = { new Aisandbox.Training.V1.LearningSide { Side = Side.Hero, InputSize = 2 } },
+                    },
+                },
                 .. stageMessages,
                 .. stageMessages,
             ],
             received);
+
+        static Decider ToMessage(int game, params float[] input) =>
+            new() { Game = game, Actor = 1, Side = Side.Hero, Input = { input } };
+    }
+
+    /// <summary>Two sides with unequal inputs, several actors of one game, a step without deciders.</summary>
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task EverySideHasItsOwnInputLearningsAndModel()
+    {
+        var received = new List<HostMessage>();
+        await using var trainer = await ScriptedTrainer.StartAsync(async call =>
+        {
+            while (await call.ReadAsync() is { } message)
+            {
+                received.Add(message);
+                call.Learnings[Side.Enemy] = received.Count;
+                await (message switch
+                {
+                    { StartTraining: not null } => call.SendStartedAsync(),
+                    { Step.FinishStage: true } => call.SendAsync(new TrainerMessage
+                    {
+                        StageModels = new StageModels
+                        {
+                            Models =
+                            {
+                                new SideModel { Side = Side.Enemy, Onnx = ByteString.CopyFrom(9) },
+                                new SideModel { Side = Side.Hero, Onnx = ByteString.CopyFrom(Model) },
+                            },
+                            Learnings =
+                            {
+                                new Learnings { Side = Side.Enemy, Count = 12 }, new Learnings { Side = Side.Hero, Count = 11 },
+                            },
+                        },
+                    }),
+                    _ => call.SendActionsAsync(
+                        [.. (message.StartStage?.Deciders ?? message.Step.Deciders).Select(actor => actor.Actor)]),
+                });
+            }
+        });
+        using var client = Connect(trainer.Address);
+        var start = new TrainerStart(
+            3, InputVersion: 2, [new(ActorSide.Hero, InputSize: 2), new(ActorSide.Enemy, InputSize: 3)], LearningsPerPhase: 4);
+        await using var session = await client.OpenAsync(start, Token);
+
+        var none = await session.StartStageAsync(TwoGames, [], Token);
+        var both = await session.StepAsync(
+            new TrainerStep([], [new(1, new(7), ActorSide.Enemy, new float[] { 1, 2, 3 }), Hero(0, 4, 5)]), Token);
+        var models = await session.FinishStageAsync(
+            new TrainerStep([new(1, new(7), 1.2f, Ended: true), new(0, new(1), -1, Ended: true)], []), Token);
+
+        Assert.IsEmpty(none.Actions);
+        Assert.AreSequenceEqual([ActorAction.UpRight, ActorAction.Up], both.Actions);
+        Assert.AreEqual((0, 3), (both.Learnings[ActorSide.Hero], both.Learnings[ActorSide.Enemy]));
+        Assert.AreEqual((11, 12), (models.Learnings[ActorSide.Hero], models.Learnings[ActorSide.Enemy]));
+        Assert.AreSequenceEqual(Model, models.Onnx[ActorSide.Hero]);
+        Assert.AreSequenceEqual([(byte)9], models.Onnx[ActorSide.Enemy]);
+        var training = received[0].StartTraining;
+        Assert.AreEqual((2, 4), (training.InputVersion, training.LearningsPerPhase));
+        Assert.AreSequenceEqual([(Side.Hero, 2), (Side.Enemy, 3)], training.Sides.Select(side => (side.Side, side.InputSize)));
+        Assert.AreSequenceEqual(
+            [
+                new Decider { Game = 1, Actor = 7, Side = Side.Enemy, Input = { 1, 2, 3 } },
+                new Decider { Game = 0, Actor = 1, Side = Side.Hero, Input = { 4, 5 } },
+            ],
+            received[2].Step.Deciders);
+        Assert.AreEqual(1.2f, received[3].Step.Completed[0].Reward);
+    }
+
+    /// <summary>Each side has to be there exactly once, in the models as in the numbers of learnings.</summary>
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    [DataRow("", "1")]
+    [DataRow("2", "1")]
+    [DataRow("11", "1")]
+    [DataRow("12", "1")]
+    [DataRow("0", "1")]
+    [DataRow("1", "")]
+    [DataRow("1", "11")]
+    [DataRow("1", "2")]
+    public async Task ModelsOfOtherSidesAreAFailureAndEndTheCall(string models, string learnings)
+    {
+        await using var trainer = await StartWithAnswerToStepAsync(call => call.SendAsync(new TrainerMessage
+        {
+            StageModels = new StageModels
+            {
+                Models = { models.Select(side => new SideModel { Side = (Side)(side - '0'), Onnx = ByteString.CopyFrom(Model) }) },
+                Learnings = { learnings.Select(side => new Learnings { Side = (Side)(side - '0') }) },
+            },
+        }));
+        using var client = Connect(trainer.Address);
+        await using var session = await OpenStageAsync(client);
+
+        var exception = await Assert.ThrowsExactlyAsync<TrainerFailedException>(() => session.FinishStageAsync(Step, Token));
+
+        Assert.IsNull(exception.Text);
     }
 
     [TestMethod]
@@ -100,7 +226,7 @@ public sealed class GrpcTrainerTests
         using var client = Connect(trainer.Address);
         await using var session = await client.OpenAsync(Start, Token);
         var call = await trainer.WaitForCallAsync(Token);
-        await session.StartStageAsync(TwoGames, FirstInputs, Token);
+        await session.StartStageAsync(TwoGames, FirstDeciders, Token);
         await clock.WaitForChangeAsync(Token);
         await clock.WaitForChangeAsync(Token);
 
@@ -117,7 +243,7 @@ public sealed class GrpcTrainerTests
         clock.Advance(AlmostSilent);
         await call.SendActionsAsync(9, 1);
 
-        Assert.AreSequenceEqual([ActorAction.DownRight, ActorAction.Up], await answer);
+        Assert.AreSequenceEqual([ActorAction.DownRight, ActorAction.Up], (await answer).Actions);
     }
 
     [TestMethod]
@@ -172,6 +298,7 @@ public sealed class GrpcTrainerTests
     [DataRow("too many actions")]
     [DataRow("action 0")]
     [DataRow("action 10")]
+    [DataRow("no learnings")]
     [DataRow("model")]
     [DataRow("empty message")]
     public async Task AnswerThatIsNoneIsAFailureWithoutText(string answer)
@@ -184,6 +311,7 @@ public sealed class GrpcTrainerTests
             "too many actions" => call.SendActionsAsync(1, 2, 3),
             "action 0" => call.SendActionsAsync(1, 0),
             "action 10" => call.SendActionsAsync(1, 10),
+            "no learnings" => call.SendAsync(new TrainerMessage { Actions = new Actions { Actions_ = { 1, 1 } } }),
             "model" => call.SendModelAsync(Model),
             _ => call.SendAsync(new TrainerMessage()),
         });
@@ -227,7 +355,7 @@ public sealed class GrpcTrainerTests
         using var client = Connect(trainer.Address);
         var session = await OpenStageAsync(client);
         await session.FinishStageAsync(Step, Token);
-        await session.StartStageAsync(TwoGames, FirstInputs, Token);
+        await session.StartStageAsync(TwoGames, FirstDeciders, Token);
 
         await session.DisposeAsync();
 
@@ -343,7 +471,7 @@ public sealed class GrpcTrainerTests
         await using var session = await client.OpenAsync(Start, Token);
 
         var exception = await Assert.ThrowsExactlyAsync<TrainerFailedException>(
-            () => session.StartStageAsync(TwoGames, FirstInputs, Token));
+            () => session.StartStageAsync(TwoGames, FirstDeciders, Token));
 
         Assert.IsNull(exception.Text);
         Assert.Contains("connection broke", exception.Message);
@@ -363,7 +491,7 @@ public sealed class GrpcTrainerTests
         await using var session = await client.OpenAsync(Start, Token);
 
         var exception = await Assert.ThrowsExactlyAsync<TrainerFailedException>(
-            () => session.StartStageAsync(TwoGames, new float[2_000_000], Token));
+            () => session.StartStageAsync(TwoGames, [Hero(0, new float[2_000_000])], Token));
 
         Assert.Contains("connection broke", exception.Message);
     }
@@ -429,10 +557,17 @@ public sealed class GrpcTrainerTests
         var handler = new BreakingHandler(
             () => throw CreateError(typeof(IOException)),
             StartedAnswer,
-            new TrainerMessage { StageModel = new StageModel { Onnx = ByteString.CopyFrom(Model) } });
+            new TrainerMessage
+            {
+                StageModels = new StageModels
+                {
+                    Models = { new SideModel { Side = Side.Hero, Onnx = ByteString.CopyFrom(Model) } },
+                    Learnings = { new Learnings { Side = Side.Hero, Count = 1 } },
+                },
+            });
         using var client = Connect(handler);
         var session = await client.OpenAsync(Start, Token);
-        Assert.AreSequenceEqual(Model, await session.FinishStageAsync(Step, Token));
+        Assert.AreSequenceEqual(Model, (await session.FinishStageAsync(Step, Token)).Onnx[ActorSide.Hero]);
 
         handler.Break();
 
@@ -455,6 +590,8 @@ public sealed class GrpcTrainerTests
         await cancelled.CancelAsync();
         await Assert.ThrowsAsync<OperationCanceledException>(() => client.GetStatusAsync(cancelled.Token));
     }
+
+    private static DecidingActor Hero(int game, params float[] input) => new(game, new ActorId(1), ActorSide.Hero, input);
 
     private GrpcTrainer Connect(string address, TimeProvider? timeProvider = null) =>
         new(address, timeProvider ?? clock, NullLogger<GrpcTrainer>.Instance);
@@ -484,7 +621,7 @@ public sealed class GrpcTrainerTests
     private async Task<ITrainerSession> OpenStageAsync(GrpcTrainer client)
     {
         var session = await client.OpenAsync(Start, Token);
-        await session.StartStageAsync(TwoGames, FirstInputs, Token);
+        await session.StartStageAsync(TwoGames, FirstDeciders, Token);
         return session;
     }
 

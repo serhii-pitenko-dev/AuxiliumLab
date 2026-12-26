@@ -19,6 +19,7 @@ namespace AiSandBox.Simulation.Contracts;
 /// <param name="UseRadiusOfModel">
 /// With a trained model: no vision radius was asked for, so <see cref="SeriesSettings.VisionRadius"/> is replaced.
 /// </param>
+/// <param name="UseRadiusOfEnemyModel">The same for the enemies.</param>
 public sealed record StartSeriesCommand(
     SeriesSettings Settings,
     long Seed,
@@ -27,4 +28,5 @@ public sealed record StartSeriesCommand(
     RecordingStep? StartFrom = null,
     WorldState? Map = null,
     string? RequestKey = null,
-    bool UseRadiusOfModel = false);
+    bool UseRadiusOfModel = false,
+    bool UseRadiusOfEnemyModel = false);

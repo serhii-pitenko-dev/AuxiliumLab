@@ -224,7 +224,7 @@ public sealed class StartSeriesPageTests
     }
 
     [TestMethod]
-    [DataRow("Width", "101", "Must be 2 to 100.")]
+    [DataRow("Width", "151", "Must be 2 to 150.")]
     [DataRow("Height", "", "Must be 2 to 100.")]
     [DataRow("Threads", "25", "Must be 1 to 24.")]
     [DataRow("Episodes", "many", "Not a valid number")]
@@ -495,12 +495,73 @@ public sealed class StartSeriesPageTests
 
         await ChooseAsync(page, 0, Large with { Width = 200 });
 
-        page.WaitForAssertion(() => Assert.Contains("Must be 2 to 100.", GetRow(page, 0).Markup));
+        page.WaitForAssertion(() => Assert.Contains("Must be 2 to 150.", GetRow(page, 0).Markup));
         Assert.AreEqual("200", GetValue(GetRow(page, 0), "Width"));
         Click(page, "Run");
         ClickIn(GetRow(page, 0), "Save as preset");
         Assert.IsEmpty(sent);
         Assert.IsEmpty(page.FindAll(".mud-dialog"));
+    }
+
+    /// <summary>AC-3 of spec 0010.</summary>
+    [TestMethod]
+    [DataRow("Outcome", null)]
+    [DataRow("Steps from", "1 to 100,000, of the hero")]
+    [DataRow("Steps to", "1 to 100,000, of the hero")]
+    [DataRow("Path / shortest from", "1 to 1,000, at most 2 decimals")]
+    [DataRow("Path / shortest to", "1 to 1,000, at most 2 decimals")]
+    [DataRow("Maximum recordings", "1 to 1,000, empty: 100")]
+    public async Task FieldOfTheRecordingIsCompactWithItsFullLabel(string label, string? hint)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartSeriesPage>();
+        await SwitchAsync(page, "Record episodes", isOn: true);
+
+        Assert.AreEqual(label, GetInput(page, label).GetAttribute("aria-label"));
+        Assert.StartsWith(label, GetInput(page, label).Closest("[title]")!.GetAttribute("title"));
+        if (hint is not null)
+        {
+            Assert.AreEqual(hint, page.GetDescription(label).TextContent.Trim());
+            Assert.IsTrue(page.IsHintOnlyWithFocus(label));
+        }
+    }
+
+    [TestMethod]
+    [DataRow("Path / shortest from")]
+    [DataRow("Path / shortest to")]
+    public async Task LockedPathAlwaysSaysWhy(string label)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartSeriesPage>();
+        await SwitchAsync(page, "Record episodes", isOn: true);
+        Assert.IsFalse(IsDisabled(page, label));
+
+        await ChooseOutcomeAsync(page, EpisodeOutcomes.TurnLimitReached);
+
+        page.WaitForAssertion(() => Assert.IsTrue(IsDisabled(page, label)));
+        Assert.AreEqual("Only when the exit is reached", page.GetDescription(label).TextContent.Trim());
+        Assert.IsFalse(page.IsHintOnlyWithFocus(label));
+
+        await ChooseOutcomeAsync(page, EpisodeOutcomes.ExitReached);
+        page.WaitForAssertion(() => Assert.IsFalse(IsDisabled(page, label)));
+        Assert.IsTrue(page.IsHintOnlyWithFocus(label));
+    }
+
+    [TestMethod]
+    [DataRow("pathFrom", "Path / shortest from")]
+    [DataRow("maximum", "Maximum recordings")]
+    [DataRow("outcome", "Outcome")]
+    public async Task ErrorOfTheServerIsShownAtItsFieldOfTheRecording(string field, string label)
+    {
+        await using var context = CreateContext();
+        context.Api.StartSeries = (_, _, _) => throw TestData.Refused($"recording.{field}", "Not this.");
+        var page = context.RenderPage<StartSeriesPage>();
+        await SwitchAsync(page, "Record episodes", isOn: true);
+
+        Click(page, "Run");
+
+        page.WaitForAssertion(() => Assert.AreEqual("Not this.", page.GetDescription(label).TextContent.Trim()));
+        Assert.EndsWith("Not this.", GetInput(page, label).Closest("[title]")!.GetAttribute("title"));
     }
 
     [TestMethod]
@@ -630,12 +691,12 @@ public sealed class StartSeriesPageTests
     private static Task ChooseAsync(IRenderedComponent<MainLayout> page, int row, PresetDto preset) =>
         page.InvokeAsync(() => GetPresets(page, row).Instance.ValueChanged.InvokeAsync(preset));
 
+    private static Task ChooseOutcomeAsync(IRenderedComponent<MainLayout> page, string outcome) =>
+        page.InvokeAsync(() => page.FindComponent<BatchSettings>().FindComponent<MudSelect<string>>().Instance
+            .ValueChanged.InvokeAsync(outcome));
+
     private static IElement GetInput<T>(IRenderedComponent<T> part, string label)
-        where T : IComponent
-    {
-        var id = part.FindAll("label").Single(element => element.TextContent.Trim() == label).GetAttribute("for");
-        return part.Find($"input[id='{id}']");
-    }
+        where T : IComponent => part.GetInput(label);
 
     private static Task SetAsync<T>(IRenderedComponent<T> part, string label, string value)
         where T : IComponent => GetInput(part, label).ChangeAsync(value);
@@ -650,7 +711,7 @@ public sealed class StartSeriesPageTests
         page.FindComponents<MudSwitch<bool>>().Single(item => item.Instance.Label == label).Find("input").ChangeAsync(isOn);
 
     private static IElement GetButton<T>(IRenderedComponent<T> part, string text)
-        where T : IComponent => part.FindAll("button").Single(button => button.TextContent.Trim() == text);
+        where T : IComponent => part.GetButton(text);
 
     // Not the asynchronous Click: it waits for the end of the command.
     private static void Click(IRenderedComponent<MainLayout> page, string text) => GetButton(page, text).Click();

@@ -42,6 +42,34 @@ public sealed class SeriesTextsTests
         Assert.AreEqual(expected, lines.Single(line => line.Label == "Vision radius").Value);
     }
 
+    /// <summary>Spec 0014. The number on a ready map is known, and it has no distance.</summary>
+    [TestMethod]
+    public void EnemiesAreInWords()
+    {
+        var series = TestData.CreateSeries(16, SeriesStates.Queued);
+        Assert.AreEqual("none", Get(series));
+        Assert.AreEqual("Random", SeriesTexts.GetBrains(series));
+
+        series = series with { Enemies = TestData.NoEnemies with { Count = 3 } };
+        Assert.AreEqual("3 enemies: distance at least 5, speed 2, vision 5 cells, Chaser", Get(series));
+        Assert.AreEqual("Random against 3 x Chaser", SeriesTexts.GetBrains(series));
+
+        series = series with { Enemies = new() { Count = 1, Distance = null, Speed = 1, VisionRadius = -1, Brain = "Random" } };
+        Assert.AreEqual("1 enemy: speed 1, vision whole map, Random", Get(series));
+
+        static string Get(SeriesDto series) => SeriesTexts.GetSettings(series).Single(line => line.Label == "Enemies").Value;
+    }
+
+    [TestMethod]
+    public void OutcomeCaughtIsInWords()
+    {
+        Assert.AreEqual("caught", SeriesTexts.GetOutcome("Caught"));
+        Assert.AreEqual("caught by enemy 2", SeriesTexts.GetOutcome("Caught", 2));
+        Assert.AreEqual(
+            "caught, steps of the hero up to 7",
+            SeriesTexts.GetRecording(new RecordingSettingsDto { Outcome = "Caught", StepsTo = 7 }, hasEnemies: true));
+    }
+
     [TestMethod]
     public void MapSourceNamesTheStepOfARecording() =>
         Assert.AreEqual(

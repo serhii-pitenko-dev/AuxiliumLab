@@ -46,11 +46,24 @@ internal sealed class ScriptedCall
     public bool IsOver => CancellationToken.IsCancellationRequested;
 
     /// <summary>
+    /// How often each side has learned, a part of every answer. <see cref="PlayAsync"/> sets the sides and counts one
+    /// learning of each at the end of every stage; the script can change the numbers.
+    /// </summary>
+    public Dictionary<Side, int> Learnings { get; } = new() { [Side.Hero] = 0 };
+
+    /// <summary>False: the script itself counts the learnings, also those at the end of a stage.</summary>
+    public bool CountsLearnings { get; set; } = true;
+
+    /// <summary>The model of each side at the end of a stage. Null: all get that of <see cref="PlayAsync"/>.</summary>
+    public Func<Side, byte[]>? GetModel { get; set; }
+
+    /// <summary>
     /// The usual course of a training: answers every message until Host closes its side. Checks nothing.
     /// </summary>
-    /// <param name="model">The answer to the last step of every stage.</param>
+    /// <param name="model">Of every side that learns, the answer to the last step of every stage.</param>
     /// <param name="chooseAction">
-    /// From the number of the decision in the stage and the game, both from 0, to the number of the action, 1 to 9.
+    /// From the number of the message in the stage and the game of the actor that decides, both from 0, to the number of the
+    /// action, 1 to 9.
     /// </param>
     /// <param name="insteadOf">
     /// Called with every message before it is answered. Returns true when the script is over: it has sent a failure, broken
@@ -59,8 +72,7 @@ internal sealed class ScriptedCall
     public async Task PlayAsync(
         byte[] model, Func<int, int, int> chooseAction, Func<HostMessage, Task<bool>>? insteadOf = null)
     {
-        var games = 0;
-        var decision = 0;
+        var number = 0;
         while (await ReadAsync() is { } message)
         {
             if (insteadOf is not null && await insteadOf(message))
@@ -68,25 +80,32 @@ internal sealed class ScriptedCall
                 return;
             }
 
-            if (message.StartTraining is not null)
+            if (message.StartTraining is { } start)
             {
+                Learnings.Clear();
+                foreach (var side in start.Sides)
+                {
+                    Learnings[side.Side] = 0;
+                }
+
                 await SendStartedAsync();
                 continue;
             }
 
             if (message.Step is { FinishStage: true })
             {
+                foreach (var side in CountsLearnings ? Learnings.Keys.ToList() : [])
+                {
+                    Learnings[side]++;
+                }
+
                 await SendModelAsync(model);
                 continue;
             }
 
-            if (message.StartStage is { } stage)
-            {
-                (games, decision) = (stage.Games, 0);
-            }
-
-            await SendActionsAsync([.. Enumerable.Range(0, games).Select(game => chooseAction(decision, game))]);
-            decision++;
+            number = message.StartStage is null ? number + 1 : 0;
+            var deciders = message.StartStage?.Deciders ?? message.Step.Deciders;
+            await SendActionsAsync([.. deciders.Select(actor => chooseAction(number, actor.Game))]);
         }
     }
 
@@ -108,10 +127,17 @@ internal sealed class ScriptedCall
     });
 
     public Task SendActionsAsync(params int[] actions) =>
-        SendAsync(new TrainerMessage { Actions = new Actions { Actions_ = { actions } } });
+        SendAsync(new TrainerMessage { Actions = new Actions { Actions_ = { actions }, Learnings = { GetLearnings() } } });
 
-    public Task SendModelAsync(byte[] onnx) =>
-        SendAsync(new TrainerMessage { StageModel = new StageModel { Onnx = ByteString.CopyFrom(onnx) } });
+    /// <summary>The model of every side that learns, unless <see cref="GetModel"/> has one for each.</summary>
+    public Task SendModelAsync(byte[] onnx) => SendAsync(new TrainerMessage
+    {
+        StageModels = new StageModels
+        {
+            Models = { Learnings.Keys.Select(side => new SideModel { Side = side, Onnx = ByteString.CopyFrom(GetModel?.Invoke(side) ?? onnx) }) },
+            Learnings = { GetLearnings() },
+        },
+    });
 
     /// <summary>The script should return after it, as the real trainer ends the call.</summary>
     public Task SendFailureAsync(string text) =>
@@ -174,6 +200,9 @@ internal sealed class ScriptedCall
         ended.TrySetResult(closedByHost ? ScriptedCallEnd.ClosedByHost : ScriptedCallEnd.EndedByScript);
 
     internal void SetFaulted(Exception exception) => ended.TrySetException(exception);
+
+    private IEnumerable<Learnings> GetLearnings() =>
+        Learnings.Select(item => new Learnings { Side = item.Key, Count = item.Value });
 
     /// <summary>Kestrel has several exceptions for a call that is over.</summary>
     private async Task<T> UseAsync<T>(Func<Task<T>> use)

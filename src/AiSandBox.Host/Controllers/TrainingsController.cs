@@ -47,6 +47,22 @@ public sealed class TrainingsController : ControllerBase
             [.. trainings.Items.Select(training => training.ToDto())], trainings.Total);
     }
 
+    /// <summary>The stages for a new training with these settings on a map of this size. Needs neither the database nor the trainer.</summary>
+    [HttpGet("proposed-stages")]
+    public ActionResult<IReadOnlyList<ProposedStageDto>> ProposeStages(
+        [FromQuery] ProposedStagesQueryDto query,
+        [FromServices] IValidator<ProposedStagesQueryDto> validator)
+    {
+        validator.ValidateAndThrow(query);
+
+        ProposedStageDto[] stages =
+        [
+            .. ProposedStages.Create(query.Width!.Value, query.Height!.Value, query.ToSettings())
+                .Select(stage => stage.ToDto()),
+        ];
+        return stages;
+    }
+
     [HttpGet("{id}")]
     public async Task<ActionResult<TrainingDto>> Get(
         long id,

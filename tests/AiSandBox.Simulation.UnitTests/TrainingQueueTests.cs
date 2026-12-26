@@ -116,7 +116,9 @@ public sealed class TrainingQueueTests
         Assert.AreEqual(c, (await host.GetAsync(a)).Queue!.HeldBy!.Id);
     }
 
+    // Seconds of one calculation after another: with a test per processor beside it, it would come near the limit of a wait.
     [TestMethod]
+    [DoNotParallelize]
     public async Task ManyStartsAtTheSameTimeRunOneAfterAnotherInTheirOrder()
     {
         await using var host = await TrainingRunTests.StartHostAsync();

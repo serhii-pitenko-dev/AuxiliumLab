@@ -26,7 +26,7 @@ public sealed class LiveRunsController : ControllerBase
 
         var seed = dto.Seed ?? RandomSeed.Create();
         var id = await startLiveRun.ExecuteAsync(
-            dto.ToSettings(), seed, dto.UsesRadiusOfModel(), cancellationToken);
+            dto.ToSettings(), seed, dto.UsesRadiusOfModel(), dto.UsesRadiusOfEnemyModel(), cancellationToken);
         return CreatedAtAction(nameof(Get), new { id }, new LiveRunStartedDto(id, seed));
     }
 
@@ -47,8 +47,7 @@ public sealed class LiveRunsController : ControllerBase
     {
         validator.ValidateAndThrow(query);
 
-        var (from, take) = query.ToRange();
-        return getSteps.Execute(id, from, take).ToDto();
+        return getSteps.Execute(id, query.ToRange()).ToDto();
     }
 
     [HttpGet("{id}/state")]

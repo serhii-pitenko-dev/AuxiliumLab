@@ -1,0 +1,34 @@
+@* A BusyButton with an icon instead of its text, which is the tooltip and the name for screen readers. The tooltip is around
+   the button, because a disabled button does not get the mouse. *@
+<span class="@Class" title="@Text">
+    <MudIconButton Icon="@(Busy ? null : Icon)" Color="Color" Size="Size.Small" Disabled="@(Busy || Disabled)" OnClick="OnClick"
+                   aria-label="@Text">
+        @if (Busy)
+        {
+            <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="Busy" />
+        }
+    </MudIconButton>
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Icon { get; set; } = "";
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public Color Color { get; set; } = Color.Primary;
+
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+}

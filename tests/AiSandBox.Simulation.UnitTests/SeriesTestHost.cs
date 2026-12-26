@@ -1,6 +1,7 @@
 using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Commands.StartLiveRun;
 using AiSandBox.Simulation.Application.Commands.StartTraining;
+using AiSandBox.Simulation.Application.LiveRuns;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
@@ -12,6 +13,7 @@ using AiSandBox.Simulation.Application.Queries.ListSeries;
 using AiSandBox.Simulation.Application.Queries.ListTrainings;
 using AiSandBox.Simulation.Application.Recordings;
 using AiSandBox.Simulation.Contracts;
+using AiSandBox.Simulation.Domain;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -177,7 +179,8 @@ internal sealed class SeriesTestHost : IAsyncDisposable
         Limit(Get<IListRecordings>().ExecuteAsync(id, skip, take, CancellationToken.None));
 
     public Task<StepPage> GetRecordingStepsAsync(long id, int episode, int from = 1, int take = 100) =>
-        Limit(Get<IGetRecordingSteps>().ExecuteAsync(id, episode, from, take, CancellationToken.None));
+        Limit(Get<IGetRecordingSteps>().ExecuteAsync(
+            id, episode, new StepRange { From = from, Take = take }, CancellationToken.None));
 
     public Task<ViewedState> GetRecordingStateAsync(long id, int episode, int step) =>
         Limit(Get<IGetRecordingState>().ExecuteAsync(new RecordingStep(id, episode, step), CancellationToken.None));
@@ -188,14 +191,15 @@ internal sealed class SeriesTestHost : IAsyncDisposable
         (await SavePresetForAnswerAsync(name, settings ?? new PresetSettings())).Id;
 
     public Task<AddedPreset> SavePresetForAnswerAsync(string name, PresetSettings settings, bool useRadiusOfModel = false) =>
-        Limit(Get<ISavePreset>().ExecuteAsync(name, settings, useRadiusOfModel, CancellationToken.None));
+        Limit(Get<ISavePreset>().ExecuteAsync(
+            name, settings, useRadiusOfModel, useRadiusOfModel, CancellationToken.None));
 
     public Task DeletePresetAsync(long id) => Limit(Get<IDeletePreset>().ExecuteAsync(id, CancellationToken.None));
 
     /// <summary>Without a model: this needs no database, so it never waits.</summary>
     public Guid StartLiveRun(LiveRunSettings settings, long seed)
     {
-        Assert.IsNull(settings.ModelId);
+        Assert.IsNull(settings.ModelId ?? settings.Enemies.ModelId);
         var start = StartLiveRunAsync(settings, seed);
         Assert.IsTrue(start.IsCompleted);
         return start.GetAwaiter().GetResult();
@@ -204,7 +208,8 @@ internal sealed class SeriesTestHost : IAsyncDisposable
     public Task<Guid> StartLiveRunAsync(LiveRunSettings settings, long seed, bool useRadiusOfModel = false)
     {
         Brain.Know(seed, episodes: 1);
-        return Limit(Get<IStartLiveRun>().ExecuteAsync(settings, seed, useRadiusOfModel, CancellationToken.None));
+        return Limit(Get<IStartLiveRun>().ExecuteAsync(
+            settings, seed, useRadiusOfModel, useRadiusOfModel, CancellationToken.None));
     }
 
     public Task StopLiveRunAsync(Guid id, CancellationToken cancellationToken = default) =>
@@ -221,9 +226,13 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     public LiveRun? GetCurrentLiveRun() => Get<IGetLiveRun>().ExecuteForCurrent();
 
-    public StepPage GetLiveRunSteps(Guid id, int from = 1, int take = 100) => Get<IGetLiveRunSteps>().Execute(id, from, take);
+    public StepPage GetLiveRunSteps(Guid id, int from = 1, int take = 100) =>
+        Get<IGetLiveRunSteps>().Execute(id, new StepRange { From = from, Take = take });
 
     public ViewedState GetLiveRunState(Guid id, int step) => Get<IGetLiveRunState>().Execute(id, step);
+
+    /// <summary>What Host keeps of a live run, for the counter of the calculated views.</summary>
+    public ViewedEpisode? FindLiveRunEpisode(Guid id) => Get<LiveRunKeeper>().FindEpisode(id);
 
     public int GetDefaultThreads() => Get<IGetDefaultThreads>().Execute();
 

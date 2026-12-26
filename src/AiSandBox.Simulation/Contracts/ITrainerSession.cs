@@ -2,12 +2,16 @@ namespace AiSandBox.Simulation.Contracts;
 
 /// <summary>
 /// One training in the trainer. The calls come one after another: for every stage <see cref="StartStageAsync"/>, then
-/// <see cref="StepAsync"/> for every step, and <see cref="FinishStageAsync"/> for the last one. The numbers of a call must not
-/// change until it has returned; after that the caller can use their memory again.
+/// <see cref="StepAsync"/> as long as the stage is played, and <see cref="FinishStageAsync"/> with its last step. The lists and
+/// inputs of a call must not change until it has returned; after that the caller can use their memory again.
 /// <para>
-/// Every call can throw <see cref="TrainerFailedException"/>. After an exception or a cancelled call the session can only be
-/// disposed. Disposing never throws and always ends the training in the trainer, which can still be busy for some seconds
-/// when it was learning.
+/// The trainer keeps every decision until it is completed. In a step it first takes in the completed decisions, then lets every
+/// side learn that has enough of them, and then chooses the actions. A new stage begins without any decision.
+/// </para>
+/// <para>
+/// Every call can throw <see cref="TrainerFailedException"/>, also for an answer that does not fit: then nothing of it is
+/// returned. After an exception or a cancelled call the session can only be disposed. Disposing never throws and always ends the
+/// training in the trainer, which can still be busy for some seconds when it was learning.
 /// </para>
 /// </summary>
 public interface ITrainerSession : IAsyncDisposable
@@ -15,16 +19,16 @@ public interface ITrainerSession : IAsyncDisposable
     /// <summary>What the trainer has reported at the start.</summary>
     TrainerStarted Start { get; }
 
-    /// <param name="inputs">The first input of every game, game after game.</param>
-    /// <returns>The first action of every game.</returns>
-    Task<IReadOnlyList<ActorAction>> StartStageAsync(
-        TrainerStage stage, ReadOnlyMemory<float> inputs, CancellationToken cancellationToken);
+    /// <param name="deciders">The actors that decide first. Can be empty.</param>
+    Task<TrainerActions> StartStageAsync(
+        TrainerStage stage, IReadOnlyList<DecidingActor> deciders, CancellationToken cancellationToken);
 
-    /// <summary>With the last step of a rollout the trainer learns before it answers.</summary>
-    /// <returns>The next action of every game.</returns>
-    Task<IReadOnlyList<ActorAction>> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken);
+    /// <summary>When a side has enough decisions, the trainer learns before it answers.</summary>
+    Task<TrainerActions> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken);
 
-    /// <summary>Gives the last step of the last rollout of the stage. The trainer learns from the rollout.</summary>
-    /// <returns>The model of the stage, an ONNX file. It has not been checked.</returns>
-    Task<byte[]> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken);
+    /// <summary>
+    /// The last step of the stage; the trainer learns from the rest. The deciding actors get no action, but have to be given: the
+    /// value of their inputs stands for the time after the last completed decisions.
+    /// </summary>
+    Task<TrainerModels> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken);
 }

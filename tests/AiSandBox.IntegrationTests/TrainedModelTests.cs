@@ -47,7 +47,7 @@ public sealed class TrainedModelTests
         await using var scenario = await StartAsync();
         var model = await TrainAsync(scenario, "Mine");
         Assert.AreEqual(
-            new ModelDto(model, "Mine", Radius, TrainingFailed: false),
+            new ModelDto(model, "Mine", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: false),
             Assert.ContainsSingle(await scenario.ReadAsync<ModelDto[]>("/models")));
 
         var preset = Read<PresetDto>(await scenario.PostAsync(
@@ -156,7 +156,11 @@ public sealed class TrainedModelTests
         var save = await scenario.PostAsync($"/live-runs/{liveRun.Id}/save");
         Assert.AreEqual((HttpStatusCode.Conflict, "ModelDeleted"), (save.Status, save.Code));
         Assert.AreSequenceEqual(
-            before.Select(answer => answer.Replace("\"modelDeleted\":false", "\"modelDeleted\":true", StringComparison.Ordinal)),
+            // Only of the hero: the enemies have no model.
+            before.Select(answer => answer.Replace(
+                "\"modelName\":\"Yours\",\"modelDeleted\":false",
+                "\"modelName\":\"Yours\",\"modelDeleted\":true",
+                StringComparison.Ordinal)),
             await ReadAllAsync());
         var series = await scenario.GetAsync(failed);
         Assert.AreEqual((model, "Yours", true), (series.ModelId, series.ModelName, series.ModelDeleted));
@@ -305,9 +309,8 @@ public sealed class TrainedModelTests
         var id = Read<TrainingStartedDto>(await scenario.PostAsync("/trainings", new StartTrainingDto
         {
             Name = name,
-            LargestMap = 10,
             VisionRadius = Radius,
-            Stages = [new StartTrainingStageDto { Side = 10, Episodes = 100, MaxTurns = 1 }],
+            Stages = [new StartTrainingStageDto { Width = 10, Height = 10, Episodes = 100, MaxTurns = 1 }],
         })).Id;
         await SeriesHost.WaitUntilAsync(
             async () =>
@@ -354,24 +357,24 @@ public sealed class TrainedModelTests
 
         private sealed class Session : ITrainerSession
         {
-            private ActorAction[] actions = [];
-
             public TrainerStarted Start { get; } = new(new Dictionary<string, string>(), new Dictionary<string, string>());
 
-            public Task<IReadOnlyList<ActorAction>> StartStageAsync(
-                TrainerStage stage, ReadOnlyMemory<float> inputs, CancellationToken cancellationToken)
-            {
-                actions = [.. Enumerable.Repeat(ActorAction.Up, stage.Games)];
-                return Task.FromResult<IReadOnlyList<ActorAction>>(actions);
-            }
+            public Task<TrainerActions> StartStageAsync(
+                TrainerStage stage, IReadOnlyList<DecidingActor> deciders, CancellationToken cancellationToken) =>
+                Task.FromResult(Choose(deciders));
 
-            public Task<IReadOnlyList<ActorAction>> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
-                Task.FromResult<IReadOnlyList<ActorAction>>(actions);
+            public Task<TrainerActions> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
+                Task.FromResult(Choose(gameSteps.Deciders));
 
-            public Task<byte[]> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
-                Task.FromResult(Model);
+            public Task<TrainerModels> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
+                Task.FromResult(new TrainerModels(
+                    new Dictionary<ActorSide, byte[]> { [ActorSide.Hero] = Model },
+                    new Dictionary<ActorSide, int> { [ActorSide.Hero] = 1 }));
 
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+            private static TrainerActions Choose(IReadOnlyList<DecidingActor> deciders) => new(
+                [.. deciders.Select(_ => ActorAction.Up)], new Dictionary<ActorSide, int> { [ActorSide.Hero] = 0 });
         }
     }
 }

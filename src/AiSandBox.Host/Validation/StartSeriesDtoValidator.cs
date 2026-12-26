@@ -24,6 +24,13 @@ internal sealed class StartSeriesDtoValidator : EpisodeSettingsValidator<StartSe
             MustBeOmitted(dto => dto.Width);
             MustBeOmitted(dto => dto.Height);
             MustBeOmitted(dto => dto.BlockSharePercent);
+
+            // Also 0: the number of the enemies is that of the map.
+            When(dto => dto.Enemies is not null, () =>
+            {
+                MustBeOmitted(dto => dto.Enemies!.Count);
+                MustBeOmitted(dto => dto.Enemies!.Distance);
+            });
         });
         When(dto => dto.StartFrom is not null, () => MustBeOmitted(dto => dto.Map));
     }

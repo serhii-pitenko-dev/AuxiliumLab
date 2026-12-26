@@ -1,5 +1,6 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.EpisodeForms;
 
@@ -11,10 +12,16 @@ public sealed class EpisodeForm
     internal EpisodeForm(OptionsDto options)
     {
         Options = options;
+        HeroBrains = new SideBrains(ActorSides.Hero, options.Brains);
+        EnemyBrains = new SideBrains(ActorSides.Enemy, options.Enemies.Brains);
         Settings = EpisodeSettings.From(options);
     }
 
     internal OptionsDto Options { get; }
+
+    internal SideBrains HeroBrains { get; }
+
+    internal SideBrains EnemyBrains { get; }
 
     /// <summary>The current values of the fields. Another object after a preset has filled them.</summary>
     internal EpisodeSettings Settings { get; private set; }
@@ -22,12 +29,17 @@ public sealed class EpisodeForm
     /// <summary>
     /// The chosen preset for as long as the fields have its values, so that it can be chosen again after a change.
     /// </summary>
-    internal PresetDto? Preset => chosen is not null && Settings == EpisodeSettings.From(chosen) ? chosen : null;
+    internal PresetDto? Preset => chosen is not null && Settings.IsSameAs(EpisodeSettings.From(chosen)) ? chosen : null;
 
     internal BrainChoice Brain => new(Settings.Brain, Settings.ModelId);
 
+    internal BrainChoice EnemyBrain => new(Settings.EnemyBrain, Settings.EnemyModelId);
+
     /// <summary>A trained model plays only with the vision radius that it was trained with.</summary>
     internal bool IsVisionRadiusFixed => Settings.ModelId is not null;
+
+    /// <inheritdoc cref="IsVisionRadiusFixed"/>
+    internal bool IsEnemyVisionRadiusFixed => Settings.EnemyModelId is not null;
 
     /// <summary>The last request with these settings, if it was refused.</summary>
     internal Refusal? Refusal { get; set; }
@@ -52,27 +64,43 @@ public sealed class EpisodeForm
     {
         Settings.Brain = choice.Brain;
         Settings.ModelId = choice.ModelId;
-        if (models.Find(choice.ModelId) is { } model)
+        if (models.Find(choice.ModelId, ActorSides.Hero) is { } model)
         {
             Settings.VisionRadius = model.VisionRadius;
         }
     }
 
-    /// <summary>The brains without a model, then the models.</summary>
-    internal IEnumerable<BrainChoice> GetBrains(ModelList models) =>
-    [
-        .. Options.Brains.Where(brain => brain != Brains.TrainedModel).Select(brain => new BrainChoice(brain)),
-        .. models.Items.Select(model => BrainChoice.Of(model.Id)),
-    ];
+    /// <summary><see cref="Choose"/> for the enemies.</summary>
+    internal void ChooseForEnemies(BrainChoice choice, ModelList models)
+    {
+        Settings.EnemyBrain = choice.Brain;
+        Settings.EnemyModelId = choice.ModelId;
+        if (models.Find(choice.ModelId, ActorSides.Enemy) is { } model)
+        {
+            Settings.EnemyVisionRadius = model.VisionRadius;
+        }
+    }
+
+    /// <summary>For a page that is opened with a model. A model of the enemies needs at least one of them.</summary>
+    internal void Choose(BrainChoice choice, string side, ModelList models)
+    {
+        if (side == ActorSides.Hero)
+        {
+            Choose(choice, models);
+            return;
+        }
+
+        Settings.EnemyCount = Settings.HasEnemies ? Settings.EnemyCount : 1;
+        ChooseForEnemies(choice, models);
+    }
 
     /// <summary>A preset has the name of its model, so that it is there without the list of the models.</summary>
-    internal string? GetBrainLabel(BrainChoice? choice, ModelList models) => choice switch
-    {
-        null => null,
-        { ModelId: null } => choice.Brain,
-        { ModelId: { } id } when models.Find(id) is { } model => ModelList.GetLabel(model),
-        { ModelId: { } id } => chosen?.ModelId == id ? chosen.ModelName : $"Model {id}",
-    };
+    internal string? GetBrainLabel(BrainChoice? choice, ModelList models) =>
+        HeroBrains.GetLabel(choice, models, id => chosen?.ModelId == id ? chosen.ModelName : null);
+
+    /// <inheritdoc cref="GetBrainLabel"/>
+    internal string? GetEnemyBrainLabel(BrainChoice? choice, ModelList models) =>
+        EnemyBrains.GetLabel(choice, models, id => chosen?.Enemies.ModelId == id ? chosen.Enemies.ModelName : null);
 
     internal EpisodeForm Copy() => new(Options) { chosen = chosen, Settings = Settings with { } };
 
@@ -87,20 +115,46 @@ public sealed class EpisodeForm
         VisionRadius = Settings.VisionRadius,
         Brain = Settings.Brain,
         ModelId = Settings.ModelId,
+        Enemies = Settings.ToEnemies(),
     };
 
-    internal string? GetBrainError(BrainChoice? choice, ModelList models) => choice switch
+    internal string? GetBrainError(BrainChoice? choice, ModelList models) => HeroBrains.GetError(
+        choice,
+        models,
+        id => GetRefusal("modelId", sent => sent.ModelId, id),
+        brain => GetRefusal("brain", sent => sent.Brain, brain));
+
+    internal string? GetEnemyBrainError(BrainChoice? choice, ModelList models) => EnemyBrains.GetError(
+        choice,
+        models,
+        id => GetRefusal("enemies.modelId", sent => sent.Enemies?.ModelId, id),
+        brain => GetRefusal("enemies.brain", sent => sent.Enemies?.Brain, brain));
+
+    /// <summary>
+    /// All actors together have a limit of steps for one episode. Host says it at the turns too, so what it said holds only as
+    /// long as nothing of the sum has changed.
+    /// </summary>
+    internal string? GetMaxTurnsError(int? turns)
     {
-        // Host has the last word while the models are not known.
-        { ModelId: { } id } => models.IsAvailable && models.Find(id) is null
-            ? "This model cannot be chosen, or no longer."
-            : GetRefusal("modelId", sent => sent.ModelId, id),
-        _ when GetBrains(models).Contains(choice) =>
-            GetRefusal("brain", sent => sent.Brain, choice!.Brain),
-        _ => $"Must be one of: {string.Join(", ", GetBrains(models).Select(brain => GetBrainLabel(brain, models)))}.",
-    };
+        if (Settings is { ActorSpeed: { } speed, EnemyCount: > 0 and { } count, EnemySpeed: { } enemySpeed }
+            && turns * (speed + ((long)count * enemySpeed)) > Options.MaxEpisodeSteps)
+        {
+            return GetErrorOfAllSteps(Options.MaxEpisodeSteps, speed + ((long)count * enemySpeed));
+        }
+
+        var enemies = Settings.ToEnemies();
+        return GetRefusal(
+            "maxTurns",
+            sent => (sent.MaxTurns, sent.ActorSpeed, sent.Enemies?.Count, sent.Enemies?.Speed),
+            (turns, Settings.ActorSpeed, enemies?.Count, enemies?.Speed));
+    }
 
     /// <inheritdoc cref="Api.Refusal.GetError"/>
     internal string? GetRefusal<T>(string field, Func<IEpisodeSettingsDto, T> getSent, T value) =>
         Refusal?.GetError(field, getSent, value);
+
+    /// <summary>The turns are too many for the sum of the steps of all actors.</summary>
+    internal static string GetErrorOfAllSteps(int maxEpisodeSteps, long stepsPerTurn) =>
+        $"At most {Format.Count(maxEpisodeSteps / stepsPerTurn)}: all actors together can make "
+        + $"{Format.Count(maxEpisodeSteps)} steps.";
 }

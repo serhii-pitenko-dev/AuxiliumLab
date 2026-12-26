@@ -3,12 +3,11 @@ namespace AiSandBox.Simulation.Contracts;
 /// <summary>Makes the numbers that a model gets, in a training as in play.</summary>
 public interface IModelInputs
 {
-    /// <summary>Raised with every change of the input. A model works only with the version it was trained with.</summary>
-    int Version { get; }
-
-    /// <summary>How many numbers one input has.</summary>
-    int GetSize(int visionRadius);
+    /// <summary>How many numbers one input has. The same for both sides.</summary>
+    /// <param name="version">One of <see cref="ModelInputVersion"/>.</param>
+    int GetSize(int version, int visionRadius);
 
     /// <summary>Returns a new object with an empty memory, for one actor in one episode only.</summary>
-    IModelInput StartEpisode(int visionRadius, int actorSpeed);
+    /// <param name="version">One of <see cref="ModelInputVersion"/> that the side can have.</param>
+    IModelInput StartEpisode(int version, ActorSide side, int visionRadius, int actorSpeed);
 }

@@ -72,6 +72,54 @@ public sealed class RecordingViewingTests
         }
     }
 
+    /// <summary>
+    /// AC-8 of spec 0010: recordings from before that feature. With the radius 1 the actor sees its own cell and the four beside
+    /// it, so the cells are found here without the engine. The ways are read by hand from the files.
+    /// </summary>
+    [TestMethod]
+    [DataRow(1, "recording-v1.json", new[] { 0, 1, 0, 1, 0, 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0, 2, 1, 3, 1 })]
+    [DataRow(2, "recording-v2.json", new[] { 1, 1, 1, 1, 0, 2, 0, 2, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 2, 1, 3, 2 })]
+    public async Task ExploredCellsOfAnOldRecordingAreAnsweredAndItsBodyIsUnchanged(int version, string file, int[] way)
+    {
+        const string saved = "SELECT format_version || ' ' || saved || ' ' || body::text FROM simulation.recordings";
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var id = await SavedRows.InsertSeriesAsync(
+            scenario, [new ResultRow(true, 4, (way.Length / 2) - 1, 1, 5)], recordingMaximum: 100);
+        await scenario.ExecuteAsync(
+            $"""
+            UPDATE simulation.series SET vision_radius = 1;
+            INSERT INTO simulation.recordings (series_id, number, format_version, saved, body)
+            VALUES ({id}, 1, {version}, '2026-12-22 10:00:00+00', '{SavedRows.ReadFixture(file)}')
+            """);
+        var before = await scenario.QueryAsync(saved);
+        var path = $"/series/{id}/recordings/1";
+
+        var steps = (await scenario.ReadAsync<PagedListDto<ViewedStepDto>>($"{path}/steps")).Items;
+        Assert.HasCount((way.Length / 2) - 1, steps);
+        var seen = new HashSet<(int X, int Y)>();
+        for (var step = 0; step <= steps.Count; step++)
+        {
+            var (x, y) = (way[2 * step], way[(2 * step) + 1]);
+            HashSet<(int X, int Y)> added =
+            [
+                .. new (int X, int Y)[] { (x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1) }
+                    .Where(cell => cell is { X: >= 0 and < 4, Y: >= 0 and < 3 } && seen.Add(cell)),
+            ];
+            var map = await scenario.ReadAsync<ViewedMapDto>($"{path}/state?step={step}");
+            Assert.AreEqual((x, y), map.Objects.Where(item => item.Kind == "actor").Select(item => (item.X!.Value, item.Y!.Value)).Single());
+            Assert.IsTrue(seen.SetEquals(GetCells(map.Explored)), $"State {step}");
+            if (step > 0)
+            {
+                Assert.IsTrue(added.SetEquals(GetCells(steps[step - 1].NewlySeen)), $"Step {step}");
+            }
+        }
+
+        Assert.AreSequenceEqual(before, await scenario.QueryAsync(saved));
+
+        static IEnumerable<(int X, int Y)> GetCells(IReadOnlyList<CellRunDto>? runs) =>
+            runs!.SelectMany(run => Enumerable.Range(run.From, run.To - run.From + 1).Select(column => (column, run.Y)));
+    }
+
     [TestMethod]
     public async Task RecordingIsReadOnceAndNotAfterADeletionOrACancel()
     {
@@ -219,8 +267,10 @@ public sealed class RecordingViewingTests
                         SELECT {id}, number, 2, now(), '{walk.ToJson()}' FROM generate_series(2, 41) number;
                         INSERT INTO simulation.series (seed, state, queue_position, won, lost, failed, running_time,
                             latest_run_episodes, latest_run_time, created, actor_brain, actor_speed, vision_radius,
-                            episodes, max_turns, map_block_share_percent, map_height, map_width)
-                        SELECT 1, 3, 5, 0, 0, 0, '0', 0, '0', now(), 1, 3, 5, 1, 200, 20, 10, 10 FROM generate_series(1, 40);
+                            episodes, max_turns, map_block_share_percent, map_height, map_width,
+                            map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain)
+                        SELECT 1, 3, 5, 0, 0, 0, '0', 0, '0', now(), 1, 3, 5, 1, 200, 20, 10, 10, 0, 5, 2, 5, 4
+                        FROM generate_series(1, 40);
                         """);
                     await scenario.ExecuteAsync(
                         $"DELETE FROM simulation.recordings WHERE number > 1; DELETE FROM simulation.series WHERE id <> {id}");

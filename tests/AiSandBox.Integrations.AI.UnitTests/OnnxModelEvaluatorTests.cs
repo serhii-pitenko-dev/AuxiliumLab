@@ -16,12 +16,13 @@ public sealed class OnnxModelEvaluatorTests
     public required TestContext TestContext { get; init; }
 
     [TestMethod]
-    [DataRow(5, 611)]
-    [DataRow(3, 251)]
-    public void NumbersAreThoseOfTheTrainer(int visionRadius, int inputSize)
+    [DataRow("model-r5", 611)]
+    [DataRow("model-r3", 251)]
+    [DataRow("model-v2-r3", 349, DisplayName = "Spec 0014, AC-12: with enemies in the input")]
+    public void NumbersAreThoseOfTheTrainer(string name, int inputSize)
     {
-        var examples = ModelFiles.ReadExamples(visionRadius);
-        using var evaluator = factory.Load(ModelFiles.ReadOnnx(visionRadius));
+        var examples = ModelFiles.ReadExamples(name);
+        using var evaluator = factory.Load(ModelFiles.ReadOnnx(name));
         Assert.AreEqual(inputSize, evaluator.InputSize);
         Assert.HasCount(256, examples.Inputs);
 
@@ -43,6 +44,32 @@ public sealed class OnnxModelEvaluatorTests
         }
 
         Assert.IsGreaterThan(1, bestActions.Count);
+    }
+
+    /// <summary>Spec 0015, AC-13: a wider map than 100 gives a number above 1, here 1.01 to 1.5.</summary>
+    [TestMethod]
+    public void NumbersOfWideMapsAreThoseOfTheTrainer()
+    {
+        var examples = ModelFiles.ReadExamplesOfWideMaps();
+        using var evaluator = factory.Load(ModelFiles.ReadOnnxOfWideMaps());
+        var widths = examples.Inputs.Select(input => input[^4]).ToArray();
+        Assert.HasCount(256, widths);
+        Assert.IsTrue(widths.All(width => width is >= 1.01f and <= 1.5f));
+        Assert.IsGreaterThanOrEqualTo(64, widths.Count(width => width == 1.01f));
+        Assert.IsGreaterThanOrEqualTo(64, widths.Count(width => width == 1.5f));
+
+        for (var index = 0; index < examples.Inputs.Length; index++)
+        {
+            var actual = new float[ActionCount];
+            evaluator.Evaluate(examples.Inputs[index], actual);
+
+            for (var action = 0; action < ActionCount; action++)
+            {
+                Assert.AreEqual(examples.Logits[index][action], actual[action], 0.0001f, $"Example {index}, action {action}");
+            }
+
+            Assert.AreEqual(IndexOfLargest(examples.Logits[index]), IndexOfLargest(actual), $"Example {index}");
+        }
     }
 
     [TestMethod]

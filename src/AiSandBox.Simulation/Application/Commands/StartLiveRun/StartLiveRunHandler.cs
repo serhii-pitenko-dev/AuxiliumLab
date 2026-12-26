@@ -11,22 +11,47 @@ internal sealed class StartLiveRunHandler(
     ITrainedModelLoader modelLoader) : IStartLiveRun
 {
     public async Task<Guid> ExecuteAsync(
-        LiveRunSettings settings, long seed, bool useRadiusOfModel, CancellationToken cancellationToken)
+        LiveRunSettings settings,
+        long seed,
+        bool useRadiusOfModel,
+        bool useRadiusOfEnemyModel,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        ModelChoice.Check(settings.ActorBrain, settings.ModelId);
-        if (settings.ModelId is not { } modelId)
+        ModelChoice.Check(settings.ActorBrain, settings.ModelId, settings.Enemies);
+
+        // Without enemies their settings have no effect.
+        var enemies = settings.Map.EnemyCount > 0 ? settings.Enemies : new EnemySettings();
+        var model = await FindAsync(
+            ActorSide.Hero, settings.ModelId, useRadiusOfModel ? null : settings.VisionRadius, cancellationToken);
+        var enemyModel = await FindAsync(
+            ActorSide.Enemy, enemies.ModelId, useRadiusOfEnemyModel ? null : enemies.VisionRadius, cancellationToken);
+        return liveRuns.Start(
+            settings with
+            {
+                VisionRadius = model?.VisionRadius ?? settings.VisionRadius,
+                Enemies = enemyModel is null
+                    ? settings.Enemies
+                    : enemies with { VisionRadius = enemyModel.Value.VisionRadius },
+            },
+            seed,
+            model?.Model,
+            enemyModel?.Model);
+    }
+
+    /// <summary>Null when the side plays without a model.</summary>
+    private async Task<(LiveRunModel Model, int VisionRadius)?> FindAsync(
+        ActorSide side, long? id, int? givenRadius, CancellationToken cancellationToken)
+    {
+        if (id is not { } modelId)
         {
-            return liveRuns.Start(settings, seed);
+            return null;
         }
 
         // Only here a live run needs the database. From now on it has the file.
-        var model = await database.ReadAsync(token => models.FindModelToPlayAsync(modelId, token), cancellationToken);
-        var radius = ModelChoice.GetVisionRadius(
-            modelId, model?.VisionRadius, useRadiusOfModel ? null : settings.VisionRadius);
-        return liveRuns.Start(
-            settings with { VisionRadius = radius },
-            seed,
-            new LiveRunModel(model!.Name, () => modelLoader.LoadSaved(model.Saved, radius)));
+        var model = await database.ReadAsync(
+            token => models.FindModelToPlayAsync(modelId, side, token), cancellationToken);
+        var radius = ModelChoice.GetVisionRadius(side, modelId, model?.VisionRadius, givenRadius);
+        return (new LiveRunModel(model!.Name, () => modelLoader.LoadSaved(model.Saved, radius)), radius);
     }
 }

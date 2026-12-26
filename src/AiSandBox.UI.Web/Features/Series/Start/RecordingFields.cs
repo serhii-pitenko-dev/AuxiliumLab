@@ -32,10 +32,13 @@ public sealed class RecordingFields
     public int? Maximum { get; set; }
 
     /// <summary>Only an episode that reached the exit has a path to compare. Otherwise its fields are not sent.</summary>
-    internal bool HasPath => Outcome != EpisodeOutcomes.TurnLimitReached;
+    internal bool HasPath => Outcome is null or EpisodeOutcomes.ExitReached;
 
     internal string PathHint =>
         $"{LimitTexts.GetHint(options.Path)}, at most {options.PathDecimals} decimals";
+
+    /// <summary>Why the fields of the path are locked, null when they are not.</summary>
+    internal string? PathReason => HasPath ? null : "Only when the exit is reached";
 
     /// <summary>Null when nothing is recorded.</summary>
     internal RecordingSettingsDto? ToDto() => !IsOn ? null : new RecordingSettingsDto

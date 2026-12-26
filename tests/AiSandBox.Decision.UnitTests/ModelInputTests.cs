@@ -5,7 +5,8 @@ using AiSandBox.Simulation.Contracts;
 namespace AiSandBox.Decision.UnitTests;
 
 /// <summary>
-/// Spec 0013, requirement 7. Maps and windows are drawn with the highest Y first, the rows divided by <c>/</c>. In a map
+/// Spec 0013, requirement 7: version 1 of the input.
+/// Maps and windows are drawn with the highest Y first, the rows divided by <c>/</c>. In a map
 /// <c>?</c> is a cell that is not visible.
 /// </summary>
 [TestClass]
@@ -21,7 +22,7 @@ public sealed class ModelInputTests
     [DataRow(5, 611)]
     [DataRow(10, 2211)]
     public void SizeGrowsWithTheSquareOfTheRadius(int visionRadius, int size) =>
-        Assert.AreEqual(size, inputs.GetSize(visionRadius));
+        Assert.AreEqual(size, inputs.GetSize(ModelInputVersion.WithoutEnemies, visionRadius));
 
     [TestMethod]
     public void NumbersAreInTheOrderOfTheSpec()
@@ -131,12 +132,13 @@ public sealed class ModelInputTests
     public void OtherSizeIsRejected(int size) =>
         Assert.ThrowsExactly<ArgumentException>(() => Start(radius: 1).Write(Observe("A."), new float[size]));
 
-    private IModelInput Start(int radius, int speed = 3) => inputs.StartEpisode(radius, speed);
+    private IModelInput Start(int radius, int speed = 3) =>
+        inputs.StartEpisode(ModelInputVersion.WithoutEnemies, ActorSide.Hero, radius, speed);
 
     private float[] Write(IModelInput episode, int radius, Observation observation)
     {
         // Full of other numbers, as memory that is used again.
-        var input = new float[inputs.GetSize(radius)];
+        var input = new float[inputs.GetSize(ModelInputVersion.WithoutEnemies, radius)];
         Array.Fill(input, 7);
         episode.Write(observation, input);
         return input;

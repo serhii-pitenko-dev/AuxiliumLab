@@ -27,22 +27,29 @@ internal sealed class CancelTrainingHandler(
     private static async Task<Training> RemoveAsync(
         long id, ISeriesUnitOfWork unitOfWork, CancellationToken cancellationToken)
     {
-        // Series are started and resumed under the lock of the coordinator, but presets are saved without it. The lock of the
-        // training is for a start of a series that was given up and can still be committed.
+        // Series and trainings are started under the lock of the coordinator, but presets are saved without it. The lock of the
+        // training is for a start of them that was given up and can still be committed.
         var presets = await unitOfWork.LockPresetsAsync(cancellationToken);
         var training = await unitOfWork.FindTrainingToDeleteAsync(id, cancellationToken)
             ?? throw new TrainingNotFoundException(id);
         var series = await unitOfWork.GetByModelAsync(id, cancellationToken);
+        var trainings = await unitOfWork.GetTrainingsByModelAsync(id, cancellationToken);
         var openSeries = series.Where(item => !item.HasEnded).Select(item => item.Id).ToList();
         var presetNames = presets.GetNamesWithModel(id);
-        if (openSeries.Count > 0 || presetNames.Count > 0)
+        var openTrainings = trainings.Where(item => !item.HasEnded).Select(item => item.Name).ToList();
+        if (openSeries.Count > 0 || presetNames.Count > 0 || openTrainings.Count > 0)
         {
-            throw new ModelInUseException(id, openSeries, presetNames);
+            throw new ModelInUseException(id, openSeries, presetNames, openTrainings);
         }
 
         foreach (var ended in series)
         {
-            ended.KeepModelName(training.Name);
+            ended.KeepModelName(id, training.Name);
+        }
+
+        foreach (var ended in trainings)
+        {
+            ended.KeepOpponentName(training.Name);
         }
 
         unitOfWork.Remove(training);

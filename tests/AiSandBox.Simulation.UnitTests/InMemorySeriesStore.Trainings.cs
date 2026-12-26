@@ -19,7 +19,7 @@ internal sealed partial class InMemorySeriesStore
         typeof(Training).GetField("stages", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
     private readonly Dictionary<long, Training> trainings = [];
-    private readonly Dictionary<long, SavedModel> models = [];
+    private readonly Dictionary<(long TrainingId, ActorSide Side), SavedModel> models = [];
     private long lastTrainingId;
 
     /// <summary>A copy of the saved training, null when there is none.</summary>
@@ -31,11 +31,11 @@ internal sealed partial class InMemorySeriesStore
         }
     }
 
-    public SavedModel? FindModel(long trainingId)
+    public SavedModel? FindModel(long trainingId, ActorSide side = ActorSide.Hero)
     {
         lock (gate)
         {
-            return models.GetValueOrDefault(trainingId);
+            return models.GetValueOrDefault((trainingId, side));
         }
     }
 
@@ -73,12 +73,15 @@ internal sealed partial class InMemorySeriesStore
             return Task.FromResult<IReadOnlyList<ModelSummary>>(
             [
                 .. trainings.Values.OrderByDescending(training => training.Id)
-                    .Where(training => ToSavedTraining(training).ToProgress().HasUsableModel)
-                    .Select(training => new ModelSummary(
-                        training.Id,
-                        training.Name,
-                        training.Settings.VisionRadius,
-                        training.State == TrainingState.Failed)),
+                    .SelectMany(training => ToSavedTraining(training).ToProgress().Sides
+                        .Where(side => side.HasUsableModel)
+                        .Select(side => new ModelSummary(
+                            training.Id,
+                            training.Name,
+                            side.Side,
+                            training.Settings.GetVisionRadius(side.Side),
+                            training.Settings.Enemies.Count > 0,
+                            training.State == TrainingState.Failed))),
             ]);
         }
     }
@@ -94,27 +97,28 @@ internal sealed partial class InMemorySeriesStore
         }
     }
 
-    Task<ModelToPlay?> IModelToPlayReader.FindModelToPlayAsync(long id, CancellationToken cancellationToken)
+    Task<ModelToPlay?> IModelToPlayReader.FindModelToPlayAsync(
+        long id, ActorSide side, CancellationToken cancellationToken)
     {
         CheckAvailable();
         lock (gate)
         {
-            return Task.FromResult(trainings.GetValueOrDefault(id) is { ModelRadius: { } radius } training
-                ? new ModelToPlay(training.Name, radius, models.GetValueOrDefault(id))
+            return Task.FromResult(trainings.GetValueOrDefault(id) is { } training && training.GetModelRadius(side) is { } radius
+                ? new ModelToPlay(training.Name, radius, models.GetValueOrDefault((id, side)))
                 : null);
         }
     }
 
     /// <summary>Damages the saved model, or removes it.</summary>
-    public void SetModelFile(long trainingId, byte[]? onnx)
+    public void SetModelFile(long trainingId, byte[]? onnx, ActorSide side = ActorSide.Hero)
     {
         lock (gate)
         {
-            var model = models[trainingId];
-            models.Remove(trainingId);
+            var model = models[(trainingId, side)];
+            models.Remove((trainingId, side));
             if (onnx is not null)
             {
-                models.Add(trainingId, new SavedModel(trainingId, model.Stage, model.InputVersion, onnx));
+                models.Add((trainingId, side), new SavedModel(trainingId, side, model.Stage, model.InputVersion, onnx));
             }
         }
     }
@@ -179,6 +183,7 @@ internal sealed partial class InMemorySeriesStore
                 LatestEpisodes = stage.LatestEpisodes,
                 LatestWon = stage.LatestWon,
                 LatestWonSteps = stage.LatestWonSteps,
+                LatestCaught = stage.LatestCaught,
                 RunningTime = stage.RunningTime,
             }),
         ],
@@ -188,6 +193,12 @@ internal sealed partial class InMemorySeriesStore
         Ended = training.Ended,
         ThresholdNotReached = training.ThresholdNotReached,
         Failure = training.Failure,
+        HeroLearnings = training.HeroLearnings,
+        EnemyLearnings = training.EnemyLearnings,
+        HeroModelStage = training.HeroModelStage,
+        EnemyModelStage = training.EnemyModelStage,
+        OpponentName = GetModelName(training.Settings.ModelId ?? training.Settings.Enemies.ModelId),
+        DeletedOpponentName = training.DeletedOpponentName,
         Queue = GetQueue().Find(QueueItemKind.Training, training.Id),
     };
 
@@ -196,7 +207,7 @@ internal sealed partial class InMemorySeriesStore
         private readonly Dictionary<long, (Training Training, long Revision)> loadedTrainings = [];
         private readonly List<Training> addedTrainings = [];
         private readonly List<Training> removedTrainings = [];
-        private SavedModel? addedModel;
+        private readonly List<(SavedModel Model, bool IsFirst)> addedModels = [];
 
         public Task<QueueContent> GetOpenAsync(CancellationToken cancellationToken) => ReadQueueAsync(
             [SeriesState.Running, SeriesState.Interrupted, SeriesState.Queued],
@@ -215,10 +226,11 @@ internal sealed partial class InMemorySeriesStore
         public Task<Training?> FindTrainingToDeleteAsync(long id, CancellationToken cancellationToken) =>
             FindTrainingAsync(id, cancellationToken);
 
-        public Task<SavedModel?> FindModelAsync(long trainingId, CancellationToken cancellationToken)
+        public Task<SavedModel?> FindModelAsync(
+            long trainingId, ActorSide side, CancellationToken cancellationToken)
         {
             store.CheckAvailable();
-            return Task.FromResult(store.FindModel(trainingId));
+            return Task.FromResult(store.FindModel(trainingId, side));
         }
 
         public Task<Training?> FindTrainingByRequestKeyAsync(string requestKey, CancellationToken cancellationToken) =>
@@ -242,14 +254,22 @@ internal sealed partial class InMemorySeriesStore
         public Task<IReadOnlyList<Series>> GetByModelAsync(long modelId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Series>>(
             [
-                .. Load(rows => rows.Where(row => row.Series.Settings.ModelId == modelId)).OrderBy(series => series.Id),
+                .. Load(rows => rows.Where(row => row.Series.Settings.ModelId == modelId
+                    || row.Series.Settings.Enemies.ModelId == modelId)).OrderBy(series => series.Id),
+            ]);
+
+        public Task<IReadOnlyList<Training>> GetTrainingsByModelAsync(long modelId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Training>>(
+            [
+                .. LoadTrainings(training => training.Settings.ModelId == modelId
+                    || training.Settings.Enemies.ModelId == modelId).OrderBy(training => training.Id),
             ]);
 
         public void Add(Training training) => addedTrainings.Add(training);
 
         public void Remove(Training training) => removedTrainings.Add(training);
 
-        public void SetModel(SavedModel model) => addedModel = model;
+        public void SetModel(SavedModel model, bool isFirst) => addedModels.Add((model, isFirst));
 
         private Task<QueueContent> ReadQueueAsync(SeriesState[] seriesStates, TrainingState[] trainingStates) => ReadAsync(
             seriesStates,
@@ -315,8 +335,9 @@ internal sealed partial class InMemorySeriesStore
                 throw new TrainingNameTakenException();
             }
 
-            // A first stage inserts the row, a later one updates it.
-            if (addedModel is { } model && (model.Stage == 1) == store.models.ContainsKey(model.TrainingId))
+            // The first model of a side inserts the row, a later one updates it.
+            if (addedModels.Exists(
+                item => item.IsFirst == store.models.ContainsKey((item.Model.TrainingId, item.Model.Side))))
             {
                 throw new DatabaseLostException("the row of the model");
             }
@@ -333,12 +354,13 @@ internal sealed partial class InMemorySeriesStore
             foreach (var id in save.RemovedTrainings)
             {
                 store.trainings.Remove(id);
-                store.models.Remove(id);
+                store.models.Remove((id, ActorSide.Hero));
+                store.models.Remove((id, ActorSide.Enemy));
             }
 
-            if (addedModel is { } model)
+            foreach (var (model, _) in addedModels)
             {
-                store.models[model.TrainingId] = model;
+                store.models[(model.TrainingId, model.Side)] = model;
             }
         }
     }

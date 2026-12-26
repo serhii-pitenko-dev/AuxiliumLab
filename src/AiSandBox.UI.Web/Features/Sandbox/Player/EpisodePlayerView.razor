@@ -2,11 +2,11 @@
 <div class="player">
     <div class="player-map">
         @ChildContent
-        <PlayerStatus Player="Player" />
-        <PlayerControls Player="Player" Pace="Pace" View="View" VisionSwitched="StateHasChanged" />
+        <PlayerStatus Player="Player" View="View" ViewSwitched="StateHasChanged" />
+        <PlayerControls Player="Player" Pace="Pace" View="View" ViewSwitched="StateHasChanged" />
         <PlayerMap Player="Player" View="View" />
     </div>
-    <JournalList @key="Player" Player="Player" />
+    <JournalList @key="Player" Player="Player" View="View" />
 </div>
 
 @code {

@@ -63,8 +63,10 @@ internal static class RecordingMapping
     {
         Episode = summary.Episode,
         Outcome = summary.Outcome.ToString(),
+        CaughtBy = summary.CaughtBy,
         Turns = summary.Turns,
         Steps = summary.Steps,
+        AllSteps = summary.AllSteps,
         BlockedSteps = summary.BlockedSteps,
         ShortestPath = summary.ShortestPath,
         Seed = summary.Seed,

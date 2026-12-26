@@ -9,6 +9,8 @@ public sealed record TrainingSummary
 
     public required TrainingState State { get; init; }
 
+    public required TrainingSettings Settings { get; init; }
+
     /// <summary>The last one that has started. Null before the first one.</summary>
     public required TrainingStageProgress? CurrentStage { get; init; }
 

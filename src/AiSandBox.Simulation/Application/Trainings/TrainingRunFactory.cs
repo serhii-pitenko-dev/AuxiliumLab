@@ -8,6 +8,7 @@ namespace AiSandBox.Simulation.Application.Trainings;
 internal sealed class TrainingRunFactory(
     SeriesDatabase database,
     ITrainer trainer,
+    IDecisionService brains,
     IModelInputs modelInputs,
     ITrainedModelLoader modelLoader,
     TimeProvider timeProvider,
@@ -15,6 +16,7 @@ internal sealed class TrainingRunFactory(
     ILogger<EpisodeRunner> episodeLogger)
 {
     /// <param name="training">Was just saved as running.</param>
-    public TrainingRun Start(Training training) => new(
-        training, database, trainer, modelInputs, modelLoader, timeProvider, logger, episodeLogger);
+    /// <param name="opponentModel">The one that its opponent needs. Null when it needs none, and when it is missing.</param>
+    public TrainingRun Start(Training training, SavedModel? opponentModel = null) => new(
+        training, opponentModel, database, trainer, brains, modelInputs, modelLoader, timeProvider, logger, episodeLogger);
 }

@@ -29,6 +29,24 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     public Task<TrainingDto> GetTrainingAsync(long id, CancellationToken cancellationToken) =>
         GetAsync<TrainingDto>($"api/trainings/{id}", cancellationToken);
 
+    public Task<IReadOnlyList<ProposedStageDto>> GetProposedStagesAsync(
+        ProposedStagesQueryDto query, CancellationToken cancellationToken)
+    {
+        (string Name, object? Value)[] values =
+        [
+            ("width", query.Width),
+            ("height", query.Height),
+            ("actorSpeed", query.ActorSpeed),
+            ("learns", query.Learns),
+            ("enemyCount", query.EnemyCount),
+            ("enemySpeed", query.EnemySpeed),
+            ("enemyDistance", query.EnemyDistance),
+        ];
+        var given = values.Where(value => value.Value is not null).Select(value => $"{value.Name}={value.Value}");
+        return GetAsync<IReadOnlyList<ProposedStageDto>>(
+            $"api/trainings/proposed-stages?{string.Join('&', given)}", cancellationToken);
+    }
+
     public Task<TrainingStartedDto> StartTrainingAsync(
         StartTrainingDto training, string requestKey, CancellationToken cancellationToken) =>
         StartAsync<TrainingStartedDto>("api/trainings", training, requestKey, cancellationToken);
@@ -64,6 +82,11 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     public Task<PagedListDto<ViewedStepDto>> GetLiveRunStepsAsync(
         Guid id, int from, int take, CancellationToken cancellationToken) =>
         GetAsync<PagedListDto<ViewedStepDto>>($"api/live-runs/{id}/steps?from={from}&take={take}", cancellationToken);
+
+    public Task<PagedListDto<ViewedStepDto>> GetLiveRunHeroStepsAsync(
+        Guid id, int before, int take, CancellationToken cancellationToken) =>
+        GetAsync<PagedListDto<ViewedStepDto>>(
+            $"api/live-runs/{id}/steps?{GetHeroQuery(before, take)}", cancellationToken);
 
     public Task<ViewedMapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
         GetAsync<ViewedMapDto>($"api/live-runs/{id}/state?step={step}", cancellationToken);
@@ -115,6 +138,11 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         GetAsync<PagedListDto<ViewedStepDto>>(
             $"api/series/{seriesId}/recordings/{episode}/steps?from={from}&take={take}", cancellationToken);
 
+    public Task<PagedListDto<ViewedStepDto>> GetRecordingHeroStepsAsync(
+        long seriesId, int episode, int before, int take, CancellationToken cancellationToken) =>
+        GetAsync<PagedListDto<ViewedStepDto>>(
+            $"api/series/{seriesId}/recordings/{episode}/steps?{GetHeroQuery(before, take)}", cancellationToken);
+
     public Task<ViewedMapDto> GetRecordingStateAsync(
         long seriesId, int episode, int step, CancellationToken cancellationToken) =>
         GetAsync<ViewedMapDto>($"api/series/{seriesId}/recordings/{episode}/state?step={step}", cancellationToken);
@@ -130,6 +158,8 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     public Task<PagedListDto<SeriesFiguresDto>> GetFiguresListAsync(
         int skip, int take, CancellationToken cancellationToken) =>
         GetAsync<PagedListDto<SeriesFiguresDto>>($"api/statistics/series?skip={skip}&take={take}", cancellationToken);
+
+    private static string GetHeroQuery(int before, int take) => $"before={before}&take={take}&actor={StepRangeDto.Hero}";
 
     private async Task<T> GetAsync<T>(string address, CancellationToken cancellationToken)
     {
@@ -225,6 +255,7 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         {
             SeriesIds = problem?.SeriesIds ?? [],
             PresetNames = problem?.PresetNames ?? [],
+            TrainingNames = problem?.TrainingNames ?? [],
         };
     }
 
@@ -239,5 +270,6 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         string? TraceId,
         IReadOnlyDictionary<string, string[]>? Errors,
         IReadOnlyList<long>? SeriesIds,
-        IReadOnlyList<string>? PresetNames);
+        IReadOnlyList<string>? PresetNames,
+        IReadOnlyList<string>? TrainingNames);
 }

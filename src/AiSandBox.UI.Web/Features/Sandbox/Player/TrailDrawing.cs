@@ -22,6 +22,15 @@ internal static class TrailDrawing
         return "M" + string.Join('L', points.Select(point => MapGeometry.Text($"{point.X:0.####} {point.Y:0.####}")));
     }
 
+    /// <summary>The line with its arrow and all marks in one shape, for what lies under them. Null when there are none.</summary>
+    public static string? GetCasing(Trail trail, MapGeometry geometry)
+    {
+        var line = GetLine(trail, geometry);
+        var arrow = line is null ? "" : GetArrow(trail, geometry);
+        var shape = line + arrow + string.Concat(trail.Bumps.Select(bump => GetMark(bump, geometry)));
+        return shape is "" ? null : shape;
+    }
+
     /// <summary>A triangle at the end of the line.</summary>
     public static string GetArrow(Trail trail, MapGeometry geometry)
     {

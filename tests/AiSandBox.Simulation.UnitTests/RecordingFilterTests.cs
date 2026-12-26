@@ -107,12 +107,15 @@ public sealed class RecordingFilterTests
         AssertRejected(new RecordingSettings { PathFrom = 1.51m, PathTo = 1.5m }, "PathFrom");
         AssertRejected(new RecordingSettings { Outcome = Lost, PathFrom = 1 }, "Outcome");
         AssertRejected(new RecordingSettings { Outcome = Lost, PathTo = 2 }, "Outcome");
+        AssertRejected(new RecordingSettings { Outcome = EpisodeOutcome.Caught, PathFrom = 1 }, "Outcome");
+        AssertRejected(new RecordingSettings { Outcome = EpisodeOutcome.Caught, PathTo = 2 }, "Outcome");
         RecordingFilter.Check(new RecordingSettings { StepsFrom = 5, StepsTo = 5, PathFrom = 2, PathTo = 2, Outcome = Won });
     }
 
     private static bool Matches(RecordingSettings settings, EpisodeOutcome outcome, int steps, int? shortestPath) =>
         RecordingFilter.ToExpression(settings).Compile()(
-            new SeriesEpisodeResult(1, 1, outcome, turns: 1, steps, blockedSteps: 0, shortestPath));
+            new SeriesEpisodeResult(
+                1, 1, outcome, caughtBy: null, turns: 1, steps, allSteps: 1_000 + steps, blockedSteps: 0, shortestPath));
 
     private static void AssertRejected(RecordingSettings settings, string setting) => Assert.AreEqual(
         setting, Assert.ThrowsExactly<InvalidEpisodeSetupException>(() => RecordingFilter.Check(settings)).Setting);

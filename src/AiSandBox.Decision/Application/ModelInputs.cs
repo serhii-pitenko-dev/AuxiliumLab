@@ -5,9 +5,8 @@ namespace AiSandBox.Decision.Application;
 
 internal sealed class ModelInputs : IModelInputs
 {
-    public int Version => ModelInput.Version;
+    public int GetSize(int version, int visionRadius) => ModelInput.GetSize(version, visionRadius);
 
-    public int GetSize(int visionRadius) => ModelInput.GetSize(visionRadius);
-
-    public IModelInput StartEpisode(int visionRadius, int actorSpeed) => new ModelInput(visionRadius, actorSpeed);
+    public IModelInput StartEpisode(int version, ActorSide side, int visionRadius, int actorSpeed) =>
+        new ModelInput(version, side, visionRadius, actorSpeed);
 }

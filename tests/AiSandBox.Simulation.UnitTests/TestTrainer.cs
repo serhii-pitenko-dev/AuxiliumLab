@@ -22,10 +22,19 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
 
     public Func<Turn, ActorAction> Choose { get; set; } = GoToExit;
 
+    /// <summary>
+    /// Whether a side learns when it has enough decisions, as the real trainer does. The count is all that changes.
+    /// </summary>
+    public bool Learns { get; set; } = true;
+
     /// <summary>Called before the answer to every message. Can throw or wait.</summary>
     public Func<Message, Task> OnMessage { get; set; } = _ => Task.CompletedTask;
 
+    /// <summary>From the number of the stage to its model.</summary>
     public Func<int, byte[]> GetModel { get; set; } = stage => [(byte)stage];
+
+    /// <summary>As <see cref="GetModel"/>, but for each side. Null: they all get the same.</summary>
+    public Func<int, ActorSide, byte[]>? GetModelOfSide { get; set; }
 
     /// <summary>Keeps a copy of every message. Only for short trainings.</summary>
     public bool KeepsMessages { get; set; }
@@ -88,20 +97,22 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
     }
 
     /// <summary>One action to choose.</summary>
-    /// <param name="Episode">From 1 through the whole training, in the order in which the episodes start.</param>
-    public readonly record struct Turn(int Stage, int Game, int Episode, ReadOnlyMemory<float> Input);
+    /// <param name="Episode">From 1 through the whole training, in the order in which the episodes start.
+    /// Without those that have ended before a side that learns had a turn.</param>
+    public readonly record struct Turn(int Stage, int Game, int Episode, DecidingActor Actor)
+    {
+        public ReadOnlyMemory<float> Input => Actor.Input;
+    }
 
     /// <param name="Stage">From 1.</param>
-    /// <param name="Number">From 0 in every stage: the first one has only inputs.</param>
-    /// <param name="Inputs">This and the other arrays are empty unless the trainer keeps the messages.</param>
+    /// <param name="Number">From 0 in every stage: the first one has only deciders.</param>
+    /// <param name="Completed">This and the other array are empty unless the trainer keeps the messages.</param>
     public sealed record Message(
         int Stage,
         int Number,
         bool FinishesStage,
-        float[] Inputs,
-        float[] Rewards,
-        bool[] Ended,
-        float[] LastInputs,
+        CompletedDecision[] Completed,
+        DecidingActor[] Deciders,
         CancellationToken CancellationToken);
 
     private void Pulse() => watch.Pulse();
@@ -111,8 +122,14 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
         private readonly List<TrainerStage> stages = [];
         private readonly List<Message> messages = [];
         private int[] episodes = [];
+        private readonly Dictionary<(int Game, ActorId Actor), ActorSide> open = [];
+        private readonly Dictionary<ActorSide, int> learnings = start.Sides.ToDictionary(side => side.Side, _ => 0);
+        private readonly Dictionary<ActorSide, int> collected = start.Sides.ToDictionary(side => side.Side, _ => 0);
         private int lastEpisode;
         private int number;
+
+        /// <summary>When the sides take turns: all learnings until now, which say whose turn it is.</summary>
+        private int allLearnings;
 
         public TrainerStart Request => start;
 
@@ -126,28 +143,40 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
 
         public bool IsDisposed { get; private set; }
 
-        public async Task<IReadOnlyList<ActorAction>> StartStageAsync(
-            TrainerStage stage, ReadOnlyMemory<float> inputs, CancellationToken cancellationToken)
+        public async Task<TrainerActions> StartStageAsync(
+            TrainerStage stage, IReadOnlyList<DecidingActor> deciders, CancellationToken cancellationToken)
         {
             stages.Add(stage);
+            open.Clear();
+            foreach (var side in start.Sides)
+            {
+                collected[side.Side] = 0;
+            }
+
             number = 0;
             episodes = [.. Enumerable.Range(0, stage.Games).Select(_ => ++lastEpisode)];
-            await AcceptAsync(new TrainerStep(inputs, default, default, default), finishesStage: false, cancellationToken);
-            return ChooseAll(inputs);
+            await AcceptAsync(new TrainerStep([], deciders), finishesStage: false, cancellationToken);
+            return ChooseAll(deciders);
         }
 
-        public async Task<IReadOnlyList<ActorAction>> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
+        public async Task<TrainerActions> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
         {
             CountEnds(gameSteps);
             await AcceptAsync(gameSteps, finishesStage: false, cancellationToken);
-            return ChooseAll(gameSteps.Inputs);
+            Learn(stages[^1].RolloutDecisions);
+            return ChooseAll(gameSteps.Deciders);
         }
 
-        public async Task<byte[]> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
+        public async Task<TrainerModels> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
         {
             CountEnds(gameSteps);
             await AcceptAsync(gameSteps, finishesStage: true, cancellationToken);
-            return trainer.GetModel(stages.Count);
+            Learn(stages[^1].MinLastDecisions);
+            return new TrainerModels(
+                start.Sides.ToDictionary(
+                    side => side.Side,
+                    side => trainer.GetModelOfSide?.Invoke(stages.Count, side.Side) ?? trainer.GetModel(stages.Count)),
+                GetLearnings());
         }
 
         public ValueTask DisposeAsync()
@@ -159,12 +188,9 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
 
         private void CountEnds(TrainerStep step)
         {
-            for (var game = 0; game < episodes.Length; game++)
+            foreach (var game in step.Completed.Where(decision => decision.Ended).Select(decision => decision.Game).Distinct())
             {
-                if (step.Ended.Span[game])
-                {
-                    episodes[game] = ++lastEpisode;
-                }
+                episodes[game] = ++lastEpisode;
             }
         }
 
@@ -172,17 +198,16 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
         {
             Assert.IsFalse(IsDisposed);
             cancellationToken.ThrowIfCancellationRequested();
+            Check(step);
             var message = trainer.KeepsMessages
                 ? new Message(
                     stages.Count,
                     number,
                     finishesStage,
-                    step.Inputs.ToArray(),
-                    step.Rewards.ToArray(),
-                    step.Ended.ToArray(),
-                    step.LastInputs.ToArray(),
+                    [.. step.Completed],
+                    [.. step.Deciders.Select(actor => actor with { Input = actor.Input.ToArray() })],
                     cancellationToken)
-                : new Message(stages.Count, number, finishesStage, [], [], [], [], cancellationToken);
+                : new Message(stages.Count, number, finishesStage, [], [], cancellationToken);
             number++;
             if (trainer.KeepsMessages)
             {
@@ -192,14 +217,67 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
             await trainer.OnMessage(message);
         }
 
-        private ActorAction[] ChooseAll(ReadOnlyMemory<float> inputs)
+        private TrainerActions ChooseAll(IReadOnlyList<DecidingActor> deciders) => new(
+            [.. deciders.Select(actor => trainer.Choose(new Turn(stages.Count, actor.Game, episodes[actor.Game], actor)))],
+            GetLearnings());
+
+        private Dictionary<ActorSide, int> GetLearnings() => new(learnings);
+
+        private void Learn(int needed)
         {
-            var size = inputs.Length / episodes.Length;
-            return
-            [
-                .. episodes.Select((episode, game) => trainer.Choose(
-                    new Turn(stages.Count, game, episode, inputs.Slice(game * size, size)))),
-            ];
+            if (start.LearningsPerPhase > 0)
+            {
+                foreach (var waiting in start.Sides.Select(item => item.Side).Where(side => side != LearnerNow))
+                {
+                    collected[waiting] = 0;
+                }
+            }
+
+            foreach (var side in start.Sides.Select(item => item.Side).Where(side => trainer.Learns && collected[side] >= needed))
+            {
+                learnings[side]++;
+                allLearnings++;
+                collected[side] = 0;
+            }
+        }
+
+        private ActorSide LearnerNow => start.Sides[allLearnings / start.LearningsPerPhase % start.Sides.Count].Side;
+
+        /// <summary>The rules of a message that the real trainer relies on.</summary>
+        private void Check(TrainerStep step)
+        {
+            foreach (var decision in step.Completed)
+            {
+                Assert.IsTrue(
+                    open.Remove((decision.Game, decision.ActorId), out var side), "Only a decision that is open is completed.");
+                collected[side]++;
+                Assert.IsTrue(
+                    decision.Ended || IsDecider(step, decision.Game, decision.ActorId), "It is completed when the actor decides again.");
+            }
+
+            foreach (var game in step.Completed.Where(decision => decision.Ended).Select(decision => decision.Game).Distinct())
+            {
+                Assert.IsFalse(open.Keys.Any(item => item.Game == game), "An ended episode has no open decision.");
+            }
+
+            foreach (var actor in step.Deciders)
+            {
+                Assert.IsTrue(learnings.ContainsKey(actor.Side), "Only sides that learn are asked.");
+                Assert.IsTrue(open.TryAdd((actor.Game, actor.ActorId), actor.Side), "The last decision is completed first.");
+            }
+        }
+
+        private static bool IsDecider(TrainerStep step, int game, ActorId actor)
+        {
+            foreach (var decider in step.Deciders)
+            {
+                if (decider.Game == game && decider.ActorId == actor)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }
@@ -212,11 +290,9 @@ internal sealed class TestModelInputs : IModelInputs
 {
     public const int Size = 6;
 
-    public int Version => 7;
+    public int GetSize(int version, int visionRadius) => Size;
 
-    public int GetSize(int visionRadius) => Size;
-
-    public IModelInput StartEpisode(int visionRadius, int actorSpeed) => new Input();
+    public IModelInput StartEpisode(int version, ActorSide side, int visionRadius, int actorSpeed) => new Input();
 
     public static ActorAction GetWayToExit(ReadOnlySpan<float> input)
     {

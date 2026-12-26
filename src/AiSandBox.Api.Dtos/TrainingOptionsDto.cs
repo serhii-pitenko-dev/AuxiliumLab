@@ -3,35 +3,52 @@ namespace AiSandBox.Api.Dtos;
 /// <summary>The limits, defaults and rules of <see cref="StartTrainingDto"/>.</summary>
 public sealed record TrainingOptionsDto
 {
-    public required LimitsDto LargestMap { get; init; }
+    /// <summary>Those that a training can be started with, the default one first.</summary>
+    public required IReadOnlyList<TrainingModeDto> Modes { get; init; }
 
-    /// <summary>The side of the first map and the difference to the next one. There is a stage for every multiple.</summary>
-    public required int SideStep { get; init; }
+    /// <summary>The default is that of the mode that has this setting, see <see cref="Modes"/>.</summary>
+    public required LimitsDto LearningsPerPhase { get; init; }
+
+    /// <summary>Of the map of a stage. The defaults of width and height are the size that stages are proposed for first.</summary>
+    public required LimitsDto Width { get; init; }
+
+    public required LimitsDto Height { get; init; }
+
+    /// <summary>How many a training can have.</summary>
+    public required LimitsDto Stages { get; init; }
 
     public required LimitsDto BlockSharePercent { get; init; }
 
     public required LimitsDto ActorSpeed { get; init; }
 
+    /// <summary>Of a side that learns. The default is that of the hero.</summary>
     public required LimitsDto VisionRadius { get; init; }
 
+    /// <summary>The limits are also those of the reward of the enemies for a catch.</summary>
     public required DecimalLimitsDto ExitReward { get; init; }
 
+    /// <summary>The limits are also those of all other penalties.</summary>
     public required DecimalLimitsDto Penalty { get; init; }
 
-    /// <summary>The most decimals of both rewards.</summary>
+    /// <summary>See <see cref="EnemyRewardsDto"/>.</summary>
+    public required DecimalLimitsDto CatchBonus { get; init; }
+
+    /// <summary>The most decimals of all rewards and penalties.</summary>
     public required int RewardDecimals { get; init; }
 
+    /// <summary>The default is that of the hero without enemies, see <see cref="Modes"/>.</summary>
     public required LimitsDto ThresholdPercent { get; init; }
 
-    /// <summary>Of a stage.</summary>
+    /// <summary>Of a stage. The default is that of the hero.</summary>
     public required LimitsDto Episodes { get; init; }
 
-    /// <summary>Of a stage. The default is <see cref="DefaultTurnsPerSide"/> x the side.</summary>
+    /// <summary>Of a stage. There is no default for all: Host proposes them for its size and the speed.</summary>
     public required LimitsDto MaxTurns { get; init; }
 
-    public required int DefaultTurnsPerSide { get; init; }
-
-    /// <summary>The most steps of the longest episode of a stage: turns x speed.</summary>
+    /// <summary>
+    /// The most steps of a side that learns in the longest episode of a stage: turns x speed. Those of all actors are limited by
+    /// <see cref="OptionsDto.MaxEpisodeSteps"/>.
+    /// </summary>
     public required int MaxEpisodeSteps { get; init; }
 
     public required RolloutRulesDto Rollout { get; init; }

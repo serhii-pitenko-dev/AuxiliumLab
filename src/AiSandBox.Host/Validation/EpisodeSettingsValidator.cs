@@ -18,19 +18,8 @@ internal abstract class EpisodeSettingsValidator<T> : AbstractValidator<T>
         RuleFor(dto => dto.MaxTurns).InclusiveBetween(EpisodeLimits.MinTurns, EpisodeLimits.MaxTurns);
         RuleFor(dto => dto.ActorSpeed).InclusiveBetween(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed);
         RuleFor(dto => dto.VisionRadius).InclusiveBetween(EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius);
-        RuleFor(dto => dto.Brain).IsEnumName(typeof(BrainKind), caseSensitive: false);
-
-        // Whether there is such a model, and whether the radius is its own, is a question for Simulation.
-        RuleFor(dto => dto.ModelId)
-            .NotNull()
-            .When(HasTrainedModel)
-            .WithMessage($"Must be given with the brain {nameof(BrainKind.TrainedModel)}.");
-        RuleFor(dto => dto.ModelId)
-            .Null()
-            .When(dto => !HasTrainedModel(dto))
-            .WithMessage($"Must be omitted without the brain {nameof(BrainKind.TrainedModel)}.");
+        RuleFor(dto => dto.Brain).MustBeABrainOf(ActorSide.Hero);
+        RuleFor(dto => dto.Enemies!).SetValidator(new EnemySettingsDtoValidator());
+        this.ModelMustFit(dto => dto.ModelId, dto => dto.Brain);
     }
-
-    private static bool HasTrainedModel(T dto) =>
-        string.Equals(dto.Brain, nameof(BrainKind.TrainedModel), StringComparison.OrdinalIgnoreCase);
 }

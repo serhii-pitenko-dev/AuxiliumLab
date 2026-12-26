@@ -119,6 +119,27 @@ public abstract class PollingComponent : ComponentBase, IDisposable
         return poller;
     }
 
+    /// <summary>
+    /// For a read without which the page still works: says at the first failed try that it is missing (a time limit cancels it), so
+    /// that the user does not have to wait for the retries.
+    /// </summary>
+    /// <param name="read">One call of <see cref="IApiClient"/>.</param>
+    /// <param name="reportFailure">Changes what the page shows. The component is rendered afterwards.</param>
+    private protected async Task<T> ReadAsync<T>(
+        Func<CancellationToken, Task<T>> read, Action reportFailure, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await read(cancellationToken);
+        }
+        catch (Exception exception) when (exception is ApiException or OperationCanceledException)
+        {
+            reportFailure();
+            StateHasChanged();
+            throw;
+        }
+    }
+
     /// <summary>Nobody awaits the loop, so a fault of the page in it is given to Blazor here.</summary>
     private async Task RunAsync(Poller poller)
     {

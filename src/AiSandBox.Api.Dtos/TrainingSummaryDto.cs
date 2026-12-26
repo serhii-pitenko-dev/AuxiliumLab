@@ -10,6 +10,9 @@ public sealed record TrainingSummaryDto
     /// <summary>Queued, Running, Completed or Failed.</summary>
     public required string State { get; init; }
 
+    /// <summary>The sides that learn, see <see cref="ActorSides"/>, the hero first.</summary>
+    public required IReadOnlyList<string> Sides { get; init; }
+
     /// <summary>The last one that has started. Null before the first one.</summary>
     public required TrainingStageDto? CurrentStage { get; init; }
 

@@ -17,6 +17,8 @@ public sealed class TrainingPageTests
     private const string Stages = ".training-stages";
     private const string Html = "<script>alert('x')</script><b id=\"evil\">bold</b>\nsecond line";
 
+    private static readonly string[] StageTexts = ["1. 20x20", "2. 20x20", "3. 50x10", "before the first one"];
+
     private TrainingDto? training;
 
     [TestMethod]
@@ -31,15 +33,165 @@ public sealed class TrainingPageTests
 
         var page = Render(context);
 
-        Assert.Contains("the model learns on 20x20 now, stage 2 of 3", GetSummary(page));
+        Assert.Contains("the model learns in stage 2. 20x20 now. The training has 3 stages", GetSummary(page));
+        Assert.Contains("The number of episodes is a minimum: the last rollout is played to its end.", page.Markup);
         var rows = page.GetRows(Stages);
-        Assert.AreSequenceEqual(["10x10", "10,412 / 10,000", "99.8%", "12.3", "1 min 0 s", "reached"], rows[0]);
-        Assert.AreSequenceEqual(["20x20", "4,100 / 10,000", "71.0%", "12.3", "1 min 0 s", "running"], rows[1]);
-        Assert.AreSequenceEqual(["30x30", "0 / 10,000", "—", "—", "1 min 0 s", "waiting"], rows[2]);
+        Assert.AreSequenceEqual(["1. 10x10", "10,412 / 10,000", "99.8%", "12.3", "1 min 0 s", "reached"], rows[0]);
+        Assert.AreSequenceEqual(["2. 20x20", "4,100 / 10,000", "71.0%", "12.3", "1 min 0 s", "running"], rows[1]);
+        Assert.AreSequenceEqual(["3. 30x30", "0 / 10,000", "—", "—", "1 min 0 s", "waiting"], rows[2]);
         Assert.AreSequenceEqual(
             ["100", "41", "0"], page.FindAll("[role=progressbar]").Select(bar => bar.GetAttribute("aria-valuenow")));
-        Assert.StartsWith("20x20", page.Find("[aria-current=step]").TextContent.Trim());
+        Assert.StartsWith("2. 20x20", page.Find("[aria-current=step]").TextContent.Trim());
         AssertButtons(page, hasModel: false);
+    }
+
+    /// <summary>Spec 0014, requirement 20.</summary>
+    [TestMethod]
+    public async Task TrainingOfTheHeroWithEnemiesShowsAllItsSettingsAndEnds()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Completed,
+            TestData.CreateStage(1, TrainingStageStates.Reached, 3_000, 0.9),
+            TestData.CreateStage(2, TrainingStageStates.NotReached, 10_000, 0.2) with
+            {
+                WithEnemies = true, ThresholdPercent = 41, CaughtRate = 0.7, TurnLimitRate = 0.1, StepsPerGame = null,
+            }) with
+            {
+                Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: 1_234, HasUsableModel: true, SeesEnemies: true)],
+                Enemies = new EnemiesDto
+                {
+                    Count = 3, Distance = 7, Speed = 4, VisionRadius = 9, Brain = "TrainedModel", ModelId = 8, ModelName = "Hunter",
+                    ModelDeleted = true,
+                },
+                ExitReward = 2.25m,
+                CaughtPenalty = -3.5m,
+                Penalty = -0.75m,
+                ThresholdPercent = 41,
+            });
+
+        var page = Render(context);
+
+        Assert.AreSequenceEqual(
+            ["2. 20x20", "10,000 / 10,000", "20.0%", "70.0%", "10.0%", "12.3", "1 min 0 s", "not reached"], page.GetRows(Stages)[1]);
+        Assert.StartsWith("1. 10x10", page.GetRows(Stages)[0][0]);
+        Assert.EndsWith("without enemies", page.GetRows(Stages)[0][0]);
+        Assert.HasCount(1, page.FindAll("[aria-label='Below the threshold of 41%']"));
+        Assert.DoesNotContain("the last rollout is played to its end", page.Markup);
+        foreach (var text in new[]
+        {
+            "Hunter", "(deleted)", "3 enemies", "distance at least 7", "speed 4", "1,234", "2.25", "-3.5", "-0.75", "41% of found exits",
+        })
+        {
+            Assert.Contains(text, page.Markup, text);
+        }
+
+        AssertButtons(page, hasModel: true);
+    }
+
+    [TestMethod]
+    public async Task TrainingOfTheEnemiesShowsTheirRewardsAndOffersTheirModel()
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Completed,
+            TestData.CreateStage(1, TrainingStageStates.NotReached, 30_000, 0.8) with
+            {
+                WithEnemies = true, ThresholdPercent = 42, StepsPerGame = null,
+            }) with
+            {
+                Learns = "Enemies",
+                Sides = [new TrainingSideDto(ActorSides.Enemy, Learnings: 77, HasUsableModel: true, SeesEnemies: true)],
+                Brain = "TrainedModel",
+                ModelId = 9,
+                ModelName = "Runner",
+                Enemies = TestData.NoEnemies with { Count = 2, Brain = null },
+                ExitReward = null,
+                Penalty = null,
+                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m },
+                ThresholdPercent = 42,
+                ThresholdNotReached = true,
+            });
+
+        var page = Render(context);
+
+        Assert.Contains("fewer than 42% catches", GetSummary(page));
+        foreach (var text in new[] { "Runner", "2 enemies", "77", "1.5", "0.35", "-2.5", "-0.45", "42% of catches" })
+        {
+            Assert.Contains(text, page.Markup, text);
+        }
+
+        Assert.IsNotNull(page.Find("a[href='/run?model=3&side=Enemy']"));
+        Assert.IsNotNull(page.Find("a[href='/series/start?model=3&side=Enemy']"));
+    }
+
+    /// <summary>Spec 0014, requirements 19 and 20. Only a side that has learned has a model.</summary>
+    [TestMethod]
+    [DataRow("BothInTurns", 7, true)]
+    [DataRow("BothInTurns", 7, false)]
+    [DataRow("BothAtOnce", null, true)]
+    [DataRow("BothAtOnce", null, false)]
+    public async Task JointTrainingShowsBothSidesAndOffersTheirModels(string mode, int? learningsPerPhase, bool haveEnemiesLearned)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Completed,
+            TestData.CreateStage(1, TrainingStageStates.Finished, 10_003, 0.59) with
+            {
+                WithEnemies = true, ThresholdPercent = null, CaughtRate = 0.31, TurnLimitRate = 0.1, StepsPerGame = null,
+            }) with
+            {
+                Learns = mode,
+                LearningsPerPhase = learningsPerPhase,
+                Sides =
+                [
+                    new TrainingSideDto(ActorSides.Hero, Learnings: 1_234, HasUsableModel: true, SeesEnemies: true),
+                    new TrainingSideDto(
+                        ActorSides.Enemy, haveEnemiesLearned ? 1_111 : 0, HasUsableModel: haveEnemiesLearned, SeesEnemies: true),
+                ],
+                Enemies = TestData.NoEnemies with { Count = 2, Brain = null },
+                CaughtPenalty = -3.5m,
+                EnemyRewards = TestData.EnemyRewards,
+                ThresholdPercent = null,
+            });
+
+        var page = Render(context);
+
+        Assert.AreEqual("Completed: all stages are done.", GetSummary(page));
+        Assert.AreSequenceEqual(
+            ["1. 10x10", "10,003 / 10,000", "59.0%", "31.0%", "10.0%", "12.3", "1 min 0 s", "finished"], page.GetRows(Stages)[0]);
+        Assert.IsEmpty(page.FindAll("[aria-label^='Below the threshold']"));
+        Assert.DoesNotContain("Threshold", page.Markup);
+        foreach (var text in new[]
+        {
+            mode, "Learnings of the hero", "1,234", "Learnings of the enemies", "-3.5",
+            "Reward of every enemy for a catch", haveEnemiesLearned ? "1,111" : "2 enemies",
+        })
+        {
+            Assert.Contains(text, page.Markup, text);
+        }
+
+        Assert.AreEqual(learningsPerPhase is not null, page.Markup.Contains("7, the hero begins", StringComparison.Ordinal));
+        Assert.AreEqual(learningsPerPhase is not null, page.Markup.Contains("per phase", StringComparison.Ordinal));
+        Assert.AreSequenceEqual(
+            haveEnemiesLearned
+                ? ["Run with the hero", "Start series with the hero", "Run with the enemies", "Start series with the enemies"]
+                : ["Run with the hero", "Start series with the hero"],
+            page.FindAll("a[href*='model=3']").Select(link => link.TextContent.Trim()));
+        Assert.AreEqual(haveEnemiesLearned ? 1 : 0, page.FindAll("a[href='/run?model=3&side=Enemy']").Count);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ModelThatDoesNotSeeEnemiesIsMarked(bool sees)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Completed) with
+        {
+            Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: 5, HasUsableModel: true, SeesEnemies: sees)],
+        });
+
+        Assert.AreEqual(!sees, Render(context).Markup.Contains("does not see enemies", StringComparison.Ordinal));
     }
 
     [TestMethod]
@@ -71,6 +223,7 @@ public sealed class TrainingPageTests
             TestData.CreateStage(3)) with
             {
                 ThresholdNotReached = isEarly,
+                Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: 12, HasUsableModel: true, SeesEnemies: false)],
                 HasUsableModel = true,
             });
 
@@ -99,6 +252,7 @@ public sealed class TrainingPageTests
             {
                 Failure = new TrainingFailureDto(
                     "TrainerFailed", TestData.Now, 2, 4_100, "0af7651916cd43dd8448eb211c80319c", Html),
+                Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: 12, HasUsableModel: true, SeesEnemies: false)],
                 HasUsableModel = true,
             });
 
@@ -107,7 +261,7 @@ public sealed class TrainingPageTests
         Assert.AreEqual("Failed.", GetSummary(page));
         Assert.AreEqual("failed", page.GetRows(Stages)[1][^1]);
         Assert.Contains("The trainer reported an error", page.Markup);
-        Assert.Contains("2, 20x20", page.Markup);
+        Assert.Contains("2. 20x20", page.Markup);
         Assert.Contains("0af7651916cd43dd8448eb211c80319c", page.Markup);
         Assert.AreEqual(Html, page.Find(".trainer-text").TextContent);
         Assert.IsEmpty(page.FindAll("#evil"));
@@ -115,6 +269,36 @@ public sealed class TrainingPageTests
         Assert.IsEmpty(context.History.Entries);
         Assert.IsEmpty(page.FindComponents<NotificationMessage>());
         AssertButtons(page, hasModel: true);
+    }
+
+    /// <summary>AC-10 of spec 0015: the number tells two stages of one size apart.</summary>
+    [TestMethod]
+    [DataRow(1, "1. 20x20")]
+    [DataRow(2, "2. 20x20")]
+    [DataRow(3, "3. 50x10")]
+    [DataRow(null, "before the first one")]
+    public async Task StagesAndTheErrorAreNamedByNumberAndSize(int? failed, string expected)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Failed,
+            [
+                .. new[] { (20, 20), (20, 20), (50, 10) }.Select((size, index) => TestData.CreateStage(index + 1) with
+                {
+                    Width = size.Item1, Height = size.Item2,
+                }),
+            ]) with
+            {
+                Failure = new TrainingFailureDto("TrainerFailed", TestData.Now, failed, failed is null ? null : 5, null, null),
+            });
+
+        var page = Render(context);
+
+        Assert.AreSequenceEqual(["1. 20x20", "2. 20x20", "3. 50x10"], page.GetRows(Stages).Select(row => row[0]));
+        var error = page.FindComponent<UI.Web.Features.Training.Details.TrainingFailure>().Markup;
+        Assert.AreSequenceEqual(
+            [expected], StageTexts.Where(text => error.Contains(text, StringComparison.Ordinal)));
+        Assert.AreEqual(failed is 1 or 2, error.Contains("20x20", StringComparison.Ordinal));
     }
 
     [TestMethod]

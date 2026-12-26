@@ -15,6 +15,12 @@ internal interface IEpisodeSource
     /// <param name="cancellationToken">Ends the read.</param>
     Task<PagedListDto<ViewedStepDto>> ReadStepsAsync(int from, int take, CancellationToken cancellationToken);
 
+    /// <summary>The last steps of the hero before a number, fewer than asked for only when there are no more.</summary>
+    /// <param name="before">At least 1.</param>
+    /// <param name="take">1 to 100.</param>
+    /// <param name="cancellationToken">Ends the read.</param>
+    Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(int before, int take, CancellationToken cancellationToken);
+
     /// <summary>The map after a step with what the actor sees then, 0 for the initial state.</summary>
     Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken);
 

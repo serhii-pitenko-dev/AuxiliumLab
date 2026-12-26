@@ -7,6 +7,7 @@ public sealed record OutcomeTotals
 
     public required int Episodes { get; init; }
 
+    /// <summary>All steps in these totals are those of the hero.</summary>
     public required long Steps { get; init; }
 
     /// <summary>The mean of the two middle values when their number is even.</summary>

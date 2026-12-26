@@ -13,5 +13,7 @@ internal interface IGetRecordingReader
 /// <param name="Found">Null when there is no recording of it.</param>
 internal sealed record RecordingLookup(FoundRecording? Found);
 
-/// <param name="VisionRadius">Of the series, read together with the recording.</param>
-internal sealed record FoundRecording(RecordingSummary Summary, int VisionRadius, SavedBody Body);
+/// <param name="VisionRadius">Of the hero in the series, read together with the recording.</param>
+/// <param name="EnemyVisionRadius">Of the enemies in the series.</param>
+internal sealed record FoundRecording(
+    RecordingSummary Summary, int VisionRadius, int EnemyVisionRadius, SavedBody Body);

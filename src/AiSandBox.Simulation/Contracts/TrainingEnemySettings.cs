@@ -1,0 +1,29 @@
+namespace AiSandBox.Simulation.Contracts;
+
+/// <summary>
+/// The enemies of a training. Without enemies the other settings have no effect: they must be within their limits and are saved
+/// as the defaults.
+/// </summary>
+public sealed record TrainingEnemySettings
+{
+    /// <summary>0 to 50, in the stages with enemies. At least 1 when they learn.</summary>
+    public int Count { get; init; }
+
+    /// <summary>See <see cref="MapSettings.EnemyDistance"/>. Smaller than the width of every stage with enemies.</summary>
+    public int Distance { get; init; } = new MapSettings().EnemyDistance;
+
+    /// <summary>The number of steps in a turn, 1 to 10.</summary>
+    public int Speed { get; init; } = new EnemySettings().Speed;
+
+    /// <summary>
+    /// In cells. 1 to 10 when they learn; their model can play only with this one. Otherwise as in
+    /// <see cref="EnemySettings.VisionRadius"/>.
+    /// </summary>
+    public int VisionRadius { get; init; } = new EnemySettings().VisionRadius;
+
+    /// <summary>One of <see cref="SideBrains"/> of the enemies. Null when they learn, and without enemies.</summary>
+    public BrainKind? Brain { get; init; }
+
+    /// <summary>The id of the training whose model of the enemies plays. Null with every other brain.</summary>
+    public long? ModelId { get; init; }
+}

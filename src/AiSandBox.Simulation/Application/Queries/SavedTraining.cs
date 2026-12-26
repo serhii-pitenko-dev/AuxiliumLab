@@ -30,6 +30,20 @@ internal sealed record SavedTraining
 
     public required TrainingFailure? Failure { get; init; }
 
+    public required int? HeroLearnings { get; init; }
+
+    public required int? EnemyLearnings { get; init; }
+
+    /// <summary>See <see cref="Domain.Training.HeroModelStage"/>.</summary>
+    public required int? HeroModelStage { get; init; }
+
+    public required int? EnemyModelStage { get; init; }
+
+    /// <summary>Of the training whose model the opponent plays with. Null when that is deleted, and without a model.</summary>
+    public required string? OpponentName { get; init; }
+
+    public required string? DeletedOpponentName { get; init; }
+
     /// <summary>Not a column: calculated from the whole queue.</summary>
     public QueuePlace? Queue { get; init; }
 
@@ -48,8 +62,10 @@ internal sealed record SavedTraining
         RunningSeconds = GetRunningSeconds(),
         ThresholdNotReached = ThresholdNotReached,
         Failure = Failure,
-        HasUsableModel = State is TrainingState.Completed or TrainingState.Failed
-            && Stages.Any(stage => stage.State is TrainingStageState.Reached or TrainingStageState.NotReached),
+        Sides = [.. Settings.Learns.GetSides().Select(ToSide)],
+        OpponentModel = (Settings.ModelId ?? Settings.Enemies.ModelId) is null
+            ? null
+            : UsedModels.Create(OpponentName, DeletedOpponentName),
         Queue = Queue,
     };
 
@@ -58,11 +74,21 @@ internal sealed record SavedTraining
         Id = Id,
         Name = Name,
         State = State,
+        Settings = Settings,
         CurrentStage = Stages.LastOrDefault(stage => stage.State != TrainingStageState.Waiting)?.ToProgress(),
         Created = Created,
         RunningSeconds = GetRunningSeconds(),
         Queue = Queue,
     };
+
+    private LearningSideProgress ToSide(ActorSide side)
+    {
+        var (learnings, modelStage) = side == ActorSide.Hero
+            ? (HeroLearnings, HeroModelStage)
+            : (EnemyLearnings, EnemyModelStage);
+        return new LearningSideProgress(
+            side, learnings, State is TrainingState.Completed or TrainingState.Failed && modelStage is not null);
+    }
 
     private long GetRunningSeconds() => Stages.Sum(stage => stage.RunningTime.Ticks) / TimeSpan.TicksPerSecond;
 }
@@ -75,7 +101,7 @@ internal sealed record SavedStage
 
     public required int Games { get; init; }
 
-    public required int StepsPerGame { get; init; }
+    public required int? StepsPerGame { get; init; }
 
     public required TrainingStageState State { get; init; }
 
@@ -87,6 +113,8 @@ internal sealed record SavedStage
 
     public required long LatestWonSteps { get; init; }
 
+    public required int LatestCaught { get; init; }
+
     public required TimeSpan RunningTime { get; init; }
 
     public TrainingStageProgress ToProgress() => new()
@@ -97,8 +125,12 @@ internal sealed record SavedStage
         StepsPerGame = StepsPerGame,
         State = State,
         Episodes = Episodes,
-        FoundExitRate = LatestEpisodes == 0 ? null : (double)LatestWon / LatestEpisodes,
+        FoundExitRate = GetRate(LatestWon),
+        CaughtRate = GetRate(LatestCaught),
+        TurnLimitRate = GetRate(LatestEpisodes - LatestWon - LatestCaught),
         AverageWonSteps = LatestWon == 0 ? null : (double)LatestWonSteps / LatestWon,
         RunningSeconds = RunningTime.Ticks / TimeSpan.TicksPerSecond,
     };
+
+    private double? GetRate(int episodes) => LatestEpisodes == 0 ? null : (double)episodes / LatestEpisodes;
 }

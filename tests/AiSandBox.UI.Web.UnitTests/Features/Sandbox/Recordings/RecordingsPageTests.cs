@@ -536,8 +536,10 @@ public sealed class RecordingsPageTests
     {
         Episode = number,
         Outcome = "ExitReached",
+        CaughtBy = null,
         Turns = 20,
         Steps = 40,
+        AllSteps = 40,
         BlockedSteps = 3,
         ShortestPath = 7,
         Seed = 5,

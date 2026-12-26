@@ -10,7 +10,8 @@ namespace AiSandBox.Tests.Shared;
 /// </summary>
 /// <param name="visionRadius">Of all models that are loaded.</param>
 /// <param name="choose">From the number of the decision, from 0, to the action.</param>
-internal sealed class ScriptedModel(int visionRadius, Func<int, ActorAction> choose) : IModelEvaluatorFactory
+/// <param name="numbersPerCell">5 with version 1 of the input, 7 with version 2.</param>
+internal sealed class ScriptedModel(int visionRadius, Func<int, ActorAction> choose, int numbersPerCell = 5) : IModelEvaluatorFactory
 {
     private const float Certain = 1000;
 
@@ -19,14 +20,14 @@ internal sealed class ScriptedModel(int visionRadius, Func<int, ActorAction> cho
     /// <summary>In the order of the decisions.</summary>
     public IReadOnlyList<float[]> Inputs => [.. inputs];
 
-    public IModelEvaluator Load(byte[] onnx) => new Evaluator(this, visionRadius);
+    public IModelEvaluator Load(byte[] onnx) => new Evaluator(this, visionRadius, numbersPerCell);
 
     private ActorAction Choose() => choose(inputs.Count);
 
-    private sealed class Evaluator(ScriptedModel model, int visionRadius) : IModelEvaluator
+    private sealed class Evaluator(ScriptedModel model, int visionRadius, int numbersPerCell) : IModelEvaluator
     {
         /// <summary>The formula of the spec, written a second time on purpose.</summary>
-        public int InputSize => (5 * ((2 * visionRadius) + 1) * ((2 * visionRadius) + 1)) + 6;
+        public int InputSize => (numbersPerCell * ((2 * visionRadius) + 1) * ((2 * visionRadius) + 1)) + 6;
 
         public void Evaluate(ReadOnlySpan<float> input, Span<float> logits)
         {

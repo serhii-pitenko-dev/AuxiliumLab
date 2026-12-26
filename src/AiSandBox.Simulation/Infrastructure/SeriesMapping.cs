@@ -32,6 +32,8 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
                 map.Property(item => item!.Width).HasColumnName("map_width");
                 map.Property(item => item!.Height).HasColumnName("map_height");
                 map.Property(item => item!.BlockSharePercent).HasColumnName("map_block_share_percent");
+                map.Property(item => item!.EnemyCount).HasColumnName("map_enemy_count");
+                map.Property(item => item!.EnemyDistance).HasColumnName("map_enemy_distance");
             });
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
             settings.Property(item => item.ActorSpeed).HasColumnName("actor_speed");
@@ -40,6 +42,13 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
 
             // Not a foreign key: a series that has ended keeps the id when the training is deleted.
             settings.Property(item => item.ModelId).HasColumnName("model_id");
+            settings.ComplexProperty(item => item.Enemies, enemies =>
+            {
+                enemies.Property(item => item.Speed).HasColumnName("enemy_speed");
+                enemies.Property(item => item.VisionRadius).HasColumnName("enemy_vision_radius");
+                enemies.Property(item => item.Brain).HasColumnName("enemy_brain");
+                enemies.Property(item => item.ModelId).HasColumnName("enemy_model_id");
+            });
         });
 
         // Optional groups: all their columns are null when the group is.
@@ -47,6 +56,7 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
         {
             readyMap.Property(item => item!.Width).HasColumnName("ready_map_width");
             readyMap.Property(item => item!.Height).HasColumnName("ready_map_height");
+            readyMap.Property(item => item!.EnemyCount).HasColumnName("ready_map_enemy_count");
             readyMap.ComplexProperty(item => item!.From, from =>
             {
                 from.Property(item => item!.SeriesId).HasColumnName("ready_map_series_id");
@@ -81,6 +91,8 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
         builder.Property(series => series.LastErrorCode).HasColumnName("last_error_code");
         builder.Property(series => series.DeletedModelName)
             .HasColumnName("deleted_model_name").HasMaxLength(TrainingLimits.MaxNameLength);
+        builder.Property(series => series.DeletedEnemyModelName)
+            .HasColumnName("deleted_enemy_model_name").HasMaxLength(TrainingLimits.MaxNameLength);
 
         // A save that was given up can still be committed later. With the token, either the recovery sees it or it fails
         // as a whole. Npgsql maps it to the system column xmin, so the table has no column for it.

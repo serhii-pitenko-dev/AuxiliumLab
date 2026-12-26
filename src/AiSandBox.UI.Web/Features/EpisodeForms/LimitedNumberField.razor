@@ -1,12 +1,29 @@
 @* A whole number with limits: they are its hint, and a value outside of them is an error. Min and Max of the field are not
    used, because they change the value silently. *@
-<MudNumericField T="int?" Label="@Label" Value="Value" ValueChanged="ValueChanged" Disabled="Disabled"
-                 Clearable="@(!Required)" Validation="@(new Func<int?, string?>(GetError))"
-                 HelperText="@(Hint ?? LimitTexts.GetHint(Limits))" />
+@if (Width is null)
+{
+    @Field
+}
+else
+{
+    <CompactField Width="@Width" Title="@CompactField.GetTitle(Label, GetError(Value) ?? ShownHint)">@Field</CompactField>
+}
 
 @code {
+    /// <summary>The full label. In a compact field it is the tooltip and the name for screen readers.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = "";
+
+    /// <summary>What a compact field shows as its label, when the full one is too long.</summary>
+    [Parameter]
+    public string? ShortLabel { get; set; }
+
+    /// <summary>
+    /// The field is compact and has this width, in CSS units: its hint is shown only with the focus. Null: a field as wide
+    /// as its place, with its hint always shown.
+    /// </summary>
+    [Parameter]
+    public string? Width { get; set; }
 
     [Parameter, EditorRequired]
     public LimitsDto Limits { get; set; } = null!;
@@ -16,6 +33,10 @@
 
     [Parameter]
     public EventCallback<int?> ValueChanged { get; set; }
+
+    /// <summary>The field was left, or <em>Enter</em> was pressed. A new value has been reported before.</summary>
+    [Parameter]
+    public EventCallback Left { get; set; }
 
     /// <summary>An empty field is an error.</summary>
     [Parameter]
@@ -28,11 +49,36 @@
     [Parameter]
     public string? Hint { get; set; }
 
+    /// <summary>Why the field is locked. Always shown, instead of the hint and together with an error.</summary>
+    [Parameter]
+    public string? Reason { get; set; }
+
     /// <summary>What else is wrong with a value within the limits, for example what the server said about it.</summary>
     [Parameter]
     public Func<int?, string?>? Check { get; set; }
 
-    private string? GetError(int? value) =>
-        (Required ? LimitTexts.GetErrorOfRequired(Limits, value) : LimitTexts.GetError(Limits, value))
-        ?? Check?.Invoke(value);
+    private string ShownHint => Reason ?? Hint ?? LimitTexts.GetHint(Limits);
+
+    private RenderFragment Field =>
+        @<MudNumericField T="int?" Label="@(ShortLabel ?? Label)" aria-label="@(Width is null ? null : Label)" Value="Value"
+                          ValueChanged="ValueChanged" Disabled="Disabled" Clearable="@(!Required)"
+                          Margin="@(Width is null ? Margin.None : Margin.Dense)" OnBlur="Blurred" OnKeyUp="KeyReleased"
+                          Validation="@(new Func<int?, string?>(GetError))" HelperText="@ShownHint"
+                          HelperTextOnFocus="@(Width is not null && Reason is null)" />;
+
+    private EventCallback<FocusEventArgs> Blurred =>
+        Left.HasDelegate ? EventCallback.Factory.Create<FocusEventArgs>(this, () => Left.InvokeAsync()) : default;
+
+    /// <summary>Not when the key is pressed: the browser reports the new value only after that.</summary>
+    private EventCallback<KeyboardEventArgs> KeyReleased => Left.HasDelegate
+        ? EventCallback.Factory.Create<KeyboardEventArgs>(
+            this, args => args.Key is "Enter" or "NumpadEnter" ? Left.InvokeAsync() : Task.CompletedTask)
+        : default;
+
+    private string? GetError(int? value)
+    {
+        var error = (Required ? LimitTexts.GetErrorOfRequired(Limits, value) : LimitTexts.GetError(Limits, value))
+            ?? Check?.Invoke(value);
+        return error is null || Reason is null ? error : $"{error} {Reason}";
+    }
 }

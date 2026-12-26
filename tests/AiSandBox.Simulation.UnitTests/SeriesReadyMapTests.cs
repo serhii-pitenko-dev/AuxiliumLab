@@ -31,7 +31,7 @@ public sealed class SeriesReadyMapTests
 
         // One transaction each for the series with its map, the cancel, the start and the end.
         Assert.HasCount(saves + 4, host.Store.Saves);
-        Assert.AreEqual(new ReadyMapSource { Width = 4, Height = 2, From = from }, (await host.GetAsync(id)).ReadyMap);
+        Assert.AreEqual(new ReadyMapSource { Width = 4, Height = 2, EnemyCount = 0, From = from }, (await host.GetAsync(id)).ReadyMap);
         var expected = TextWorld.Describe(TextWorld.Parse(map));
         Assert.AreEqual(expected, TextWorld.Describe((await host.GetResultsAsync(id)).ReadyMap!));
         for (var episode = 1; episode <= 5; episode++)

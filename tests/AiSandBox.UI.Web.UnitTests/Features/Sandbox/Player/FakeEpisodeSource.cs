@@ -29,6 +29,12 @@ internal sealed class FakeEpisodeSource(TestEpisode episode) : IEpisodeSource
     public Task<PagedListDto<ViewedStepDto>> ReadStepsAsync(int from, int take, CancellationToken cancellationToken) =>
         AnswerAsync($"steps {from} {take}", () => StepsRefusal is null ? episode.GetSteps(from, take, Played) : throw StepsRefusal);
 
+    public Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(
+        int before, int take, CancellationToken cancellationToken) =>
+        AnswerAsync(
+            $"hero steps before {before} {take}",
+            () => StepsRefusal is null ? episode.GetHeroSteps(before, take, Played) : throw StepsRefusal);
+
     public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
         AnswerAsync($"map {step}", () => Map is null ? episode.GetMap(step) : Map(step));
 

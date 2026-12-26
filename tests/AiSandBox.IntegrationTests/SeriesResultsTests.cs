@@ -114,7 +114,7 @@ public sealed class SeriesResultsTests
         var won = results.Where(item => item.Outcome == "ExitReached").ToArray();
         Assert.AreEqual((won.Length, results.Count - won.Length), (figures.Series.Won, figures.Series.Lost));
         Assert.AreEqual((double)won.Length / results.Count, figures.SuccessRate);
-        Assert.AreEqual(new LossCountDto("TurnLimitReached", results.Count - won.Length), figures.Losses.Single());
+        Assert.AreEqual(new LossCountDto("TurnLimitReached", results.Count - won.Length), figures.Losses.Single(loss => loss.Outcome == "TurnLimitReached"));
         Assert.AreEqual(
             (double)results.Sum(item => item.BlockedSteps) / results.Sum(item => item.Steps), figures.BlockedStepShare);
 

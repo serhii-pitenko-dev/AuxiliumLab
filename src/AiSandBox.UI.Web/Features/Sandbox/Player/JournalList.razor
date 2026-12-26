@@ -4,7 +4,14 @@
 @inject IScrollManager Scroll
 
 <section class="journal" aria-label="Journal">
-    <MudText Typo="Typo.subtitle1" HtmlTag="h2">Journal</MudText>
+    <div class="journal-title">
+        <MudText Typo="Typo.subtitle1" HtmlTag="h2">Journal</MudText>
+        @if (HasEnemies)
+        {
+            <MudSwitch T="bool" Label="Only the hero" Color="Color.Primary" Size="Size.Small"
+                       Value="View.IsJournalOfHero" ValueChanged="SwitchHeroAsync" />
+        }
+    </div>
     @if (Player.Journal.End is { } end)
     {
         <div class="journal-end">
@@ -42,6 +49,12 @@
     private bool isRefreshing;
     private bool isOutdated;
 
+    /// <summary>Of the page, so it outlives this component.</summary>
+    [Parameter, EditorRequired]
+    public PlayerView View { get; set; } = null!;
+
+    private bool HasEnemies => Player.Map is { HasEnemies: true };
+
     protected override object GetShown() => (Player.Map, Player.Shown, Player.IsAtEnd, Player.Jumps);
 
     /// <summary>
@@ -72,8 +85,22 @@
         isRefreshing = false;
     }
 
+    /// <summary>The list has other lines then, so it begins with the newest one again.</summary>
+    private async Task SwitchHeroAsync(bool value)
+    {
+        View.IsJournalOfHero = value;
+        await Scroll.ScrollToTopAsync(ListId);
+        await OnShownChangedAsync();
+    }
+
     private async ValueTask<ItemsProviderResult<JournalLine>> GetLinesAsync(ItemsProviderRequest request)
     {
+        if (HasEnemies && View.IsJournalOfHero)
+        {
+            var page = await Player.Journal.GetHeroLinesAsync(request.StartIndex, request.Count, request.CancellationToken);
+            return new ItemsProviderResult<JournalLine>(page.Lines, page.Total);
+        }
+
         var count = Player.Journal.Count;
         var lines = await Player.Journal.GetLinesAsync(request.StartIndex, request.Count, request.CancellationToken);
         return new ItemsProviderResult<JournalLine>(lines, count);

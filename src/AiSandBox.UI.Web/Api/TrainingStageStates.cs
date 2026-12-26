@@ -10,4 +10,7 @@ internal static class TrainingStageStates
 
     public const string Reached = "Reached";
     public const string NotReached = "NotReached";
+
+    /// <summary>Instead of the two above when both sides learn.</summary>
+    public const string Finished = "Finished";
 }

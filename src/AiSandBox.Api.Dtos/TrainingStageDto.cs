@@ -6,21 +6,31 @@ public sealed record TrainingStageDto
     /// <summary>From 1.</summary>
     public required int Number { get; init; }
 
-    /// <summary>Of the square map.</summary>
-    public required int Side { get; init; }
+    public required int Width { get; init; }
+
+    public required int Height { get; init; }
 
     /// <summary>The number of the settings: the stage ends with the rollout that reaches it.</summary>
     public required int EpisodesToPlay { get; init; }
 
     public required int MaxTurns { get; init; }
 
+    /// <summary>Never in a training without enemies.</summary>
+    public required bool WithEnemies { get; init; }
+
+    /// <summary>The success in whole percent that marks the stage as Reached. Null when both sides learn.</summary>
+    public required int? ThresholdPercent { get; init; }
+
     /// <summary>How many games run at the same time.</summary>
     public required int Games { get; init; }
 
-    /// <summary>The steps of every game in a rollout.</summary>
-    public required int StepsPerGame { get; init; }
+    /// <summary>The steps of every game in a rollout. Null in a training with enemies.</summary>
+    public required int? StepsPerGame { get; init; }
 
-    /// <summary>Waiting, Running, Reached or NotReached. The stage in which a training has failed stays Running.</summary>
+    /// <summary>
+    /// Waiting, Running, Reached or NotReached, and Finished instead of the last two when both sides learn. The stage in which a
+    /// training has failed stays Running.
+    /// </summary>
     public required string State { get; init; }
 
     /// <summary>Ended ones. Can be more than <see cref="EpisodesToPlay"/>.</summary>
@@ -28,6 +38,12 @@ public sealed record TrainingStageDto
 
     /// <summary>The share of won ones among the latest episodes, 0 to 1, not rounded. Null when none has ended.</summary>
     public required double? FoundExitRate { get; init; }
+
+    /// <summary>The share of those in which the hero was caught, like <see cref="FoundExitRate"/>.</summary>
+    public required double? CaughtRate { get; init; }
+
+    /// <summary>The share of those that the turn limit has ended, like <see cref="FoundExitRate"/>.</summary>
+    public required double? TurnLimitRate { get; init; }
 
     /// <summary>Of the won ones among these episodes. Null when none was won.</summary>
     public required double? AverageWonSteps { get; init; }

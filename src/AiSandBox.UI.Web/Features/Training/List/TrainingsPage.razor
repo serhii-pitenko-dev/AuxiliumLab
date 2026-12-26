@@ -13,7 +13,7 @@
         <MudTh>Name</MudTh>
         <MudTh>State</MudTh>
         <MudTh>Current stage</MudTh>
-        <MudTh Style="text-align: right">Found exits</MudTh>
+        <MudTh Style="text-align: right">Success</MudTh>
         <MudTh>Created</MudTh>
         <MudTh Style="text-align: right">Running time</MudTh>
     </HeaderContent>
@@ -29,10 +29,10 @@
             <QueuePlace Place="context.Training.Queue" />
         </MudTd>
         <MudTd>
-            @(context.Training.CurrentStage is { } stage ? TrainingTexts.GetMap(stage.Side) : Format.None)
+            @(context.Training.CurrentStage is { } stage ? TrainingTexts.GetStage(stage) : Format.None)
         </MudTd>
         <MudTd Style="text-align: right">
-            @TrainingTexts.GetFoundExits(context.Training.CurrentStage?.FoundExitRate)
+            @TrainingTexts.GetSuccess(context.Training)
         </MudTd>
         <MudTd>@Format.LocalTime(context.Training.Created, Time.LocalTimeZone)</MudTd>
         <MudTd Style="text-align: right">@Format.Duration(context.Training.RunningSeconds)</MudTd>

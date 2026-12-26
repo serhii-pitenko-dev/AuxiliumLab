@@ -84,9 +84,10 @@ internal sealed class SeriesScenario : IAsyncDisposable, ILogEventSink
     }
 
     /// <summary>Host is started; the database can be missing or without tables.</summary>
-    public static SeriesScenario StartWithoutWaiting(string database, CancellationToken cancellationToken)
+    public static SeriesScenario StartWithoutWaiting(
+        string database, CancellationToken cancellationToken, Dictionary<string, string?>? settings = null)
     {
-        var scenario = new SeriesScenario(database, [], clock: null, configure: null, cancellationToken);
+        var scenario = new SeriesScenario(database, settings ?? [], clock: null, configure: null, cancellationToken);
         scenario.StartHost();
         return scenario;
     }

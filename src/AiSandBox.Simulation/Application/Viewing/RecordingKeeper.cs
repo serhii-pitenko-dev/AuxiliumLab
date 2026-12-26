@@ -106,7 +106,8 @@ internal sealed class RecordingKeeper(IGetRecording getRecording, TimeProvider t
         try
         {
             var recording = await getRecording.ExecuteAsync(entry.SeriesId, entry.Episode, CancellationToken.None);
-            var viewed = new ViewedEpisode(recording.InitialState, recording.VisionRadius);
+            var viewed = new ViewedEpisode(
+                recording.InitialState, recording.VisionRadius, recording.EnemyVisionRadius);
             foreach (var step in recording.Steps)
             {
                 viewed.Append(step);

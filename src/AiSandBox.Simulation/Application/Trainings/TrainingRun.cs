@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace AiSandBox.Simulation.Application.Trainings;
 
 /// <summary>
-/// The run of a training that was saved as running: opens the trainer, plays the stages with it and saves the progress after
-/// every rollout, and the result of a stage together with its model. Started by <see cref="TrainingRunFactory"/>.
+/// The run of a training that was saved as running: opens the trainer, plays the stages with it and saves the progress, and
+/// the result of a stage together with the models. Started by <see cref="TrainingRunFactory"/>.
 /// </summary>
 internal sealed class TrainingRun : IQueueRun, IDisposable
 {
@@ -19,11 +19,16 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
 
     internal static readonly TimeSpan TrainerRetryInterval = TimeSpan.FromSeconds(1);
 
+    /// <summary>In a training with enemies the progress is saved at least so often, also when no side learns.</summary>
+    internal static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(5);
+
     private readonly TrainingSettings settings;
     private readonly long seed;
     private readonly IReadOnlyList<TrainingStage> stages;
+    private readonly SavedModel? opponentModel;
     private readonly SeriesDatabase database;
     private readonly ITrainer trainer;
+    private readonly IDecisionService brains;
     private readonly IModelInputs modelInputs;
     private readonly ITrainedModelLoader modelLoader;
     private readonly TimeProvider timeProvider;
@@ -49,10 +54,13 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
     private long lastSaveTime;
 
     /// <param name="training">Was just saved as running.</param>
+    /// <param name="opponentModel">The one that its opponent needs. Null when it needs none, and when it is missing.</param>
     public TrainingRun(
         Training training,
+        SavedModel? opponentModel,
         SeriesDatabase database,
         ITrainer trainer,
+        IDecisionService brains,
         IModelInputs modelInputs,
         ITrainedModelLoader modelLoader,
         TimeProvider timeProvider,
@@ -63,8 +71,10 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
         settings = training.Settings;
         seed = training.Seed;
         stages = training.Stages;
+        this.opponentModel = opponentModel;
         this.database = database;
         this.trainer = trainer;
+        this.brains = brains;
         this.modelInputs = modelInputs;
         this.modelLoader = modelLoader;
         this.timeProvider = timeProvider;
@@ -161,6 +171,8 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
 
     private async Task TrainAsync()
     {
+        // Before the trainer is asked: without it the training fails anyway. Disposed after the last episode.
+        using var opponent = LoadOpponent();
         await using var session = await OpenTrainerAsync();
         await SaveAsync(training => training.StartFirstStage(session.Start));
         lastSaveTime = timeProvider.GetTimestamp();
@@ -169,7 +181,15 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
         foreach (var stage in stages)
         {
             await using var games = new TrainingGames(
-                settings, seed, stage, nextEpisode, modelInputs, episodeLogger, cancellation.Token);
+                settings,
+                seed,
+                stage,
+                nextEpisode,
+                opponent,
+                brains,
+                modelInputs,
+                episodeLogger,
+                cancellation.Token);
             var saved = await PlayStageAsync(session, stage, games);
             logger.StageEnded(saved, stage.Number);
             if (saved.State != TrainingState.Running)
@@ -182,10 +202,35 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
         }
     }
 
+    /// <summary>Null when the opponent plays without a model.</summary>
+    private ITrainedModel? LoadOpponent()
+    {
+        ActorSide? side = settings.ModelId is not null ? ActorSide.Hero
+            : settings.Enemies.ModelId is not null ? ActorSide.Enemy
+            : null;
+        try
+        {
+            return side is { } given ? modelLoader.LoadSaved(opponentModel, settings.GetVisionRadius(given)) : null;
+        }
+        catch (ModelUnreadableException exception)
+        {
+            // Not that exception itself: with it the trainer would have failed.
+            throw new InvalidOperationException("The opponent cannot play with its model.", exception);
+        }
+    }
+
     /// <exception cref="TrainerNotAvailableException">It was off or busy for the whole time.</exception>
     private async Task<ITrainerSession> OpenTrainerAsync()
     {
-        var start = new TrainerStart(seed, modelInputs.Version, modelInputs.GetSize(settings.VisionRadius));
+        var inputVersion = settings.GetInputVersion();
+        var start = new TrainerStart(
+            seed,
+            inputVersion,
+            [
+                .. settings.Learns.GetSides().Select(side => new LearningSide(
+                    side, modelInputs.GetSize(inputVersion, settings.GetVisionRadius(side)))),
+            ],
+            settings.LearningsPerPhase ?? 0);
         var firstTry = timeProvider.GetTimestamp();
         while (true)
         {
@@ -204,44 +249,83 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
     private async Task<Training> PlayStageAsync(ITrainerSession session, TrainingStage stage, TrainingGames games)
     {
         var token = cancellation.Token;
-        var actions = await session.StartStageAsync(
-            new TrainerStage(stage.Games, stage.StepsPerGame), await games.StartAsync(), token);
-        while (true)
+
+        // Without enemies every message completes one decision of every game, and the stage ends only with a full rollout, so
+        // there is never a rest. With enemies nobody knows before how many decisions a message completes.
+        var rollout = stage.Games * stage.StepsPerGame;
+        var trainerStage = rollout is { } decisions
+            ? new TrainerStage(stage.Games, decisions, MinLastDecisions: decisions)
+            : new TrainerStage(
+                stage.Games, RolloutRules.DecisionsWithEnemies, RolloutRules.MinLastDecisionsWithEnemies);
+        var answer = await session.StartStageAsync(trainerStage, await games.StartAsync(), token);
+        for (var message = 1L; ; message++)
         {
-            for (var step = 1; step < stage.StepsPerGame; step++)
+            var step = await games.PlayAsync(answer.Actions);
+            var canEnd = stage.StepsPerGame is not { } length || message % length == 0;
+            if (rollout is not null && canEnd)
             {
-                actions = await session.StepAsync(await games.PlayStepAsync(actions), token);
+                // Before the trainer learns from the rollout, which can take a while.
+                await SaveProgressAsync(games.Counts, answer.Learnings);
             }
 
-            // Saved before the trainer learns from the rollout, which can take a while.
-            var lastStep = await games.PlayStepAsync(actions);
-            var counts = games.Counts;
-            var elapsed = GetTimeSinceLastSave();
-            await SaveAsync(training => training.SetProgress(counts, elapsed));
-            if (counts.Episodes < stage.Settings.Episodes)
+            if (canEnd && games.Counts.Episodes >= stage.Settings.Episodes)
             {
-                actions = await session.StepAsync(lastStep, token);
-                continue;
+                return await FinishStageAsync(stage, games.Counts, await session.FinishStageAsync(step, token));
             }
 
-            var model = CheckModel(stage, await session.FinishStageAsync(lastStep, token));
-            elapsed = GetTimeSinceLastSave();
-            var now = timeProvider.GetUtcNow();
-            return await SaveAsync(
-                training =>
-                {
-                    training.SetProgress(counts, elapsed);
-                    training.FinishStage(now);
-                },
-                model);
+            var earlier = answer.Learnings;
+            answer = await session.StepAsync(step, token);
+            if (rollout is null && (HasLearned(earlier, answer.Learnings)
+                || timeProvider.GetElapsedTime(lastSaveTime) >= ProgressInterval))
+            {
+                await SaveProgressAsync(games.Counts, answer.Learnings);
+            }
         }
     }
 
-    /// <exception cref="ModelUnreadableException">The trainer has sent a model that cannot be played with.</exception>
-    private SavedModel CheckModel(TrainingStage stage, byte[] onnx)
+    private static bool HasLearned(
+        IReadOnlyDictionary<ActorSide, int> earlier, IReadOnlyDictionary<ActorSide, int> now) =>
+        now.Any(side => side.Value > earlier[side.Key]);
+
+    private Task<Training> SaveProgressAsync(StageCounts counts, IReadOnlyDictionary<ActorSide, int> learnings)
     {
-        using var loaded = modelLoader.Load(new TrainedModelFile(onnx, settings.VisionRadius, modelInputs.Version));
-        return new SavedModel(Id, stage.Number, modelInputs.Version, onnx);
+        var elapsed = GetTimeSinceLastSave();
+        return SaveAsync(training =>
+        {
+            training.SetProgress(counts, elapsed);
+            training.SetLearnings(learnings);
+        });
+    }
+
+    /// <summary>
+    /// Saves the result of the stage together with the models of the sides that have learned until now. Every model of the trainer
+    /// has to be right, also one that is not saved: otherwise the models of the stage before stay.
+    /// </summary>
+    /// <exception cref="ModelUnreadableException">The trainer has sent a model that cannot be played with.</exception>
+    private Task<Training> FinishStageAsync(TrainingStage stage, StageCounts counts, TrainerModels trained)
+    {
+        var models = settings.Learns.GetSides()
+            .Select(side => CheckModel(side, stage, trained.Onnx[side]))
+            .ToList()
+            .FindAll(model => trained.Learnings[model.Side] > 0);
+        var elapsed = GetTimeSinceLastSave();
+        var now = timeProvider.GetUtcNow();
+        return SaveAsync(
+            training =>
+            {
+                training.SetProgress(counts, elapsed);
+                training.SetLearnings(trained.Learnings);
+                training.FinishStage(now);
+            },
+            models);
+    }
+
+    /// <exception cref="ModelUnreadableException">The trainer has sent a model that cannot be played with.</exception>
+    private SavedModel CheckModel(ActorSide side, TrainingStage stage, byte[] onnx)
+    {
+        var inputVersion = settings.GetInputVersion();
+        using var loaded = modelLoader.Load(new TrainedModelFile(onnx, settings.GetVisionRadius(side), inputVersion));
+        return new SavedModel(Id, side, stage.Number, inputVersion, onnx);
     }
 
     private TimeSpan GetTimeSinceLastSave()
@@ -253,18 +337,23 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
     }
 
     /// <summary>One transaction. Nothing is saved after the run was asked to end.</summary>
-    /// <param name="model">Of a stage that this change finishes.</param>
-    private Task<Training> SaveAsync(Action<Training> change, SavedModel? model = null) => BetweenSavesAsync(() =>
+    /// <param name="change">Of the training.</param>
+    /// <param name="models">Of a stage that this change finishes.</param>
+    private Task<Training> SaveAsync(Action<Training> change, IReadOnlyList<SavedModel>? models = null) => BetweenSavesAsync(() =>
     {
         cancellation.Token.ThrowIfCancellationRequested();
         return database.ChangeAsync(async (unitOfWork, token) =>
         {
             var training = await unitOfWork.FindTrainingAsync(Id, token)
                 ?? throw new InvalidOperationException($"Training {Id} has a run, but it is not in the database.");
+
+            // Before the change: afterwards the training knows only the new ones.
+            var isFirst = (models ?? []).ToDictionary(
+                model => model.Side, model => training.GetModelStage(model.Side) is null);
             change(training);
-            if (model is not null)
+            foreach (var model in models ?? [])
             {
-                unitOfWork.SetModel(model);
+                unitOfWork.SetModel(model, isFirst[model.Side]);
             }
 
             return training;

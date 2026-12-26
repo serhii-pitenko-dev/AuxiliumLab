@@ -1,0 +1,15 @@
+@* The enemies with their numbers: squares, so that they differ from the hero not only by their color. *@
+@inherits MapLayer<IReadOnlyList<MapObject>>
+
+@for (var index = 0; index < Shown.Count; index++)
+{
+    var enemy = Shown[index];
+    var (x, y) = Geometry.GetCenter(enemy.Cell);
+    var half = Geometry.EnemySize / 2;
+    <g @key="enemy.Id">
+        <rect class="map-enemy" x="@MapGeometry.Text(x - half)" y="@MapGeometry.Text(y - half)"
+              width="@MapGeometry.Text(Geometry.EnemySize)" height="@MapGeometry.Text(Geometry.EnemySize)" />
+        <text class="map-enemy-number" x="@MapGeometry.Text(x)" y="@MapGeometry.Text(y)"
+              font-size="@MapGeometry.Text(Geometry.ActorRadius)">@(index + 1)</text>
+    </g>
+}

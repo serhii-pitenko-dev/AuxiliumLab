@@ -92,8 +92,8 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
     /// </summary>
     Task<Training?> FindTrainingToDeleteAsync(long id, CancellationToken cancellationToken);
 
-    /// <summary>The file of a model, null when there is none.</summary>
-    Task<SavedModel?> FindModelAsync(long trainingId, CancellationToken cancellationToken);
+    /// <summary>The model of a side, null when there is none.</summary>
+    Task<SavedModel?> FindModelAsync(long trainingId, ActorSide side, CancellationToken cancellationToken);
 
     /// <summary>The training that was started with this key, null when there is none.</summary>
     Task<Training?> FindTrainingByRequestKeyAsync(string requestKey, CancellationToken cancellationToken);
@@ -104,16 +104,24 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
     /// <summary>An id for a new training. It is used up, also when nothing is saved.</summary>
     Task<long> GetNextTrainingIdAsync(CancellationToken cancellationToken);
 
-    /// <summary>All series that were started with this model, whatever their state is, in the order of their ids.</summary>
+    /// <summary>
+    /// All series that were started with a model of this training on one of the sides, whatever their state is, in the order of
+    /// their ids.
+    /// </summary>
     Task<IReadOnlyList<Series>> GetByModelAsync(long modelId, CancellationToken cancellationToken);
+
+    /// <summary>All trainings whose opponent plays with a model of this training, whatever their state is, by their ids.</summary>
+    Task<IReadOnlyList<Training>> GetTrainingsByModelAsync(long modelId, CancellationToken cancellationToken);
 
     void Add(Training training);
 
-    /// <summary>Deletes the training with its stages and its model.</summary>
+    /// <summary>Deletes the training with its stages and its models.</summary>
     void Remove(Training training);
 
-    /// <summary>The model of a stage that is finished in the same unit. Replaces the one of the stage before.</summary>
-    void SetModel(SavedModel model);
+    /// <summary>The model of a side, of a stage that is finished in the same unit.</summary>
+    /// <param name="model">Of one side.</param>
+    /// <param name="isFirst">False: it replaces an earlier one of the side.</param>
+    void SetModel(SavedModel model, bool isFirst);
 
     /// <summary>Saves all changes of this unit in one transaction. Called at most once.</summary>
     /// <exception cref="RequestKeyTakenException">

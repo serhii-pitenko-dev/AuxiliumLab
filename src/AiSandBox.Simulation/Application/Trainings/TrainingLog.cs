@@ -17,7 +17,7 @@ internal static partial class TrainingLog
         training.Id,
         training.Name,
         training.Settings,
-        string.Join(", ", training.Stages.Select(stage => stage.Settings)),
+        string.Join(", ", training.Stages.Select(Describe)),
         training.Seed);
 
     public static void Started(this ILogger logger, Training training) =>
@@ -36,11 +36,13 @@ internal static partial class TrainingLog
         var stage = training.Stages[stageNumber - 1];
         logger.TrainingStageEnded(
             stageNumber,
-            stage.Settings.Side,
+            stage.Settings.Width,
+            stage.Settings.Height,
             training.Id,
             stage.State,
             stage.Episodes,
             stage.LatestWon,
+            stage.LatestCaught,
             stage.LatestEpisodes,
             stage.RunningTime);
     }
@@ -52,15 +54,37 @@ internal static partial class TrainingLog
     public static void Failed(this ILogger logger, Training training, Exception? exception = null)
     {
         var failure = training.Failure!;
+        if (failure.Stage is not { } stage)
+        {
+            if (failure.TrainerText is { } earlyText)
+            {
+                logger.TrainingFailedBeforeStagesWithText(exception, training.Id, failure.Reason, earlyText);
+            }
+            else
+            {
+                logger.TrainingFailedBeforeStages(exception, training.Id, failure.Reason);
+            }
+
+            return;
+        }
+
+        var (width, height, _, _, _) = training.Stages[stage - 1].Settings;
         if (failure.TrainerText is { } text)
         {
             logger.TrainingFailedWithText(
-                exception, training.Id, failure.Reason, failure.Stage, failure.Episodes, text);
+                exception, training.Id, failure.Reason, stage, width, height, failure.Episodes, text);
         }
         else
         {
-            logger.TrainingFailed(exception, training.Id, failure.Reason, failure.Stage, failure.Episodes);
+            logger.TrainingFailed(exception, training.Id, failure.Reason, stage, width, height, failure.Episodes);
         }
+    }
+
+    private static string Describe(TrainingStage stage)
+    {
+        var (width, height, episodes, maxTurns, withEnemies) = stage.Settings;
+        return FormattableString.Invariant(
+            $"{stage.Number}. {width}x{height} ({episodes} episodes, {maxTurns} turns{(withEnemies ? ", enemies" : "")})");
     }
 
     [LoggerMessage(LogLevel.Error, "Training {TrainingId} failed: {FailureReason}, and this could not be saved")]
@@ -85,16 +109,18 @@ internal static partial class TrainingLog
 
     [LoggerMessage(
         LogLevel.Information,
-        "Stage {Stage} ({Side}x{Side}) of training {TrainingId} ended: {Result}, {Episodes} episodes, "
-        + "{Won} of the last {Latest} won, running time {RunningTime}")]
+        "Stage {Stage} ({Width}x{Height}) of training {TrainingId} ended: {Result}, {Episodes} episodes, "
+        + "{Won} of the last {Latest} won, {Caught} caught, running time {RunningTime}")]
     private static partial void TrainingStageEnded(
         this ILogger logger,
         int stage,
-        int side,
+        int width,
+        int height,
         long trainingId,
         TrainingStageState result,
         long episodes,
         int won,
+        int caught,
         int latest,
         TimeSpan runningTime);
 
@@ -103,27 +129,45 @@ internal static partial class TrainingLog
         "Training {TrainingId} completed, ended by two stages below the threshold: {ThresholdNotReached}")]
     private static partial void TrainingCompleted(this ILogger logger, long trainingId, bool thresholdNotReached);
 
+    [LoggerMessage(LogLevel.Error, "Training {TrainingId} failed: {FailureReason}, before the first stage")]
+    private static partial void TrainingFailedBeforeStages(
+        this ILogger logger, Exception? exception, long trainingId, TrainingFailureReason failureReason);
+
     [LoggerMessage(
         LogLevel.Error,
-        "Training {TrainingId} failed: {FailureReason}, stage {Stage}, {Episodes} saved episodes")]
+        "Training {TrainingId} failed: {FailureReason}, before the first stage. The trainer reported: {TrainerText}")]
+    private static partial void TrainingFailedBeforeStagesWithText(
+        this ILogger logger,
+        Exception? exception,
+        long trainingId,
+        TrainingFailureReason failureReason,
+        string trainerText);
+
+    [LoggerMessage(
+        LogLevel.Error,
+        "Training {TrainingId} failed: {FailureReason}, stage {Stage} ({Width}x{Height}), {Episodes} saved episodes")]
     private static partial void TrainingFailed(
         this ILogger logger,
         Exception? exception,
         long trainingId,
         TrainingFailureReason failureReason,
-        int? stage,
+        int stage,
+        int width,
+        int height,
         long? episodes);
 
     [LoggerMessage(
         LogLevel.Error,
-        "Training {TrainingId} failed: {FailureReason}, stage {Stage}, {Episodes} saved episodes. "
+        "Training {TrainingId} failed: {FailureReason}, stage {Stage} ({Width}x{Height}), {Episodes} saved episodes. "
         + "The trainer reported: {TrainerText}")]
     private static partial void TrainingFailedWithText(
         this ILogger logger,
         Exception? exception,
         long trainingId,
         TrainingFailureReason failureReason,
-        int? stage,
+        int stage,
+        int width,
+        int height,
         long? episodes,
         string trainerText);
 }
