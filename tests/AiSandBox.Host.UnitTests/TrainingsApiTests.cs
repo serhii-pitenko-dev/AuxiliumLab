@@ -63,7 +63,7 @@ public sealed class TrainingsApiTests
 
         Assert.AreEqual(
             """
-            {"id":7,"name":"Mine","state":"Failed","learns":"Hero",
+            {"id":7,"name":"Mine","state":"Failed","learns":"Hero","learningsPerPhase":null,
             "sides":[{"side":"Hero","learnings":3,"hasUsableModel":false,"seesEnemies":false}],
             "blockSharePercent":20,"actorSpeed":3,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false,
             "enemies":{"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false},
@@ -445,6 +445,40 @@ public sealed class TrainingsApiTests
     }
 
     [TestMethod]
+    public async Task EverySettingOfBothSidesInTurnsArrivesInTheCommand()
+    {
+        var started = await StartAsync(
+            """
+            {"learns":"bothInTurns","learningsPerPhase":7,"blockSharePercent":12,"actorSpeed":2,"visionRadius":4,
+             "enemies":{"count":4,"distance":6,"speed":3,"visionRadius":8},"exitReward":2.25,"caughtPenalty":-3.5,"penalty":-0.75,
+             "enemyRewards":{"catchReward":1.5,"catchBonus":0.35,"exitPenalty":-2.5,"penalty":-0.45},
+             "stages":[{"width":20,"height":14,"episodes":102,"maxTurns":52}]}
+            """);
+
+        Assert.AreEqual(
+            new TrainingSettings
+            {
+                Learns = LearningMode.BothInTurns,
+                LearningsPerPhase = 7,
+                BlockSharePercent = 12,
+                ActorSpeed = 2,
+                VisionRadius = 4,
+                Enemies = new TrainingEnemySettings { Count = 4, Distance = 6, Speed = 3, VisionRadius = 8 },
+                ExitReward = 2.25m,
+                CaughtPenalty = -3.5m,
+                Penalty = -0.75m,
+                EnemyRewards = new EnemyRewardSettings
+                {
+                    CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m,
+                },
+                ThresholdPercent = null,
+            },
+            started.Settings);
+        Assert.AreSequenceEqual([new(20, 14, 102, 52, WithEnemies: true)], started.Stages!);
+    }
+
+    [TestMethod]
+    [DataRow("""{"learns":"BothInTurns","enemies":{"count":2}}""", "BothInTurns")]
     [DataRow("""{"enemies":{"count":2}}""", "Hero")]
     [DataRow("""{"learns":"Enemies","enemies":{"count":2}}""", "Enemies")]
     [DataRow("""{"learns":"enemies","enemies":{"count":2},"enemyRewards":{}}""", "Enemies")]
@@ -470,6 +504,17 @@ public sealed class TrainingsApiTests
     [DataRow("""{"learns":"Joint"}""", "learns")]
     [DataRow("""{"learns":"Both"}""", "learns")]
     [DataRow("""{"learns":"0"}""", "learns")]
+    [DataRow("""{"learns":"BothAtOnce","enemies":{"count":1}}""", "learns")]
+    [DataRow("""{"learns":"BothInTurns"}""", "enemies.count")]
+    [DataRow("""{"learns":"BothInTurns","enemies":{"count":1},"learningsPerPhase":0}""", "learningsPerPhase")]
+    [DataRow("""{"learns":"BothInTurns","enemies":{"count":1},"learningsPerPhase":101}""", "learningsPerPhase")]
+    [DataRow("""{"enemies":{"count":1},"learningsPerPhase":3}""", "learningsPerPhase")]
+    [DataRow("""{"learns":"Enemies","enemies":{"count":1},"learningsPerPhase":3}""", "learningsPerPhase")]
+    [DataRow("""{"learns":"BothInTurns","enemies":{"count":1,"brain":"TrainedModel","modelId":3},"brain":"GoRight","thresholdPercent":30}""",
+        "brain", "enemies.brain", "enemies.modelId", "thresholdPercent")]
+    [DataRow("""{"learns":"BothInTurns","enemies":{"count":1,"visionRadius":11},"visionRadius":11}""", "enemies.visionRadius", "visionRadius")]
+    [DataRow("""{"learns":"BothInTurns","enemies":{"count":1},"stages":[{"width":10,"height":10,"withEnemies":false}]}""",
+        "stages[0].withEnemies")]
     [DataRow("""{"caughtPenalty":-1}""", "caughtPenalty")]
     [DataRow("""{"brain":"GoRight"}""", "brain")]
     [DataRow("""{"brain":"TrainedModel","modelId":3}""", "brain", "modelId")]
@@ -595,10 +640,40 @@ public sealed class TrainingsApiTests
         Assert.AreSequenceEqual(expected, names.Select(name => root.GetProperty(name).GetRawText()));
     }
 
+    [TestMethod]
+    public async Task AnswerHasBothSidesOfAJointTraining()
+    {
+        using var training = await GetAsync(Failed with
+        {
+            Settings = TrainingSettings.GetDefaults(LearningMode.BothInTurns, 2) with { LearningsPerPhase = 7 },
+            Sides =
+            [
+                new LearningSideProgress(ActorSide.Hero, 14, HasUsableModel: true),
+                new LearningSideProgress(ActorSide.Enemy, 9, HasUsableModel: false),
+            ],
+            Stages = [Failed.Stages[0] with { State = TrainingStageState.Finished }],
+        });
+
+        var root = training.RootElement;
+        Assert.AreEqual(
+            ("BothInTurns", 7, "null", "null"),
+            (root.GetProperty("learns").GetString(), root.GetProperty("learningsPerPhase").GetInt32(),
+                root.GetProperty("thresholdPercent").GetRawText(), root.GetProperty("brain").GetRawText()));
+        Assert.AreEqual(
+            """
+            [{"side":"Hero","learnings":14,"hasUsableModel":true,"seesEnemies":true},{"side":"Enemy","learnings":9,"hasUsableModel":false,"seesEnemies":true}]
+            """,
+            root.GetProperty("sides").GetRawText());
+        var stage = root.GetProperty("stages")[0];
+        Assert.AreEqual(
+            ("Finished", "null"), (stage.GetProperty("state").GetString(), stage.GetProperty("thresholdPercent").GetRawText()));
+    }
+
     /// <summary>AC-26: the proposal and a start without a list are the same calculation, for the default size.</summary>
     [TestMethod]
     [DataRow("actorSpeed=3&learns=Hero&enemyCount=2&enemySpeed=4&enemyDistance=6", "Hero", 2, 4, 6)]
     [DataRow("actorSpeed=3&learns=enemies&enemyCount=5&enemySpeed=1&enemyDistance=9", "Enemies", 5, 1, 9)]
+    [DataRow("actorSpeed=3&learns=bothinturns&enemyCount=5&enemySpeed=1&enemyDistance=9", "BothInTurns", 5, 1, 9)]
     [DataRow("actorSpeed=3&enemyCount=1", "Hero", 1, 2, 5)]
     public async Task ProposalUsesEveryInput(string query, string mode, int count, int speed, int distance)
     {

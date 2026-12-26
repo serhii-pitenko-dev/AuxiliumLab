@@ -106,6 +106,16 @@ else
                                         Check="@(value =>
                                             form.GetRefusal("enemies.count", sent => sent.Enemies?.Count ?? 0, value))" />
                 </MudItem>
+                @if (form.Meaning.LearningsPerPhase is not null)
+                {
+                    <MudItem xs="6" sm="4" md="3">
+                        <LimitedNumberField Label="Learnings per phase" Limits="form.Options.LearningsPerPhase" Required="true"
+                                            Hint="@($"{LimitTexts.GetHint(form.Options.LearningsPerPhase)}, then the other side learns; the hero begins")"
+                                            @bind-Value="form.LearningsPerPhase"
+                                            Check="@(value => form.GetRefusal(
+                                                "learningsPerPhase", sent => sent.LearningsPerPhase, value))" />
+                    </MudItem>
+                }
                 @if (form.Meaning.Brain is not null)
                 {
                     <MudItem xs="12" sm="6" md="3">
@@ -150,6 +160,10 @@ else
             <MudText Typo="Typo.h6" HtmlTag="h2">Reward</MudText>
             @if (form.HeroLearns)
             {
+                @if (form.EnemiesLearn)
+                {
+                    <MudText Typo="Typo.subtitle1" HtmlTag="h3">Hero</MudText>
+                }
                 <MudGrid Spacing="4">
                     <MudItem xs="6" sm="4" md="3">
                         <RewardField Label="Plus: reward for the exit" Limits="form.Options.ExitReward"
@@ -179,6 +193,10 @@ else
             }
             @if (form.EnemiesLearn)
             {
+                @if (form.HeroLearns)
+                {
+                    <MudText Class="mt-4" Typo="Typo.subtitle1" HtmlTag="h3">Enemies</MudText>
+                }
                 <MudGrid Spacing="4">
                     <MudItem xs="6" sm="4" md="3">
                         <RewardField Label="Plus: catch, for every enemy" Limits="form.Options.ExitReward"
@@ -215,8 +233,16 @@ else
     <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
         <MudText Typo="Typo.h6" HtmlTag="h2">Stages</MudText>
         <MudText Class="mb-2" Typo="Typo.body2">
-            One model learns in all stages, one after another. The training ends early after two stages one after another
-            that have not reached the threshold.
+            @if (HasThreshold)
+            {
+                @:One model learns in all stages, one after another. The training ends early after two stages one after another
+                @:that have not reached the threshold.
+            }
+            else
+            {
+                @:Two models learn in all stages, one after another: that of the hero and that of the enemies. All stages are
+                @:played, there is no threshold: one side wins only at the cost of the other.
+            }
             @if (form.ThresholdWithoutEnemies is { } threshold)
             {
                 @:Stages without enemies do not count for that; their threshold is always @threshold%.
@@ -251,14 +277,17 @@ else
         }
 
         <MudForm @ref="stages" Disabled="form.IsLocked" FieldChanged="ValidateAsync">
-            <MudGrid Spacing="4">
-                <MudItem xs="6" sm="4" md="3">
-                    <LimitedNumberField Label="@TrainingTexts.GetThresholdLabel(form.Mode.Sides)" Limits="form.Options.ThresholdPercent"
-                                        Required="true" @bind-Value="form.ThresholdPercent"
-                                        Check="@(value => form.GetRefusal(
-                                            "thresholdPercent", sent => sent.ThresholdPercent, value))" />
-                </MudItem>
-            </MudGrid>
+            @if (HasThreshold)
+            {
+                <MudGrid Spacing="4">
+                    <MudItem xs="6" sm="4" md="3">
+                        <LimitedNumberField Label="@TrainingTexts.GetThresholdLabel(form.Mode.Sides)" Limits="form.Options.ThresholdPercent"
+                                            Required="true" @bind-Value="form.ThresholdPercent"
+                                            Check="@(value => form.GetRefusal(
+                                                "thresholdPercent", sent => sent.ThresholdPercent, value))" />
+                    </MudItem>
+                </MudGrid>
+            }
             <div class="mt-4" style="max-width: 14rem">
                 <LimitedNumberField Label="Episodes per stage" Limits="form.Options.Episodes" Required="true"
                                     @bind-Value="form.EpisodesPerStage" Left="form.ApplyEpisodesPerStage" />
@@ -275,8 +304,8 @@ else
                         {
                             <th scope="col">With enemies</th>
                         }
-                        <th scope="col" style="text-align: right">Longest episode, steps</th>
-                        <th scope="col" style="text-align: right">Penalty per step</th>
+                        <th scope="col" style="text-align: right">Longest episode, steps@(OfBothSides)</th>
+                        <th scope="col" style="text-align: right">Penalty per step@(OfBothSides)</th>
                         @if (!form.HasEnemies)
                         {
                             <th scope="col" style="text-align: right">Steps per game in a rollout</th>
@@ -321,8 +350,8 @@ else
                                                  aria-label="@($"Stage {number} with enemies")" />
                                 </td>
                             }
-                            <td style="text-align: right">@Show(stage.LongestEpisode)</td>
-                            <td style="text-align: right">@Show(stage.PenaltyPerStep)</td>
+                            <td style="text-align: right">@ShowPerSide(side => Show(stage.GetLongestEpisode(side)))</td>
+                            <td style="text-align: right">@ShowPerSide(side => Show(stage.GetPenaltyPerStep(side)))</td>
                             @if (!form.HasEnemies)
                             {
                                 <td style="text-align: right">@Show(stage.StepsPerGame)</td>
@@ -408,6 +437,13 @@ else
     private string NameHint => form!.HasNameOfHost
         ? "The number of the training is added"
         : $"Empty: {form.NameOfHost} with the number of the training";
+
+    private bool HasThreshold => form!.Meaning.ThresholdPercent is not null;
+
+    /// <summary>For the header of a column with a value of each side that learns.</summary>
+    private string OfBothSides => form!.Mode.Sides.Count > 1 ? ", hero / enemy" : "";
+
+    private string ShowPerSide(Func<string, string> show) => string.Join(" / ", form!.Mode.Sides.Select(show));
 
     private static string Show(int? value) => value is { } number ? Format.Count(number) : Format.None;
 

@@ -12,6 +12,9 @@ public sealed record StartTrainingDto
     /// </summary>
     public string? Learns { get; init; }
 
+    /// <summary>After how many learnings the sides change. Only when they learn in turns; the hero begins.</summary>
+    public int? LearningsPerPhase { get; init; }
+
     /// <summary>Whole percent of the cells without the actor's and the exit's.</summary>
     public int? BlockSharePercent { get; init; }
 

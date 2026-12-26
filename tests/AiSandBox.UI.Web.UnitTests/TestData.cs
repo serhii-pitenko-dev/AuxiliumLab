@@ -54,13 +54,13 @@ internal static class TestData
                     Episodes = 10_000,
                     WithoutEnemies = new TrainingDefaultsDto
                     {
-                        Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = null, Penalty = -1, EnemyRewards = null,
-                        ThresholdPercent = 80,
+                        LearningsPerPhase = null, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = null, Penalty = -1,
+                        EnemyRewards = null, ThresholdPercent = 80,
                     },
                     WithEnemies = new TrainingDefaultsDto
                     {
-                        Brain = null, EnemyBrain = "Chaser", ExitReward = 1, CaughtPenalty = -1, Penalty = -1, EnemyRewards = null,
-                        ThresholdPercent = 30,
+                        LearningsPerPhase = null, Brain = null, EnemyBrain = "Chaser", ExitReward = 1, CaughtPenalty = -1, Penalty = -1,
+                        EnemyRewards = null, ThresholdPercent = 30,
                     },
                 },
                 new TrainingModeDto
@@ -72,11 +72,25 @@ internal static class TestData
                     WithoutEnemies = null,
                     WithEnemies = new TrainingDefaultsDto
                     {
-                        Brain = "GoRight", EnemyBrain = null, ExitReward = null, CaughtPenalty = null, Penalty = null,
-                        EnemyRewards = EnemyRewards, ThresholdPercent = 30,
+                        LearningsPerPhase = null, Brain = "GoRight", EnemyBrain = null, ExitReward = null, CaughtPenalty = null,
+                        Penalty = null, EnemyRewards = EnemyRewards, ThresholdPercent = 30,
+                    },
+                },
+                new TrainingModeDto
+                {
+                    Learns = "BothInTurns",
+                    Sides = [ActorSides.Hero, ActorSides.Enemy],
+                    CanHaveStagesWithoutEnemies = false,
+                    Episodes = 10_000,
+                    WithoutEnemies = null,
+                    WithEnemies = new TrainingDefaultsDto
+                    {
+                        LearningsPerPhase = 3, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = -1, Penalty = -1,
+                        EnemyRewards = EnemyRewards, ThresholdPercent = null,
                     },
                 },
             ],
+            LearningsPerPhase = new LimitsDto(1, 100, 3),
             Width = new LimitsDto(10, 150, 30),
             Height = new LimitsDto(10, 100, 30),
             Stages = new LimitsDto(1, 10, null),
@@ -181,6 +195,7 @@ internal static class TestData
         Name = $"PPO 30x30 b20 r5 #{id}",
         State = state,
         Learns = "Hero",
+        LearningsPerPhase = null,
         Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: 0, HasUsableModel: false, SeesEnemies: false)],
         BlockSharePercent = 20,
         ActorSpeed = 3,

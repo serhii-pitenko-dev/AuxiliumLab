@@ -28,7 +28,7 @@ public sealed class TrainingFormTests
         var stage = form.Stages[0];
         stage.MaxTurns = 20 * side;
 
-        Assert.AreEqual((longest, stepsPerGame, games), (stage.LongestEpisode, stage.StepsPerGame, stage.Games));
+        Assert.AreEqual((longest, stepsPerGame, games), (stage.GetLongestEpisode(ActorSides.Hero), stage.StepsPerGame, stage.Games));
     }
 
     [TestMethod]
@@ -58,8 +58,8 @@ public sealed class TrainingFormTests
         var stage = form.Stages[0];
         stage.MaxTurns = turns;
 
-        Assert.IsNull(stage.LongestEpisode);
-        Assert.IsNull(stage.PenaltyPerStep);
+        Assert.IsNull(stage.GetLongestEpisode(ActorSides.Hero));
+        Assert.IsNull(stage.GetPenaltyPerStep(ActorSides.Hero));
         Assert.IsNull(stage.StepsPerGame);
         Assert.IsNull(stage.Games);
     }
@@ -68,13 +68,13 @@ public sealed class TrainingFormTests
     public void RewardsFollowTheirFields()
     {
         Assert.AreEqual(0.5m, form.HalfwayReward);
-        Assert.AreEqual(-1m / 600, form.Stages[0].PenaltyPerStep);
+        Assert.AreEqual(-1m / 600, form.Stages[0].GetPenaltyPerStep(ActorSides.Hero));
 
         form.ExitReward = 5;
         form.Penalty = -3;
 
         Assert.AreEqual(3.5m, form.HalfwayReward);
-        Assert.AreEqual(-3m / 600, form.Stages[0].PenaltyPerStep);
+        Assert.AreEqual(-3m / 600, form.Stages[0].GetPenaltyPerStep(ActorSides.Hero));
     }
 
     [TestMethod]

@@ -19,6 +19,14 @@ internal static class TrainingSettingsValidator
                 $"is {settings.Learns}, which is not possible yet; it must be one of: {string.Join(", ", LearningModes.Available)}");
         }
 
+        var defaults = TrainingSettings.GetDefaults(settings.Learns, settings.Enemies.Count);
+        CheckIsGiven(nameof(TrainingSettings.LearningsPerPhase), settings.LearningsPerPhase, defaults.LearningsPerPhase);
+        if (settings.LearningsPerPhase is { } learnings)
+        {
+            CheckLimits(
+                nameof(TrainingSettings.LearningsPerPhase), learnings, MinLearningsPerPhase, MaxLearningsPerPhase);
+        }
+
         CheckLimits(
             nameof(TrainingSettings.BlockSharePercent),
             settings.BlockSharePercent,
@@ -33,7 +41,6 @@ internal static class TrainingSettingsValidator
         CheckVisionRadius(settings, ActorSide.Hero, nameof(TrainingSettings.VisionRadius));
         CheckVisionRadius(settings, ActorSide.Enemy, GetPathOfEnemies(nameof(TrainingEnemySettings.VisionRadius)));
 
-        var defaults = TrainingSettings.GetDefaults(settings.Learns, settings.Enemies.Count);
         CheckIsGiven(nameof(TrainingSettings.ActorBrain), settings.ActorBrain, defaults.ActorBrain);
         CheckBrain(ActorSide.Hero, nameof(TrainingSettings.ActorBrain), settings.ActorBrain, settings.ModelId);
 

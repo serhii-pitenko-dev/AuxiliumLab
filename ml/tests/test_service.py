@@ -141,6 +141,30 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(grpc.StatusCode.OK, host.call.code())
         self.assertFalse(self.is_busy())
 
+    def test_sides_take_turns_after_the_number_of_learnings_of_the_start(self):
+        """Every message completes one decision of each side, and two are enough. The count goes on in the second stage."""
+        sizes = {pb.HERO: 5, pb.ENEMY: 7}
+        deciders = [pb.Decider(game=0, actor=side, side=side, input=[0.5] * size) for side, size in sizes.items()]
+        completed = [pb.Completed(game=0, actor=side, reward=1) for side in sizes]
+        host = Host(self.stub)
+        host.send(start_training=start_of(
+            0, sides=[pb.LearningSide(side=side, input_size=size) for side, size in sizes.items()], learnings_per_phase=2))
+        host.read("started")
+        learnings = []
+        for messages in (6, 4):
+            host.send(start_stage=pb.StartStage(games=1, rollout_decisions=2, min_last_decisions=2, deciders=deciders))
+            host.read("actions")
+            for number in range(1, messages + 1):
+                is_last = number == messages
+                host.send(step=pb.Step(completed=completed, deciders=deciders, finish_stage=is_last))
+                answer = host.read("stage_models" if is_last else "actions")
+                learnings.append(tuple(item.count for item in answer.learnings))
+            self.assertEqual([pb.HERO, pb.ENEMY], [model.side for model in answer.models])
+        self.assertEqual(
+            [(0, 0), (1, 0), (1, 0), (2, 0), (2, 0), (2, 1), (2, 1), (2, 2), (2, 2), (3, 2)], learnings)
+        host.close()
+        self.assertEqual([], host.rest())
+
     def test_second_training_is_refused_and_the_first_goes_on(self):
         first = Host(self.stub)
         first.start()
@@ -200,7 +224,7 @@ class ServiceTests(unittest.TestCase):
             ([training((pb.HERO, 5), (pb.HERO, 5))], "start_training.sides has the side HERO twice."),
             ([training((pb.HERO, 5), learnings_per_phase=3)], "start_training.learnings_per_phase is 3 with 1 sides"),
             ([training((pb.HERO, 5), learnings_per_phase=-1)], "start_training.learnings_per_phase is -1"),
-            ([training((pb.HERO, 5), (pb.ENEMY, 5), learnings_per_phase=3)], "cannot let two sides learn in turns yet"),
+            ([training((pb.HERO, 5), (pb.ENEMY, 5), learnings_per_phase=-1)], "learnings_per_phase is -1 with 2 sides"),
             ([start, step], "Host sent step, expected was start_stage."),
             ([start, stage(games=0)], "start_stage has 0 games"),
             ([start, stage(min_last_decisions=0)], "10 rollout_decisions and 0 min_last_decisions"),

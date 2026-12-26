@@ -42,6 +42,11 @@ public static class TrainingLimits
     public const int MinThresholdPercent = 1;
     public const int MaxThresholdPercent = 100;
 
+    /// <summary>When both sides learn in turns: the learnings of a side until the other one goes on.</summary>
+    public const int MinLearningsPerPhase = 1;
+
+    public const int MaxLearningsPerPhase = 100;
+
     /// <summary>Per stage.</summary>
     public const int MinEpisodes = 100;
     public const int MaxEpisodes = 1_000_000;

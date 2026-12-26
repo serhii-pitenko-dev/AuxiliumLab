@@ -229,7 +229,8 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
             [
                 .. settings.Learns.GetSides().Select(side => new LearningSide(
                     side, modelInputs.GetSize(inputVersion, settings.GetVisionRadius(side)))),
-            ]);
+            ],
+            settings.LearningsPerPhase ?? 0);
         var firstTry = timeProvider.GetTimestamp();
         while (true)
         {
@@ -296,14 +297,17 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
         });
     }
 
-    /// <summary>Saves the result of the stage together with the models of the sides that have learned until now.</summary>
+    /// <summary>
+    /// Saves the result of the stage together with the models of the sides that have learned until now. Every model of the trainer
+    /// has to be right, also one that is not saved: otherwise the models of the stage before stay.
+    /// </summary>
     /// <exception cref="ModelUnreadableException">The trainer has sent a model that cannot be played with.</exception>
     private Task<Training> FinishStageAsync(TrainingStage stage, StageCounts counts, TrainerModels trained)
     {
         var models = settings.Learns.GetSides()
-            .Where(side => trained.Learnings[side] > 0)
             .Select(side => CheckModel(side, stage, trained.Onnx[side]))
-            .ToList();
+            .ToList()
+            .FindAll(model => trained.Learnings[model.Side] > 0);
         var elapsed = GetTimeSinceLastSave();
         var now = timeProvider.GetUtcNow();
         return SaveAsync(

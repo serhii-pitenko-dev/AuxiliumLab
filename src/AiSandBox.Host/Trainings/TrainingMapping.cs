@@ -49,6 +49,7 @@ internal static class TrainingMapping
             Name = training.Name,
             State = training.State.ToString(),
             Learns = settings.Learns.ToString(),
+            LearningsPerPhase = settings.LearningsPerPhase,
             Sides =
             [
                 .. training.Sides.Select(side => new TrainingSideDto(
@@ -128,6 +129,7 @@ internal static class TrainingMapping
         var defaults = TrainingSettings.GetDefaults(ToMode(dto.Learns), dto.Enemies?.Count ?? 0);
         return defaults with
         {
+            LearningsPerPhase = dto.LearningsPerPhase ?? defaults.LearningsPerPhase,
             BlockSharePercent = dto.BlockSharePercent ?? defaults.BlockSharePercent,
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
             VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
@@ -183,6 +185,7 @@ internal static class TrainingMapping
 
     private static TrainingDefaultsDto ToDefaults(TrainingSettings defaults) => new()
     {
+        LearningsPerPhase = defaults.LearningsPerPhase,
         Brain = defaults.ActorBrain?.ToString(),
         EnemyBrain = defaults.Enemies.Brain?.ToString(),
         ExitReward = defaults.ExitReward,

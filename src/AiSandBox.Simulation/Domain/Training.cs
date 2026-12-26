@@ -197,10 +197,7 @@ internal sealed class Training
     public void FinishStage(DateTimeOffset now)
     {
         var stage = RequireRunningStage();
-        stage.Finish(
-            Settings.Learns.GetSides()[0],
-            Settings.GetThreshold(stage.Settings)
-                ?? throw new InvalidOperationException($"Training {Id} has no threshold for its stages."));
+        stage.Finish(Settings.Learns.GetSides()[0], Settings.GetThreshold(stage.Settings));
         HeroModelStage = HeroLearnings > 0 ? stage.Number : HeroModelStage;
         EnemyModelStage = EnemyLearnings > 0 ? stage.Number : EnemyModelStage;
         Revision++;

@@ -39,8 +39,10 @@ class Learner:
         self._model = PPO("MlpPolicy", _NoGame(input_size), n_steps=BATCH_SIZE, batch_size=BATCH_SIZE, device="cpu")
         # PPO.learn would set one. The library writes its figures into it, and nobody reads them.
         self._model.set_logger(Logger(None, []))
-        self._pending: dict[Actor, Decision] = {}
+        # None: a decision that this side does not learn from, because it was waiting then or has waited since.
+        self._pending: dict[Actor, Decision | None] = {}
         self._completed: dict[Actor, list[Decision]] = {}
+        self._is_waiting = False
         self.completed_count = 0
         self.learnings = 0
 
@@ -53,8 +55,19 @@ class Learner:
         return self._model.observation_space.shape[0]
 
     @property
-    def pending(self) -> Mapping[Actor, Decision]:
+    def pending(self) -> Mapping[Actor, Decision | None]:
         return self._pending
+
+    def wait(self) -> None:
+        """It is the turn of the other side: this one still chooses actions with its weights, but keeps no decision."""
+        self._is_waiting = True
+        self._pending = dict.fromkeys(self._pending)
+        self._completed = {}
+        self.completed_count = 0
+
+    def go_on(self) -> None:
+        """It is the turn of this side. It learns from what it decides from now on."""
+        self._is_waiting = False
 
     def drop_decisions(self) -> None:
         self._pending = {}
@@ -62,20 +75,22 @@ class Learner:
         self.completed_count = 0
 
     def choose(self, inputs: Mapping[Actor, np.ndarray]) -> dict[Actor, int]:
-        """Draws an action, 0 to 8, for each of these actors. The decisions are pending then."""
+        """Draws an action, 0 to 8, for each of these actors, also while it waits. The decisions are pending then."""
         policy = self._model.policy
         policy.set_training_mode(False)
         with torch.no_grad():
             actions, values, log_probabilities = policy(_to_tensor(inputs))
         decided = zip(inputs.items(), actions.tolist(), values.flatten().tolist(), log_probabilities.tolist(), strict=True)
         self._pending |= {
-            actor: Decision(own_input, action, value, log_probability)
+            actor: None if self._is_waiting else Decision(own_input, action, value, log_probability)
             for (actor, own_input), action, value, log_probability in decided
         }
         return dict(zip(inputs, actions.tolist(), strict=True))
 
     def complete(self, actor: Actor, reward: float, ended: bool) -> None:
         decision = self._pending.pop(actor)
+        if decision is None:
+            return
         decision.reward = reward
         decision.ended = ended
         self._completed.setdefault(actor, []).append(decision)
@@ -86,7 +101,9 @@ class Learner:
 
         next_inputs: of the actors that decide now and are not pending yet.
         """
-        later_values = {actor: decision.value for actor, decision in self._pending.items()} | self._estimate(next_inputs)
+        later_values = {
+            actor: decision.value for actor, decision in self._pending.items() if decision is not None
+        } | self._estimate(next_inputs)
         self._model.rollout_buffer = to_buffer(self._model, self._completed, later_values)
         self._completed = {}
         self.completed_count = 0

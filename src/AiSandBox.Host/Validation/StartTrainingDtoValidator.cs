@@ -20,6 +20,8 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
     {
         RuleFor(dto => dto.Name).MustBeAName(TrainingLimits.MinNameLength, TrainingLimits.MaxNameLength);
         RuleFor(dto => dto.Learns).MustBeAMode();
+        RuleFor(dto => dto.LearningsPerPhase)
+            .InclusiveBetween(TrainingLimits.MinLearningsPerPhase, TrainingLimits.MaxLearningsPerPhase);
         RuleFor(dto => dto.BlockSharePercent)
             .InclusiveBetween(EpisodeLimits.MinBlockSharePercent, EpisodeLimits.MaxBlockSharePercent);
         RuleFor(dto => dto.ActorSpeed).InclusiveBetween(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed);
@@ -84,6 +86,7 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
 
         // With a wrong number of enemies the other errors are those of a right one.
         var defaults = TrainingSettings.GetDefaults(mode, mode.NeedsEnemies() ? Math.Max(count, 1) : count);
+        Check(nameof(dto.LearningsPerPhase), dto.LearningsPerPhase, defaults.LearningsPerPhase);
         Check(nameof(dto.Brain), dto.Brain, defaults.ActorBrain);
         Check(nameof(dto.ModelId), GetModel(dto.Brain, dto.ModelId), defaults.ActorBrain);
         if (defaults.Enemies.Count > 0)

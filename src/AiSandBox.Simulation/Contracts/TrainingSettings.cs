@@ -9,8 +9,15 @@ public sealed record TrainingSettings
 {
     private const int DefaultThresholdPercent = 80;
     private const int DefaultThresholdPercentWithEnemies = 30;
+    private const int DefaultLearningsPerPhase = 3;
 
     public LearningMode Learns { get; init; } = LearningMode.Hero;
+
+    /// <summary>
+    /// After how many learnings the sides change, 1 to 100. The hero begins, and the count goes on over the stages. Null unless
+    /// they learn in turns.
+    /// </summary>
+    public int? LearningsPerPhase { get; init; }
 
     /// <summary>Whole percent, see <see cref="MapSettings.BlockSharePercent"/>.</summary>
     public int BlockSharePercent { get; init; } = 20;
@@ -63,6 +70,7 @@ public sealed record TrainingSettings
         return new TrainingSettings
         {
             Learns = learns,
+            LearningsPerPhase = learns == LearningMode.BothInTurns ? DefaultLearningsPerPhase : null,
             ActorBrain = heroLearns ? null : BrainKind.GoRight,
             Enemies = new TrainingEnemySettings
             {

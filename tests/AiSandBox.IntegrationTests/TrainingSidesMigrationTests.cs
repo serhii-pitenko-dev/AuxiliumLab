@@ -16,7 +16,7 @@ public sealed class TrainingSidesMigrationTests
     private const int Radius = 3;
 
     private const string NewTrainingColumns =
-        "learns,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
+        "learns,learnings_per_phase,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
         + "caught_penalty,enemy_catch_reward,enemy_catch_bonus,enemy_exit_penalty,enemy_penalty,hero_learnings,enemy_learnings,"
         + "hero_model_stage,enemy_model_stage,deleted_opponent_name";
 
@@ -66,7 +66,7 @@ public sealed class TrainingSidesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 1), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 2), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadOldRowsAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);
@@ -79,9 +79,9 @@ public sealed class TrainingSidesMigrationTests
                 """
                 SELECT id || ': ' || coalesce(hero_model_stage::text, '-') FROM simulation.trainings
                 WHERE (learns, enemy_count, enemy_distance, enemy_speed, enemy_vision_radius) = (1, 0, 5, 2, 5)
-                    AND num_nulls(actor_brain, model_id, enemy_brain, enemy_model_id, caught_penalty, enemy_catch_reward,
+                    AND num_nulls(learnings_per_phase, actor_brain, model_id, enemy_brain, enemy_model_id, caught_penalty, enemy_catch_reward,
                         enemy_catch_bonus, enemy_exit_penalty, enemy_penalty, hero_learnings, enemy_learnings,
-                        enemy_model_stage, deleted_opponent_name) = 13
+                        enemy_model_stage, deleted_opponent_name) = 14
                 ORDER BY id
                 """));
         Assert.AreSequenceEqual(

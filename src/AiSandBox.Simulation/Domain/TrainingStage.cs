@@ -48,7 +48,8 @@ internal sealed class TrainingStage
     public TimeSpan RunningTime { get; private set; }
 
     /// <summary>It has a result, and the models that have learned were saved with it.</summary>
-    public bool IsFinished => State is TrainingStageState.Reached or TrainingStageState.NotReached;
+    public bool IsFinished =>
+        State is TrainingStageState.Reached or TrainingStageState.NotReached or TrainingStageState.Finished;
 
     public void Start()
     {
@@ -68,8 +69,8 @@ internal sealed class TrainingStage
 
     /// <summary>Compares the share of the success, not rounded, with the threshold.</summary>
     /// <param name="side">The one that learns: exits for the hero, catches for the enemies.</param>
-    /// <param name="thresholdPercent">Of this stage.</param>
-    public void Finish(ActorSide side, int thresholdPercent)
+    /// <param name="thresholdPercent">Of this stage. Null when both sides learn: then nothing is compared.</param>
+    public void Finish(ActorSide side, int? thresholdPercent)
     {
         Require(TrainingStageState.Running);
         if (Episodes < Settings.Episodes)
@@ -78,8 +79,14 @@ internal sealed class TrainingStage
                 $"Stage {Number} of training {TrainingId} has {Episodes} of {Settings.Episodes} episodes.");
         }
 
+        if (thresholdPercent is not { } threshold)
+        {
+            State = TrainingStageState.Finished;
+            return;
+        }
+
         var counts = new StageCounts(Episodes, LatestEpisodes, LatestWon, LatestWonSteps, LatestCaught);
-        State = 100L * counts.GetLatestSuccess(side) >= (long)thresholdPercent * LatestEpisodes
+        State = 100L * counts.GetLatestSuccess(side) >= (long)threshold * LatestEpisodes
             ? TrainingStageState.Reached
             : TrainingStageState.NotReached;
     }

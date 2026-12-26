@@ -27,7 +27,10 @@ public sealed record TrainingStageDto
     /// <summary>The steps of every game in a rollout. Null in a training with enemies.</summary>
     public required int? StepsPerGame { get; init; }
 
-    /// <summary>Waiting, Running, Reached or NotReached. The stage in which a training has failed stays Running.</summary>
+    /// <summary>
+    /// Waiting, Running, Reached or NotReached, and Finished instead of the last two when both sides learn. The stage in which a
+    /// training has failed stays Running.
+    /// </summary>
     public required string State { get; init; }
 
     /// <summary>Ended ones. Can be more than <see cref="EpisodesToPlay"/>.</summary>

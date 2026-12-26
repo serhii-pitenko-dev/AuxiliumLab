@@ -6,6 +6,8 @@ namespace AiSandBox.Api.Dtos;
 /// </summary>
 public sealed record TrainingDefaultsDto
 {
+    public required int? LearningsPerPhase { get; init; }
+
     /// <summary>Of the hero as the opponent.</summary>
     public required string? Brain { get; init; }
 

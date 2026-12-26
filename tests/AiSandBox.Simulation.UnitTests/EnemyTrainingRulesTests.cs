@@ -15,14 +15,29 @@ public sealed class EnemyTrainingRulesTests
 
     private static readonly TrainingSettings Enemies = Get(LearningMode.Enemies);
 
+    private static readonly TrainingSettings InTurns = Get(LearningMode.BothInTurns);
+
     private static readonly TrainingStageSettings Marked = new(20, 20, 100, 100, WithEnemies: true);
 
     private static readonly TrainingStageSettings Unmarked = Marked with { WithEnemies = false };
 
     public static IEnumerable<TestDataRow<(TrainingSettings Settings, TrainingStageSettings[]? Stages, string Setting)>> Invalid =>
     [
-        Case(Get(LearningMode.BothInTurns), "Learns"),
         Case(Get(LearningMode.BothAtOnce), "Learns"),
+        Case(TrainingSettings.GetDefaults(LearningMode.BothInTurns, 0), "Enemies.Count"),
+        Case(InTurns with { LearningsPerPhase = null }, "LearningsPerPhase"),
+        Case(InTurns with { LearningsPerPhase = 0 }, "LearningsPerPhase"),
+        Case(InTurns with { LearningsPerPhase = 101 }, "LearningsPerPhase"),
+        Case(Hero with { LearningsPerPhase = 3 }, "LearningsPerPhase"),
+        Case(Enemies with { LearningsPerPhase = 3 }, "LearningsPerPhase"),
+        Case(InTurns with { ActorBrain = BrainKind.GoRight }, "ActorBrain"),
+        Case(InTurns with { Enemies = InTurns.Enemies with { Brain = BrainKind.Chaser } }, "Enemies.Brain"),
+        Case(InTurns with { VisionRadius = 11 }, "VisionRadius"),
+        Case(InTurns with { Enemies = InTurns.Enemies with { VisionRadius = 11 } }, "Enemies.VisionRadius"),
+        Case(InTurns with { CaughtPenalty = null }, "CaughtPenalty"),
+        Case(InTurns with { EnemyRewards = null }, "EnemyRewards"),
+        Case(InTurns with { ThresholdPercent = 30 }, "ThresholdPercent"),
+        Case(InTurns, "Stages[1].WithEnemies", Marked, Unmarked),
         Case(TrainingSettings.GetDefaults(LearningMode.Enemies, 0), "Enemies.Count"),
         Case(With(new TrainingEnemySettings { Count = 51 }), "Enemies.Count"),
         Case(With(new TrainingEnemySettings { Count = -1 }), "Enemies.Count"),
@@ -67,6 +82,16 @@ public sealed class EnemyTrainingRulesTests
         Case(With(Hero.Enemies with { Count = 5 }), "Stages[1].MaxTurns", Unmarked, Marked with { MaxTurns = 7700 }),
         Case(
             Enemies with { ActorSpeed = 1, Enemies = Enemies.Enemies with { Count = 1, Speed = 3 } },
+            "Stages[0].MaxTurns",
+            Marked with { MaxTurns = 6667 }),
+
+        // Both sides learn, so each has its limit.
+        Case(
+            InTurns with { ActorSpeed = 1, Enemies = InTurns.Enemies with { Count = 1, Speed = 3 } },
+            "Stages[0].MaxTurns",
+            Marked with { MaxTurns = 6667 }),
+        Case(
+            InTurns with { ActorSpeed = 3, Enemies = InTurns.Enemies with { Count = 1, Speed = 1 } },
             "Stages[0].MaxTurns",
             Marked with { MaxTurns = 6667 }),
     ];
@@ -154,6 +179,26 @@ public sealed class EnemyTrainingRulesTests
             new EnemyRewardSettings { CatchReward = 1, CatchBonus = 0.2m, ExitPenalty = -1, Penalty = -1 },
             Enemies.EnemyRewards);
         Assert.IsNull(Get(LearningMode.BothAtOnce).ThresholdPercent);
+        Assert.AreEqual((3, null), (InTurns.LearningsPerPhase, InTurns.ThresholdPercent));
+        Assert.AreEqual((null, null), (InTurns.ActorBrain, InTurns.Enemies.Brain));
+        Create(InTurns with { LearningsPerPhase = 1 }, null);
+        Create(InTurns with { LearningsPerPhase = 100 }, null);
+    }
+
+    /// <summary>AC-16: without a threshold there is no early end, however badly a side does.</summary>
+    [TestMethod]
+    public void TrainingOfBothSidesPlaysAllStagesAndMarksThemFinished()
+    {
+        var training = Start(InTurns, [Marked, Marked, Marked]);
+
+        Finish(training, won: 0, caught: 0);
+        Finish(training, won: 0, caught: 0);
+        Assert.AreEqual(TrainingState.Running, training.State);
+        Finish(training, won: 100, caught: 0);
+
+        Assert.AreEqual((TrainingState.Completed, false), (training.State, training.ThresholdNotReached));
+        Assert.IsTrue(training.Stages.All(stage => stage is { State: TrainingStageState.Finished, IsFinished: true }));
+        Assert.AreEqual((3, 3), (training.HeroModelStage, training.EnemyModelStage));
     }
 
     /// <summary>200 turns: a step costs the hero 1/600 and an enemy with speed 2 1/400.</summary>
@@ -264,6 +309,7 @@ public sealed class EnemyTrainingRulesTests
     [TestMethod]
     [DataRow(LearningMode.Hero, 20, "PPO hero 20x20 b20 r7 e20 #3")]
     [DataRow(LearningMode.Enemies, 2, "PPO enemies 20x20 b20 r6 e2 #3")]
+    [DataRow(LearningMode.BothInTurns, 2, "PPO both 20x20 b20 r7 e2 #3")]
     [DataRow(LearningMode.Hero, 0, "PPO 20x20 b20 r7 #3")]
     public void DefaultNameSaysWhoLearns(LearningMode learns, int count, string expected)
     {

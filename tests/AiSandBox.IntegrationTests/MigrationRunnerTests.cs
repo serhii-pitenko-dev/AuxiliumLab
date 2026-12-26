@@ -32,10 +32,10 @@ public sealed class MigrationRunnerTests
         var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
 
         Assert.AreEqual(0, run.ExitCode, run.Output);
-        Assert.AreEqual(10, run.GetApplied("Simulation"), run.Output);
+        Assert.AreEqual(11, run.GetApplied("Simulation"), run.Output);
         Assert.AreEqual(1, run.GetApplied("Statistics"), run.Output);
         Assert.AreSequenceEqual(["simulation", "statistics"], await GetSchemasAsync(database));
-        Assert.HasCount(10, await GetHistoryAsync(database, "simulation"));
+        Assert.HasCount(11, await GetHistoryAsync(database, "simulation"));
         Assert.HasCount(1, await GetHistoryAsync(database, "statistics"));
         Assert.IsEmpty(await PostgresServer.QueryAsync(
             database, "SELECT tablename::text FROM pg_tables WHERE schemaname = 'public'", TestContext.CancellationToken));
@@ -121,11 +121,11 @@ public sealed class MigrationRunnerTests
 
         AssertFailed(failed, reason: cause, server.Password);
         Assert.Contains("Statistics", failed.Output);
-        Assert.AreEqual(10, failed.GetApplied("Simulation"), failed.Output);
+        Assert.AreEqual(11, failed.GetApplied("Simulation"), failed.Output);
         Assert.IsNull(failed.GetApplied("Statistics"), failed.Output);
         Assert.AreSequenceEqual(["simulation"], await GetSchemasAsync(database));
         var simulation = await GetHistoryAsync(database, "simulation");
-        Assert.HasCount(10, simulation);
+        Assert.HasCount(11, simulation);
 
         await PostgresServer.ExecuteAsync(
             database, "DROP EVENT TRIGGER reject_statistics", TestContext.CancellationToken);

@@ -10,7 +10,7 @@ using MudBlazor;
 
 namespace AiSandBox.UI.Web.UnitTests.Features.Training;
 
-/// <summary>The form of a training in which one of two sides learns (spec 0014, AC-26).</summary>
+/// <summary>The form of a training with enemies (spec 0014, AC-21 and AC-26).</summary>
 [TestClass]
 public sealed class TrainingWithEnemiesPageTests
 {
@@ -20,6 +20,7 @@ public sealed class TrainingWithEnemiesPageTests
     private const string Speed = "Enemy speed, steps per turn";
     private const string Radius = "Enemy vision radius";
     private const string PerStage = "Episodes per stage";
+    private const string PerPhase = "Learnings per phase";
 
     /// <summary>What Host proposes for the hero with enemies: the first stage has none.</summary>
     private static readonly IReadOnlyList<ProposedStageDto> ForHero =
@@ -142,6 +143,83 @@ public sealed class TrainingWithEnemiesPageTests
             training with { Stages = null });
         Assert.AreSequenceEqual(
             [Stage(10, 10, 30_000, 200, true), Stage(30, 30, 30_000, 600, true)], training.Stages!);
+    }
+
+    /// <summary>Both sides have all their fields, and there is neither an opponent nor a threshold.</summary>
+    [TestMethod]
+    public async Task EveryValueOfBothSidesInTurnsIsSentAsItStandsInTheForm()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        AssertHidden(page, PerPhase);
+        await ChooseModeAsync(page, "BothInTurns");
+        page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
+        Assert.AreEqual(("1", "3"), (page.GetValue(Count), page.GetValue(PerPhase)));
+        AssertShown(page, [PerPhase, Distance, Speed, Radius, .. HeroRewards, .. EnemyRewards]);
+        AssertHidden(page, "Brain of the hero", "Enemy brain", "Threshold, % of found exits", "Threshold, % of catches");
+        Assert.IsEmpty(page.FindAll("[aria-label='Stage 1 with enemies']"));
+        Assert.DoesNotContain("The training ends early", page.Markup);
+
+        await SetAsync(
+            page,
+            (PerPhase, "7"), ("Actor speed, steps per turn", "4"), ("Vision radius", "6"), (Count, "4"), (Distance, "6"),
+            (Speed, "2"), (Radius, "8"), (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.8"),
+            (EnemyRewards[0], "1.5"), (EnemyRewards[1], "0.35"), (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.4"));
+        Assert.AreEqual("PPO both 30x30 b20 r6 e4", page.GetValue("Name"));
+        Assert.Contains("800 / 400", page.GetRows(Stages)[0]);
+        Assert.Contains("-0.001 / -0.001", page.GetRows(Stages)[0]);
+
+        var training = Start(page);
+        Assert.AreEqual(
+            new StartTrainingDto
+            {
+                Learns = "BothInTurns",
+                LearningsPerPhase = 7,
+                BlockSharePercent = 20,
+                ActorSpeed = 4,
+                VisionRadius = 6,
+                Enemies = new EnemySettingsDto { Count = 4, Distance = 6, Speed = 2, VisionRadius = 8 },
+                ExitReward = 2.25m,
+                CaughtPenalty = -3.5m,
+                Penalty = -0.8m,
+                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.4m },
+            },
+            training with { Stages = null });
+        Assert.IsTrue(training.Stages!.All(stage => stage!.WithEnemies is true));
+    }
+
+    /// <summary>The mode has no threshold, so the default one of the next mode comes back, or that of the user.</summary>
+    [TestMethod]
+    [DataRow(null, "30")]
+    [DataRow("55", "55")]
+    public async Task ThresholdComesBackAfterAModeWithoutOne(string? typed, string expected)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        if (typed is not null)
+        {
+            await page.SetAsync("Threshold, % of found exits", typed);
+        }
+
+        await ChooseModeAsync(page, "BothInTurns");
+        await ChooseModeAsync(page, "Enemies");
+
+        page.WaitForAssertion(() => Assert.AreEqual(expected, page.GetValue("Threshold, % of catches")));
+    }
+
+    /// <summary>The faster side decides.</summary>
+    [TestMethod]
+    [DataRow("4", "2")]
+    [DataRow("2", "4")]
+    public async Task LongestEpisodeOfBothSidesIsLimited(string speedOfHero, string speedOfEnemies)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await ChooseModeAsync(page, "BothInTurns");
+        page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
+        await SetAsync(page, ("Actor speed, steps per turn", speedOfHero), (Speed, speedOfEnemies), ("Turns of stage 1", "5001"));
+
+        page.WaitForAssertion(() => Assert.Contains("Turns x speed must be at most 20,000.", page.Markup));
     }
 
     /// <summary>Who learns, the number, the speeds and the distance: each is asked for as it stands in the form.</summary>
@@ -311,6 +389,20 @@ public sealed class TrainingWithEnemiesPageTests
         page.Click("Start");
 
         page.WaitForAssertion(() => Assert.StartsWith("Not this.", page.GetDescription(label).TextContent.Trim()));
+    }
+
+    [TestMethod]
+    public async Task ErrorOfTheServerStandsAtTheLearningsPerPhase()
+    {
+        await using var context = CreateContext();
+        context.Api.StartTraining = (_, _, _) => throw TestData.Refused("learningsPerPhase", "Not this.");
+        var page = context.RenderPage<StartTrainingPage>();
+        await ChooseModeAsync(page, "BothInTurns");
+        page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
+
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.StartsWith("Not this.", page.GetDescription(PerPhase).TextContent.Trim()));
     }
 
     private static StartTrainingStageDto Stage(int width, int height, int episodes, int turns, bool withEnemies) => new()

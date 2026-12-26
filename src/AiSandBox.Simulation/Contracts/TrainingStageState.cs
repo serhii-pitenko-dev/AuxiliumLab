@@ -13,4 +13,7 @@ public enum TrainingStageState
 
     /// <summary>Finished, with too little success.</summary>
     NotReached = 4,
+
+    /// <summary>Finished in a training in which both sides learn: it has no threshold.</summary>
+    Finished = 5,
 }

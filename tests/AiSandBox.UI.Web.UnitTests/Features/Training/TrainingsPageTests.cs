@@ -44,6 +44,10 @@ public sealed class TrainingsPageTests
         await context.AdvanceAsync(page, 5);
         page.WaitForAssertion(() => Assert.AreEqual("31.5% catches", page.GetRows(".mud-table")[0][3]));
 
+        list[0] = list[0] with { Sides = [ActorSides.Hero, ActorSides.Enemy] };
+        await context.AdvanceAsync(page, 5);
+        page.WaitForAssertion(() => Assert.AreEqual("20.0% exits, 31.5% catches", page.GetRows(".mud-table")[0][3]));
+
         list[1] = list[1] with { State = TrainingStates.Completed };
         await context.AdvanceAsync(page, 5);
         page.WaitForAssertion(() => Assert.AreEqual("Completed", page.GetRows(".mud-table")[1][1]));

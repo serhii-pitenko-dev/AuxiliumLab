@@ -335,6 +335,99 @@ public sealed class TrainingOverGrpcTests
     }
 
     /// <summary>
+    /// Spec 0014, AC-17 and requirement 19: both models of every stage are saved together, or none of them. The marks of the stages
+    /// are read again by another Host.
+    /// </summary>
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("missing")]
+    [DataRow("twice")]
+    [DataRow("damaged")]
+    public async Task ModelsOfBothSidesInTurnsAreThoseOfOneStage(string? fault)
+    {
+        var file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "model-v2-r3.onnx"));
+        var starts = new List<StartTraining>();
+        var stage = 0;
+        await using var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(file, ChooseMove, async message =>
+        {
+            stage += message.StartStage is null ? 0 : 1;
+            if (message.StartTraining is { } start)
+            {
+                starts.Add(start);
+            }
+
+            if (fault is null || stage != 2 || message.Step is not { FinishStage: true })
+            {
+                return false;
+            }
+
+            Side[] sides = fault switch
+            {
+                "missing" => [Side.Hero],
+                "twice" => [Side.Enemy, Side.Enemy],
+                _ => [Side.Hero, Side.Enemy],
+            };
+            await call.SendAsync(new TrainerMessage
+            {
+                StageModels = new StageModels
+                {
+                    Models =
+                    {
+                        sides.Select(side => new SideModel
+                        {
+                            Side = side,
+                            Onnx = Google.Protobuf.ByteString.CopyFrom(
+                                fault == "damaged" && side == Side.Enemy ? new byte[] { 1, 2, 3 } : file),
+                        }),
+                    },
+                    Learnings = { new Learnings { Side = Side.Hero, Count = 2 }, new Learnings { Side = Side.Enemy, Count = 2 } },
+                },
+            });
+            Assert.IsNull(await call.ReadAsync(), "Host closes its side.");
+            return true;
+        }));
+        await using var scenario = await StartAsync(trainer.Address);
+        var id = (await StartTrainingAsync(scenario, new StartTrainingDto
+        {
+            Name = "Both",
+            Learns = "BothInTurns",
+            LearningsPerPhase = 7,
+            Seed = Seed,
+            VisionRadius = Radius,
+            Enemies = new EnemySettingsDto { Count = 2, Distance = 3, VisionRadius = Radius },
+            Stages =
+            [
+                .. Enumerable.Repeat(
+                    new StartTrainingStageDto { Width = 10, Height = 10, Episodes = 100, MaxTurns = MaxTurns }, 2),
+            ],
+        })).Id;
+        await WaitForEndAsync(scenario, id);
+        await scenario.RestartAsync();
+
+        var training = await GetTrainingAsync(scenario, id);
+        var savedStage = fault is null ? 2 : 1;
+        Assert.AreEqual(
+            (fault is null ? "Completed" : "Failed", "BothInTurns", 7, null),
+            (training.State, training.Learns, training.LearningsPerPhase, training.ThresholdPercent));
+        Assert.AreEqual(fault is null ? null : "TrainerFailed", training.Failure?.Code);
+        Assert.AreSequenceEqual(
+            ["Finished", fault is null ? "Finished" : "Running"], training.Stages.Select(item => item.State));
+        Assert.AreSequenceEqual(
+            [
+                new TrainingSideDto(ActorSides.Hero, savedStage, HasUsableModel: true, SeesEnemies: true),
+                new TrainingSideDto(ActorSides.Enemy, savedStage, HasUsableModel: true, SeesEnemies: true),
+            ],
+            training.Sides);
+        Assert.AreSequenceEqual(
+            [$"1 {savedStage}", $"2 {savedStage}"],
+            await scenario.QueryAsync("SELECT concat_ws(' ', side, stage) FROM simulation.trained_models ORDER BY side"));
+        Assert.HasCount(2, await scenario.ReadAsync<ModelDto[]>("/models"));
+        var sent = starts.Single();
+        Assert.AreEqual((7, 2), (sent.LearningsPerPhase, sent.InputVersion));
+        Assert.AreSequenceEqual([Side.Hero, Side.Enemy], sent.Sides.Select(item => item.Side));
+    }
+
+    /// <summary>
     /// The messages of a training are small, so the script answers in advance and does not read: the window of the call is
     /// full in the middle of a message, and Host is certainly writing when the connection breaks.
     /// </summary>

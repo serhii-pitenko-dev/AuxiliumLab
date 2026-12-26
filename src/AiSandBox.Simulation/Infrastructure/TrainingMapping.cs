@@ -43,6 +43,7 @@ internal sealed class TrainingMapping : IEntityTypeConfiguration<Training>
         builder.ComplexProperty(training => training.Settings, settings =>
         {
             settings.Property(item => item.Learns).HasColumnName("learns");
+            settings.Property(item => item.LearningsPerPhase).HasColumnName("learnings_per_phase");
             settings.Property(item => item.BlockSharePercent).HasColumnName("block_share_percent");
             settings.Property(item => item.ActorSpeed).HasColumnName("actor_speed");
             settings.Property(item => item.VisionRadius).HasColumnName("vision_radius");

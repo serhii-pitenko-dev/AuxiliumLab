@@ -6,6 +6,9 @@ public sealed record TrainingOptionsDto
     /// <summary>Those that a training can be started with, the default one first.</summary>
     public required IReadOnlyList<TrainingModeDto> Modes { get; init; }
 
+    /// <summary>The default is that of the mode that has this setting, see <see cref="Modes"/>.</summary>
+    public required LimitsDto LearningsPerPhase { get; init; }
+
     /// <summary>Of the map of a stage. The defaults of width and height are the size that stages are proposed for first.</summary>
     public required LimitsDto Width { get; init; }
 

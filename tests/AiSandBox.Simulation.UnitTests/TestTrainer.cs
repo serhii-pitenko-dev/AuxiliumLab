@@ -33,6 +33,9 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
     /// <summary>From the number of the stage to its model.</summary>
     public Func<int, byte[]> GetModel { get; set; } = stage => [(byte)stage];
 
+    /// <summary>As <see cref="GetModel"/>, but for each side. Null: they all get the same.</summary>
+    public Func<int, ActorSide, byte[]>? GetModelOfSide { get; set; }
+
     /// <summary>Keeps a copy of every message. Only for short trainings.</summary>
     public bool KeepsMessages { get; set; }
 
@@ -125,6 +128,9 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
         private int lastEpisode;
         private int number;
 
+        /// <summary>When the sides take turns: all learnings until now, which say whose turn it is.</summary>
+        private int allLearnings;
+
         public TrainerStart Request => start;
 
         public TrainerStarted Start { get; } = new(
@@ -167,7 +173,10 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
             await AcceptAsync(gameSteps, finishesStage: true, cancellationToken);
             Learn(stages[^1].MinLastDecisions);
             return new TrainerModels(
-                start.Sides.ToDictionary(side => side.Side, _ => trainer.GetModel(stages.Count)), GetLearnings());
+                start.Sides.ToDictionary(
+                    side => side.Side,
+                    side => trainer.GetModelOfSide?.Invoke(stages.Count, side.Side) ?? trainer.GetModel(stages.Count)),
+                GetLearnings());
         }
 
         public ValueTask DisposeAsync()
@@ -216,12 +225,23 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
 
         private void Learn(int needed)
         {
+            if (start.LearningsPerPhase > 0)
+            {
+                foreach (var waiting in start.Sides.Select(item => item.Side).Where(side => side != LearnerNow))
+                {
+                    collected[waiting] = 0;
+                }
+            }
+
             foreach (var side in start.Sides.Select(item => item.Side).Where(side => trainer.Learns && collected[side] >= needed))
             {
                 learnings[side]++;
+                allLearnings++;
                 collected[side] = 0;
             }
         }
+
+        private ActorSide LearnerNow => start.Sides[allLearnings / start.LearningsPerPhase % start.Sides.Count].Side;
 
         /// <summary>The rules of a message that the real trainer relies on.</summary>
         private void Check(TrainerStep step)

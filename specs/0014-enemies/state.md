@@ -13,7 +13,7 @@ baseline: 2428 passed in 6 projects, all green              # unit tests before 
 updated: 2026-12-26
 
 ## Next step
-- Parts (a) and (b) are done and tested. Now part (c): T-16 (`BothInTurns`), its tests, OC-4 for it; then (d) T-17, OC-2 with the control task
+- Parts (a) and (b) are done and tested, T-16 is written. Now the pass (c) of test round 1 and OC-4 for it; then (d) T-17, OC-2 with the control task
 
 ## Decisions for the spec
 Decided by the user, 2026-12-25:
@@ -105,3 +105,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-26: T-14 and T-15 done, TD-2 and TD-3 fixed (reports/implement-6.md); build, references and 2800 unit tests green. The five decisions of the implementer in its report are accepted; the pass (b) starts
 - 2026-12-26: OC-4 for part (b) passed (headless Edge, Host in Release, real trainer, throwaway database): TD-2 and TD-3 are repaired; form with 0 and 2 enemies and for *Enemies*; table of stages with the marks; focus stays after Tab during the proposal; two short trainings (hero with a first stage without enemies: 9 learnings; enemies: 2) end as set, their pages show all settings and rates; a series with both models runs; lists offer only models of the side and lock its radius; joint modes, values without meaning and a model of the wrong side are 400 with their field
 - 2026-12-26: pass (b) of test round 1: no defect; plain full run exit 0, 3012 passed, `ml/` 29 passed; TD-1 fixed (threads of the pool in the tests)
+- 2026-12-26: T-16 done (reports/implement-7.md), with a migration `TrainingPhases`; build, references and 2861 unit tests green, `ml/` 33

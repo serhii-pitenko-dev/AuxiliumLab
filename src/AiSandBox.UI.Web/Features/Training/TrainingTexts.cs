@@ -37,10 +37,20 @@ internal static class TrainingTexts
     /// <summary>What the success of a side is measured by: <c>found exits</c> or <c>catches</c>.</summary>
     private static string GetWins(IReadOnlyList<string> sides) => sides is [ActorSides.Enemy] ? "catches" : "found exits";
 
-    /// <summary>The success of the side that learns: <c>99.8%</c>, of the enemies <c>31.5% catches</c>.</summary>
-    public static string GetSuccess(TrainingSummaryDto training) => training.Sides is [ActorSides.Enemy]
-        ? training.CurrentStage?.CaughtRate is { } caught ? $"{Format.Percent(caught)} catches" : Format.None
-        : GetShare(training.CurrentStage?.FoundExitRate);
+    /// <summary>
+    /// The success of the side that learns: <c>99.8%</c>, of the enemies <c>31.5% catches</c>, of both
+    /// <c>59.0% exits, 31.5% catches</c>.
+    /// </summary>
+    public static string GetSuccess(TrainingSummaryDto training)
+    {
+        var catches = training.CurrentStage?.CaughtRate is { } caught ? $"{Format.Percent(caught)} catches" : Format.None;
+        return training.Sides switch
+        {
+            [ActorSides.Enemy] => catches,
+            [_, _] when training.CurrentStage?.FoundExitRate is { } found => $"{Format.Percent(found)} exits, {catches}",
+            _ => GetShare(training.CurrentStage?.FoundExitRate),
+        };
+    }
 
     /// <summary>99.8%</summary>
     public static string GetShare(double? share) => share is { } value ? Format.Percent(value) : Format.None;
@@ -60,10 +70,11 @@ internal static class TrainingTexts
         TrainingStageStates.Running => training.State == TrainingStates.Failed ? "failed" : "running",
         TrainingStageStates.Reached => "reached",
         TrainingStageStates.NotReached => "not reached",
+        TrainingStageStates.Finished => "finished",
         _ => stage.State,
     };
 
-    /// <summary>The stage that the model learns on now, null when it does not learn.</summary>
+    /// <summary>The stage that is played now, null when nothing learns.</summary>
     public static TrainingStageDto? GetCurrentStage(TrainingDto training) =>
         training.State == TrainingStates.Running
             ? training.Stages.FirstOrDefault(stage => stage.State == TrainingStageStates.Running)
@@ -74,7 +85,8 @@ internal static class TrainingTexts
     {
         TrainingStates.Queued => "Queued.",
         TrainingStates.Running => GetCurrentStage(training) is { } stage
-            ? $"Running: the model learns in stage {GetStage(stage)} now. The training has {training.Stages.Count} stages."
+            ? $"Running: {(training.Sides.Count > 1 ? "the models of both sides learn" : "the model learns")} in stage "
+                + $"{GetStage(stage)} now. The training has {training.Stages.Count} stages."
             : "Running: the next stage is about to start.",
         TrainingStates.Completed when training.ThresholdNotReached =>
             "Completed early, threshold not reached: two stages one after another have fewer than "
@@ -117,6 +129,9 @@ internal static class TrainingTexts
     [
         ("Id", training.Id.ToString(Format.Culture)),
         ("Who learns", training.Learns),
+        .. training.LearningsPerPhase is { } perPhase
+            ? [("Learnings per phase", $"{Format.Count(perPhase)}, the hero begins")]
+            : NoLines,
         .. training.Sides.Select(side => (
             side.Side == ActorSides.Hero ? "Learnings of the hero" : "Learnings of the enemies",
             side.Learnings is { } learnings ? Format.Count(learnings) : Format.None)),

@@ -16,7 +16,7 @@ public sealed class EnemiesMigrationTests
         + "enemy_model_id,deleted_enemy_model_name";
 
     private const string NewTrainingColumns =
-        "learns,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
+        "learns,learnings_per_phase,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
         + "caught_penalty,enemy_catch_reward,enemy_catch_bonus,enemy_exit_penalty,enemy_penalty,hero_learnings,enemy_learnings,"
         + "hero_model_stage,enemy_model_stage,deleted_opponent_name";
 
@@ -70,7 +70,7 @@ public sealed class EnemiesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 2), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 3), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         var after = await ReadOldRowsAsync();
         foreach (var (rows, expected, actual) in OldRows.Zip(before, after))
         {
@@ -111,9 +111,9 @@ public sealed class EnemiesMigrationTests
                 FROM simulation.trainings training
                 JOIN simulation.training_stages stage ON stage.training_id = training.id
                 JOIN simulation.trained_models model ON model.training_id = training.id
-                WHERE num_nulls(actor_brain, model_id, enemy_brain, enemy_model_id, caught_penalty, enemy_catch_reward,
+                WHERE num_nulls(learnings_per_phase, actor_brain, model_id, enemy_brain, enemy_model_id, caught_penalty, enemy_catch_reward,
                     enemy_catch_bonus, enemy_exit_penalty, enemy_penalty, hero_learnings, enemy_learnings, enemy_model_stage,
-                    deleted_opponent_name) = 13
+                    deleted_opponent_name) = 14
                 """));
         Assert.AreSequenceEqual(
             [],

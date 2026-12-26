@@ -71,7 +71,9 @@ message StartTraining {
   repeated LearningSide sides = 3;
 
   // 0: all sides learn at the same time. Otherwise the sides take turns in the order of the list, and this is the number
-  // of learnings after which they change. Needs two sides.
+  // of learnings after which they change, counted over the stages. Needs two sides. Host reports deciders and completed
+  // decisions of both all the time. The side that waits chooses its actions with its weights, which do not change, and
+  // learns from none of the decisions that it makes or completes meanwhile.
   int32 learnings_per_phase = 4;
 }
 

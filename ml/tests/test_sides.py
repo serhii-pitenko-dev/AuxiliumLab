@@ -15,7 +15,7 @@ from onnx.reference import ReferenceEvaluator
 import trainer_pb2 as pb
 from trainer.known_warnings import hide_known_warnings
 from trainer.learner import Learner, set_seed
-from trainer.training import run_stage
+from trainer.training import Phases, run_stage
 
 GAMMA = 0.99
 LAMBDA = 0.95
@@ -27,6 +27,13 @@ HERO = 1
 
 def weights_of(learner: Learner) -> dict[str, np.ndarray]:
     return {name: value.numpy().copy() for name, value in learner.model.policy.state_dict().items()}
+
+
+def state_of(learner: Learner) -> dict[str, np.ndarray]:
+    """Weights and optimizer."""
+    optimizer = learner.model.policy.optimizer.state_dict()["state"]
+    return weights_of(learner) | {
+        f"optimizer {number} {name}": value.numpy().copy() for number, own in optimizer.items() for name, value in own.items()}
 
 
 def is_same(first: dict[str, np.ndarray], second: dict[str, np.ndarray]) -> bool:
@@ -301,6 +308,71 @@ class SidesTests(unittest.TestCase):
                 run_stage(host, learners, host.stage(rollout=8192, last=256), 3)
                 self.assertEqual([enough, other], [learning.side for learning in self.watched])
                 self.assertEqual(256, len(self.watched[-1].rollout["rewards"]))
+
+    def test_sides_in_turns_learn_only_from_what_they_decide_in_their_own_phase(self):
+        """Hero 1 and enemy 5 decide in every message, and two decisions are enough. Beside them there are pending decisions over
+        a change of the sides: of hero 2 made in the phase of the hero, of enemy 6 made while the enemies waited."""
+        learners = self.create(pb.HERO, pb.ENEMY)
+        messages = [[(pb.HERO, 0, 1), (pb.ENEMY, 0, 5)] for _ in range(13)]
+        messages[3] += [(pb.HERO, 1, 2), (pb.ENEMY, 1, 6)]
+        messages[5] += [(pb.ENEMY, 1, 6)]
+        messages[9] += [(pb.HERO, 1, 2)]
+        host = Prepared(messages)
+        run_stage(host, learners, host.stage(rollout=2, last=2), 1, Phases(learners, 2))
+
+        self.assertEqual([
+            (pb.HERO, [0, 1]), (pb.HERO, [2, 3]),
+            # The enemies begin with what they decide after the last learning of the hero, in the same message.
+            (pb.ENEMY, [4, 5]), (pb.ENEMY, [6, 7]),
+            (pb.HERO, [8, 9]), (pb.HERO, [10, 11]),
+        ], [(learning.side, self.messages_of(learning)) for learning in self.watched])
+        # All were asked all the time.
+        self.assertEqual([len(deciders) for deciders in messages[:-1]], [len(sent.actions.actions) for sent in host.sent[:-1]])
+
+    def test_side_that_waits_keeps_weights_and_optimizer_and_the_phase_goes_on_over_a_stage(self):
+        learners = self.create(pb.HERO, pb.ENEMY)
+        phases = Phases(learners, 2)
+        deciders = [(pb.HERO, 0, 1), (pb.ENEMY, 0, 5)]
+        # Messages after the first one: 6 give 3 learnings, 5 give 2 and drop a rest, 1 has not enough, 4 give 2.
+        for number, count in enumerate((6, 5, 1, 4), 1):
+            host = Prepared([deciders] * (count + 1))
+            send = host.send
+
+            def checked_send(message: pb.TrainerMessage, send=send) -> None:
+                nonlocal states, seen
+                now = {side: state_of(learner) for side, learner in learners.items()}
+                learned = {learning.side for learning in self.watched[seen:]}
+                for side in learners:
+                    self.assertEqual(side not in learned, is_same(states[side], now[side]))
+                states, seen = now, len(self.watched)
+                send(message)
+
+            host.send = checked_send
+            states, seen = {side: state_of(learner) for side, learner in learners.items()}, len(self.watched)
+            run_stage(host, learners, host.stage(rollout=2, last=2), number, phases)
+            self.assert_models(learners, host.sent[-1].stage_models)
+        hero, enemy = pb.HERO, pb.ENEMY
+        self.assertEqual([hero, hero, enemy, enemy, hero, hero, enemy], [learning.side for learning in self.watched])
+
+    def test_last_learning_of_a_stage_is_only_for_the_side_whose_turn_it_is(self):
+        """Both have 256 decisions at the end, and the last learning of the hero ends its phase."""
+        learners = self.create(pb.HERO, pb.ENEMY)
+        phases = Phases(learners, 1)
+        for number, expected in enumerate(([pb.HERO], [pb.HERO, pb.ENEMY]), 1):
+            host = Prepared([[(pb.HERO, 0, 1), (pb.ENEMY, 0, 5)]] * 257)
+            run_stage(host, learners, host.stage(rollout=8192, last=256), number, phases)
+            self.assertEqual(expected, [learning.side for learning in self.watched])
+        # One decision less is dropped, and does not end the phase of the hero.
+        for count, learned in ((256, 2), (257, 3)):
+            host = Prepared([[(pb.HERO, 0, 1), (pb.ENEMY, 0, 5)]] * count)
+            run_stage(host, learners, host.stage(rollout=8192, last=256), 3, phases)
+            self.assertEqual(learned, len(self.watched))
+        self.assertEqual(pb.HERO, self.watched[-1].side)
+
+    @staticmethod
+    def messages_of(learning: Learning) -> list[int]:
+        """The numbers of the messages in which the decisions were made: the first number of an input of Prepared."""
+        return sorted(round(float(own_input[0]) * 100) for own_input in learning.rollout["observations"])
 
     def assert_models(self, learners: dict[int, Learner], models: pb.StageModels) -> None:
         """Each model is that of its side, as it is after the last learning."""

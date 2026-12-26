@@ -53,18 +53,18 @@ public sealed class TrainingStageFields
         IsWithin(form.Options.Width, Width) && IsWithin(form.Options.Height, Height) ? Width * Height : null;
 
     /// <summary>
-    /// In steps of a side that learns. Null while a field it depends on is empty or not valid, as are the values below.
+    /// In steps of an actor of a side that learns. Null while a field it depends on is empty or not valid, as are the values below.
     /// </summary>
-    internal int? LongestEpisode =>
-        IsWithin(form.Options.MaxTurns, MaxTurns) && form.LearningSpeed is { } speed
+    internal int? GetLongestEpisode(string side) =>
+        IsWithin(form.Options.MaxTurns, MaxTurns) && form.GetSpeed(side) is { } speed
             && MaxTurns * speed is { } steps && steps <= form.Options.MaxEpisodeSteps
             ? steps
             : null;
 
-    internal decimal? PenaltyPerStep => form.LearningPenalty / LongestEpisode;
+    internal decimal? GetPenaltyPerStep(string side) => form.GetPenaltyOfSteps(side) / GetLongestEpisode(side);
 
     /// <summary>Null also with enemies: there a rollout is not measured in steps.</summary>
-    internal int? StepsPerGame => !form.HasEnemies && LongestEpisode is { } steps
+    internal int? StepsPerGame => !form.HasEnemies && GetLongestEpisode(ActorSides.Hero) is { } steps
         ? Math.Max(form.Options.Rollout.EpisodesPerGame * steps, form.Options.Rollout.MinStepsPerGame)
         : null;
 

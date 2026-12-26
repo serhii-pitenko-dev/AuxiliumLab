@@ -65,6 +65,10 @@ public sealed class OptionsController : ControllerBase
         return new TrainingOptionsDto
         {
             Modes = [.. LearningModes.Available.Select(mode => mode.ToDto())],
+            LearningsPerPhase = new LimitsDto(
+                TrainingLimits.MinLearningsPerPhase,
+                TrainingLimits.MaxLearningsPerPhase,
+                TrainingSettings.GetDefaults(LearningMode.BothInTurns, enemyCount: 1).LearningsPerPhase),
             Width = new LimitsDto(TrainingLimits.MinWidth, TrainingLimits.MaxWidth, TrainingLimits.DefaultWidth),
             Height = new LimitsDto(TrainingLimits.MinHeight, TrainingLimits.MaxHeight, TrainingLimits.DefaultHeight),
             Stages = new LimitsDto(TrainingLimits.MinStages, TrainingLimits.MaxStages, Default: null),

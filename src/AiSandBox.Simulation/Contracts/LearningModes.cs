@@ -5,7 +5,7 @@ public static class LearningModes
 {
     /// <summary>Those that a training can be started with. The others are only known until now.</summary>
     public static IReadOnlyList<LearningMode> Available { get; } =
-        Array.AsReadOnly([LearningMode.Hero, LearningMode.Enemies]);
+        Array.AsReadOnly([LearningMode.Hero, LearningMode.Enemies, LearningMode.BothInTurns]);
 
     public static bool Learns(this LearningMode mode, ActorSide side) => mode switch
     {

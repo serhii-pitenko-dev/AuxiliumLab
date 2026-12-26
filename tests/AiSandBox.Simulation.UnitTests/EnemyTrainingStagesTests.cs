@@ -13,6 +13,7 @@ public sealed class EnemyTrainingStagesTests
     [TestMethod]
     [DataRow(LearningMode.Hero)]
     [DataRow(LearningMode.Enemies)]
+    [DataRow(LearningMode.BothInTurns)]
     public void EveryProposalFollowsTheSpec(LearningMode learns)
     {
         foreach (var (count, speed, enemySpeed, distance) in new[]
@@ -69,6 +70,7 @@ public sealed class EnemyTrainingStagesTests
     [TestMethod]
     [DataRow(LearningMode.Hero)]
     [DataRow(LearningMode.Enemies)]
+    [DataRow(LearningMode.BothInTurns)]
     public void SumOfTheStepsIsLimited(LearningMode learns)
     {
         TrainingStageSettings[] stages = [new(20, 20, 100, 1000, WithEnemies: true)];
@@ -163,7 +165,12 @@ public sealed class EnemyTrainingStagesTests
         var enemies = settings.Enemies;
         var isHero = settings.Learns == LearningMode.Hero;
         var parts = Math.Min(4, Math.Max(width, height) / 10);
-        var ofLearning = isHero ? settings.ActorSpeed : enemies.Speed;
+        var ofLearning = settings.Learns switch
+        {
+            LearningMode.Hero => settings.ActorSpeed,
+            LearningMode.Enemies => enemies.Speed,
+            _ => Math.Max(settings.ActorSpeed, enemies.Speed),
+        };
         var ofAll = settings.ActorSpeed + (enemies.Count * enemies.Speed);
         var stages = new List<TrainingStageSettings>();
         if (isHero)
@@ -177,7 +184,7 @@ public sealed class EnemyTrainingStagesTests
             if (ofWidth > enemies.Distance)
             {
                 var turns = Math.Min(20 * Math.Max(ofWidth, ofHeight), Math.Min(20_000 / ofLearning, 100_000 / ofAll));
-                stages.Add(new(ofWidth, ofHeight, isHero ? 10_000 : 30_000, turns, WithEnemies: true));
+                stages.Add(new(ofWidth, ofHeight, settings.Learns == LearningMode.Enemies ? 30_000 : 10_000, turns, WithEnemies: true));
             }
 
             int GetPart(int side) =>

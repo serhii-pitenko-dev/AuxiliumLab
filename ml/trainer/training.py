@@ -1,6 +1,7 @@
 """One training: the stages that Host asks for, one after another."""
 
 import importlib.metadata
+import itertools
 import logging
 import platform
 import time
@@ -29,6 +30,31 @@ MIN_ROLLOUT = 2
 Learners = Mapping[int, Learner]
 
 
+class Phases:
+    """Two sides learn in turns, the first one of the learners begins. The count goes on over the end of a stage."""
+
+    def __init__(self, learners: Learners, learnings_per_phase: int):
+        self._learnings_per_phase = learnings_per_phase
+        self._learnings = 0
+        self._turns = itertools.cycle(learners.items())
+        for learner in learners.values():
+            learner.wait()
+        self._begin()
+
+    def count_learning(self) -> None:
+        """Of the side whose turn it is. After the last one of its phase it waits, and the other side goes on."""
+        self._learnings += 1
+        if self._learnings == self._learnings_per_phase:
+            self._learner.wait()
+            self._learnings = 0
+            self._begin()
+
+    def _begin(self) -> None:
+        side, self._learner = next(self._turns)
+        self._learner.go_on()
+        log.info("%s learns now, %d times", name_of(side), self._learnings_per_phase)
+
+
 class Link(Protocol):
     """What a stage needs of HostLink."""
 
@@ -50,10 +76,11 @@ def run_training(link: HostLink) -> None:
     link.send(pb.TrainerMessage(started=pb.Started(
         learning_parameters=any_learner.learning_parameters(), versions=library_versions())))
 
+    phases = Phases(learners, start.learnings_per_phase) if start.learnings_per_phase else None
     number = 0
     while (stage := link.read_or_end("start_stage")) is not None:
         number += 1
-        run_stage(link, learners, stage, number)
+        run_stage(link, learners, stage, number, phases)
     log.info("Training ended after %d stages", number)
 
 
@@ -69,15 +96,14 @@ def check_start(start: pb.StartTraining) -> None:
         if item.side in sides:
             raise MessageError(f"start_training.sides has the side {name_of(item.side)} twice.")
         sides.add(item.side)
-    if start.learnings_per_phase != 0:
-        if start.learnings_per_phase < 0 or len(sides) < 2:
-            raise MessageError(
-                f"start_training.learnings_per_phase is {start.learnings_per_phase} with {len(sides)} sides, "
-                "allowed is 0, or with two sides a number above it.")
-        raise MessageError("start_training.learnings_per_phase: this trainer cannot let two sides learn in turns yet.")
+    if start.learnings_per_phase < 0 or (start.learnings_per_phase > 0 and len(sides) < 2):
+        raise MessageError(
+            f"start_training.learnings_per_phase is {start.learnings_per_phase} with {len(sides)} sides, "
+            "allowed is 0, or with two sides a number above it.")
 
 
-def run_stage(link: Link, learners: Learners, stage: pb.StartStage, number: int) -> None:
+def run_stage(link: Link, learners: Learners, stage: pb.StartStage, number: int, phases: Phases | None = None) -> None:
+    """phases: None when all sides learn at the same time."""
     if stage.games < 1:
         raise MessageError(f"start_stage has {stage.games} games, at least 1 is needed.")
     if not MIN_ROLLOUT <= stage.min_last_decisions <= stage.rollout_decisions:
@@ -101,12 +127,15 @@ def run_stage(link: Link, learners: Learners, stage: pb.StartStage, number: int)
 
         enough = stage.min_last_decisions if is_finished else stage.rollout_decisions
         for side, learner in learners.items():
+            # A side that waits has none, also the one whose turn has begun with this message.
             if learner.completed_count >= enough:
                 size, started = learner.completed_count, time.monotonic()
                 learner.learn(inputs[side])
                 log.info("Stage %d, %s, learning %d: %d decisions, %.1f s since the last one, learned in %.1f s", number,
                          name_of(side), learner.learnings, size, started - played_from, time.monotonic() - started)
                 played_from = time.monotonic()
+                if phases is not None:
+                    phases.count_learning()
         if not is_finished:
             choose_actions(link, learners, inputs, step.deciders)
 

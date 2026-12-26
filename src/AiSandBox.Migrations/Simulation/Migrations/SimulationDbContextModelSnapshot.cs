@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226102655_TrainingSides";
+    public override string LastMigrationId => "20261226125548_TrainingPhases";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -624,6 +624,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                             .HasPrecision(5, 2)
                             .HasColumnType("numeric(5,2)")
                             .HasColumnName("exit_reward");
+
+                        b1.Property<int?>("LearningsPerPhase")
+                            .HasColumnType("integer")
+                            .HasColumnName("learnings_per_phase");
 
                         b1.Property<int>("Learns")
                             .HasColumnType("integer")

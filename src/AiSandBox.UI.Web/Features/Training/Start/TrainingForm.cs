@@ -50,6 +50,7 @@ public sealed class TrainingForm
         HeroBrains = new SideBrains(ActorSides.Hero, options.Brains);
         EnemyBrains = new SideBrains(ActorSides.Enemy, options.Enemies.Brains);
         Mode = Options.Modes[0];
+        LearningsPerPhase = GetFirst(defaults => defaults.LearningsPerPhase);
         BlockSharePercent = Options.BlockSharePercent.Default;
         ActorSpeed = Options.ActorSpeed.Default;
         VisionRadius = Options.VisionRadius.Default;
@@ -104,6 +105,9 @@ public sealed class TrainingForm
     internal bool HeroLearns => Mode.Sides.Contains(ActorSides.Hero);
 
     internal bool EnemiesLearn => Mode.Sides.Contains(ActorSides.Enemy);
+
+    /// <summary>Only when the sides learn in turns.</summary>
+    internal int? LearningsPerPhase { get; set; }
 
     internal int? BlockSharePercent { get; set; }
 
@@ -233,13 +237,6 @@ public sealed class TrainingForm
             ? CatchReward + (EnemyPenalty / 2)
             : null;
 
-    /// <summary>Steps in a turn of the side that learns. Null while the field is not valid.</summary>
-    internal int? LearningSpeed => HeroLearns ? ValidSpeed(ActorSpeed) : ValidSpeed(EnemySpeed);
-
-    /// <summary>For the steps of a whole episode of the side that learns. Null while the field is not valid.</summary>
-    internal decimal? LearningPenalty => HeroLearns
-        ? GetPenaltyError(Penalty) is null ? Penalty : null
-        : GetEnemyPenaltyError(EnemyPenalty) is null ? EnemyPenalty : null;
 
     internal bool IsSending { get; private set; }
 
@@ -309,6 +306,14 @@ public sealed class TrainingForm
         EnemyBrain = choice;
         EnemyVisionRadius = models.Find(choice.ModelId, ActorSides.Enemy)?.VisionRadius ?? EnemyVisionRadius;
     }
+
+    /// <summary>Steps in a turn of an actor of this side. Null while the field is not valid.</summary>
+    internal int? GetSpeed(string side) => ValidSpeed(side == ActorSides.Hero ? ActorSpeed : EnemySpeed);
+
+    /// <summary>For the steps of a whole episode of a side that learns. Null while the field is not valid.</summary>
+    internal decimal? GetPenaltyOfSteps(string side) => side == ActorSides.Hero
+        ? GetPenaltyError(Penalty) is null ? Penalty : null
+        : GetEnemyPenaltyError(EnemyPenalty) is null ? EnemyPenalty : null;
 
     /// <summary>Sends the fields as a new start.</summary>
     /// <returns>Null when it failed, see <see cref="Failure"/>.</returns>
@@ -442,7 +447,7 @@ public sealed class TrainingForm
     /// <summary>For a value within its limits.</summary>
     internal string? GetTurnsError(TrainingStageFields stage, int? turns)
     {
-        if (turns * LearningSpeed > Options.MaxEpisodeSteps)
+        if (turns * Mode.Sides.Max(GetSpeed) > Options.MaxEpisodeSteps)
         {
             return $"Turns x speed must be at most {Format.Count(Options.MaxEpisodeSteps)}.";
         }
@@ -600,6 +605,7 @@ public sealed class TrainingForm
         {
             Name = ownName,
             Learns = Mode.Learns,
+            LearningsPerPhase = meaning.LearningsPerPhase is null ? null : LearningsPerPhase,
             BlockSharePercent = BlockSharePercent,
             ActorSpeed = ActorSpeed,
             VisionRadius = VisionRadius,

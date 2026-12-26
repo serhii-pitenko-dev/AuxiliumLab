@@ -125,6 +125,58 @@ public sealed class TrainingPageTests
         Assert.IsNotNull(page.Find("a[href='/series/start?model=3&side=Enemy']"));
     }
 
+    /// <summary>Spec 0014, requirements 19 and 20. Only a side that has learned has a model.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task JointTrainingShowsBothSidesAndOffersTheirModels(bool haveEnemiesLearned)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Completed,
+            TestData.CreateStage(1, TrainingStageStates.Finished, 10_003, 0.59) with
+            {
+                WithEnemies = true, ThresholdPercent = null, CaughtRate = 0.31, TurnLimitRate = 0.1, StepsPerGame = null,
+            }) with
+            {
+                Learns = "BothInTurns",
+                LearningsPerPhase = 7,
+                Sides =
+                [
+                    new TrainingSideDto(ActorSides.Hero, Learnings: 1_234, HasUsableModel: true, SeesEnemies: true),
+                    new TrainingSideDto(
+                        ActorSides.Enemy, haveEnemiesLearned ? 1_111 : 0, HasUsableModel: haveEnemiesLearned, SeesEnemies: true),
+                ],
+                Enemies = TestData.NoEnemies with { Count = 2, Brain = null },
+                CaughtPenalty = -3.5m,
+                EnemyRewards = TestData.EnemyRewards,
+                ThresholdPercent = null,
+            });
+
+        var page = Render(context);
+
+        Assert.AreEqual("Completed: all stages are done.", GetSummary(page));
+        Assert.AreSequenceEqual(
+            ["1. 10x10", "10,003 / 10,000", "59.0%", "31.0%", "10.0%", "12.3", "1 min 0 s", "finished"], page.GetRows(Stages)[0]);
+        Assert.IsEmpty(page.FindAll("[aria-label^='Below the threshold']"));
+        Assert.DoesNotContain("Threshold", page.Markup);
+        foreach (var text in new[]
+        {
+            "BothInTurns", "7, the hero begins", "Learnings of the hero", "1,234", "Learnings of the enemies", "-3.5",
+            "Reward of every enemy for a catch", haveEnemiesLearned ? "1,111" : "2 enemies",
+        })
+        {
+            Assert.Contains(text, page.Markup, text);
+        }
+
+        Assert.AreSequenceEqual(
+            haveEnemiesLearned
+                ? ["Run with the hero", "Start series with the hero", "Run with the enemies", "Start series with the enemies"]
+                : ["Run with the hero", "Start series with the hero"],
+            page.FindAll("a[href*='model=3']").Select(link => link.TextContent.Trim()));
+        Assert.AreEqual(haveEnemiesLearned ? 1 : 0, page.FindAll("a[href='/run?model=3&side=Enemy']").Count);
+    }
+
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]

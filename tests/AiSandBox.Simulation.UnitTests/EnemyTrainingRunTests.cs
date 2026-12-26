@@ -5,7 +5,7 @@ using AiSandBox.Simulation.Domain;
 namespace AiSandBox.Simulation.UnitTests;
 
 /// <summary>
-/// Runs of trainings with enemies in which one side learns, with a trainer that learns nothing (spec 0014, requirements 15 to
+/// Runs of trainings with enemies, with a trainer that learns nothing (spec 0014, requirements 15 to
 /// 22). <see cref="TestTrainer"/> checks the rules of every message.
 /// </summary>
 [TestClass]
@@ -179,6 +179,96 @@ public sealed class EnemyTrainingRunTests
             Assert.AreEqual(TrainingStageState.Reached, stage.State);
             Assert.IsGreaterThan(0.6, stage.FoundExitRate!.Value);
             Assert.IsInRange(300, 307, (int)stage.Episodes);
+        }
+    }
+
+    /// <summary>
+    /// A stage has 104 episodes x 100 turns: 10,400 decisions of the hero and 20,800 of the enemies. With one learning per phase
+    /// the hero learns from its first 8,192, then the enemies from what is left of theirs at the end; the next stage goes on with
+    /// the hero.
+    /// </summary>
+    [TestMethod]
+    public async Task BothSidesInTurnsAreAskedAllTheTimeAndTheirModelsAreSavedTogether()
+    {
+        var brains = new Opponent(_ => ActorAction.Stay);
+        await using var host = await StartHostAsync(brains);
+        host.Trainer.KeepsMessages = true;
+        host.Trainer.Choose = _ => ActorAction.Stay;
+        host.Trainer.GetModelOfSide = (stage, side) => [(byte)stage, (byte)side];
+
+        var id = await host.StartTrainingAsync(CreateInTurns(learningsPerPhase: 1));
+        await host.Store.UntilTrainingStateAsync(id, TrainingState.Completed);
+
+        var session = host.Trainer.Sessions.Single();
+        Assert.AreEqual((1, ModelInputVersion.WithEnemies), (session.Request.LearningsPerPhase, session.Request.InputVersion));
+        Assert.AreSequenceEqual(
+            [new LearningSide(ActorSide.Hero, TestModelInputs.Size), new LearningSide(ActorSide.Enemy, TestModelInputs.Size)],
+            session.Request.Sides);
+        Assert.IsEmpty(brains.Setups, "Host plays nobody.");
+
+        // The sides of game 0 in the order of the turn, also after a change of the side that learns.
+        var asked = session.Messages.Where(message => message.Stage == 1 && !message.FinishesStage)
+            .Select(message => message.Deciders.Single(actor => actor.Game == 0).Side).ToList();
+        Assert.IsTrue(asked.Index().All(item => item.Item == (item.Index % 3 == 0 ? ActorSide.Hero : ActorSide.Enemy)));
+
+        var progress = await host.GetTrainingAsync(id);
+        Assert.AreSequenceEqual(
+            [new LearningSideProgress(ActorSide.Hero, 2, true), new LearningSideProgress(ActorSide.Enemy, 2, true)], progress.Sides);
+        Assert.IsTrue(progress.Stages.All(stage => stage.State == TrainingStageState.Finished));
+        Assert.AreSequenceEqual(new byte[] { 2, (byte)ActorSide.Hero }, host.Store.FindModel(id)!.Onnx);
+        Assert.AreSequenceEqual(new byte[] { 2, (byte)ActorSide.Enemy }, host.Store.FindModel(id, ActorSide.Enemy)!.Onnx);
+        Assert.HasCount(2, await host.ListModelsAsync());
+        Assert.IsTrue(host.Store.Saves.SelectMany(save => save.Trainings)
+            .All(training => training.HeroModelStage == training.EnemyModelStage));
+    }
+
+    /// <summary>AC-17: a pair is never mixed from two stages.</summary>
+    [TestMethod]
+    [DataRow(ActorSide.Hero)]
+    [DataRow(ActorSide.Enemy)]
+    public async Task DamagedModelOfOneSideKeepsThePairOfTheStageBefore(ActorSide damaged)
+    {
+        await using var host = await StartHostAsync(new Opponent(_ => ActorAction.Stay));
+        host.Trainer.Choose = _ => ActorAction.Stay;
+        host.Trainer.GetModelOfSide = (stage, side) =>
+            stage == 2 && side == damaged ? TestTrainer.BadModel : [(byte)stage, (byte)side];
+
+        var id = await host.StartTrainingAsync(CreateInTurns(learningsPerPhase: 1));
+        var next = await host.StartTrainingAsync(EnemiesLearn);
+        await host.Store.UntilTrainingStateAsync(next, TrainingState.Completed);
+
+        var progress = await host.GetTrainingAsync(id);
+        Assert.AreEqual(
+            (TrainingState.Failed, TrainingFailureReason.TrainerFailed, 2),
+            (progress.State, progress.Failure!.Reason, progress.Failure.Stage));
+        Assert.IsTrue(progress.Sides.All(side => side.HasUsableModel));
+        Assert.AreSequenceEqual(new byte[] { 1, (byte)ActorSide.Hero }, host.Store.FindModel(id)!.Onnx);
+        Assert.AreSequenceEqual(new byte[] { 1, (byte)ActorSide.Enemy }, host.Store.FindModel(id, ActorSide.Enemy)!.Onnx);
+        Assert.AreEqual(0, host.Models.Loaded);
+    }
+
+    /// <summary>The enemies only wait. Their model is not saved, but it has to be right all the same.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task SideThatHasNeverLearnedHasNoModel(bool isDamaged)
+    {
+        await using var host = await StartHostAsync(new Opponent(_ => ActorAction.Stay));
+        host.Trainer.Choose = _ => ActorAction.Stay;
+        host.Trainer.GetModelOfSide = (stage, side) =>
+            isDamaged && side == ActorSide.Enemy ? TestTrainer.BadModel : [(byte)stage];
+
+        var id = await host.StartTrainingAsync(CreateInTurns(learningsPerPhase: 100));
+        await host.Store.UntilTrainingStateAsync(id, isDamaged ? TrainingState.Failed : TrainingState.Completed);
+
+        Assert.IsNull(host.Store.FindModel(id, ActorSide.Enemy));
+        Assert.AreEqual(isDamaged, host.Store.FindModel(id) is null);
+        if (!isDamaged)
+        {
+            Assert.AreSequenceEqual(
+                [new LearningSideProgress(ActorSide.Hero, 4, true), new LearningSideProgress(ActorSide.Enemy, 0, false)],
+                (await host.GetTrainingAsync(id)).Sides);
+            Assert.AreEqual(ActorSide.Hero, (await host.ListModelsAsync()).Single().Side);
         }
     }
 
@@ -387,6 +477,15 @@ public sealed class EnemyTrainingRunTests
         TrainingSettings.GetDefaults(LearningMode.Enemies, count) with { BlockSharePercent = 0 },
         Seed,
         [.. Enumerable.Repeat(new TrainingStageSettings(10, 10, 100, maxTurns, WithEnemies: true), stages)]);
+
+    /// <summary>Two stages with two enemies.</summary>
+    private static StartTrainingCommand CreateInTurns(int learningsPerPhase) => new(
+        TrainingSettings.GetDefaults(LearningMode.BothInTurns, 2) with
+        {
+            BlockSharePercent = 0, LearningsPerPhase = learningsPerPhase,
+        },
+        Seed,
+        [.. Enumerable.Repeat(new TrainingStageSettings(10, 10, 100, 100, WithEnemies: true), 2)]);
 
     /// <summary>A stage without enemies and one with two of them.</summary>
     /// <param name="opponent">The model of the enemies. Null: they play with the Chaser.</param>

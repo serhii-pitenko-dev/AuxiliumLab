@@ -3,7 +3,7 @@ namespace AiSandBox.Api.Dtos;
 /// <summary>A training with its settings and its progress, as it was saved last.</summary>
 public sealed record TrainingDto
 {
-    /// <summary>Also the id of its model.</summary>
+    /// <summary>Also the id of its models, one for each side that learns.</summary>
     public required long Id { get; init; }
 
     public required string Name { get; init; }
@@ -13,6 +13,9 @@ public sealed record TrainingDto
 
     /// <summary>Who learns, one of <see cref="TrainingOptionsDto.Modes"/>.</summary>
     public required string Learns { get; init; }
+
+    /// <summary>After how many learnings the sides change. Null unless they learn in turns.</summary>
+    public required int? LearningsPerPhase { get; init; }
 
     /// <summary>The sides that learn, the hero first.</summary>
     public required IReadOnlyList<TrainingSideDto> Sides { get; init; }
