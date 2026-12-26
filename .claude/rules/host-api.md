@@ -15,7 +15,7 @@ paths:
 - Errors: one `IExceptionHandler` maps `AppException` to `ProblemDetails` with the error code; FluentValidation failures to 400 with field errors; a request that the server refuses (body too large) to its own status with `ValidationFailed`; anything else to 500 without details and with a full log entry. An unreadable recording is an `AppException` with 500 and an `Error` in the log.
 - 503: `DatabaseNotReady` means nothing changed, `DatabaseLost` means the outcome of the command is unknown, `TrainerNotAvailable` means a training was not started because the trainer is off.
 - The text of the trainer is only in `GET /api/trainings/{id}`: never in an error answer or in the log of the API errors (ADR 0006).
-- `modelId` stands wherever a brain of the hero is given or answered, only with the brain `TrainedModel`; answers have the name of the model too.
+- `modelId` stands wherever a brain is given or answered, of the hero or of the enemies, only with the brain `TrainedModel` and only a model of that side; answers have the name of the model too.
 - On worker start no series is resumed: one still `Running` becomes `Interrupted` and waits for the user (ADR 0003). A training still `Running` becomes `Failed` ("interrupted"); it is never resumed (ADR 0006).
 - `AppException` and `ErrorCodes` live in `AiSandBox.SharedKernel`. Exceptions never cross HTTP: only `ProblemDetails` with the code does.
 - `AiSandBox.Api.Dtos` holds the DTOs for the UI and references only `AiSandBox.SharedKernel`. Map context contracts to these DTOs in Host; never expose context types to the UI.

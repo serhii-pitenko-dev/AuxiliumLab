@@ -26,10 +26,10 @@ paths:
 - Results are saved in batches, in one transaction with the counters; the last batch together with the new state. No per-step database writes: the steps of an episode are kept in memory only while the series can still record, and are saved with its result as a recording.
 - A recording takes its place when its result joins the results that wait to be saved, under the lock of the run: the only way to never exceed the maximum.
 - Saved recordings and ready maps have a format version. Whoever changes the format raises it and keeps the reading of all earlier versions; a file of each version stays in the tests. The saved JSON has its own types, never those of `Contracts/`.
-- A training (ADR 0006) uses the same episode loop, `EpisodeRunner`; there is no second one. Its run goes through the games strictly in their order, so numbers, maps and messages do not depend on threads. The reward is calculated only in `Domain/TrainingReward.cs`.
-- A training is never resumed and never holds the queue after its end; nothing of an ended or cancelled one is saved later. Result and model of a stage are saved in one transaction.
-- This context sees neither gRPC nor ONNX nor Decision: only `ITrainer`, `IModelInputs` and `ITrainedModelLoader` in `Contracts/`. In settings and tables a model is only the id of its training.
-- A model is never deleted while a series that has not ended or a preset uses it. Both sides take their locks in the order presets, then training.
+- A training (ADR 0006) uses the same episode loop, `EpisodeRunner`; there is no second one. Its run goes through the games strictly in their order, so numbers, maps and messages do not depend on threads. The reward is calculated only in `Domain/TrainingReward.cs`. What settings a training needs in which mode is one table, `TrainingSettings.GetDefaults`; do not repeat it in Host or in the UI.
+- A training is never resumed and never holds the queue after its end; nothing of an ended or cancelled one is saved later. Result and models of a stage are saved in one transaction, the two of a joint training together or not at all.
+- This context sees neither gRPC nor ONNX nor Decision: only `ITrainer`, `IModelInputs` and `ITrainedModelLoader` in `Contracts/`. In settings and tables a model is only the id of its training; the side follows from where it stands.
+- A model is never deleted while a series or training that has not ended or a preset uses it. Both sides take their locks in the order presets, then training.
 - Results stay in this context. Statistics gets them through `IGetSeriesResults`, calculated by the database and read in one snapshot.
 - A failed episode, a lost database and a fault of the worker are three different things (spec 0007, requirements 7 and 8); do not merge their handling.
 - Game outcomes (hitting a wall, losing an episode) are results. Throw only for real failures.

@@ -3,7 +3,7 @@
 The entry point to the architecture: keep it under 300 lines; details go to ADRs. Terms: `glossary.md`.
 
 ## Purpose
-The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`). AiSandBox runs actors in a grid world. Each actor's actions are chosen by a brain (Random, GoRight, a trained model, later A* and Scripted). Series of episodes are run to compare brains by statistics, and trainings make new models. Long-term direction: `docs/product-vision.md`.
+The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`). AiSandBox runs actors in a grid world: a hero that looks for the exit, and enemies that catch it. Each actor's actions are chosen by a brain (Random, GoRight for the hero, Chaser for the enemies, a trained model, later A* and Scripted). Series of episodes are run to compare brains by statistics, and trainings make new models. Long-term direction: `docs/product-vision.md`.
 
 ## Principles
 - Backend is a modular monolith. Each bounded context is one project with its own onion as folders: `Contracts/` (public), `Domain/`, `Application/`, `Infrastructure/` (internal), plus one public DI module class that Host and the migration runner call (ADR 0003).
@@ -21,7 +21,7 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 | Project | Responsibility | Contents |
 |---|---|---|
 | `src/AiSandBox.Simulation` | World, episode loop, series, trainings | `Contracts/`: `IEpisodeRunner` (runs one episode from an `EpisodeSetup` and gives the caller's `IEpisodeListener` the initial state and every step), `IDecisionService` and `IEpisodeDecisions` (per-episode decision session), the commands and queries of series, trainings and models, `IQueueWorker`, `ITrainer` (implemented by Integrations.AI), `IModelInputs` and `ITrainedModelLoader` (implemented by Decision), the limits of all settings, their data types. `Domain/`: grid objects, grid, map generation, check of a ready state, turns, steps, what an actor sees within its vision radius, end conditions, the shortest path, the states and counters of a series, the seed of an episode, the recording filter, a recorded or watched episode and its state after any step, presets; a training with its stages, reward and size of a rollout. `Application/`: the episode loop with cancellation and `Debug` messages; `QueueCoordinator` and `QueueWorker`, which run the series and trainings of the one queue; the run of a series, which records episodes, and the run of a training, which plays its games in step with the trainer; the commands and queries, the format of recordings and ready maps; the live run and the one recording that is being viewed, both in memory. `Infrastructure/`: tables `series`, `ready_maps`, `episode_results`, `recordings`, `presets`, `trainings`, `training_stages` and `trained_models`; the totals that Statistics asks for. Later: enemies. |
-| `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Contracts/`: `IModelEvaluatorFactory` and `IModelEvaluator` (implemented by Integrations.AI). `Domain/`: internal `IDecisionMaker`, `RandomDecisionMaker`, `GoRightDecisionMaker` (every actor has its own memory of the seen cells; own path search), `TrainedModelDecisionMaker`; the input of a model with its memory, the drawing of the action. `Application/`: the service and its session, which calls each brain once per step with the observations of its actors; the loader that checks a model file. Later: A*, Scripted. |
+| `src/AiSandBox.Decision` | Single entry point for decisions | Implements `IDecisionService`; `StartEpisode` returns an `IEpisodeDecisions` session per episode, the service keeps no per-episode state. `Contracts/`: `IModelEvaluatorFactory` and `IModelEvaluator` (implemented by Integrations.AI). `Domain/`: internal `IDecisionMaker`, `RandomDecisionMaker`, `GoRightDecisionMaker` and `ChaserDecisionMaker` (every actor has its own memory of what it has seen; own path search), `TrainedModelDecisionMaker`; the input of a model with its memory, the drawing of the action. `Application/`: the service and its session, which calls each brain once per step with the observations of its actors; the loader that checks a model file. Later: A*, Scripted. |
 | `src/AiSandBox.Statistics` | Results and comparison | `Contracts/`: `ICompareSeries`, the figures of 1 to 10 series side by side and whether they have the *same conditions*; `IListSeriesFigures`, the completed series in pages with their figures. `Application/`: these queries; they ask Simulation (`IListSeries`, `IGetSeriesResults`) and calculate rates and averages. Stores nothing: its schema is empty. |
 | `src/AiSandBox.Integrations.AI` | gRPC and ONNX, nowhere else | `Training/`: the client of the trainer (`contracts/trainer.proto`), implements `ITrainer` of Simulation. `Models/`: evaluates a trained model in Host with ONNX, implements `IModelEvaluatorFactory` of Decision. |
 | `src/AiSandBox.SharedKernel` | Minimal shared kernel | `AppException` base, `ErrorCodes` constants, basic value objects such as `Position`, the random number generator `Pcg32`. No dependencies, no context-specific types. Referenced by the contexts, Integrations.AI, Api.Dtos and Host (ADR 0003). |
@@ -96,9 +96,10 @@ sequenceDiagram
     S->>D: StartEpisode(actor ids, brains, seed)
     D-->>S: IEpisodeDecisions session
     S->>C: listener: initial state
-    loop each step, until the exit, the turn limit, a cancellation or an exception
+    loop each step, until the exit, a catch, the turn limit, a cancellation or an exception
         S->>D: session.DecideAsync(observations)
-        D-->>S: one action per actor
+        Note over S,D: the hero makes all steps of its turn, then every enemy its own
+        D-->>S: the action of the actor whose step it is
         S->>S: apply the action
         S->>C: listener: step (number, turn, action, result, changes)
     end
@@ -158,9 +159,9 @@ stateDiagram-v2
 Cancel is possible in every state and deletes the series with its results and recordings. The recordings alone can be deleted unless the series is running. An `Interrupted` series holds the queue, also for the trainings behind it, until the user decides. Commands and the worker's choice of the next series or training take effect one after another. While the database is lost, commands get 503 and the worker tries again every 5 seconds. Decisions and reasons: ADR 0003, "Background worker and recovery"; details: `specs/0007-series/spec.md`.
 
 ## Flow: train a model
-Exists since feature 0013. Decisions and reasons: ADR 0006; details: `specs/0013-model-training/spec.md`.
+Exists since feature 0013, with enemies since 0014. Decisions and reasons: ADR 0006; details: `specs/0013-model-training/spec.md`, `specs/0014-enemies/spec.md`.
 
-One model learns with PPO in stages. The user makes the list of 1 to 10 stages, each with its own map size of 10x10 to 150x100, in any order; Host proposes one for a map (`ProposedStages`, the one calculation for the form, the defaults and the API, spec 0015). A stage has several games at the same time. They play until the trainer has collected a rollout, then wait while it learns from it. A training ends early after two stages one after another that have not reached the threshold of found exits.
+The hero learns, or the enemies (one model for all of them), or both in one training: in turns or at once. A side that does not learn plays with a brain that the user has chosen. A model belongs to one side and learns with PPO in stages. The user makes the list of 1 to 10 stages, each with its own map size of 10x10 to 150x100, in any order; Host proposes one for a map (`ProposedStages`, the one calculation for the form, the defaults and `GET /api/trainings/proposed-stages`, spec 0015). A stage has several games at the same time. They play until the trainer has a rollout of a side, then wait while it learns from it. A training in which one side learns ends early after two stages one after another that have not reached the threshold of its success (found exits or catches); a joint training always plays all stages.
 
 ```mermaid
 sequenceDiagram
@@ -172,25 +173,27 @@ sequenceDiagram
     H->>S: IStartTraining (503 when the trainer is off)
     S->>DB: save as Queued, in the queue of the series
     S->>DB: its turn: Running
-    S->>T: open the stream (gRPC): seed, size of the input
+    S->>T: open the stream (gRPC): seed, the sides that learn, sizes of their inputs
     loop each stage
-        S->>T: number of games, their first inputs
+        S->>T: number of games, inputs of the actors that decide first
         loop until the stage has its episodes
-            loop each step of a rollout
-                T-->>S: one action per game
-                S->>E: one step in every game
-                S->>T: inputs, rewards, ended episodes
+            loop until a side has its rollout
+                T-->>S: one action for each of these actors
+                S->>E: every game goes on until an actor that learns has to decide
+                S->>T: rewards of the decisions that are complete, inputs of the next actors
             end
-            T->>T: learn from the rollout
+            T->>T: the side learns from its rollout
             S->>DB: progress
         end
-        T-->>S: model of the stage (ONNX)
-        S->>DB: result and model, one transaction
+        T-->>S: model of each side that learns (ONNX)
+        S->>DB: result and models, one transaction
     end
     S->>DB: Completed or Failed
 ```
 
-The input of the model is made by Decision (`IModelInputs`), the same code as in play. The model can then be chosen as a brain: a series or a live run loads it once at its start, and Host evaluates it itself. A training is never resumed; one that was `Running` when Host or the database went down becomes `Failed` and keeps the model of its last finished stage.
+The input of the model is made by Decision (`IModelInputs`), the same code as in play. The model can then be chosen as a brain: a series or a live run loads it once at its start, and Host evaluates it itself. A training is never resumed; one that was `Running` when Host or the database went down becomes `Failed` and keeps the model or the pair of models of its last finished stage.
+
+Actors that do not learn are answered by Decision inside Host, so only the actors of the learning sides cost messages. A decision is complete when its actor decides again or the episode ends: what happens in between, also in the turns of others, belongs to its reward.
 
 ## Flow: watch an episode
 Exists since feature 0005. Decisions and reasons: ADR 0005; details: `specs/0005-ui/spec.md`.
@@ -219,9 +222,9 @@ sequenceDiagram
     end
 ```
 
-The UI builds the map after every step itself from a map and the changes of the steps, and keeps only what is near the shown step. What the actor sees comes from Host with the map and with every step, and the UI only draws it. It is not stored: Simulation calculates it for each answer from the state and the vision radius of the live run or the series, with the same code as for the brain. The explored cells (seen up to a step) come the same way: the map has all of them, a step those that were seen for the first time in it. For them Simulation goes through the steps before the asked one, once per kept episode and only when somebody reads; a live run does not wait for it. The endpoints of a recording are `GET /api/series/{id}/recordings/{number}/steps` and `.../state`.
+The UI builds the map after every step itself from a map and the changes of the steps, and keeps only what is near the shown step. What the hero and the enemies see comes from Host with the map and with every step, and the UI only draws it. It is not stored: Simulation calculates it for each answer from the state and the vision radius of the live run or the series, with the same code as for the brain. The explored cells (seen up to a step) come the same way: the map has all of them, a step those that were seen for the first time in it. For them Simulation goes through the steps before the asked one, once per kept episode and only when somebody reads; a live run does not wait for it. The endpoints of a recording are `GET /api/series/{id}/recordings/{number}/steps` and `.../state`.
 
-The forms read `GET /api/options` (limits, defaults and brains, from the code that validates; works without a database), `/api/presets` (list, save, delete) and `GET /api/models` (the trained models that can be chosen).
+The forms read `GET /api/options` (limits, defaults and brains, from the code that validates; works without a database), `/api/presets` (list, save, delete) and `GET /api/models` (the trained models that can be chosen, each for its side).
 
 ## Flow: read the figures
 Exists since feature 0008. Decisions and reasons: ADR 0003, "Results, statistics and recordings".

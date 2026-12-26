@@ -31,7 +31,7 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Series states | `Queued`, `Running`, `Stopped` (by the user), `Interrupted` (Host or the database went down), `Completed`, `Failed` (because of errors). | State (of the world) |
 | Stop, stop all | The user stops one series, or the running, interrupted and all queued ones; saved results are kept, and a stopped series can be resumed. Of a live run (*Stop simulation*): Host ends the episode, and its steps stay in memory to be watched. | Cancel |
 | Resume | The user puts a stopped or interrupted series back into the queue; only episodes without a saved result are run. | |
-| Cancel | The user deletes a series with all its results and recordings from the database, in any state. Of a live run: Host ends it, if it still plays, and forgets it; a series saved from it stays. Of a training: deletes it with all its data and its model. | Stop |
+| Cancel | The user deletes a series with all its results and recordings from the database, in any state. Of a live run: Host ends it, if it still plays, and forgets it; a series saved from it stays. Of a training: deletes it with all its data and its models. | Stop |
 | Series seed | The value from which, with the episode number, the seed of every episode of a series is derived. | Seed (of an episode) |
 | Episode number | The position of an episode in its series, from 1. | |
 | Failed episode | An episode ended by an exception; it has no result. | A lost episode (turn limit reached), which is a valid result |
@@ -45,13 +45,13 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Preset | A named set of episode settings of a generated map, stored in the database, that fills a form. | The limits and defaults of the settings, which are in code |
 | Journal | The list of the steps of an episode in words, next to the map in the UI. | The log of Host |
 | Executions | The page of the UI with all series, their states and commands. It shows either the *series runs* or the *live runs* (series made by saving a live run). | |
-| Training | One model learns by playing episodes, in stages. Waits in the same queue as the series. `Queued`, `Running`, `Completed`, `Failed`; never resumed: an interrupted one becomes `Failed`. The user can only cancel it. | Series |
+| Training | A model, or one of each side, learns by playing episodes, in stages. Waits in the same queue as the series. `Queued`, `Running`, `Completed`, `Failed`; never resumed: an interrupted one becomes `Failed`. The user can only cancel it. | Series |
 | Stage | A row in the list of a training: one map size with its own number of episodes and turn limit. Sizes can repeat. The model goes on from stage to stage. | |
 | Largest stage | The stage with the most cells, the first of several; it gives a training its default name. | The last stage |
 | Joint training | A training in which the hero and the enemies both learn, in turns or at once; it makes two models. | |
 | Phase | In a joint training in turns: the time in which one side learns and the other only plays. | Stage |
-| Rollout | All steps that the trainer has collected since the last learning. The model learns from it once, then it is dropped. | Journal; recording |
-| Found exits | The share of episodes that reached the exit among the last 1,000 ended ones of a stage. A stage has *reached* the threshold when this share is not below it. | Success rate (of all episodes of a series) |
+| Rollout | The decisions of one side that the trainer has collected since its last learning. The model learns from it once, then it is dropped. | Journal; recording |
+| Found exits, catches | The share of episodes that reached the exit, or in which the hero was caught, among the last 1,000 ended ones of a stage. When one side learns, its share is the success of the stage: it has *reached* the threshold when the share is not below it. | Success rate (of all episodes of a series) |
 | Trained model | The result of a training, saved in the database under a name; a brain that can be chosen for live runs, series and presets. Host runs it itself, without the trainer. | Trainer |
 | Trainer | The Python program in a container in which a model learns. Host plays the games and calls it. | Trained model |
 | EpisodeSetup | Parameters of an episode, including which brain each actor uses and the seed. Decision gets only the actor ids, the brains, the seed, the vision radius, the speed and the loaded model, if there is one (in code `DecisionSetup`), never the map. | |
