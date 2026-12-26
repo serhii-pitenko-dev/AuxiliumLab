@@ -162,6 +162,23 @@ message Started {
 message Learnings {
   Side side = 1;
   int32 count = 2;
+
+  // Set exactly when the side has learned with this message: then the count is higher by 1 than in the message before.
+  Learned learned = 3;
+}
+
+// One learning of one side. The figures are those that the library has calculated in it. One that is not a finite number is
+// left out.
+message Learned {
+  // How many completed decisions it has learned from. At least 1.
+  int32 decisions = 1;
+
+  // How evenly the side spreads its actions. 1: all nine are equally likely; 0: always one certain action.
+  optional double randomness = 2;
+
+  // The share of the variance of the returns that the values of the model explain. 1: all of it; 0: none; below 0: worse
+  // than none.
+  optional double prediction = 3;
 }
 
 // The answer to StartStage and to every Step that does not finish the stage.

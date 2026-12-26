@@ -174,6 +174,26 @@ public sealed class CompareSeriesTests
         await AssertSameAsync(false, one, Generated());
     }
 
+    /// <summary>The order of the objects does not matter. A map that cannot be read is alone, a generated one in no group.</summary>
+    [TestMethod]
+    public async Task EveryReadyMapIsInOneGroup()
+    {
+        var comparison = await CompareAsync(
+            WithId(Ready(Map), 6),
+            WithId(Generated(), 5),
+            WithId(Ready(Map with { Objects = [Actor, Exit] }), 4),
+            WithId(Ready(Map) with { ReadyMap = null }, 3),
+            WithId(WithSettings(Ready(Map with { Objects = [Block, Exit, Actor] }), settings => settings with { MaxTurns = 11 }), 2),
+            WithId(Ready(Map) with { ReadyMap = null }, 1));
+
+        Assert.AreEqual("6 2|4|3|1", string.Join('|', comparison.ReadyMapGroups.Select(group => string.Join(' ', group))));
+        Assert.IsFalse(comparison.SameConditions);
+        Assert.IsEmpty((await CompareAsync(Generated(id: 1), Generated(id: 2))).ReadyMapGroups);
+
+        static SeriesResults WithId(SeriesResults results, long id) =>
+            results with { Progress = results.Progress with { Id = id } };
+    }
+
     [TestMethod]
     public async Task MissingReadyMapIsNotEqualToAnything()
     {

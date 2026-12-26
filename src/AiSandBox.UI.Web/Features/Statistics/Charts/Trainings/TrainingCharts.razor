@@ -1,0 +1,70 @@
+@* The charts of trainings: what was added, the axes, the charts. *@
+<div class="d-flex flex-wrap align-center gap-4 mb-2">
+    <BusyButton Text="Add trainings" OnClick="OnAdd" />
+    <MudText Typo="Typo.body2">@Trainings.Items.Count of at most @TrainingSet.Max trainings</MudText>
+</div>
+<div class="chart-items mb-4">
+    @foreach (var training in Trainings.Items)
+    {
+        @if (training.Sides is null)
+        {
+            <ShownItem @key="training" ShortName="@ChartTexts.GetShortName(training.Name, training.Id)"
+                       FullName="@ChartTexts.GetFullName(training.Name, training.Id)" OnRemove="@(() => RemoveAsync(training, null))">
+                <ChartMark Color="training.Color" />
+            </ShownItem>
+        }
+        else
+        {
+            @foreach (var side in training.ShownSides)
+            {
+                <ShownItem @key="(training, side)" OnRemove="@(() => RemoveAsync(training, side))"
+                           ShortName="@($"{ChartTexts.GetShortName(training.Name, training.Id)}, {ChartTexts.GetSide(side)}")"
+                           FullName="@($"{ChartTexts.GetFullName(training.Name, training.Id)}, {ChartTexts.GetSide(side)}")">
+                    <ChartMark Color="training.Color" IsDashed="@(side == ActorSides.Enemy)" />
+                </ShownItem>
+            }
+        }
+    }
+</div>
+<AxisSelect Axes="TrainingAxis.All" @bind-Value="Panels.Horizontal" />
+<ChartPanelList Panels="Panels" Values="TrainingValue.All" Context="value">
+    <LineChart Lines="ChartLine.GetAll(Trainings, value)" Horizontal="Panels.Horizontal" Vertical="value"
+               EmptyText="@GetEmptyText(value)" />
+</ChartPanelList>
+
+@code {
+    [Parameter, EditorRequired]
+    public TrainingSet Trainings { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public ChartPanels<TrainingAxis, TrainingValue> Panels { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnAdd { get; set; }
+
+    /// <summary>A line was removed. True when its training has not ended or was not read yet.</summary>
+    [Parameter]
+    public EventCallback<bool> OnRemoved { get; set; }
+
+    private string GetEmptyText(TrainingValue value) => Trainings.Items switch
+    {
+        [] => "No training is added yet.",
+        var items when items.Any(training => !training.IsRead) => "Reading the points...",
+        var items when items.All(training => training.Points is []) => "The added trainings have no points.",
+        _ => $"No point of the added trainings has a value for {value.Name}.",
+    };
+
+    private Task RemoveAsync(ShownTraining training, string? side)
+    {
+        if (side is null)
+        {
+            Trainings.Remove(training);
+        }
+        else
+        {
+            Trainings.Remove(training, side);
+        }
+
+        return OnRemoved.InvokeAsync(!training.IsComplete);
+    }
+}

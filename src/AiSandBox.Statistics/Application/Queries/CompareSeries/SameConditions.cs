@@ -11,8 +11,10 @@ internal static class SameConditions
     /// <summary>
     /// One series always has the same conditions, also when its ready map cannot be read.
     /// </summary>
-    public static bool AreMet(IReadOnlyList<SeriesResults> series) =>
-        series.Skip(1).All(other => HaveSameSettings(series[0], other) && HaveSameMaps(series[0], other))
+    /// <param name="series">With different ids.</param>
+    /// <param name="readyMaps">The <see cref="ReadyMapGroups"/> of these series.</param>
+    public static bool AreMet(IReadOnlyList<SeriesResults> series, IReadOnlyList<IReadOnlyList<long>> readyMaps) =>
+        series.Skip(1).All(other => HaveSameSettings(series[0], other) && HaveSameMaps(series[0], other, readyMaps))
         && (AreAllEqual(series, settings => (settings.ActorBrain, settings.ModelId))
             || AreAllEqual(series, settings => (settings.Enemies.Brain, settings.Enemies.ModelId)));
 
@@ -39,19 +41,14 @@ internal static class SameConditions
         } == others;
     }
 
-    private static bool HaveSameMaps(SeriesResults one, SeriesResults other) =>
+    private static bool HaveSameMaps(
+        SeriesResults one, SeriesResults other, IReadOnlyList<IReadOnlyList<long>> readyMaps) =>
         (one.Progress.ReadyMap, other.Progress.ReadyMap) switch
         {
             // Generated from the settings, which are compared above, and the seed.
             (null, null) => one.Progress.Seed == other.Progress.Seed,
-            (not null, not null) => AreEqual(one.ReadyMap, other.ReadyMap),
+            (not null, not null) => readyMaps.Any(
+                group => group.Contains(one.Progress.Id) && group.Contains(other.Progress.Id)),
             _ => false,
         };
-
-    /// <summary>A map that is missing, because it cannot be read, is not equal to anything.</summary>
-    private static bool AreEqual(WorldState? one, WorldState? other) =>
-        one is not null
-        && other is not null
-        && (one.Width, one.Height, one.Objects.Count) == (other.Width, other.Height, other.Objects.Count)
-        && one.Objects.ToHashSet().SetEquals(other.Objects);
 }

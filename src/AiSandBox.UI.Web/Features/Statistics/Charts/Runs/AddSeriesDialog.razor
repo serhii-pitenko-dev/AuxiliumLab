@@ -1,0 +1,107 @@
+@* All completed series, to tick those that are added to the charts. *@
+@inherits PollingComponent
+
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-2" Typo="Typo.body2">@Left more series can be added.</MudText>
+        <MudTable Items="@(rows ?? [])" Loading="@(rows is null)" Dense="true" Hover="true" Elevation="0"
+                  Breakpoint="Breakpoint.None" T="SeriesDto">
+            <HeaderContent>
+                <MudTh></MudTh>
+                <MudTh>Id</MudTh>
+                <MudTh>Brain</MudTh>
+                <MudTh>Map</MudTh>
+                <MudTh Style="text-align: right">Episodes</MudTh>
+                <MudTh>Created</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    <MudCheckBox T="bool" Dense="true" Value="@(Shown.Contains(context.Id) || ticked.Contains(context.Id))"
+                                 Disabled="@(Shown.Contains(context.Id) || (Left == 0 && !ticked.Contains(context.Id)))"
+                                 ValueChanged="@(isTicked => Tick(context.Id, isTicked))" aria-label="@($"Series {context.Id}")" />
+                </MudTd>
+                <MudTd>@context.Id</MudTd>
+                <MudTd Class="chart-dialog-name">@SeriesTexts.GetBrains(context)</MudTd>
+                <MudTd>@($"{context.Width}x{context.Height}")</MudTd>
+                <MudTd Style="text-align: right">@Format.Count(context.Episodes)</MudTd>
+                <MudTd>@Format.LocalTime(context.Created, Time.LocalTimeZone)</MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText>There are no completed series yet.</MudText>
+            </NoRecordsContent>
+            <LoadingContent>
+                <MudText>Loading...</MudText>
+            </LoadingContent>
+        </MudTable>
+        @if (paging.PageCount > 1)
+        {
+            <MudPagination Class="mt-4" Count="paging.PageCount" Selected="paging.Page" SelectedChanged="GoTo" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog.Cancel())">Back</MudButton>
+        <BusyButton Text="Add" Variant="Variant.Filled" Size="Size.Medium" Disabled="@(ticked.Count == 0)"
+                    OnClick="@(() => Dialog.Close(DialogResult.Ok(ticked)))" />
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private readonly Paging paging = new(10);
+
+    /// <summary>Over all pages, in the order in which they were ticked.</summary>
+    private readonly List<long> ticked = [];
+
+    private Poller series = null!;
+
+    /// <summary>Of the shown page. Null before the first answer.</summary>
+    private IReadOnlyList<SeriesDto>? rows;
+
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = null!;
+
+    /// <summary>What is on the charts already.</summary>
+    [Parameter]
+    public RunSet Shown { get; set; } = null!;
+
+    private int Left => Shown.Left - ticked.Count;
+
+    /// <returns>The ids. Empty when the user went back.</returns>
+    public static async Task<IReadOnlyList<long>> OpenAsync(IDialogService dialogs, RunSet shown)
+    {
+        var parameters = new DialogParameters<AddSeriesDialog> { { dialog => dialog.Shown, shown } };
+        var dialog = await dialogs.ShowAsync<AddSeriesDialog>(
+            "Add series", parameters, new DialogOptions { MaxWidth = MaxWidth.Large });
+        return await dialog.Result is { Canceled: false, Data: List<long> ids } ? ids : [];
+    }
+
+    // The only list of completed series. The figures in it are not needed here.
+    protected override void OnInitialized() => series = Poll(
+        token => Api.GetFiguresListAsync(paging.Skip, paging.Size, token), Show, limit: ApiReader.FiguresLimit, untilSuccess: true);
+
+    private void Show(PagedListDto<SeriesFiguresDto> answer)
+    {
+        if (paging.Accept(answer.Total))
+        {
+            rows = [.. answer.Items.Select(figures => figures.Series)];
+        }
+        else
+        {
+            series.ReadNow();
+        }
+    }
+
+    private void GoTo(int page)
+    {
+        paging.GoTo(page);
+        series.ReadNow();
+    }
+
+    private void Tick(long id, bool isTicked)
+    {
+        ticked.Remove(id);
+        if (isTicked && Left > 0)
+        {
+            ticked.Add(id);
+        }
+    }
+}

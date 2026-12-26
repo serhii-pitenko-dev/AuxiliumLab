@@ -69,6 +69,24 @@ public sealed class TrainingsController : ControllerBase
         [FromServices] IGetTraining getTraining,
         CancellationToken cancellationToken) => (await getTraining.ExecuteAsync(id, cancellationToken)).ToDto();
 
+    /// <summary>The points of the charts with a higher number than <c>after</c>, in their order. An answer without items is no error.</summary>
+    [HttpGet("{id}/points")]
+    public async Task<ActionResult<IReadOnlyList<TrainingPointDto>>> GetPoints(
+        long id,
+        [FromQuery] TrainingPointsQueryDto query,
+        [FromServices] IValidator<TrainingPointsQueryDto> validator,
+        [FromServices] IGetTrainingPoints getPoints,
+        CancellationToken cancellationToken)
+    {
+        validator.ValidateAndThrow(query);
+
+        TrainingPointDto[] points =
+        [
+            .. (await getPoints.ExecuteAsync(id, query.After, cancellationToken)).Select(point => point.ToDto()),
+        ];
+        return points;
+    }
+
     [HttpPut("{id}/name")]
     public async Task<IActionResult> Rename(
         long id,

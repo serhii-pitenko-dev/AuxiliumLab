@@ -19,9 +19,13 @@ internal static class Routes
     public const string Training = "/trainings/{Id:long}";
 
     public const string SeriesFigures = "/statistics";
+    public const string Charts = "/charts";
     public const string NotFound = "/not-found";
 
-    /// <summary>The name of the parameter in the address of <see cref="Recordings"/> with the id of the chosen series.</summary>
+    /// <summary>
+    /// The name of the parameter in the address of <see cref="Recordings"/> with the id of the chosen series. In that of
+    /// <see cref="Charts"/> once for every series to show.
+    /// </summary>
     public const string SeriesParameter = "series";
 
     /// <summary>The same with the number of the opened episode, only together with a series.</summary>
@@ -29,6 +33,9 @@ internal static class Routes
 
     /// <summary>The same in the address of <see cref="SeriesFigures"/> with the id of a series to compare.</summary>
     public const string CompareParameter = "compare";
+
+    /// <summary>The same in the address of <see cref="Charts"/> with the id of a training to show.</summary>
+    public const string TrainingParameter = "training";
 
     /// <summary>
     /// The same in the address of <see cref="Run"/> and <see cref="StartSeries"/> with the id of the trained model to choose.
@@ -56,6 +63,13 @@ internal static class Routes
 
     /// <summary>The series figures with a series ticked.</summary>
     public static string GetComparison(long seriesId) => $"{SeriesFigures}?{CompareParameter}={seriesId}";
+
+    /// <summary>The charts with a training added.</summary>
+    public static string GetTrainingCharts(long trainingId) => $"{Charts}?{TrainingParameter}={trainingId}";
+
+    /// <summary>The charts of runs with these series added.</summary>
+    public static string GetRunCharts(IEnumerable<long> seriesIds) =>
+        $"{Charts}?{string.Join('&', seriesIds.Select(id => $"{SeriesParameter}={id}"))}";
 
     private static string GetModelQuery(long id, string side) => side == ActorSides.Hero
         ? $"{ModelParameter}={id}"

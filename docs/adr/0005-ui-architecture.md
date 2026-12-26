@@ -1,7 +1,7 @@
 # ADR 0005: UI architecture
 
 Status: accepted
-Date: 2026-12-23
+Date: 2026-12-23, extended by feature 0019 (charts) on 2026-12-26
 
 ## Context
 ADR 0003 chose Blazor WebAssembly and left open how the UI is built inside, which components it uses, and how it watches a single episode. Feature 0005 is the first real UI: a live run, recordings, series and figures. There is one user on the own computer (`docs/product-vision.md`), and agents write most of the code, so the structure must be easy to recognize and to check.
@@ -9,7 +9,7 @@ ADR 0003 chose Blazor WebAssembly and left open how the UI is built inside, whic
 ## Decision
 
 ### Structure of `AiSandBox.UI.Web`
-- **MudBlazor** for everything it has a component for: menus, tables, forms, dialogs, notifications, drawers, virtualized lists. Own components only for what it does not have: the map and the player. Reason: one consistent set of components under MIT, written in C#, so that our code needs no JavaScript.
+- **MudBlazor** for everything it has a component for: menus, tables, forms, dialogs, notifications, drawers, virtualized lists. Own components only for what it does not have: the map, the player and the charts. Reason: one consistent set of components under MIT, written in C#, so that our code needs no JavaScript.
 - **Folders by feature:** `Features/<Area>/`, with a page, its components and its logic together. What all pages share is in `Api/` and `Shell/`.
 - **One typed API client.** Pages do not use `HttpClient`. Time limits, retries and the translation of errors into `ApiException(code)` are in one place.
 - **State lives in the page,** or in a small scoped service when several components need it (notifications, whether the server is available). No Fluxor, no MVVM.
@@ -25,6 +25,9 @@ A page reads what it shows and reads again 5 seconds after the last read has end
 
 ### Steps are read in pieces
 A live run and a recording are viewed in the same way: steps from a number on, at most 100 at a time, and the map after any step. The browser keeps only what is near the shown step. An episode can have 100,000 steps, and later more objects will move in each of them.
+
+### Charts as own SVG
+The charts are drawn by own Blazor components as SVG. The charts of MudBlazor were tried for spec 0019: the points are in the right places, but lines have no tooltip, an axis has no lower end that can be set, and there are no marks for the stages. Scales, positions, colours and texts are calculated in plain classes and tested by numbers; the components only draw what has changed.
 
 ### Presets in the database, limits in code
 Presets are data of the user and are stored. Limits and defaults of the settings are rules: they stay in code, and `GET /api/options` gives them to the forms from the same place the validators use.

@@ -1,0 +1,25 @@
+@* The horizontal axis, which all charts of the page have in common. *@
+@typeparam TAxis where TAxis : class, IAxisChoice
+
+<div class="mb-4" style="width: 18rem">
+    <MudSelect T="TAxis" Label="Horizontal axis" Dense="true" Value="Value" ValueChanged="ChooseAsync"
+               ToStringFunc="@(axis => axis?.Name)">
+        @foreach (var axis in Axes)
+        {
+            <MudSelectItem @key="axis" T="TAxis" Value="axis">@axis.Name</MudSelectItem>
+        }
+    </MudSelect>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public TAxis Value { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback<TAxis> ValueChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TAxis> Axes { get; set; } = [];
+
+    private Task ChooseAsync(TAxis? axis) => axis is null ? Task.CompletedTask : ValueChanged.InvokeAsync(axis);
+}

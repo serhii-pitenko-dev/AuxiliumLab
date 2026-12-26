@@ -12,7 +12,7 @@ import numpy as np
 
 import trainer_pb2 as pb
 from trainer.export import to_onnx
-from trainer.learner import Learner, set_seed
+from trainer.learner import Figures, Learner, set_seed
 from trainer.link import HostLink, MessageError
 from trainer.rollout import Actor
 
@@ -115,7 +115,7 @@ def run_stage(link: Link, learners: Learners, stage: pb.StartStage, number: int,
 
     for learner in learners.values():
         learner.drop_decisions()
-    choose_actions(link, learners, read_inputs(learners, stage.deciders, stage.games, "start_stage"), stage.deciders)
+    choose_actions(link, learners, read_inputs(learners, stage.deciders, stage.games, "start_stage"), stage.deciders, {})
     played_from = time.monotonic()
     is_finished = False
     while not is_finished:
@@ -126,21 +126,22 @@ def run_stage(link: Link, learners: Learners, stage: pb.StartStage, number: int,
         check_all_decide(go_on, inputs)
 
         enough = stage.min_last_decisions if is_finished else stage.rollout_decisions
+        learned: dict[int, Figures] = {}
         for side, learner in learners.items():
             # A side that waits has none, also the one whose turn has begun with this message.
             if learner.completed_count >= enough:
                 size, started = learner.completed_count, time.monotonic()
-                learner.learn(inputs[side])
+                learned[side] = learner.learn(inputs[side])
                 log.info("Stage %d, %s, learning %d: %d decisions, %.1f s since the last one, learned in %.1f s", number,
                          name_of(side), learner.learnings, size, started - played_from, time.monotonic() - started)
                 played_from = time.monotonic()
                 if phases is not None:
                     phases.count_learning()
         if not is_finished:
-            choose_actions(link, learners, inputs, step.deciders)
+            choose_actions(link, learners, inputs, step.deciders, learned)
 
     models = [pb.SideModel(side=side, onnx=to_onnx(learner.model.policy)) for side, learner in learners.items()]
-    link.send(pb.TrainerMessage(stage_models=pb.StageModels(models=models, learnings=learnings_of(learners))))
+    link.send(pb.TrainerMessage(stage_models=pb.StageModels(models=models, learnings=learnings_of(learners, learned))))
     log.info("Stage %d ended, models of %s bytes", number, " and ".join(str(len(model.onnx)) for model in models))
 
 
@@ -200,18 +201,31 @@ def check_all_decide(go_on: set[Actor], inputs: Mapping[int, Mapping[Actor, np.n
 
 
 def choose_actions(
-    link: Link, learners: Learners, inputs: Mapping[int, Mapping[Actor, np.ndarray]], deciders: Iterable[pb.Decider]
+    link: Link,
+    learners: Learners,
+    inputs: Mapping[int, Mapping[Actor, np.ndarray]],
+    deciders: Iterable[pb.Decider],
+    learned: Mapping[int, Figures],
 ) -> None:
+    """learned: the sides that have learned with this message."""
     actions: dict[Actor, int] = {}
     for side, learner in learners.items():
         if inputs[side]:
             actions |= learner.choose(inputs[side])
     link.send(pb.TrainerMessage(actions=pb.Actions(
-        actions=[actions[item.game, item.actor] + FIRST_ACTION for item in deciders], learnings=learnings_of(learners))))
+        actions=[actions[item.game, item.actor] + FIRST_ACTION for item in deciders],
+        learnings=learnings_of(learners, learned))))
 
 
-def learnings_of(learners: Learners) -> list[pb.Learnings]:
-    return [pb.Learnings(side=side, count=learner.learnings) for side, learner in learners.items()]
+def learnings_of(learners: Learners, learned: Mapping[int, Figures]) -> list[pb.Learnings]:
+    return [
+        pb.Learnings(side=side, count=learner.learnings, learned=to_message(learned[side]) if side in learned else None)
+        for side, learner in learners.items()
+    ]
+
+
+def to_message(figures: Figures) -> pb.Learned:
+    return pb.Learned(decisions=figures.decisions, randomness=figures.randomness, prediction=figures.prediction)
 
 
 def describe(actor: Actor) -> str:

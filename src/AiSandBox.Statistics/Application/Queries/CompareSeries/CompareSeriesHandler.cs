@@ -14,6 +14,8 @@ internal sealed class CompareSeriesHandler(IGetSeriesResults getSeriesResults) :
             series.Add(await getSeriesResults.ExecuteAsync(id, cancellationToken));
         }
 
-        return new SeriesComparison(SameConditions.AreMet(series), [.. series.Select(FiguresCalculator.Calculate)]);
+        var readyMaps = ReadyMapGroups.Create(series);
+        return new SeriesComparison(
+            SameConditions.AreMet(series, readyMaps), [.. series.Select(FiguresCalculator.Calculate)], readyMaps);
     }
 }

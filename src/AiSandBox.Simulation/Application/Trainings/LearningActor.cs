@@ -22,6 +22,9 @@ internal sealed class LearningActor(ActorId id, ActorSide side, IModelInput memo
     /// </summary>
     public (ActorAction Action, int StepsLeftInTurn)? Open { get; private set; }
 
+    /// <summary>Of all completed decisions of the episode together. 0 when the actor has never decided.</summary>
+    public double Reward { get; private set; }
+
     /// <summary>Called for every observation of the actor.</summary>
     public void Observe(Observation observation)
     {
@@ -31,5 +34,10 @@ internal sealed class LearningActor(ActorId id, ActorSide side, IModelInput memo
 
     public void Decide(ActorAction action) => Open = (action, StepsLeftInTurn);
 
-    public void Complete() => Open = null;
+    /// <param name="reward">Of the open decision.</param>
+    public void Complete(float reward)
+    {
+        Open = null;
+        Reward += reward;
+    }
 }

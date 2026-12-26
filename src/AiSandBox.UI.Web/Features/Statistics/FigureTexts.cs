@@ -9,7 +9,7 @@ namespace AiSandBox.UI.Web.Features.Statistics;
 internal static class FigureTexts
 {
     private const string NoWonEpisodes = "no won episodes yet";
-    private const string NoEndedEpisodes = "no won or lost episodes yet";
+    public const string NoEndedEpisodes = "no won or lost episodes yet";
 
     /// <summary>Also of a series whose results are from before the shortest path was saved.</summary>
     private const string NoShortestPath = "no won episodes with a known shortest path yet";

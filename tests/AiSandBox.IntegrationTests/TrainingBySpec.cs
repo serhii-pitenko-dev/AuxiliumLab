@@ -19,6 +19,13 @@ internal sealed record RewardsBySpec(double HeroAtExit, double HeroCaught, doubl
 /// <summary>A side that learns.</summary>
 internal sealed record LearnerBySpec(int Radius, RewardsBySpec Rewards);
 
+/// <summary>An ended episode.</summary>
+/// <param name="Enemies">How many were placed.</param>
+/// <param name="HeroReward">Everything that it has earned, when it learns. 0 when it has never decided.</param>
+/// <param name="EnemyRewards">Of all enemies together.</param>
+internal readonly record struct EpisodeBySpec(
+    EpisodeOutcome Outcome, int HeroSteps, int Enemies, double HeroReward, double EnemyRewards);
+
 /// <summary>
 /// The games of one stage of a training with enemies in which one side learns or both, a second time and from the text of spec 0014
 /// (requirements 4 to 7, 13, 17 and 21). It uses nothing of the engine but the map at the start of an episode.
@@ -48,7 +55,10 @@ internal sealed class TrainingBySpec(
     public int LastEpisode { get; private set; }
 
     /// <summary>In the order in which the episodes have ended.</summary>
-    public List<(EpisodeOutcome Outcome, int HeroSteps)> Outcomes { get; } = [];
+    public List<EpisodeBySpec> Outcomes { get; } = [];
+
+    /// <summary>By game: whether its episode, which goes on, has already earned something.</summary>
+    public bool[] HasEarned { get; private set; } = [];
 
     /// <summary>Of episodes in which nobody who learns has decided.</summary>
     public int WithoutDecision { get; private set; }
@@ -58,6 +68,7 @@ internal sealed class TrainingBySpec(
     {
         LastEpisode = lastEpisode;
         chosen = new ActorAction[count];
+        HasEarned = new bool[count];
         games = [.. Enumerable.Range(0, count).Select(game => Play(game).GetEnumerator())];
         return Play([], []).Deciders;
     }
@@ -97,6 +108,8 @@ internal sealed class TrainingBySpec(
             var opponent = new Queue<OpponentDecision>(getOpponent(number));
             var memories = new Dictionary<int, Memory>();
             var open = new Dictionary<int, double>();
+            var earned = new Dictionary<int, double>();
+            HasEarned[game] = false;
             var blocked = new HashSet<int>();
             EpisodeOutcome? outcome = null;
             var (heroSteps, caughtBy) = (0, 0);
@@ -121,6 +134,8 @@ internal sealed class TrainingBySpec(
                             if (open.Remove(actor, out var earlier))
                             {
                                 completed.Add(new ExpectedCompletion(game, actor, isHero, earlier, Ended: false));
+                                earned[actor] = earned.GetValueOrDefault(actor) + earlier;
+                                HasEarned[game] |= earlier != 0;
                             }
 
                             yield return new ExpectedDecider(game, actor, isHero, input);
@@ -168,6 +183,7 @@ internal sealed class TrainingBySpec(
                 var isHero = actor == world.Hero;
                 var rewards = (isHero ? hero : enemies)!.Rewards;
                 completed.Add(new ExpectedCompletion(game, actor, isHero, steps + GetEnd(), Ended: true));
+                earned[actor] = earned.GetValueOrDefault(actor) + steps + GetEnd();
 
                 double GetEnd() => outcome switch
                 {
@@ -177,7 +193,13 @@ internal sealed class TrainingBySpec(
                 };
             }
 
-            Outcomes.Add((outcome ?? EpisodeOutcome.TurnLimitReached, heroSteps));
+            Outcomes.Add(new EpisodeBySpec(
+                outcome ?? EpisodeOutcome.TurnLimitReached,
+                heroSteps,
+                world.Actors.Length - 1,
+                earned.GetValueOrDefault(world.Hero),
+                earned.Where(item => item.Key != world.Hero).Sum(item => item.Value)));
+            HasEarned[game] = false;
             if (memories.Count == 0)
             {
                 WithoutDecision++;

@@ -29,6 +29,9 @@ public sealed record TrainingProgress
     /// <summary>Whole seconds over all stages.</summary>
     public required long RunningSeconds { get; init; }
 
+    /// <summary>How many points are saved, see <see cref="IGetTrainingPoints"/>.</summary>
+    public required int Points { get; init; }
+
     /// <summary>It is completed, because two stages one after another have not reached the threshold.</summary>
     public required bool ThresholdNotReached { get; init; }
 

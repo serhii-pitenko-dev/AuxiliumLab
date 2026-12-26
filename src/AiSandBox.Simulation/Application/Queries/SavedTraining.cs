@@ -44,6 +44,9 @@ internal sealed record SavedTraining
 
     public required string? DeletedOpponentName { get; init; }
 
+    /// <summary>How many points are saved.</summary>
+    public required int Points { get; init; }
+
     /// <summary>Not a column: calculated from the whole queue.</summary>
     public QueuePlace? Queue { get; init; }
 
@@ -60,6 +63,7 @@ internal sealed record SavedTraining
         Started = Started,
         Ended = Ended,
         RunningSeconds = GetRunningSeconds(),
+        Points = Points,
         ThresholdNotReached = ThresholdNotReached,
         Failure = Failure,
         Sides = [.. Settings.Learns.GetSides().Select(ToSide)],
@@ -78,6 +82,7 @@ internal sealed record SavedTraining
         CurrentStage = Stages.LastOrDefault(stage => stage.State != TrainingStageState.Waiting)?.ToProgress(),
         Created = Created,
         RunningSeconds = GetRunningSeconds(),
+        Points = Points,
         Queue = Queue,
     };
 

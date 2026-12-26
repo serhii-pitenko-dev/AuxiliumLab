@@ -231,6 +231,7 @@ internal static class TestData
         Started = null,
         Ended = null,
         RunningSeconds = 125,
+        Points = 0,
         ThresholdNotReached = false,
         Failure = null,
         HasUsableModel = false,

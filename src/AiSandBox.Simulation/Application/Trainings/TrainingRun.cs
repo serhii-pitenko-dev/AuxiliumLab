@@ -50,8 +50,21 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
     private bool ending;
     private Task cancelling = Task.CompletedTask;
 
-    /// <summary>When the running time was saved last, or its first stage started. Used only by the run.</summary>
+    // The fields below are used only by the run.
+
+    private readonly PointRecorder recorder;
+
+    /// <summary>
+    /// Points that were made and are not saved yet. They go into the next save, whatever it saves, and leave the list when it has
+    /// succeeded. After a save with an unknown outcome the database is lost and the run ends, so no point is sent twice.
+    /// </summary>
+    private readonly List<TrainingPoint> waitingPoints = [];
+
+    /// <summary>When the running time was saved last, or its first stage started.</summary>
     private long lastSaveTime;
+
+    /// <summary>The running time of all stages up to <see cref="lastSaveTime"/>.</summary>
+    private TimeSpan savedRunningTime;
 
     /// <param name="training">Was just saved as running.</param>
     /// <param name="opponentModel">The one that its opponent needs. Null when it needs none, and when it is missing.</param>
@@ -80,6 +93,7 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
         this.timeProvider = timeProvider;
         this.logger = logger;
         this.episodeLogger = episodeLogger;
+        recorder = new PointRecorder(Id, settings.Learns.GetSides());
         Completion = Task.Run(RunAsync);
     }
 
@@ -180,6 +194,7 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
         var nextEpisode = 1;
         foreach (var stage in stages)
         {
+            recorder.StartStage(stage.Number, stage.Settings.Episodes);
             await using var games = new TrainingGames(
                 settings,
                 seed,
@@ -188,6 +203,7 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
                 opponent,
                 brains,
                 modelInputs,
+                recorder,
                 episodeLogger,
                 cancellation.Token);
             var saved = await PlayStageAsync(session, stage, games);
@@ -270,12 +286,14 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
 
             if (canEnd && games.Counts.Episodes >= stage.Settings.Episodes)
             {
-                return await FinishStageAsync(stage, games.Counts, await session.FinishStageAsync(step, token));
+                var trained = await session.FinishStageAsync(step, token);
+                AddPoint(recorder.EndStage(trained.Learned, GetRunningTime()));
+                return await FinishStageAsync(stage, games.Counts, trained);
             }
 
-            var earlier = answer.Learnings;
             answer = await session.StepAsync(step, token);
-            if (rollout is null && (HasLearned(earlier, answer.Learnings)
+            AddPoint(recorder.EndMessage(answer.Learned, GetRunningTime()));
+            if (rollout is null && (answer.Learned.Count > 0
                 || timeProvider.GetElapsedTime(lastSaveTime) >= ProgressInterval))
             {
                 await SaveProgressAsync(games.Counts, answer.Learnings);
@@ -283,9 +301,13 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
         }
     }
 
-    private static bool HasLearned(
-        IReadOnlyDictionary<ActorSide, int> earlier, IReadOnlyDictionary<ActorSide, int> now) =>
-        now.Any(side => side.Value > earlier[side.Key]);
+    private void AddPoint(TrainingPoint? point)
+    {
+        if (point is not null)
+        {
+            waitingPoints.Add(point);
+        }
+    }
 
     private Task<Training> SaveProgressAsync(StageCounts counts, IReadOnlyDictionary<ActorSide, int> learnings)
     {
@@ -333,16 +355,23 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
         var now = timeProvider.GetTimestamp();
         var elapsed = timeProvider.GetElapsedTime(lastSaveTime, now);
         lastSaveTime = now;
+        savedRunningTime += elapsed;
         return elapsed;
     }
 
-    /// <summary>One transaction. Nothing is saved after the run was asked to end.</summary>
+    /// <summary>Of the whole training until now, also what is not saved yet.</summary>
+    private TimeSpan GetRunningTime() => savedRunningTime + timeProvider.GetElapsedTime(lastSaveTime);
+
+    /// <summary>One transaction, with the points that wait. Nothing is saved after the run was asked to end.</summary>
     /// <param name="change">Of the training.</param>
     /// <param name="models">Of a stage that this change finishes.</param>
-    private Task<Training> SaveAsync(Action<Training> change, IReadOnlyList<SavedModel>? models = null) => BetweenSavesAsync(() =>
+    private Task<Training> SaveAsync(Action<Training> change, IReadOnlyList<SavedModel>? models = null) => BetweenSavesAsync(async () =>
     {
         cancellation.Token.ThrowIfCancellationRequested();
-        return database.ChangeAsync(async (unitOfWork, token) =>
+
+        // A copy: a save that is given up goes on in the background.
+        TrainingPoint[] points = [.. waitingPoints];
+        var saved = await database.ChangeAsync(async (unitOfWork, token) =>
         {
             var training = await unitOfWork.FindTrainingAsync(Id, token)
                 ?? throw new InvalidOperationException($"Training {Id} has a run, but it is not in the database.");
@@ -356,8 +385,11 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
                 unitOfWork.SetModel(model, isFirst[model.Side]);
             }
 
+            unitOfWork.AddPoints(points);
             return training;
         });
+        waitingPoints.Clear();
+        return saved;
     });
 
     /// <summary>The one place that tells the ends without a result apart. By now games and trainer have ended.</summary>

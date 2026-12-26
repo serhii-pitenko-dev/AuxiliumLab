@@ -1,0 +1,195 @@
+@* One visit of the page Charts: reads what was added and keeps the setting of both kinds of charts. *@
+@using AiSandBox.SharedKernel
+@inherits PollingComponent
+@inject IDialogService Dialogs
+
+<PageHeader Title="Charts">
+    <MudToggleGroup T="ChartKind" @bind-Value="kind" Color="Color.Primary" Size="Size.Small" aria-label="What the charts show">
+        <MudToggleItem Value="ChartKind.Trainings" Text="Trainings" />
+        <MudToggleItem Value="ChartKind.Runs" Text="Runs" />
+    </MudToggleGroup>
+    <BusyButton Text="Refresh" Busy="@(isRefreshingTrainings || isRefreshingRuns)" OnClick="Refresh" />
+</PageHeader>
+
+@if (kind == ChartKind.Trainings)
+{
+    <TrainingCharts Trainings="trainings" Panels="trainingPanels" OnAdd="AddTrainingsAsync" OnRemoved="FinishRemoval" />
+}
+else
+{
+    <RunCharts Runs="runs" Panels="runPanels" OnAdd="AddRunsAsync" />
+}
+
+@code {
+    private readonly TrainingSet trainings = new();
+    private readonly RunSet runs = new();
+    private readonly ChartPanels<TrainingAxis, TrainingValue> trainingPanels = new(TrainingAxis.Time, TrainingValue.Success);
+    private readonly ChartPanels<RunAxis, RunValue> runPanels = new(RunAxis.MapSize, RunValue.Success);
+    private ChartKind kind;
+    private Poller trainingPoller = null!;
+    private Poller runPoller = null!;
+    private bool isRefreshingTrainings;
+    private bool isRefreshingRuns;
+
+    /// <summary>Added at the beginning.</summary>
+    [Parameter]
+    public long? Training { get; set; }
+
+    /// <summary>The same. With them the page begins with <see cref="ChartKind.Runs"/>.</summary>
+    [Parameter]
+    public IReadOnlyList<long> Series { get; set; } = [];
+
+    protected override void OnInitialized()
+    {
+        if (Training is { } id)
+        {
+            trainings.Add(id);
+        }
+
+        runs.Add(Series);
+        kind = runs.Items.Count > 0 ? ChartKind.Runs : ChartKind.Trainings;
+        trainingPoller = Poll(ReadTrainingsAsync, isFinal: () => trainings.IsComplete);
+        runPoller = Poll(ReadRunsAsync, untilSuccess: true);
+    }
+
+    /// <summary>
+    /// One round for all trainings that have not ended. One that cannot be read does not stop the others: they are shown, and then
+    /// its failure is reported.
+    /// </summary>
+    private async Task<Action> ReadTrainingsAsync(CancellationToken cancellationToken)
+    {
+        var reads = await Task.WhenAll(
+            trainings.Items.Where(training => !training.IsComplete).Select(training => ReadAsync(training, cancellationToken)));
+        cancellationToken.ThrowIfCancellationRequested();
+        isRefreshingTrainings = false;
+        List<long> gone = [];
+        foreach (var read in reads.Where(read => trainings.Items.Contains(read.Training)))
+        {
+            if (read.Failure is null)
+            {
+                read.Training.Take(read.Answer!, read.Points, read.After);
+            }
+            else if (read.Failure.Code == ErrorCodes.TrainingNotFound)
+            {
+                trainings.Remove(read.Training);
+                gone.Add(read.Training.Id);
+            }
+        }
+
+        SayGone("Training", "Trainings", gone);
+        var failures = reads.Select(read => read.Failure).OfType<ApiException>()
+            .Where(failure => failure.Code != ErrorCodes.TrainingNotFound).ToList();
+        if (failures is [var first, ..])
+        {
+            StateHasChanged();
+            throw failures.Find(failure => !failure.IsUnavailable) ?? first;
+        }
+
+        return () => { };
+    }
+
+    /// <summary>The state first: when the training has ended by then, the points that are read after it are complete.</summary>
+    private async Task<TrainingRead> ReadAsync(ShownTraining training, CancellationToken cancellationToken)
+    {
+        var after = training.LastNumber;
+        try
+        {
+            var answer = await Reader.ReadAsync(token => Api.GetTrainingAsync(training.Id, token), cancellationToken);
+            var points = await Reader.ReadAsync(
+                token => Api.GetTrainingPointsAsync(training.Id, after, token), cancellationToken);
+            return new TrainingRead(training, after, answer, points, null);
+        }
+        catch (ApiException exception)
+        {
+            return new TrainingRead(training, after, null, [], exception);
+        }
+    }
+
+    private async Task<Action> ReadRunsAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ShownRun> asked = [.. runs.Items];
+        var figures = new Comparison([.. asked.Select(run => run.Id)], Api, Reader, minSeries: 1);
+        try
+        {
+            await figures.ReadAsync(_ => { }, cancellationToken);
+        }
+        catch (ApiException) when (!cancellationToken.IsCancellationRequested)
+        {
+            isRefreshingRuns = false;
+            StateHasChanged();
+            throw;
+        }
+
+        return () =>
+        {
+            isRefreshingRuns = false;
+            var (gone, notCompleted) = runs.Take(asked, figures.Answer);
+            SayGone("Series", "Series", gone);
+            if (notCompleted.Count > 0)
+            {
+                Notifications.Warning(
+                    $"Series {string.Join(", ", notCompleted)}: only completed series can be shown in the charts.");
+            }
+        };
+    }
+
+    private void SayGone(string one, string several, IReadOnlyList<long> ids)
+    {
+        if (ids.Count > 0)
+        {
+            Notifications.Warning(ids.Count == 1
+                ? $"{one} {ids[0]} no longer exists. It is taken out of the charts."
+                : $"{several} {string.Join(", ", ids.Order())} no longer exist. They are taken out of the charts.");
+        }
+    }
+
+    /// <summary>Everything from the beginning. What is shown stays until the answers are there.</summary>
+    private void Refresh()
+    {
+        foreach (var training in trainings.Items)
+        {
+            training.ReadAgain();
+        }
+
+        isRefreshingTrainings = trainings.Items.Count > 0;
+        isRefreshingRuns = runs.Items.Count > 0;
+        trainingPoller.ReadNow();
+        runPoller.ReadNow();
+    }
+
+    private async Task AddTrainingsAsync()
+    {
+        if (await AddTrainingsDialog.OpenAsync(Dialogs, trainings) is not { } choice)
+        {
+            return;
+        }
+
+        foreach (var (training, sides) in choice.Ticked)
+        {
+            trainings.Add(training.Id, training.Name, training.Sides, sides);
+        }
+
+        trainingPoller.ReadNow();
+    }
+
+    /// <summary>The others do not wait for the answer about a training that is not there any more.</summary>
+    private void FinishRemoval(bool wasBeingRead)
+    {
+        if (wasBeingRead)
+        {
+            trainingPoller.ReadNow();
+        }
+    }
+
+    private async Task AddRunsAsync()
+    {
+        if (await AddSeriesDialog.OpenAsync(Dialogs, runs) is [_, ..] ids)
+        {
+            runs.Add(ids);
+            runPoller.ReadNow();
+        }
+    }
+
+    private sealed record TrainingRead(
+        ShownTraining Training, int After, TrainingDto? Answer, IReadOnlyList<TrainingPointDto> Points, ApiException? Failure);
+}

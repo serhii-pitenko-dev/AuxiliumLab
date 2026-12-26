@@ -1,0 +1,106 @@
+@* All trainings, to tick the lines that are added to the charts. Every side that learns is a line. *@
+@inherits PollingComponent
+
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-2" Typo="Typo.body2">
+            @(choice.Left == 1 ? "1 more training can be added." : $"{choice.Left} more trainings can be added.")
+        </MudText>
+        <MudTable Items="@(rows ?? [])" Loading="@(rows is null)" Dense="true" Hover="true" Elevation="0"
+                  Breakpoint="Breakpoint.None" T="TrainingSummaryDto">
+            <HeaderContent>
+                <MudTh>Lines</MudTh>
+                <MudTh>Id</MudTh>
+                <MudTh>Name</MudTh>
+                <MudTh>State</MudTh>
+                <MudTh>Created</MudTh>
+                <MudTh Style="text-align: right">Points</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    <div class="d-flex gap-2">
+                        @foreach (var side in context.Sides)
+                        {
+                            <MudCheckBox @key="side" T="bool" Dense="true" Label="@ChartTexts.GetSide(side)"
+                                         Value="@(choice.IsShown(context.Id, side) || choice.IsTicked(context.Id, side))"
+                                         Disabled="@(!choice.CanTick(context, side) && !choice.IsTicked(context.Id, side))"
+                                         ValueChanged="@(isTicked => choice.Tick(context, side, isTicked))"
+                                         aria-label="@($"Training {context.Id}, {ChartTexts.GetSide(side)}")" />
+                        }
+                    </div>
+                </MudTd>
+                <MudTd>@context.Id</MudTd>
+                <MudTd Class="chart-dialog-name">@context.Name</MudTd>
+                <MudTd>@context.State</MudTd>
+                <MudTd>@Format.LocalTime(context.Created, Time.LocalTimeZone)</MudTd>
+                <MudTd Style="text-align: right">
+                    @Format.Count(context.Points)@(TrainingChoice.GetReason(context.Points, context.State) is { } reason ? $", {reason}" : "")
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText>There are no trainings yet.</MudText>
+            </NoRecordsContent>
+            <LoadingContent>
+                <MudText>Loading...</MudText>
+            </LoadingContent>
+        </MudTable>
+        @if (paging.PageCount > 1)
+        {
+            <MudPagination Class="mt-4" Count="paging.PageCount" Selected="paging.Page" SelectedChanged="GoTo" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog.Cancel())">Back</MudButton>
+        <BusyButton Text="Add" Variant="Variant.Filled" Size="Size.Medium" Disabled="choice.IsEmpty"
+                    OnClick="@(() => Dialog.Close(DialogResult.Ok(choice)))" />
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private readonly Paging paging = new(10);
+    private TrainingChoice choice = null!;
+    private Poller trainings = null!;
+
+    /// <summary>Of the shown page. Null before the first answer.</summary>
+    private IReadOnlyList<TrainingSummaryDto>? rows;
+
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = null!;
+
+    /// <summary>What is on the charts already.</summary>
+    [Parameter]
+    public TrainingSet Shown { get; set; } = null!;
+
+    /// <returns>Null when the user went back.</returns>
+    internal static async Task<TrainingChoice?> OpenAsync(IDialogService dialogs, TrainingSet shown)
+    {
+        var parameters = new DialogParameters<AddTrainingsDialog> { { dialog => dialog.Shown, shown } };
+        var dialog = await dialogs.ShowAsync<AddTrainingsDialog>(
+            "Add trainings", parameters, new DialogOptions { MaxWidth = MaxWidth.Large });
+        return await dialog.Result is { Canceled: false, Data: TrainingChoice choice } ? choice : null;
+    }
+
+    protected override void OnInitialized()
+    {
+        choice = new TrainingChoice(Shown);
+        trainings = Poll(token => Api.GetTrainingsAsync(paging.Skip, paging.Size, token), Show, untilSuccess: true);
+    }
+
+    private void Show(PagedListDto<TrainingSummaryDto> answer)
+    {
+        if (paging.Accept(answer.Total))
+        {
+            rows = answer.Items;
+        }
+        else
+        {
+            trainings.ReadNow();
+        }
+    }
+
+    private void GoTo(int page)
+    {
+        paging.GoTo(page);
+        trainings.ReadNow();
+    }
+}

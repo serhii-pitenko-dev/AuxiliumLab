@@ -19,6 +19,9 @@ public sealed record TrainingSummary
     /// <summary>Whole seconds over all stages.</summary>
     public required long RunningSeconds { get; init; }
 
+    /// <summary>How many points are saved, see <see cref="IGetTrainingPoints"/>.</summary>
+    public required int Points { get; init; }
+
     /// <summary>Only while the training is queued.</summary>
     public required QueuePlace? Queue { get; init; }
 }

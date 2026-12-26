@@ -1,6 +1,8 @@
 """The model of one side and its learning with PPO, through all stages."""
 
+import math
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 import gymnasium
 import numpy as np
@@ -27,6 +29,20 @@ def set_seed(seed: int) -> None:
     set_random_seed((seed ^ (seed >> 32)) & 0xFFFFFFFF)
 
 
+@dataclass(frozen=True)
+class Figures:
+    """What the library has logged of one learning. None: it was not a finite number."""
+
+    # How many decisions it has learned from.
+    decisions: int
+
+    # 1: all actions are equally likely, 0: always one certain action.
+    randomness: float | None
+
+    # The share of the variance of the returns that the values explain. Below 0: worse than none.
+    prediction: float | None
+
+
 class Learner:
     """Chooses the actions of a side and keeps its decisions until it learns from them.
 
@@ -37,7 +53,7 @@ class Learner:
     def __init__(self, input_size: int):
         # The size of the own buffer of the model is not used.
         self._model = PPO("MlpPolicy", _NoGame(input_size), n_steps=BATCH_SIZE, batch_size=BATCH_SIZE, device="cpu")
-        # PPO.learn would set one. The library writes its figures into it, and nobody reads them.
+        # PPO.learn would set one. It has no output: the figures of a learning are read from it.
         self._model.set_logger(Logger(None, []))
         # None: a decision that this side does not learn from, because it was waiting then or has waited since.
         self._pending: dict[Actor, Decision | None] = {}
@@ -96,7 +112,7 @@ class Learner:
         self._completed.setdefault(actor, []).append(decision)
         self.completed_count += 1
 
-    def learn(self, next_inputs: Mapping[Actor, np.ndarray]) -> None:
+    def learn(self, next_inputs: Mapping[Actor, np.ndarray]) -> Figures:
         """Learns from all completed decisions. The pending ones stay for the next time.
 
         next_inputs: of the actors that decide now and are not pending yet.
@@ -105,12 +121,24 @@ class Learner:
             actor: decision.value for actor, decision in self._pending.items() if decision is not None
         } | self._estimate(next_inputs)
         self._model.rollout_buffer = to_buffer(self._model, self._completed, later_values)
+        decisions = self.completed_count
         self._completed = {}
         self.completed_count = 0
+        # Forgets the figures of the learning before, so that none of them can be taken for one of this learning.
+        self._model.logger.dump()
         self._model.train()
         # Its memory is needed for the next decisions.
         self._model.rollout_buffer = None
         self.learnings += 1
+        entropy_loss = self._get_logged("train/entropy_loss")
+        return Figures(
+            decisions,
+            randomness=None if entropy_loss is None else -entropy_loss / math.log(ACTION_COUNT),
+            prediction=self._get_logged("train/explained_variance"))
+
+    def _get_logged(self, name: str) -> float | None:
+        value = self._model.logger.name_to_value.get(name)
+        return float(value) if value is not None and math.isfinite(value) else None
 
     def _estimate(self, inputs: Mapping[Actor, np.ndarray]) -> dict[Actor, float]:
         if not inputs:

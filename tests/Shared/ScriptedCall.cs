@@ -27,6 +27,7 @@ internal sealed class ScriptedCall
     private readonly HttpContext context;
     private readonly Action breakConnection;
     private readonly TaskCompletionSource<ScriptedCallEnd> ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Dictionary<Side, int> sentLearnings = [];
     private bool closedByHost;
 
     public ScriptedCall(HttpContext context, Action breakConnection)
@@ -50,6 +51,10 @@ internal sealed class ScriptedCall
     /// learning of each at the end of every stage; the script can change the numbers.
     /// </summary>
     public Dictionary<Side, int> Learnings { get; } = new() { [Side.Hero] = 0 };
+
+    /// <summary>What an answer says of a side that has learned, that is when its number has changed since the last answer.</summary>
+    public Func<Side, Learned> GetLearned { get; set; } =
+        _ => new Learned { Decisions = 256, Randomness = 0.5, Prediction = 0.25 };
 
     /// <summary>False: the script itself counts the learnings, also those at the end of a stage.</summary>
     public bool CountsLearnings { get; set; } = true;
@@ -83,6 +88,7 @@ internal sealed class ScriptedCall
             if (message.StartTraining is { } start)
             {
                 Learnings.Clear();
+                sentLearnings.Clear();
                 foreach (var side in start.Sides)
                 {
                     Learnings[side.Side] = 0;
@@ -201,8 +207,18 @@ internal sealed class ScriptedCall
 
     internal void SetFaulted(Exception exception) => ended.TrySetException(exception);
 
-    private IEnumerable<Learnings> GetLearnings() =>
-        Learnings.Select(item => new Learnings { Side = item.Key, Count = item.Value });
+    private List<Learnings> GetLearnings()
+    {
+        var items = new List<Learnings>();
+        foreach (var (side, count) in Learnings)
+        {
+            var hasLearned = count != sentLearnings.GetValueOrDefault(side);
+            items.Add(new Learnings { Side = side, Count = count, Learned = hasLearned ? GetLearned(side) : null });
+            sentLearnings[side] = count;
+        }
+
+        return items;
+    }
 
     /// <summary>Kestrel has several exceptions for a call that is over.</summary>
     private async Task<T> UseAsync<T>(Func<Task<T>> use)

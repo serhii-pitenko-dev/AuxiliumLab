@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Features.Statistics.Charts.Runs;
 using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.Statistics;
@@ -27,6 +28,14 @@ internal sealed class FiguresTable
     public IReadOnlyList<long> Ticked => [.. ticked.OrderDescending()];
 
     public bool CanCompare => ticked.Count is >= MinCompared and <= MaxCompared;
+
+    /// <summary>Why the ticked series cannot be shown on the page <i>Charts</i>. Null when they can.</summary>
+    public string? ChartReason => ticked.Count switch
+    {
+        0 => "Tick the series to show",
+        > RunSet.Max => $"At most {RunSet.Max} series can be shown",
+        _ => null,
+    };
 
     /// <summary>Which series are ticked, because they can be on another page. Null when none is.</summary>
     public string? Selection => ticked.Count switch

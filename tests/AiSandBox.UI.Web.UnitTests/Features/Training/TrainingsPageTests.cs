@@ -117,6 +117,7 @@ public sealed class TrainingsPageTests
         CurrentStage = null,
         Created = TestData.Now,
         RunningSeconds = 0,
+        Points = 0,
         Queue = null,
     };
 }

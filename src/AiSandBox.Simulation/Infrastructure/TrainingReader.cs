@@ -2,6 +2,7 @@ using AiSandBox.Simulation.Application.Commands.StartLiveRun;
 using AiSandBox.Simulation.Application.Commands.StartTraining;
 using AiSandBox.Simulation.Application.Queries;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
+using AiSandBox.Simulation.Application.Queries.GetTrainingPoints;
 using AiSandBox.Simulation.Application.Queries.ListModels;
 using AiSandBox.Simulation.Application.Queries.ListTrainings;
 using AiSandBox.Simulation.Contracts;
@@ -11,7 +12,12 @@ using Microsoft.EntityFrameworkCore;
 namespace AiSandBox.Simulation.Infrastructure;
 
 internal sealed class TrainingReader(DatabaseReader database)
-    : IGetTrainingReader, IListTrainingsReader, IListModelsReader, IStartedTrainingReader, IModelToPlayReader
+    : IGetTrainingReader,
+        IListTrainingsReader,
+        IGetTrainingPointsReader,
+        IListModelsReader,
+        IStartedTrainingReader,
+        IModelToPlayReader
 {
     public Task<SavedTraining?> FindAsync(long id, CancellationToken cancellationToken) =>
         database.ReadSnapshotAsync(
@@ -35,6 +41,47 @@ internal sealed class TrainingReader(DatabaseReader database)
                     await context.Trainings.CountAsync(cancellationToken));
             },
             cancellationToken);
+
+    public Task<IReadOnlyList<TrainingPointFigures>?> FindPointsAsync(
+        long trainingId, int after, CancellationToken cancellationToken) =>
+        database.ReadSnapshotAsync<IReadOnlyList<TrainingPointFigures>?>(
+            async context =>
+            {
+                if (!await context.Trainings.AnyAsync(training => training.Id == trainingId, cancellationToken))
+                {
+                    return null;
+                }
+
+                var points = await context.TrainingPoints
+                    .Where(point => point.TrainingId == trainingId && point.Number > after)
+                    .OrderBy(point => point.Number)
+                    .ToListAsync(cancellationToken);
+                return [.. points.Select(ToFigures)];
+            },
+            cancellationToken);
+
+    /// <summary>Also used by the store of the unit tests.</summary>
+    internal static TrainingPointFigures ToFigures(TrainingPoint point) => new()
+    {
+        Number = point.Number,
+        Stage = point.Stage,
+        RunningMilliseconds = point.RunningMilliseconds,
+        TotalEpisodes = point.TotalEpisodes,
+        TotalSteps = point.TotalSteps,
+        Episodes = point.Episodes,
+        Exits = point.Exits,
+        Catches = point.Catches,
+        TurnLimits = point.TurnLimits,
+        Steps = point.Steps,
+        Sides =
+        [
+            .. from side in new[] { ActorSide.Hero, ActorSide.Enemy }
+               let figures = point.GetSide(side)
+               where figures is not null
+               select new PointSideFigures(
+                   side, figures.RewardSum, figures.RewardEpisodes, figures.Randomness, figures.Prediction),
+        ],
+    };
 
     public Task<IReadOnlyList<ModelSummary>> ListModelsAsync(CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<ModelSummary>>(async context =>
@@ -148,5 +195,6 @@ internal sealed class TrainingReader(DatabaseReader database)
                 .Select(other => other.Name)
                 .FirstOrDefault(),
             DeletedOpponentName = training.DeletedOpponentName,
+            Points = context.TrainingPoints.Count(point => point.TrainingId == training.Id),
         });
 }

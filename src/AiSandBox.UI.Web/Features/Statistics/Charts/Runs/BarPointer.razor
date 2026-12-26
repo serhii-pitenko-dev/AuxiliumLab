@@ -1,0 +1,57 @@
+@* Lies over the drawing and describes the bar under the pointer. Moving it draws nothing but this layer. *@
+<div class="chart-pointer" style="width: @(ChartTexts.Number(Plot.Area.Width))px" @onpointermove="Move" @onpointerdown="Move"
+     @onpointerleave="@(() => Show(null))">
+    @if (bar is not null)
+    {
+        <ChartTooltip X="bar.Center" Y="bar.Top" Width="Plot.Area.Width">
+            <div class="chart-tooltip-title">
+                <ChartMark Color="bar.Fill" IsBar="true" /> Series @bar.Figures.Series.Id
+            </div>
+            <table>
+                <tbody>
+                    @foreach (var (label, value) in BarTooltip.GetLines(Plot, bar))
+                    {
+                        <tr @key="label">
+                            <td>@label</td>
+                            <td class="chart-tooltip-name">@value</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </ChartTooltip>
+    }
+</div>
+
+@code {
+    private Bar? bar;
+    private BarPlot? drawn;
+    private double? place;
+    private bool hasChanged;
+
+    [Parameter, EditorRequired]
+    public BarPlot Plot { get; set; } = null!;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(drawn, Plot))
+        {
+            drawn = Plot;
+            Show(place);
+            hasChanged = true;
+        }
+    }
+
+    protected override bool ShouldRender() => hasChanged;
+
+    protected override void OnAfterRender(bool firstRender) => hasChanged = false;
+
+    private void Move(PointerEventArgs pointer) => Show(pointer.OffsetX);
+
+    private void Show(double? x)
+    {
+        place = x;
+        var now = x is { } known ? Plot.Find(known) : null;
+        hasChanged |= !ReferenceEquals(now, bar);
+        bar = now;
+    }
+}

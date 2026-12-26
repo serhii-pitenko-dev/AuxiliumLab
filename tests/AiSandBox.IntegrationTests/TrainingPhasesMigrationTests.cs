@@ -60,7 +60,7 @@ public sealed class TrainingPhasesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 1), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 2), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadOldRowsAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);
@@ -192,7 +192,7 @@ public sealed class TrainingPhasesMigrationTests
     /// the hero was running in its second stage; 4 of the enemies is completed; 5 of the enemies is completed below its threshold;
     /// 6 is from before the enemies, so its learnings are not known, and has failed.
     /// </summary>
-    private static string GetRows()
+    internal static string GetRows()
     {
         const string versions = """{"Versions": {"torch": "2.16.0"}, "LearningParameters": {"gamma": "0.99"}}""";
         var onnx = $"decode('{Convert.ToHexString(Model)}', 'hex')";

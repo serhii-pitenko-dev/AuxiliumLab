@@ -5,20 +5,19 @@ using AiSandBox.UI.Web.Api;
 namespace AiSandBox.UI.Web.Features.Statistics;
 
 /// <summary>The figures of several series side by side.</summary>
-/// <param name="seriesIds">2 to 10 series.</param>
+/// <param name="seriesIds">At least <paramref name="minSeries"/> series.</param>
 /// <param name="api">The API.</param>
 /// <param name="reader">Reads it.</param>
-internal sealed class Comparison(IReadOnlyList<long> seriesIds, IApiClient api, ApiReader reader)
+/// <param name="minSeries">With fewer there is nothing to read.</param>
+internal sealed class Comparison(IReadOnlyList<long> seriesIds, IApiClient api, ApiReader reader, int minSeries = 2)
 {
-    private const int MinSeries = 2;
-
     /// <summary>From the earliest to the latest, in whatever order they were chosen. Without those that are gone.</summary>
     public IReadOnlyList<long> SeriesIds { get; private set; } = [.. seriesIds.Order()];
 
-    /// <summary>Null before the first answer, and when fewer than two series are left.</summary>
+    /// <summary>Null before the first answer, and when too few series are left.</summary>
     public SeriesComparisonDto? Answer { get; private set; }
 
-    public bool HasTooFewSeries => SeriesIds.Count < MinSeries;
+    public bool HasTooFewSeries => SeriesIds.Count < minSeries;
 
     /// <summary>Reads the figures. When series no longer exist, the rest is compared.</summary>
     /// <param name="reportGone">Gets the series that no longer exist.</param>

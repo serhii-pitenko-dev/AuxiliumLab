@@ -6,6 +6,7 @@ using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
+using AiSandBox.Simulation.Application.Queries.GetTrainingPoints;
 using AiSandBox.Simulation.Application.Queries.ListModels;
 using AiSandBox.Simulation.Application.Queries.ListPresets;
 using AiSandBox.Simulation.Application.Queries.ListRecordings;
@@ -69,6 +70,7 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             .AddSingleton<IListPresetsReader>(Store)
             .AddSingleton<IGetTrainingReader>(Store)
             .AddSingleton<IListTrainingsReader>(Store)
+            .AddSingleton<IGetTrainingPointsReader>(Store)
             .AddSingleton<IListModelsReader>(Store)
             .AddSingleton<IStartedTrainingReader>(Store)
             .AddSingleton<IModelToPlayReader>(Store)
@@ -147,6 +149,9 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     public Task<TrainingList> ListTrainingsAsync(int skip = 0, int take = 100) =>
         Limit(Get<IListTrainings>().ExecuteAsync(skip, take, CancellationToken.None));
+
+    public Task<IReadOnlyList<TrainingPointFigures>> GetPointsAsync(long id, int after = 0) =>
+        Limit(Get<IGetTrainingPoints>().ExecuteAsync(id, after, CancellationToken.None));
 
     public Task<IReadOnlyList<ModelSummary>> ListModelsAsync() =>
         Limit(Get<IListModels>().ExecuteAsync(CancellationToken.None));

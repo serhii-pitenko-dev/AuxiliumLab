@@ -27,6 +27,9 @@ internal sealed class LearningsBySpec(int learningsPerPhase)
     /// <summary>Of every message after which somebody learned: the side and the number of decisions.</summary>
     public List<string> Log { get; } = [];
 
+    /// <summary>Of the last message.</summary>
+    public IReadOnlyList<(bool IsHero, int Decisions)> Latest { get; private set; } = [];
+
     public void Receive(HostMessage message)
     {
         if (message.StartStage is { } stage)
@@ -68,9 +71,11 @@ internal sealed class LearningsBySpec(int learningsPerPhase)
         // In turns the other side has nothing here, so at most one of them learns.
         var enough = isLast ? EnoughAtTheEnd : Enough;
         var learned = new List<string>();
+        var latest = new List<(bool, int)>();
         if (keptOfHero >= enough)
         {
             learned.Add($"hero {keptOfHero}");
+            latest.Add((true, keptOfHero));
             keptOfHero = 0;
             Learnings = (Learnings.Hero + 1, Learnings.Enemies);
         }
@@ -78,10 +83,12 @@ internal sealed class LearningsBySpec(int learningsPerPhase)
         if (keptOfEnemies >= enough)
         {
             learned.Add($"enemies {keptOfEnemies}");
+            latest.Add((false, keptOfEnemies));
             keptOfEnemies = 0;
             Learnings = (Learnings.Hero, Learnings.Enemies + 1);
         }
 
+        Latest = latest;
         if (learned.Count > 0)
         {
             Log.Add(string.Join(" + ", learned));

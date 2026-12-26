@@ -122,7 +122,8 @@ public sealed class GrpcTrainerTests
             while (await call.ReadAsync() is { } message)
             {
                 received.Add(message);
-                call.Learnings[Side.Enemy] = received.Count;
+                call.Learnings[Side.Enemy] = received.Count - 2;
+                call.GetLearned = _ => new Learned { Decisions = 300, Randomness = 0 };
                 await (message switch
                 {
                     { StartTraining: not null } => call.SendStartedAsync(),
@@ -137,7 +138,8 @@ public sealed class GrpcTrainerTests
                             },
                             Learnings =
                             {
-                                new Learnings { Side = Side.Enemy, Count = 12 }, new Learnings { Side = Side.Hero, Count = 11 },
+                                new Learnings { Side = Side.Enemy, Count = 2, Learned = new Learned { Decisions = 9, Prediction = -3 } },
+                                new Learnings { Side = Side.Hero, Count = 0 },
                             },
                         },
                     }),
@@ -159,8 +161,14 @@ public sealed class GrpcTrainerTests
 
         Assert.IsEmpty(none.Actions);
         Assert.AreSequenceEqual([ActorAction.UpRight, ActorAction.Up], both.Actions);
-        Assert.AreEqual((0, 3), (both.Learnings[ActorSide.Hero], both.Learnings[ActorSide.Enemy]));
-        Assert.AreEqual((11, 12), (models.Learnings[ActorSide.Hero], models.Learnings[ActorSide.Enemy]));
+        Assert.AreEqual((0, 1), (both.Learnings[ActorSide.Hero], both.Learnings[ActorSide.Enemy]));
+        Assert.AreEqual((0, 2), (models.Learnings[ActorSide.Hero], models.Learnings[ActorSide.Enemy]));
+
+        // What was not sent is missing, and 0 and -3 are values.
+        Assert.AreEqual(
+            new KeyValuePair<ActorSide, LearningFigures>(ActorSide.Enemy, new(300, 0, null)), both.Learned.Single());
+        Assert.AreEqual(
+            new KeyValuePair<ActorSide, LearningFigures>(ActorSide.Enemy, new(9, null, -3)), models.Learned.Single());
         Assert.AreSequenceEqual(Model, models.Onnx[ActorSide.Hero]);
         Assert.AreSequenceEqual([(byte)9], models.Onnx[ActorSide.Enemy]);
         var training = received[0].StartTraining;
@@ -202,6 +210,71 @@ public sealed class GrpcTrainerTests
         var exception = await Assert.ThrowsExactlyAsync<TrainerFailedException>(() => session.FinishStageAsync(Step, Token));
 
         Assert.IsNull(exception.Text);
+    }
+
+    /// <summary>The figures are there exactly when the number has risen by 1. The answer to the step before has one learning.</summary>
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    [DataRow(1, null, 0.0, 0.0, true)]
+    [DataRow(2, 1, 0.0, -1e30, true)]
+    [DataRow(2, null, 0.0, 0.0, false)]
+    [DataRow(1, 5, 0.0, 0.0, false)]
+    [DataRow(3, 5, 0.0, 0.0, false)]
+    [DataRow(0, null, 0.0, 0.0, false)]
+    [DataRow(2, 0, 0.0, 0.0, false)]
+    [DataRow(2, -1, 0.0, 0.0, false)]
+    [DataRow(2, 5, double.NaN, 0.0, false)]
+    [DataRow(2, 5, 0.0, double.NegativeInfinity, false)]
+    public async Task LearningsThatDoNotFitAreAFailure(
+        int count, int? decisions, double randomness, double prediction, bool isValid)
+    {
+        await using var trainer = await ScriptedTrainer.StartAsync(async call =>
+        {
+            await call.ReadAsync();
+            await call.SendStartedAsync();
+            await call.ReadAsync();
+            await call.SendActionsAsync(5, 5);
+            await call.ReadAsync();
+            call.Learnings[Side.Hero] = 1;
+            await call.SendActionsAsync(5, 5);
+            await call.ReadAsync();
+            await call.SendAsync(new TrainerMessage
+            {
+                Actions = new Actions
+                {
+                    Actions_ = { 5, 5 },
+                    Learnings =
+                    {
+                        new Learnings
+                        {
+                            Side = Side.Hero,
+                            Count = count,
+                            Learned = decisions is { } number
+                                ? new Learned { Decisions = number, Randomness = randomness, Prediction = prediction }
+                                : null,
+                        },
+                    },
+                },
+            });
+            await call.ReadAsync();
+        });
+        using var client = Connect(trainer.Address);
+        await using var session = await OpenStageAsync(client);
+        Assert.AreEqual(new LearningFigures(256, 0.5, 0.25), (await session.StepAsync(Step, Token)).Learned[ActorSide.Hero]);
+
+        var answer = session.StepAsync(Step, Token);
+
+        if (!isValid)
+        {
+            await Assert.ThrowsExactlyAsync<TrainerFailedException>(() => answer);
+            return;
+        }
+
+        var actions = await answer;
+        Assert.AreEqual(count, actions.Learnings[ActorSide.Hero]);
+        Assert.AreEqual(
+            decisions is { } expected ? new LearningFigures(expected, randomness, prediction) : null,
+            actions.Learned.GetValueOrDefault(ActorSide.Hero));
     }
 
     [TestMethod]
@@ -562,7 +635,7 @@ public sealed class GrpcTrainerTests
                 StageModels = new StageModels
                 {
                     Models = { new SideModel { Side = Side.Hero, Onnx = ByteString.CopyFrom(Model) } },
-                    Learnings = { new Learnings { Side = Side.Hero, Count = 1 } },
+                    Learnings = { new Learnings { Side = Side.Hero, Count = 1, Learned = new Learned { Decisions = 2 } } },
                 },
             });
         using var client = Connect(handler);

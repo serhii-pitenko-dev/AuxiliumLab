@@ -770,7 +770,9 @@ public sealed class ModelsOfBothSidesTests
             public Task<TrainerModels> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken) =>
                 Task.FromResult(new TrainerModels(
                     sides.ToDictionary(side => side, CreateModel),
-                    sides.ToDictionary(side => side, side => trainer.GetLearnings(stages, side))));
+                    sides.ToDictionary(side => side, side => trainer.GetLearnings(stages, side)),
+                    sides.Where(side => trainer.GetLearnings(stages, side) > GetLearningsBefore(side))
+                        .ToDictionary(side => side, _ => new LearningFigures(256, 0.5, 0.25))));
 
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
@@ -779,7 +781,11 @@ public sealed class ModelsOfBothSidesTests
                 : [side == ActorSide.Hero ? Up : Left];
 
             private TrainerActions Choose(IReadOnlyList<DecidingActor> deciders) => new(
-                [.. deciders.Select(_ => ActorAction.Up)], sides.ToDictionary(side => side, side => stages == 1 ? 0 : trainer.GetLearnings(stages - 1, side)));
+                [.. deciders.Select(_ => ActorAction.Up)],
+                sides.ToDictionary(side => side, GetLearningsBefore),
+                new Dictionary<ActorSide, LearningFigures>());
+
+            private int GetLearningsBefore(ActorSide side) => stages == 1 ? 0 : trainer.GetLearnings(stages - 1, side);
         }
     }
 }

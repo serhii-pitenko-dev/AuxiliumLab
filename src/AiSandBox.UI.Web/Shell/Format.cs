@@ -64,7 +64,10 @@ internal static class Format
         return CultureInfo.ReadOnly(culture);
     }
 
-    /// <summary>A half goes up, also when it is exact: the number format alone makes 2.2 of 2.25.</summary>
+    /// <summary>
+    /// A half goes up, also when it is exact: the number format alone makes 2.2 of 2.25. The added 0 makes 0 of -0, which would be
+    /// written with its sign.
+    /// </summary>
     private static double Round(double value, int decimals) =>
-        Math.Round(value, decimals, MidpointRounding.AwayFromZero);
+        Math.Round(value, decimals, MidpointRounding.AwayFromZero) + 0.0;
 }

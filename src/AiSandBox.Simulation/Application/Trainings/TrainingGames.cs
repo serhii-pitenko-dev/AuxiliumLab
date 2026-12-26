@@ -15,6 +15,7 @@ internal sealed class TrainingGames : IAsyncDisposable
     private readonly long trainingSeed;
     private readonly Dictionary<ActorSide, TrainingReward> rewards;
     private readonly StageOutcomes outcomes = new();
+    private readonly PointRecorder recorder;
     private readonly CancellationTokenSource cancellation;
     private readonly TrainingGame[] games;
     private readonly List<CompletedDecision> completed = [];
@@ -27,6 +28,7 @@ internal sealed class TrainingGames : IAsyncDisposable
     /// <param name="opponentModel">Null when the opponent plays without one. Not disposed here.</param>
     /// <param name="brains">For the side that does not learn.</param>
     /// <param name="modelInputs">For the sides that learn.</param>
+    /// <param name="recorder">Gets every ended episode. This stage was started in it.</param>
     /// <param name="logger">Of the episodes.</param>
     /// <param name="cancellationToken">Ends all games.</param>
     public TrainingGames(
@@ -37,10 +39,12 @@ internal sealed class TrainingGames : IAsyncDisposable
         ITrainedModel? opponentModel,
         IDecisionService brains,
         IModelInputs modelInputs,
+        PointRecorder recorder,
         ILogger<EpisodeRunner> logger,
         CancellationToken cancellationToken)
     {
         this.trainingSeed = trainingSeed;
+        this.recorder = recorder;
         NextEpisode = firstEpisode;
         var sides = settings.Learns.GetSides();
         rewards = sides.ToDictionary(
@@ -164,12 +168,20 @@ internal sealed class TrainingGames : IAsyncDisposable
     /// </summary>
     private void End(int index, EpisodeResult result)
     {
-        foreach (var learner in games[index].Learners)
+        var learners = games[index].Learners;
+        foreach (var learner in learners)
         {
             Complete(index, learner, result);
         }
 
         outcomes.Add(result);
+
+        // The learners are all actors of their side that were placed in the episode, also those that have never decided. There is
+        // one hero, so its average is its reward.
+        recorder.AddEpisode(
+            result,
+            learners.GroupBy(learner => learner.Side)
+                .ToDictionary(side => side.Key, side => side.Sum(learner => learner.Reward) / side.Count()));
     }
 
     /// <summary>Nothing when the actor has no open decision.</summary>
@@ -180,12 +192,9 @@ internal sealed class TrainingGames : IAsyncDisposable
             return;
         }
 
-        completed.Add(new CompletedDecision(
-            index,
-            actor.Id,
-            rewards[actor.Side].Calculate(actor.Id, open.Action, open.StepsLeftInTurn, end),
-            Ended: end is not null));
-        actor.Complete();
+        var reward = rewards[actor.Side].Calculate(actor.Id, open.Action, open.StepsLeftInTurn, end);
+        completed.Add(new CompletedDecision(index, actor.Id, reward, Ended: end is not null));
+        actor.Complete(reward);
     }
 
     private ValueTask<EpisodeResult?> StartEpisodeAsync(TrainingGame game)

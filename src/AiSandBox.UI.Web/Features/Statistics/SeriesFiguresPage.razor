@@ -6,6 +6,7 @@
 <PageHeader Title="Series figures">
     <BusyButton Text="Refresh" Busy="isReading" OnClick="Read" />
     <BusyButton Text="Compare selected" Disabled="@(!table.CanCompare)" OnClick="CompareAsync" />
+    <ShowChartButton Reason="@table.ChartReason" Href="@Routes.GetRunCharts(table.Ticked.Order())" />
     @if (table.Selection is { } selection)
     {
         <MudText Typo="Typo.body2">@selection</MudText>

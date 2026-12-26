@@ -1,0 +1,24 @@
+@* One line of a chart with the marks where its stages begin. It is drawn again only when it gets another drawing. *@
+<path class="chart-line" d="@Drawing.Path" stroke="@ChartColors.GetColor(Drawing.Color)"
+      stroke-dasharray="@(Drawing.IsDashed ? "6 4" : null)" />
+@foreach (var index in Drawing.Marks)
+{
+    <circle class="chart-stage" cx="@ChartTexts.Number(Drawing.X[index])" cy="@ChartTexts.Number(Drawing.Y[index])" r="4.5"
+            fill="@ChartColors.GetColor(Drawing.Color)" />
+}
+
+@code {
+    private LineDrawing? drawn;
+    private bool hasChanged;
+
+    [Parameter, EditorRequired]
+    public LineDrawing Drawing { get; set; } = null!;
+
+    protected override void OnParametersSet()
+    {
+        hasChanged = !ReferenceEquals(drawn, Drawing);
+        drawn = Drawing;
+    }
+
+    protected override bool ShouldRender() => hasChanged;
+}

@@ -75,6 +75,9 @@ public sealed record TrainingDto
     /// <summary>Over all stages.</summary>
     public required long RunningSeconds { get; init; }
 
+    /// <summary>How many points for the charts are saved.</summary>
+    public required int Points { get; init; }
+
     /// <summary>It is completed, because two stages one after another have not reached the threshold.</summary>
     public required bool ThresholdNotReached { get; init; }
 

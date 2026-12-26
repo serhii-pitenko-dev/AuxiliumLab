@@ -338,6 +338,56 @@ public sealed class SeriesFiguresTests
         Assert.IsFalse(await AreSameAsync(scenario, generated, fromStep));
     }
 
+    /// <summary>
+    /// Spec 0019, AC-16: 27 generated maps between three ready ones. Two of these are equal, though their objects have another order;
+    /// in the third one the block is somewhere else.
+    /// </summary>
+    [TestMethod]
+    public async Task ThirtySeriesAreReadTogetherAndKnowTheirEqualReadyMaps()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        const string actor = """{"id":1,"kind":"actor","x":0,"y":0}""";
+        const string exit = """{"id":2,"kind":"exit","x":2,"y":0}""";
+        scenario.Brain.Know(1, 1);
+        var ready = new List<long>();
+        var ids = new List<long>();
+        foreach (var objects in new[]
+        {
+            $$"""{{actor}},{{exit}},{"id":3,"kind":"block","x":1,"y":1}""",
+            $$"""{{actor}},{{exit}},{"id":3,"kind":"block","x":2,"y":1}""",
+            $$"""{"id":3,"kind":"block","x":1,"y":1},{{exit}},{{actor}}""",
+        })
+        {
+            var (status, body) = await scenario.PostSeriesAsync(
+                $$$"""{"episodes":1,"seed":1,"map":{"width":3,"height":2,"objects":[{{{objects}}}]}}""");
+            Assert.AreEqual(HttpStatusCode.Created, status, body);
+            ready.Add(JsonElement.Parse(body).GetProperty("id").GetInt64());
+            await scenario.WaitForStateAsync(ready[^1], "Completed");
+            ids.Add(ready[^1]);
+            for (var number = 1; number <= 9; number++)
+            {
+                ids.Add(await SavedRows.InsertSeriesAsync(scenario, [new(true, 1, number, 0, 1), new(false, 1, 1, 0, 1)]));
+            }
+        }
+
+        ids.Reverse();
+        var comparison = await scenario.ReadAsync<SeriesComparisonDto>(GetPath(ids));
+
+        Assert.AreSequenceEqual(ids, comparison.Series.Select(figures => figures.Series.Id));
+        Assert.AreSequenceEqual(
+            [$"{ready[2]} {ready[0]}", $"{ready[1]}"], comparison.ReadyMapGroups.Select(group => string.Join(' ', group)));
+        Assert.HasCount(27, comparison.Series.Where(figures => figures.SuccessRate == 0.5 && figures.WonSteps is not null).ToList());
+        Assert.IsFalse(comparison.SameConditions);
+        Assert.IsTrue((await scenario.ReadAsync<SeriesComparisonDto>(GetPath([ready[0], ready[2]]))).SameConditions);
+
+        ids.Add(await SavedRows.InsertSeriesAsync(scenario, [new(true, 1, 1, 0, 1)]));
+        using var answer = await scenario.Host.Client.GetAsync($"/api{GetPath(ids)}", TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.BadRequest, answer.StatusCode);
+        Assert.Contains("\"seriesId\"", await answer.Content.ReadAsStringAsync(TestContext.CancellationToken));
+
+        static string GetPath(IEnumerable<long> ids) => $"/statistics?{string.Join('&', ids.Select(id => $"seriesId={id}"))}";
+    }
+
     private static void AssertSpread(double average, double median, int min, int max, ValueSpreadDto? actual)
     {
         Assert.IsNotNull(actual);

@@ -1,0 +1,31 @@
+@* Beside a place of the drawing, on the side with more room, and as far down in its own height as the place is in the drawing. So it
+   stays inside of the drawing, however large it is, and does not lie on the place. *@
+<div class="chart-tooltip mud-elevation-4" role="tooltip" style="@Style">@ChildContent</div>
+
+@code {
+    private const double Distance = 14;
+
+    [Parameter, EditorRequired]
+    public double X { get; set; }
+
+    [Parameter, EditorRequired]
+    public double Y { get; set; }
+
+    /// <summary>Of the drawing.</summary>
+    [Parameter, EditorRequired]
+    public double Width { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string Style
+    {
+        get
+        {
+            var isLeft = X < Width / 2;
+            var (side, room) = isLeft ? ("left", Width - X) : ("right", X);
+            return $"{side}: {ChartTexts.Number(Width - room + Distance)}px; max-width: {ChartTexts.Number(room - Distance)}px; "
+                + $"top: {ChartTexts.Number(Y)}px; transform: translateY(-{ChartTexts.Number(100 * Y / ChartArea.Height)}%)";
+        }
+    }
+}

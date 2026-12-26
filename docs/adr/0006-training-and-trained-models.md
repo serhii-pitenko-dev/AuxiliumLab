@@ -1,7 +1,7 @@
 # ADR 0006: Training and trained models
 
 Status: accepted
-Date: 2026-12-24, extended by feature 0014 (enemies) on 2026-12-26
+Date: 2026-12-24, extended by features 0014 (enemies) and 0019 (charts) on 2026-12-26
 
 ## Context
 Until now all brains were written by hand. Feature 0013 adds a brain that learns: a model is trained on our engine and then plays in live runs and series. ADR 0002 and 0003 left open how a model is trained and with what, where a trained model is evaluated, how `AiSandBox.Integrations.AI` plugs into Decision, and which protocol an integration uses. Development and use are on one computer with Windows, for one user.
@@ -18,6 +18,8 @@ Until now all brains were written by hand. Feature 0013 adds a brain that learns
 ### Protocol
 - **HTTP with JSON for the UI** and for other clients of the API. **gRPC for a stream of steps with another process**, with the `.proto` file in `contracts/` as the only source for both sides.
 - **One bidirectional stream per training, opened by Host.** The trainer needs no address of Host, and each side notices when the other one is gone. The trainer gives a sign of life every 10 seconds, also while it learns; Host gives up after 2 minutes of silence.
+
+- **Figures of a learning go with the next message** of the trainer: the number of decisions and two values that the library logs, the evenness of the choices (*randomness*) and the explained variance (*prediction*). The trainer only reads and scales them; a value that is not finite is left out. Host puts them into the points of the training.
 
 ### Trained models: ONNX inside Host
 - The trainer sends the models of every finished stage as ONNX files, one per side that learns; two are saved together or not at all. **Host evaluates it in its own process** with ONNX Runtime. Playing needs neither the trainer nor Docker.

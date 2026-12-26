@@ -21,6 +21,9 @@ internal sealed class GrpcTrainerSession : ITrainerSession
     /// <summary>The sides that learn. Every answer has something for each of them.</summary>
     private readonly ActorSide[] sides;
 
+    /// <summary>Of every side, as the last answer had them.</summary>
+    private Dictionary<ActorSide, int> learnings;
+
     /// <summary>The trainer has sent something, so it was there and has taken this training.</summary>
     private bool wasReached;
 
@@ -34,6 +37,7 @@ internal sealed class GrpcTrainerSession : ITrainerSession
     {
         this.call = call;
         this.sides = [.. sides];
+        learnings = this.sides.ToDictionary(side => side, _ => 0);
         this.timeProvider = timeProvider;
     }
 
@@ -92,10 +96,10 @@ internal sealed class GrpcTrainerSession : ITrainerSession
             new HostMessage { Step = ToMessage(gameSteps, finishStage: true) },
             TrainerMessage.MessageOneofCase.StageModels,
             cancellationToken);
-        var models = answer.StageModels.Models;
-        var result = new TrainerModels(
-            ToDictionary(models, model => model.Side, model => model.Onnx.ToByteArray(), "models"),
-            GetLearnings(answer.StageModels.Learnings));
+        var models = ToDictionary(
+            answer.StageModels.Models, model => model.Side, model => model.Onnx.ToByteArray(), "models");
+        var learned = TakeLearnings(answer.StageModels.Learnings);
+        var result = new TrainerModels(models, learnings, learned);
         canEnd = true;
         return result;
     }
@@ -158,11 +162,41 @@ internal sealed class GrpcTrainerSession : ITrainerSession
             throw new TrainerFailedException($"it sent the actions {answer.Actions.Actions_} for {deciders} decisions");
         }
 
-        return new TrainerActions(actions, GetLearnings(answer.Actions.Learnings));
+        var learned = TakeLearnings(answer.Actions.Learnings);
+        return new TrainerActions(actions, learnings, learned);
     }
 
-    private Dictionary<ActorSide, int> GetLearnings(RepeatedField<Learnings> learnings) =>
-        ToDictionary(learnings, item => item.Side, item => item.Count, "numbers of learnings");
+    /// <summary>Remembers the numbers of learnings and returns the figures of the sides that have learned with this answer.</summary>
+    /// <exception cref="TrainerFailedException">
+    /// A number and its figures do not fit: they are there exactly when the number is higher by 1 than in the answer before.
+    /// </exception>
+    private Dictionary<ActorSide, LearningFigures> TakeLearnings(RepeatedField<Learnings> answer)
+    {
+        var items = ToDictionary(answer, item => item.Side, item => item, "numbers of learnings");
+        var learned = new Dictionary<ActorSide, LearningFigures>();
+        foreach (var (side, item) in items)
+        {
+            if (item.Count - (long)learnings[side] != (item.Learned is null ? 0 : 1) || !IsValid(item.Learned))
+            {
+                throw new TrainerFailedException($"it sent the learnings {item} after {learnings[side]}");
+            }
+
+            if (item.Learned is { } figures)
+            {
+                learned.Add(side, new LearningFigures(
+                    figures.Decisions,
+                    figures.HasRandomness ? figures.Randomness : null,
+                    figures.HasPrediction ? figures.Prediction : null));
+            }
+        }
+
+        learnings = items.ToDictionary(item => item.Key, item => item.Value.Count);
+        return learned;
+    }
+
+    /// <summary>A figure that was not sent is 0 here.</summary>
+    private static bool IsValid(Learned? figures) => figures is null
+        || (figures.Decisions >= 1 && double.IsFinite(figures.Randomness) && double.IsFinite(figures.Prediction));
 
     /// <exception cref="TrainerFailedException">A learning side is missing, or there is one too many.</exception>
     private Dictionary<ActorSide, TValue> ToDictionary<TItem, TValue>(
