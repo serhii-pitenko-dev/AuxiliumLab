@@ -74,14 +74,19 @@ class Host:
             actions = self.read("actions")
             assert len(actions.actions) == games and all(1 <= action <= 9 for action in actions.actions), actions
             learnings, = actions.learnings
-            assert learnings == pb.Learnings(side=pb.HERO, count=self.learnings + number // steps), actions
+            has_learned = number > 0 and number % steps == 0
+            assert (learnings.side, learnings.count) == (pb.HERO, self.learnings + number // steps), actions
+            assert learnings.HasField("learned") == has_learned, actions
+            assert learnings.learned.decisions == (games * steps if has_learned else 0), actions
             toy.send(pb.TrainerMessage(actions=actions))
             self.send(step=toy.step())
         self.learnings += rollouts
 
     def read_model(self) -> bytes:
         models = self.read("stage_models")
-        assert list(models.learnings) == [pb.Learnings(side=pb.HERO, count=self.learnings)], models.learnings
+        learnings, = models.learnings
+        assert (learnings.side, learnings.count) == (pb.HERO, self.learnings), learnings
+        assert learnings.learned.decisions > 0, learnings
         model, = models.models
         assert model.side == pb.HERO
         return model.onnx

@@ -25,6 +25,7 @@ using AiSandBox.Simulation.Application.Queries.GetRecordingSteps;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
+using AiSandBox.Simulation.Application.Queries.GetTrainingPoints;
 using AiSandBox.Simulation.Application.Queries.ListModels;
 using AiSandBox.Simulation.Application.Queries.ListPresets;
 using AiSandBox.Simulation.Application.Queries.ListRecordings;
@@ -96,6 +97,7 @@ public static class SimulationModule
         services.AddSingleton<ICancelTraining, CancelTrainingHandler>();
         services.AddSingleton<IGetTraining, GetTrainingHandler>();
         services.AddSingleton<IListTrainings, ListTrainingsHandler>();
+        services.AddSingleton<IGetTrainingPoints, GetTrainingPointsHandler>();
         services.AddSingleton<IListModels, ListModelsHandler>();
 
         services.AddSingleton<ILiveRunIds, LiveRunIds>();
@@ -110,6 +112,7 @@ public static class SimulationModule
         services.AddSingleton<IListPresetsReader, SeriesReader>();
         services.AddSingleton<IGetTrainingReader, TrainingReader>();
         services.AddSingleton<IListTrainingsReader, TrainingReader>();
+        services.AddSingleton<IGetTrainingPointsReader, TrainingReader>();
         services.AddSingleton<IListModelsReader, TrainingReader>();
         services.AddSingleton<IStartedTrainingReader, TrainingReader>();
         services.AddSingleton<IModelToPlayReader, TrainingReader>();

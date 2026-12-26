@@ -27,6 +27,10 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
     /// </summary>
     public bool Learns { get; set; } = true;
 
+    /// <summary>From the side and its number of the learning, from 1, and the decisions to the figures.</summary>
+    public Func<ActorSide, int, int, LearningFigures> GetFigures { get; set; } =
+        (_, _, decisions) => new LearningFigures(decisions, 0.5, 0.25);
+
     /// <summary>Called before the answer to every message. Can throw or wait.</summary>
     public Func<Message, Task> OnMessage { get; set; } = _ => Task.CompletedTask;
 
@@ -156,27 +160,28 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
             number = 0;
             episodes = [.. Enumerable.Range(0, stage.Games).Select(_ => ++lastEpisode)];
             await AcceptAsync(new TrainerStep([], deciders), finishesStage: false, cancellationToken);
-            return ChooseAll(deciders);
+            return ChooseAll(deciders, new Dictionary<ActorSide, LearningFigures>());
         }
 
         public async Task<TrainerActions> StepAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
         {
             CountEnds(gameSteps);
             await AcceptAsync(gameSteps, finishesStage: false, cancellationToken);
-            Learn(stages[^1].RolloutDecisions);
-            return ChooseAll(gameSteps.Deciders);
+            var learned = Learn(stages[^1].RolloutDecisions);
+            return ChooseAll(gameSteps.Deciders, learned);
         }
 
         public async Task<TrainerModels> FinishStageAsync(TrainerStep gameSteps, CancellationToken cancellationToken)
         {
             CountEnds(gameSteps);
             await AcceptAsync(gameSteps, finishesStage: true, cancellationToken);
-            Learn(stages[^1].MinLastDecisions);
+            var learned = Learn(stages[^1].MinLastDecisions);
             return new TrainerModels(
                 start.Sides.ToDictionary(
                     side => side.Side,
                     side => trainer.GetModelOfSide?.Invoke(stages.Count, side.Side) ?? trainer.GetModel(stages.Count)),
-                GetLearnings());
+                GetLearnings(),
+                learned);
         }
 
         public ValueTask DisposeAsync()
@@ -217,14 +222,17 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
             await trainer.OnMessage(message);
         }
 
-        private TrainerActions ChooseAll(IReadOnlyList<DecidingActor> deciders) => new(
+        private TrainerActions ChooseAll(
+            IReadOnlyList<DecidingActor> deciders, IReadOnlyDictionary<ActorSide, LearningFigures> learned) => new(
             [.. deciders.Select(actor => trainer.Choose(new Turn(stages.Count, actor.Game, episodes[actor.Game], actor)))],
-            GetLearnings());
+            GetLearnings(),
+            learned);
 
         private Dictionary<ActorSide, int> GetLearnings() => new(learnings);
 
-        private void Learn(int needed)
+        private Dictionary<ActorSide, LearningFigures> Learn(int needed)
         {
+            var learned = new Dictionary<ActorSide, LearningFigures>();
             if (start.LearningsPerPhase > 0)
             {
                 foreach (var waiting in start.Sides.Select(item => item.Side).Where(side => side != LearnerNow))
@@ -237,8 +245,11 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
             {
                 learnings[side]++;
                 allLearnings++;
+                learned.Add(side, trainer.GetFigures(side, learnings[side], collected[side]));
                 collected[side] = 0;
             }
+
+            return learned;
         }
 
         private ActorSide LearnerNow => start.Sides[allLearnings / start.LearningsPerPhase % start.Sides.Count].Side;

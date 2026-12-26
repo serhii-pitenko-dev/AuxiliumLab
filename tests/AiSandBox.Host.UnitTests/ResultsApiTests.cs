@@ -79,10 +79,6 @@ public sealed class ResultsApiTests
     [DataRow("GET", "/api/statistics?seriesId=1,2", "seriesId")]
     [DataRow("GET", "/api/statistics?seriesId=9223372036854775808", "seriesId")]
     [DataRow("GET", "/api/statistics?seriesId=1&seriesId=2&seriesId=1", "seriesId")]
-    [DataRow(
-        "GET",
-        "/api/statistics?seriesId=1&seriesId=2&seriesId=3&seriesId=4&seriesId=5&seriesId=6&seriesId=7&seriesId=8&seriesId=9&seriesId=10&seriesId=11",
-        "seriesId")]
     public async Task RequestThatIsNotValidIsRejected(string method, string path, string field)
     {
         await using var host = new SeriesApi();
@@ -99,9 +95,6 @@ public sealed class ResultsApiTests
     [DataRow("GET", "/api/series?origin=LiveRun&unfinished=true")]
     [DataRow("GET", "/api/statistics/series")]
     [DataRow("GET", "/api/statistics?seriesId=1")]
-    [DataRow(
-        "GET",
-        "/api/statistics?seriesId=1&seriesId=2&seriesId=3&seriesId=4&seriesId=5&seriesId=6&seriesId=7&seriesId=8&seriesId=9&seriesId=10")]
     public async Task WithoutADatabaseTheAnswerIsNotReady(string method, string path)
     {
         await using var host = new SeriesApi();
@@ -113,6 +106,20 @@ public sealed class ResultsApiTests
             HttpStatusCode.ServiceUnavailable,
             "DatabaseNotReady",
             TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    public async Task ThirtySeriesCanBeAskedForAndOneMoreCannot()
+    {
+        var saved = new SavedData();
+        await using var host = new SeriesApi(saved.Register);
+        var path = $"/api/statistics?{string.Join('&', Enumerable.Range(1, 30).Select(id => $"seriesId={id}"))}";
+
+        Assert.EndsWith(""","readyMapGroups":[[13,12]]}""", await host.GetAsync(path, TestContext.CancellationToken));
+
+        Assert.HasCount(30, saved.AskedSeries!);
+        await host.AssertInvalidAsync(
+            HttpMethod.Get, $"{path}&seriesId=31", null, ["seriesId"], TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -317,7 +324,7 @@ public sealed class ResultsApiTests
             "successRate":0.6666666666666666,"losses":[{"outcome":"TurnLimitReached","episodes":1}],"wonSteps":{"average":2.5,"median":2.5,"min":2,"max":3},"wonTurns":{"average":1,"median":1,"min":1,"max":1},"blockedStepShare":0.1,"pathRatio":1.25},{"series":{"id":12,
             """, text);
         Assert.EndsWith("""
-            "successRate":null,"losses":[{"outcome":"TurnLimitReached","episodes":0}],"wonSteps":null,"wonTurns":null,"blockedStepShare":null,"pathRatio":null}]}
+            "successRate":null,"losses":[{"outcome":"TurnLimitReached","episodes":0}],"wonSteps":null,"wonTurns":null,"blockedStepShare":null,"pathRatio":null}],"readyMapGroups":[[13,12]]}
             """, text);
     }
 
@@ -332,8 +339,10 @@ public sealed class ResultsApiTests
         Assert.AreEqual((30, 2), saved.AskedFiguresPage);
         var comparison = await host.GetAsync("/api/statistics?seriesId=13&seriesId=12", TestContext.CancellationToken);
         const string start = """{"sameConditions":false,"series":""";
+        const string end = ""","readyMapGroups":[[13,12]]}""";
         Assert.StartsWith(start, comparison);
-        Assert.AreEqual($$"""{"items":{{comparison[start.Length..^1]}},"total":35}""", page);
+        Assert.EndsWith(end, comparison);
+        Assert.AreEqual($$"""{"items":{{comparison[start.Length..^end.Length]}},"total":35}""", page);
 
         await host.GetAsync("/api/statistics/series", TestContext.CancellationToken);
         Assert.AreEqual((0, 20), saved.AskedFiguresPage);
@@ -441,7 +450,7 @@ public sealed class ResultsApiTests
                 BlockedStepShare = 0.1,
                 PathRatio = 1.25,
             };
-            return Task.FromResult(new SeriesComparison(false, [everything, nothing]));
+            return Task.FromResult(new SeriesComparison(false, [everything, nothing], [[13, 12]]));
         }
     }
 }

@@ -169,7 +169,7 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
 
     public void Add(Training training) => context.Trainings.Add(training);
 
-    /// <summary>The database deletes the models, which are not loaded for it.</summary>
+    /// <summary>The database deletes the models and the points, which are not loaded for it.</summary>
     public void Remove(Training training) => context.Trainings.Remove(training);
 
     public void SetModel(SavedModel model, bool isFirst)
@@ -184,6 +184,8 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
             context.Models.Update(model);
         }
     }
+
+    public void AddPoints(IReadOnlyCollection<TrainingPoint> points) => context.TrainingPoints.AddRange(points);
 
     public Task SaveAsync(CancellationToken cancellationToken) =>
         DatabaseErrors.GuardSaveAsync(async () =>

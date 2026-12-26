@@ -399,7 +399,11 @@ public sealed class TrainingOverGrpcTests
                                 fault == "damaged" && side == Side.Enemy ? new byte[] { 1, 2, 3 } : file),
                         }),
                     },
-                    Learnings = { new Learnings { Side = Side.Hero, Count = 2 }, new Learnings { Side = Side.Enemy, Count = 2 } },
+                    Learnings =
+                    {
+                        new[] { Side.Hero, Side.Enemy }.Select(
+                            side => new Learnings { Side = side, Count = 2, Learned = new Learned { Decisions = 256 } }),
+                    },
                 },
             });
             sentAfterTheFault = await call.ReadAsync();

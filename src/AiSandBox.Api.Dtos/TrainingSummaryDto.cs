@@ -21,6 +21,9 @@ public sealed record TrainingSummaryDto
     /// <summary>Over all stages.</summary>
     public required long RunningSeconds { get; init; }
 
+    /// <summary>How many points for the charts are saved.</summary>
+    public required int Points { get; init; }
+
     /// <summary>Only while the training is queued.</summary>
     public required QueuePlaceDto? Queue { get; init; }
 }

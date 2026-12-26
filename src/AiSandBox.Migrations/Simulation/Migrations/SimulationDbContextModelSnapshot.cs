@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226125548_TrainingPhases";
+    public override string LastMigrationId => "20261226160334_TrainingPoints";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -718,6 +718,95 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("trainings", "simulation");
             });
 
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.TrainingPoint", b =>
+            {
+                b.Property<long>("TrainingId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("training_id");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer")
+                    .HasColumnName("number");
+
+                b.Property<long>("Catches")
+                    .HasColumnType("bigint")
+                    .HasColumnName("catches");
+
+                b.Property<long>("Episodes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("episodes");
+
+                b.Property<long>("Exits")
+                    .HasColumnType("bigint")
+                    .HasColumnName("exits");
+
+                b.Property<long>("RunningMilliseconds")
+                    .HasColumnType("bigint")
+                    .HasColumnName("running_ms");
+
+                b.Property<int>("Stage")
+                    .HasColumnType("integer")
+                    .HasColumnName("stage");
+
+                b.Property<long>("Steps")
+                    .HasColumnType("bigint")
+                    .HasColumnName("steps");
+
+                b.Property<long>("TotalEpisodes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("total_episodes");
+
+                b.Property<long>("TotalSteps")
+                    .HasColumnType("bigint")
+                    .HasColumnName("total_steps");
+
+                b.Property<long>("TurnLimits")
+                    .HasColumnType("bigint")
+                    .HasColumnName("turn_limits");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Enemies", "AiSandBox.Simulation.Domain.TrainingPoint.Enemies#PointOfSide", b1 =>
+                    {
+                        b1.Property<double?>("Prediction")
+                            .HasColumnType("double precision")
+                            .HasColumnName("enemy_prediction");
+
+                        b1.Property<double?>("Randomness")
+                            .HasColumnType("double precision")
+                            .HasColumnName("enemy_randomness");
+
+                        b1.Property<long>("RewardEpisodes")
+                            .HasColumnType("bigint")
+                            .HasColumnName("enemy_reward_episodes");
+
+                        b1.Property<double>("RewardSum")
+                            .HasColumnType("double precision")
+                            .HasColumnName("enemy_reward_sum");
+                    });
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Hero", "AiSandBox.Simulation.Domain.TrainingPoint.Hero#PointOfSide", b1 =>
+                    {
+                        b1.Property<double?>("Prediction")
+                            .HasColumnType("double precision")
+                            .HasColumnName("hero_prediction");
+
+                        b1.Property<double?>("Randomness")
+                            .HasColumnType("double precision")
+                            .HasColumnName("hero_randomness");
+
+                        b1.Property<long>("RewardEpisodes")
+                            .HasColumnType("bigint")
+                            .HasColumnName("hero_reward_episodes");
+
+                        b1.Property<double>("RewardSum")
+                            .HasColumnType("double precision")
+                            .HasColumnName("hero_reward_sum");
+                    });
+
+                b.HasKey("TrainingId", "Number");
+
+                b.ToTable("training_points", "simulation");
+            });
+
         modelBuilder.Entity("AiSandBox.Simulation.Domain.TrainingStage", b =>
             {
                 b.Property<long>("TrainingId")
@@ -828,6 +917,15 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("AiSandBox.Simulation.Domain.Series", null)
                     .WithMany()
                     .HasForeignKey("SeriesId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.TrainingPoint", b =>
+            {
+                b.HasOne("AiSandBox.Simulation.Domain.Training", null)
+                    .WithMany()
+                    .HasForeignKey("TrainingId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

@@ -82,13 +82,43 @@ public sealed class TrainingsApiTests
         Assert.AreEqual(
             """
             {"items":[{"id":8,"name":"Next","state":"Queued","sides":["Hero"],"currentStage":null,"created":"2026-12-22T10:00:00+00:00",
-            "runningSeconds":0,"queue":{"before":2,"heldBy":{"kind":"Series","id":3,"name":null,"state":"Interrupted"}}}],"total":9}
+            "runningSeconds":0,"points":4,"queue":{"before":2,"heldBy":{"kind":"Series","id":3,"name":null,"state":"Interrupted"}}}],"total":9}
             """.ReplaceLineEndings(""),
             await host.GetAsync($"{Path}?skip=1&take=2", TestContext.CancellationToken));
         Assert.AreEqual((1, 2), trainings.Page);
         Assert.AreEqual(
             """[{"id":7,"name":"Mine","side":"Hero","visionRadius":5,"seesEnemies":false,"trainingFailed":true}]""",
             await host.GetAsync("/api/models", TestContext.CancellationToken));
+    }
+
+    /// <summary>A missing value, 0 and a value below 0 stay what they are.</summary>
+    [TestMethod]
+    public async Task PointsHaveCountsAndOnlyTheSidesThatLearn()
+    {
+        var trainings = new FakeTrainings();
+        await using var host = new SeriesApi(trainings.Register);
+
+        Assert.AreEqual(
+            """
+            [{"number":3,"stage":2,"runningMilliseconds":61234,"totalEpisodes":5000000000,"totalSteps":70000000000,
+            "episodes":10,"exits":3,"catches":5,"turnLimits":2,"steps":140,
+            "sides":[{"side":"Hero","rewardSum":-1.5,"rewardEpisodes":10,"randomness":0.625,"prediction":null},
+            {"side":"Enemy","rewardSum":0,"rewardEpisodes":0,"randomness":0,"prediction":-3}]}]
+            """.ReplaceLineEndings(""),
+            await host.GetAsync($"{Path}/7/points?after=2", TestContext.CancellationToken));
+        Assert.AreEqual((7L, 2), trainings.AskedPoints);
+        await host.GetAsync($"{Path}/7/points", TestContext.CancellationToken);
+        Assert.AreEqual((7L, 0), trainings.AskedPoints);
+
+        foreach (var after in new[] { "-1", "x", "2147483648" })
+        {
+            await host.AssertInvalidAsync(
+                HttpMethod.Get, $"{Path}/7/points?after={after}", null, ["after"], TestContext.CancellationToken);
+        }
+
+        trainings.Failure = new TrainingNotFoundException(7);
+        await host.AssertFailedAsync(
+            HttpMethod.Get, $"{Path}/7/points", null, HttpStatusCode.NotFound, "TrainingNotFound", TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -728,8 +758,10 @@ public sealed class TrainingsApiTests
     private static string? GetCode(string body) => JsonElement.Parse(body).GetProperty("code").GetString();
 
     private sealed class FakeTrainings
-        : IStartTraining, IRenameTraining, ICancelTraining, IGetTraining, IListTrainings, IListModels
+        : IStartTraining, IRenameTraining, ICancelTraining, IGetTraining, IListTrainings, IGetTrainingPoints, IListModels
     {
+        public (long Id, int After)? AskedPoints { get; private set; }
+
         public StartTrainingCommand? Started { get; private set; }
 
         public (long, string)? Renamed { get; private set; }
@@ -752,6 +784,7 @@ public sealed class TrainingsApiTests
             .AddSingleton<ICancelTraining>(this)
             .AddSingleton<IGetTraining>(this)
             .AddSingleton<IListTrainings>(this)
+            .AddSingleton<IGetTrainingPoints>(this)
             .AddSingleton<IListModels>(this);
 
         public Task<StartedTraining> ExecuteAsync(StartTrainingCommand command, CancellationToken cancellationToken)
@@ -790,10 +823,39 @@ public sealed class TrainingsApiTests
                         CurrentStage = null,
                         Created = Time,
                         RunningSeconds = 0,
+                        Points = 4,
                         Queue = new QueuePlace(2, new QueueHolder(QueueItemKind.Series, 3, null, QueueHolderState.Interrupted)),
                     },
                 ],
                 9));
+        }
+
+        public Task<IReadOnlyList<TrainingPointFigures>> ExecuteAsync(long id, int after, CancellationToken cancellationToken)
+        {
+            AskedPoints = (id, after);
+            return Failure is not null
+                ? Task.FromException<IReadOnlyList<TrainingPointFigures>>(Failure)
+                : Task.FromResult<IReadOnlyList<TrainingPointFigures>>(
+                [
+                    new TrainingPointFigures
+                    {
+                        Number = 3,
+                        Stage = 2,
+                        RunningMilliseconds = 61_234,
+                        TotalEpisodes = 5_000_000_000,
+                        TotalSteps = 70_000_000_000,
+                        Episodes = 10,
+                        Exits = 3,
+                        Catches = 5,
+                        TurnLimits = 2,
+                        Steps = 140,
+                        Sides =
+                        [
+                            new PointSideFigures(ActorSide.Hero, -1.5, 10, 0.625, null),
+                            new PointSideFigures(ActorSide.Enemy, 0, 0, 0, -3),
+                        ],
+                    },
+                ]);
         }
 
         public Task<IReadOnlyList<ModelSummary>> ExecuteAsync(CancellationToken cancellationToken) =>

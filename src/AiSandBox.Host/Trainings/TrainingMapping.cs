@@ -103,7 +103,27 @@ internal static class TrainingMapping
         CurrentStage = training.CurrentStage is { } stage ? ToDto(stage, training.Settings.GetThreshold(stage.Settings)) : null,
         Created = training.Created,
         RunningSeconds = training.RunningSeconds,
+        Points = training.Points,
         Queue = training.Queue?.ToDto(),
+    };
+
+    public static TrainingPointDto ToDto(this TrainingPointFigures point) => new()
+    {
+        Number = point.Number,
+        Stage = point.Stage,
+        RunningMilliseconds = point.RunningMilliseconds,
+        TotalEpisodes = point.TotalEpisodes,
+        TotalSteps = point.TotalSteps,
+        Episodes = point.Episodes,
+        Exits = point.Exits,
+        Catches = point.Catches,
+        TurnLimits = point.TurnLimits,
+        Steps = point.Steps,
+        Sides =
+        [
+            .. point.Sides.Select(side => new TrainingPointSideDto(
+                side.Side.ToString(), side.RewardSum, side.RewardEpisodes, side.Randomness, side.Prediction)),
+        ],
     };
 
     public static ProposedStageDto ToDto(this TrainingStageSettings stage) =>

@@ -231,13 +231,16 @@ public sealed class TrainingStorageTests
                 onnx[0] = (byte)number;
                 return Task.FromResult(new TrainerModels(
                     new Dictionary<ActorSide, byte[]> { [ActorSide.Hero] = onnx },
-                    new Dictionary<ActorSide, int> { [ActorSide.Hero] = 1 }));
+                    new Dictionary<ActorSide, int> { [ActorSide.Hero] = 1 },
+                    new Dictionary<ActorSide, LearningFigures> { [ActorSide.Hero] = new(256, 0.5, 0.25) }));
             }
 
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
             private static TrainerActions Choose(IReadOnlyList<DecidingActor> deciders) => new(
-                [.. deciders.Select(_ => ActorAction.Stay)], new Dictionary<ActorSide, int> { [ActorSide.Hero] = 0 });
+                [.. deciders.Select(_ => ActorAction.Stay)],
+                new Dictionary<ActorSide, int> { [ActorSide.Hero] = 0 },
+                new Dictionary<ActorSide, LearningFigures>());
         }
     }
 

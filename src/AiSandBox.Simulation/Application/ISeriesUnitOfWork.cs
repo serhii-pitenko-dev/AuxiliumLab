@@ -115,13 +115,16 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
 
     void Add(Training training);
 
-    /// <summary>Deletes the training with its stages and its models.</summary>
+    /// <summary>Deletes the training with its stages, its models and its points.</summary>
     void Remove(Training training);
 
     /// <summary>The model of a side, of a stage that is finished in the same unit.</summary>
     /// <param name="model">Of one side.</param>
     /// <param name="isFirst">False: it replaces an earlier one of the side.</param>
     void SetModel(SavedModel model, bool isFirst);
+
+    /// <summary>New points of a training that is changed in the same unit. They are not changed by it.</summary>
+    void AddPoints(IReadOnlyCollection<TrainingPoint> points);
 
     /// <summary>Saves all changes of this unit in one transaction. Called at most once.</summary>
     /// <exception cref="RequestKeyTakenException">

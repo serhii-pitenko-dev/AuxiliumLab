@@ -7,7 +7,7 @@ namespace AiSandBox.Host.Series;
 internal static class StatisticsMapping
 {
     public static SeriesComparisonDto ToDto(this SeriesComparison comparison) =>
-        new(comparison.SameConditions, [.. comparison.Series.Select(ToDto)]);
+        new(comparison.SameConditions, [.. comparison.Series.Select(ToDto)], comparison.ReadyMapGroups);
 
     public static PagedListDto<SeriesFiguresDto> ToDto(this SeriesFiguresList list) =>
         new([.. list.Items.Select(ToDto)], list.Total);

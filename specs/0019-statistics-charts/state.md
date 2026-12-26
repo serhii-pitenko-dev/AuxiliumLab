@@ -13,15 +13,15 @@ baseline: 2899 passed in 6 projects, all green   # unit tests before the feature
 updated: 2026-12-26
 
 ## Next step
-- Part (a): T-1 to T-4, then the first pass of the tester
+- Pass (a) of test round 1 (tester, in a clone of the repository in the scratchpad) and T-5 to T-8 (implementer) at the same time
 
 ## Tasks
 | Id | Status |
 |---|---|
-| T-1 | open |
-| T-2 | open |
-| T-3 | open |
-| T-4 | open |
+| T-1 | done |
+| T-2 | done |
+| T-3 | done |
+| T-4 | done |
 | T-5 | open |
 | T-6 | open |
 | T-7 | open |
@@ -45,3 +45,4 @@ updated: 2026-12-26
 - 2026-12-26: trial of the drawing (results in `spec.md`): own SVG
 - 2026-12-26: approved by the user
 - 2026-12-26: 0014 merged into `main`; preflight without FAIL (database WARN: the Compose database is stopped, not needed); spec compared with the finished code of 0014, nothing differs; plan written
+- 2026-12-26: T-1 to T-4 done (reports/implement-1.md); build, references and 2923 unit tests green, `ml/` 40. Equal returns other than 0 give a finite, very low prediction of the library because of rounding: it is saved as it is (requirement 3) and drawn on the edge (requirement 15)

@@ -195,7 +195,7 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
         lock (gate)
         {
             return Task.FromResult(rows.TryGetValue(id, out var row) ? ToSavedSeries(row.Series) : null);
-        }
+        }
     }
 
     public Task<SavedSeriesPage> ListAsync(
@@ -555,6 +555,7 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
                 Trainings = [.. addedTrainings, .. GetChangedTrainings()],
                 RemovedTrainings = [.. removedTrainings.Select(training => training.Id)],
                 Models = [.. addedModels.Select(item => item.Model)],
+                Points = [.. addedPoints],
             };
             if (save.Series.Count + save.Removed.Count + save.Results + save.Recordings + save.RemovedRecordings
                 + save.Presets + save.Trainings.Count + save.RemovedTrainings.Count == 0)
@@ -738,6 +739,9 @@ internal sealed record SeriesSave(
 
     /// <summary>Of a finished stage, one for each side that has learned.</summary>
     public IReadOnlyList<SavedModel> Models { get; init; } = [];
+
+    /// <summary>New ones.</summary>
+    public IReadOnlyList<TrainingPoint> Points { get; init; } = [];
 
     /// <summary>The only one. Null when there is none.</summary>
     public SavedModel? Model => Models.SingleOrDefault();

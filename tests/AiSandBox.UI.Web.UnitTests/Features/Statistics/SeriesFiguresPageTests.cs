@@ -361,7 +361,7 @@ public sealed class SeriesFiguresPageTests
     private SeriesDto Get(long id) => list.Find(series => series.Id == id) ?? throw TestData.SeriesNotFound();
 
     private SeriesComparisonDto Compare(IReadOnlyList<long> ids) =>
-        new(true, [.. ids.Select(id => TestData.CreateFigures(Get(id)))]);
+        new(true, [.. ids.Select(id => TestData.CreateFigures(Get(id)))], []);
 
     private static async Task AdvanceAsync(UiTestContext context, IRenderedComponent<MainLayout> page, int seconds)
     {

@@ -22,6 +22,8 @@ internal sealed class SimulationDbContext(DbContextOptions<SimulationDbContext> 
 
     public DbSet<SavedModel> Models => Set<SavedModel>();
 
+    public DbSet<TrainingPoint> TrainingPoints => Set<TrainingPoint>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -33,5 +35,6 @@ internal sealed class SimulationDbContext(DbContextOptions<SimulationDbContext> 
         modelBuilder.ApplyConfiguration(new TrainingMapping());
         modelBuilder.ApplyConfiguration(new TrainingStageMapping());
         modelBuilder.ApplyConfiguration(new SavedModelMapping());
+        modelBuilder.ApplyConfiguration(new TrainingPointMapping());
     }
 }
