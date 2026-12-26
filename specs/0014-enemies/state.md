@@ -56,6 +56,8 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
 | TD-1 | test 1 | minor | In the tests, older than this feature: concurrency tests of Simulation reach their limit of 30 s when all test projects run at once; `--max-parallel-test-modules 1` is green | open |
+| TD-2 | test 1 (OC-4) | minor | Player: no space between the position and *Seen by an enemy* ("Enemy 3Seen by an enemy: no"); the class `column-gap-4` does not exist (`PlayerStatus.razor`) | open |
+| TD-3 | test 1 (OC-4) | minor | Player at 1700 px with enemies: the third switch goes to a line of its own and the map loses a line of height. Fix: *Show enemy vision* stands in the line of *Seen by an enemy* | open |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -94,3 +96,4 @@ Earlier wish of the user: the visible area of an enemy in a light red tint; the 
 - 2026-12-25: paused on the word of the user in the middle of the pass (a). The tester was stopped; its tests are committed unfinished: they build, but no full run and no report `test-1.md` exist, and nobody has checked them against TT-1 to TT-5. Its last words: three red integration tests had old test data and were adapted, the new and changed integration classes were to be run next. The changed value in `SeriesReadyMapsTests` (2 to 3) is the version of the format that does not exist, not a number of episodes. No program or container of the run is left
 - 2026-12-26: the user continues; the same tester goes on with the pass (a)
 - 2026-12-26: test round 1, pass (a) done (reports/test-1.md): no defect in the product, 2776 tests green one project after another (exit code 0); two runs with all projects at once had 3 timeouts each. Decision: the run one after another has every project and no filter, so it counts for this pass; TD-1 goes to the tester with the pass (b), and the last full run of the feature is made with the plain command
+- 2026-12-26: OC-4 for part (a) done in headless Edge: pass, two minor defects of the look (TD-2, TD-3), to be fixed with T-15. T-9 to T-11 are with the implementer; OC-1 waits for a quiet computer

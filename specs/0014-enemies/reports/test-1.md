@@ -103,3 +103,21 @@ None that blocks a criterion.
 | Criterion | Steps | Expected |
 |---|---|---|
 | AC-25 | Run with 3 enemies, start, watch the episode, switch both areas off and on | The two areas, their overlap and the actors can be told apart; it is clear whether the hero is seen |
+
+## OC-4, part (a) (Architect, 2026-12-26)
+Host in Release from a clone of `01aa885` with a throwaway PostgreSQL, headless Edge 1700 x 950. Result: **pass**, no errors in the console of the browser, two minor defects.
+
+| Looked at | Seen |
+|---|---|
+| *Run*, form | with 0 enemies two lines; with 3 the line *Enemies* with distance, speed, radius and brain, in line with its title |
+| *Run*, GoRight and Random against 3 Chasers, 20 x 14 | the red area under the blue one, the mix and the grey can be told apart; enemies are red squares with numbers; blocks stay readable in all tints |
+| End of a lost episode | *Caught by enemy 2 after 13 turns, 39 steps of the hero, 111 of all actors*; the square of the enemy is seen behind the hero |
+| Jump into the middle of a turn, one step back | position, areas, *Seen by an enemy* and trail are those of the shown step |
+| Journal, *Only the hero* | only the steps of the hero with their own numbers, also while a step of an enemy is shown |
+| *Show enemy vision* off | only the red area goes |
+| *Start series* | one line per row at 1700 px, the line *Enemies* below it; 50 enemies with 10,000 turns: *At most 970* at *Turns* |
+| Recording of 150 x 100 with 50 enemies, 29,109 steps | a jump to step 20,000 works; enemies and areas are readable |
+| Executions, statistics | *GoRight against 3 x Chaser*; 200 episodes, 31.5% won; the note on the steps of the hero |
+
+- **TD-2, minor:** no space before *Seen by an enemy* (`column-gap-4` is no class of MudBlazor).
+- **TD-3, minor:** at 1700 px *Show explored* goes to a second line, so the map is one line lower than without enemies.
