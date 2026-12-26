@@ -105,11 +105,24 @@ Existing tests are adapted by the implementer with the task that breaks them, ne
 | TT-8 | (b) | trainer (unittest, in the image) | AC-15 | Advantages by an own calculation in the test, not by the code under test |
 | TT-9 | (c), (d) | unit, integration, trainer | AC-14 to AC-17 for the joint modes, AC-21 | Weights compared bit by bit |
 
+**What is checked of a training** (user decision, 2026-12-26, for all models and algorithms): that the program does exactly what the settings say, never how well a model learns; the user explores that in the product. No long training for the sake of its result.
+
+| Check | Where |
+|---|---|
+| What a model sees: small map, numbers calculated before (blocks, exit, enemies, radius) | TT-6 (AC-11) |
+| An action is executed by the actor for which it was chosen, also with several enemies and games in one message | TT-7 (AC-14) |
+| Rewards: scripted episode, the sum is exactly that of the settings, each side its own | TT-6 (AC-13) |
+| End of an episode: win, loss and turn limit each with its own reward and its own count, the last reward is not lost | TT-6, TT-7 (AC-13, AC-14) |
+| Who learns: the weights of a learning side change, those of the other do not | TT-8, TT-9 (AC-15) |
+| Settings: every value of the form arrives unchanged in the request, in the saved training and, where the trainer needs it, in its message | TT-7 with bUnit (AC-14, AC-21) |
+| Finished model: for equal inputs Python and .NET choose the same action, also for version 2 and for an enemy | TT-6 with stored examples (AC-12) |
+| Control task with a known answer | OC-2 |
+
 ## One-off checks
 | Id | Covers | Run by (tester / Architect for UI or subagents) | Command or steps | Expected |
 |---|---|---|---|---|
 | OC-1 | AC-22 | Architect, announced to the user right before and after (about 2 minutes, computer quiet) | Host in Release with a database of its own (D-29); a recorded episode 150x100 with 50 enemies and at least 1,000 steps in all; 1 request to warm up, then 10 times the last 100 steps after another recording was read, so that it is loaded anew each time | the slowest answer below 1 second |
-| OC-2 | AC-23 | tester | Real trainer (image of this branch, tag of its own), Host with a database of its own; four trainings on 10x10 with one enemy; `BothInTurns` with 1 learning per phase; then a live run with every model | each learning side has learned at least twice, every model plays |
+| OC-2 | AC-23 | tester | Real trainer (image of this branch, tag of its own), Host with a database of its own; four trainings on 10x10 with one enemy; `BothInTurns` with 1 learning per phase; then a live run with every model. Before them the control task: hero alone on 2x1, no blocks, speed 1, 1 turn, rewards fixed in the check, about 20,000 episodes | each learning side has learned at least twice, every model plays; nothing else of the four trainings is judged. Control task: the exit is the neighbour cell, a random hero finds it in about 1 of 9 episodes, a trained one nearly always; if not, look for the fault in the chain or in the check |
 | OC-3 | AC-24 | tester | `dotnet build AiSandBox.slnx`, `pwsh -NoProfile -File engineering/check-references.ps1`, `dotnet ef migrations has-pending-model-changes` for Simulation | 0 warnings, 0 errors, no violations, no pending changes |
 | OC-4 | usability of each part (requirement 29) | Architect | After each part: the pages of this part in the browser with a real Host | no error, the part can be used |
 
