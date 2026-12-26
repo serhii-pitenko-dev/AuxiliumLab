@@ -51,7 +51,7 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Joint training | A training in which the hero and the enemies both learn, in turns or at once; it makes two models. | |
 | Phase | In a joint training in turns: the time in which one side learns and the other only plays. | Stage |
 | Rollout | The decisions of one side that the trainer has collected since its last learning. The model learns from it once, then it is dropped. | Journal; recording |
-| Point | What has happened in a training since the point before: ended episodes by outcome, rewards, figures of the algorithm. Made after a learning, at most about 100 per stage; the charts are drawn from them. | A step; a rollout |
+| Point | What has happened in a training since the point before: ended episodes by outcome, rewards, figures of the algorithm. Made after a learning and at the end of a stage, at most about 100 per stage; the charts are drawn from them. | A step; a rollout |
 | Randomness | How evenly a model that learns chooses among the nine actions: 100% all equally likely, 0% always one certain action. From the entropy of the policy. | The random number generator of the episodes |
 | Prediction | How much of the variance of the rewards to come a model that learns explains with its own estimate: 100% all, 0% nothing, below 0 worse than nothing. | Success |
 | Found exits, catches | The share of episodes that reached the exit, or in which the hero was caught, among the last 1,000 ended ones of a stage. When one side learns, its share is the success of the stage: it has *reached* the threshold when the share is not below it. | Success rate (of all episodes of a series) |

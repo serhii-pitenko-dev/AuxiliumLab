@@ -5,7 +5,7 @@ status: in progress    # in progress | waiting for user | waiting for external r
 mode: interactive      # interactive | batch
 branch: feature/0019-statistics-charts   # feature/NNNN-short-name
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
-reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: 6fc9a95c01a7559c6c68fbce2f6d42288dad498a   # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 81067006b86b7b0deea220b90abce2cb1487c4f7   # HEAD after the dependency merges; the reviewer diffs against it
 test round: 1          # max 6
 review round: 1        # max 6
@@ -13,7 +13,7 @@ baseline: 2899 passed in 6 projects, all green   # unit tests before the feature
 updated: 2026-12-26
 
 ## Next step
-- Review round 1; OC-2 (speed) when the user has finished looking at the copy on port 5080
+- Review round 1, repairs, full run, merge into `main` and push (go-ahead given)
 
 ## Tasks
 | Id | Status |
@@ -32,11 +32,13 @@ updated: 2026-12-26
 |---|---|---|---|---|
 | TD-1 | test 1 | minor | Six integration test classes expected the number of migrations without `TrainingPoints` (tests only) | fixed |
 | TD-2 | test 1 | minor | OC-4: the last label of the horizontal axis is cut at the right side when it is long and lies on the end of the axis (7,000,000 steps) | fixed |
+| RV-1 | review 1 | minor | overview, glossary: the point at the end of a stage is missing | fixed |
+| RV-2 | review 1 | minor | Rule of Simulation: the reward of the enemies is divided in `TrainingGames` | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
-| AC-21 | Open *Statistics*, *Charts* with own trainings and series | pending |
+| AC-21 | Open *Statistics*, *Charts* with own trainings and series | confirmed 2026-12-26 |
 
 ## Blocker
 - None
@@ -53,3 +55,6 @@ updated: 2026-12-26
 - 2026-12-26: the user looked at the page (own axis for each chart, common one above; *Refresh*): both axes in one row and no *Refresh* were proposed, the user leaves it as it is for now
 - 2026-12-26: pass (b) of test round 1: AC-9 to AC-16 and AC-18 passed, no defect; full run on `d01649e` with the new tests 3339 passed, `ml/` 43 (reports/test-1.md). OC-1 passed: two real trainings, sums of the points equal the episodes of all four stages (500, 400, 604, 451), the line of a running training grows. OC-4: all values and axes of both kinds in headless Edge, TD-2
 - 2026-12-26: TD-2 repaired by the Architect with a test; build, references and the 874 tests of the UI green
+- 2026-12-26: the user has looked at the page and agrees (AC-21 confirmed); go-ahead for the merge into `main` and the push; further changes go into a spec of their own
+- 2026-12-26: OC-2 (AC-20, speed) waived by the user, who looks at the speed themself later. Known only from a trial of the script while the full run was going on: adding 9 trainings to 6 charts (20 lines of 1,000 points each) took 3.3 and 3.5 s; the change of the axis was not measured
+- 2026-12-26: review round 1: approve; RV-1 and RV-2 (documents) repaired

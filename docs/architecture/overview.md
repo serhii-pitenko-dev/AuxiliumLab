@@ -197,7 +197,7 @@ The input of the model is made by Decision (`IModelInputs`), the same code as in
 
 Actors that do not learn are answered by Decision inside Host, so only the actors of the learning sides cost messages. A decision is complete when its actor decides again or the episode ends: what happens in between, also in the turns of others, belongs to its reward.
 
-**Points** (feature 0019) keep what has happened over the time of a training, at most about 100 per stage: `Domain/PointRecorder.cs` adds up the ended episodes, their rewards and the figures of the learnings (*randomness*, *prediction*) and makes a point after a learning when at least 1/100 of the episodes of the stage have ended. Points are only added, never changed or joined; a crash or a failure costs at most the last one. `GET /api/trainings/{id}/points?after=n` gives them as counts and sums; the UI calculates shares and averages.
+**Points** (feature 0019) keep what has happened over the time of a training, at most about 100 per stage: `Domain/PointRecorder.cs` adds up the ended episodes, their rewards and the figures of the learnings (*randomness*, *prediction*) and makes a point after a learning when at least 1/100 of the episodes of the stage have ended since the point before, and at the end of a stage from the rest, also without a learning. Points are only added, never changed or joined; a crash or a failure costs at most the last one. `GET /api/trainings/{id}/points?after=n` gives them as counts and sums; the UI calculates shares and averages.
 
 ## Flow: watch an episode
 Exists since feature 0005. Decisions and reasons: ADR 0005; details: `specs/0005-ui/spec.md`.
