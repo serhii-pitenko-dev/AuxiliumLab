@@ -8,7 +8,7 @@ approved:              # date, set by the architect only after the user's explic
 > Points marked **(proposed)** are not decided by the user yet.
 
 ## Problem
-Old trainings, series and recordings pile up, and today they can only be removed one by one (recordings: only all of a series). A few other places of the UI mislead or lack information: the name of a new training does not show every setting that makes it different, the preset buttons seem to belong to the brain, a running training does not say how long it will still take, and to repeat a training or run with one change, all its settings have to be typed again.
+Old trainings, series and recordings pile up, and today they can only be removed one by one (recordings: only all of a series). A few other places of the UI mislead or lack information: the name of a new training stops following the settings once the user has typed one, the preset buttons seem to belong to the brain, a running training does not say how long it will still take, and to repeat a training or run with one change, all its settings have to be typed again.
 
 ## Scope
 - In scope:
@@ -52,9 +52,14 @@ Old trainings, series and recordings pile up, and today they can only be removed
 6. **Existing buttons** stay: *Cancel* of a series and a training, *Delete all recordings*.
 
 ### New training
-7. **Name.** Already there (specs 0010, 0014, 0015): the default name follows who learns, the largest stage, the block share, the radius and the number of enemies, for example `PPO hero 30x30 b20 r5 e2`. A name typed by the user stays as typed; an emptied field follows again. This does not change.
-   - New **(proposed)**: the default name also has the speed of the learning side, `s3`, after the radius. Without enemies: `PPO 30x30 b20 r5 s3`.
-   - The name that Host gives and the one in the form are always the same text, except for the number of the training. It has at most 50 characters with the largest values.
+7. **Name** (user decision, 2026-12-27; replaces requirement 11 of spec 0010). The automatic name is made as today (specs 0014, 0015) from who learns, the largest stage, the block share, the radius and the number of enemies, for example `PPO hero 30x30 b20 r5 e2`.
+   - By default the name follows the settings, also after the user has typed one: every change of a setting of the form sets the automatic name again. So a typed name counts only when typing it was the last change. A setting that is left without a change, and an error of the server, do not touch the name.
+   - A small checkbox at the field, *Keep my name*, is off by default. While it is on, no setting changes the name. Switching it on keeps the text that is there; switching it off sets the automatic name at once.
+   - The hint under the field says what holds now: the name follows the settings and gets the number of the training; or a typed name that the next change of a setting replaces; or a name that is kept.
+   - An emptied field gets the automatic name when it is left; with *Keep my name* it is an error of the form, *Enter a name or switch off Keep my name*.
+   - Only the automatic name is made by Host and gets the number of the training. A typed or kept name is sent as it is.
+   - **(proposed)** The automatic name also has the speed of the learning side, `s3`, after the radius: `PPO 30x30 b20 r5 s3`.
+   - The name that Host makes and the one in the form are always the same text, except for the number. It has at most 50 characters with the largest values.
 
 ### Presets
 8. **Buttons** (Run, Start series). *Delete* is inside the open list of presets, at each name; it asks first, does not choose the preset, and is disabled for the last one. *Save as preset* stands directly at the field *Preset*, and a clear gap separates both from *Brain*. Both can be reached by keyboard and have a label for screen readers. The limits of lines and rows of spec 0010 (requirements 2 and 4) still hold.
@@ -82,7 +87,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
     | Saved live run | its row in Executions | Run |
 
     - Copied is everything that the form has: for a training who learns, map settings, brain or model of the opponent, enemies, rewards, threshold and the table of stages as it was started, not a new proposal; for a series the episode settings, brain or model, number of episodes, threads and recording; for a live run the episode settings and brain or model. Results, progress and state are not copied. The values are the saved ones, also where today's defaults differ.
-    - The name of a training is not copied, because names are unique: the field has the default name of requirement 7, which follows the settings. The form says from which one it was filled.
+    - The name of a training is not copied, because names are unique: the field has the default name of requirement 7, which follows the settings, and *Keep my name* is off. The form says from which one it was filled.
     - **(proposed)** The seed is copied and stands in its field, which can be emptied with one click for a new one. With an equal seed and equal maps the effect of one changed setting can be compared; a hint at the field says that an equal seed gives equal maps.
     - When a model that was used is deleted, its field is empty and marked, and the form cannot be sent before another brain is chosen. A value that is no longer allowed is shown with its error; it is not corrected silently.
     - A series on a ready map cannot be started in the UI yet (spec 0016), so its button is disabled with this reason.
@@ -98,7 +103,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
 - AC-6 [test]: Given 3 ticked rows and a connection that breaks at the second, then the third is not sent, the message says that the outcome of the second is not known, and nothing is sent twice. A row answered with *not found* counts as deleted.
 - AC-7 [test]: Given a running, a queued and a completed series on PostgreSQL, when they are deleted together, then all three are gone with results and recordings, and the queue goes on with the next one.
 - AC-8 [test]: Given a series with recordings that is not running, when two of them are deleted, then only these are gone, and series, figures and the other recordings are unchanged. While the series runs, it is refused and nothing changes.
-- AC-9 [test]: Given the form of a training, when each setting of requirement 7 is changed, then the default name changes with it and equals the name of Host without the number; a typed name stays; an emptied field follows again. With the largest values it has at most 50 characters.
+- AC-9 [test]: Given the form of a training with *Keep my name* off, when any setting is changed, also after a name was typed, then the name is the automatic one for the new settings and equals the name of Host without the number. A name typed last is sent as typed. Given it on, then no setting changes the name; switched off, the automatic name is there at once. An emptied field gets the automatic name, or the error with *Keep my name*. A refused start changes no name. With the largest values the automatic name has at most 50 characters.
 - AC-10 [test]: Given the list of presets, when *Delete* at a preset that is not chosen is confirmed, then this one is deleted and the choice stays; the last one cannot be deleted.
 - AC-11 [one-off]: Given Run and Start series in the browser with 1700 x 950 pixels, then *Save as preset* is at the field *Preset* with a clear gap before *Brain*, and the limits of lines and rows of spec 0010 hold.
 - AC-12 [test]: Given calculated learnings with known times and episodes, then the time left is the one calculated by hand: with 30 episodes in one learning (3 learnings are used), with 3 learnings of 5 episodes (more are used), after the start of a new stage (*not known yet*), and in the last rollout (*finishing*).
@@ -117,7 +122,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
 - Assumption to check in the plan: the points of spec 0019 are not enough for requirement 9, because one point can cover several learnings; Host then has to keep the latest learnings of the running stage.
 
 ## Open questions
-1. Name of a training: which change did not show in the name? The form of the user had the typed name *PPO* (screenshot, 2026-12-27), and a typed name does not follow the settings. Is it enough to make that visible with a way back to the default name, or shall the settings be added to a typed name? Separate from this, proposed: add the speed.
+1. Automatic name of a training: shall it also have the speed? Proposed: yes.
 2. Unfinished rows: may they be ticked and deleted together with the others? Proposed: yes, named separately in the dialog.
 3. Recordings: single recordings too, or only trainings and series? Proposed: yes, because the wish says every list.
 4. *Start similar*: is the seed copied, or left empty? Proposed: copied, as the wish says all the same parameters, and it can be emptied with one click.
