@@ -7,17 +7,18 @@ branch: feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 24bf1a29c5c641ec168029fb0345239010716a44
-test round: 0          # max 6
+test round: 1          # max 6
 review round: 0        # max 6
 baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-27
 
 ## Next step
-- Tests of part T (TT-1, OC-1, OC-2, OC-5), then part A. The measurement OC-4 only when the user says that the computer is free (user, 2026-12-27: a game may run now).
+- Part A (T-5 to T-8). The measurement OC-4 and the three passes of AC-48 only when the user says that the computer is free.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| TD-1 | 1a | minor | `affected`: a changed integration test that is not named is not run, and nothing says so | open |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -47,3 +48,4 @@ updated: 2026-12-27
 - 2026-12-27: plan confirmed by the user, who is away now and approves the work of the spec; go on through the stages without waiting
 - 2026-12-27: T-1 and T-2 done, build and 3089 unit tests green; heavy project about 6 min in two partial runs (report implement-1)
 - 2026-12-27: T-3 and T-4 done (report implement-2)
+- 2026-12-27: test round 1, slice T passed (report test-1a); all 8 projects ran complete: 3089 unit, 234 + 23 integration. Counts as `affected passed` for the commit of this entry. The two integration projects took 7:41 and 7:31 with load on the computer: AC-49 is at risk
