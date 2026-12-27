@@ -37,7 +37,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
    | Trainings | the training with its data and models, as *Cancel* on its page |
    | Executions, *Series runs* and *Live runs* | the series with its results and recordings, as *Cancel* in its row |
    | Series figures | the same series; the ticks that exist there for *Compare selected* are used |
-   | Recordings of a series **(proposed)** | the recordings of the ticked episodes; the series and its figures stay |
+   | Recordings of a series **(proposed, easy to drop: only this row, the last sentence of requirement 3 and AC-8 depend on it)** | the recordings of the ticked episodes; the series and its figures stay |
 
 2. **Ticking.** A click on the box does not open the row. The box in the header ticks or unticks all rows of the shown page. When the list has more pages, *Select all N* then ticks the rows of all of them, as they are at this moment; a row that is added later is not ticked. Ticks stay when the list is read again and on another page; the two lists of Executions have their own. The page says how many rows are ticked and has *Clear selection*. A row that no longer exists loses its tick. Leaving the page forgets the ticks. *Delete selected* is disabled without a tick.
 3. **Unfinished rows** (user decision, 2026-12-27). All rows can be ticked and are deleted in one batch: queued, running, stopped and interrupted ones too, as *Cancel* already deletes them in every state. The dialog of requirement 4 names them separately. A running one is ended first. For recordings the existing rule stays: not while their series is running.
@@ -123,5 +123,5 @@ Old trainings, series and recordings pile up, and today they can only be removed
 
 ## Open questions
 1. Automatic name of a training: shall it also have the speed? Proposed: yes.
-2. Recordings: single recordings too, or only trainings and series? Proposed: yes, because the wish says every list.
+2. Recordings: single recordings too, or only trainings and series? In the draft: yes, because the wish says every list; not confirmed by the user, easy to drop.
 3. *Start similar*: is the seed copied, or left empty? Proposed: copied, as the wish says all the same parameters, and it can be emptied with one click.
