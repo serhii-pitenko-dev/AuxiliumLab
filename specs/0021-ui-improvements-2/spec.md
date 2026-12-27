@@ -8,7 +8,7 @@ approved:              # date, set by the architect only after the user's explic
 > Points marked **(proposed)** are not decided by the user yet.
 
 ## Problem
-Old trainings, series and recordings pile up, and today they can only be removed one by one (recordings: only all of a series). A few other places of the UI mislead or lack information: the name of a new training does not show every setting that makes it different, the preset buttons seem to belong to the brain, and a running training does not say how long it will still take.
+Old trainings, series and recordings pile up, and today they can only be removed one by one (recordings: only all of a series). A few other places of the UI mislead or lack information: the name of a new training does not show every setting that makes it different, the preset buttons seem to belong to the brain, a running training does not say how long it will still take, and to repeat a training or run with one change, all its settings have to be typed again.
 
 ## Scope
 - In scope:
@@ -20,6 +20,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
   | W-3 | Preset: save and delete stand where they belong (2026-12-26, confirmed) | 8 |
   | W-4 | Running training: about how much time is left (2026-12-26, confirmed) | 9 |
   | W-5 | New training: the default threshold of found exits is 55% instead of 80% (user decision, 2026-12-27) | 10 |
+  | W-6 | Start a new training or run from an existing one, with its parameters filled in and free to change (2026-12-27) | 11 |
 - Out of scope:
   - Undo, a recycle bin, or deletion by a filter ("all failed").
   - Stop or resume of several rows at once.
@@ -71,6 +72,23 @@ Old trainings, series and recordings pile up, and today they can only be removed
    - The default of a training with enemies stays 30.
    - **(proposed)** The fixed 80% that marks a stage without enemies in a training with enemies stays: it is not a setting, does not decide about the early end, and is calculated when a training is read, so another number would also change the marks of old trainings.
 
+### New one from an existing one
+11. **Start similar.** A training, a series run and a saved live run have the button *Start similar*, in every state. It opens the form of a new one, filled with the settings of the existing one; the user can change everything, and nothing starts before *Start* or *Run* is pressed. The existing one does not change.
+
+    | From | Where the button is | Opens |
+    |---|---|---|
+    | Training | its page and its row in Trainings | New training |
+    | Series run | its row in Executions | Start series with one row |
+    | Saved live run | its row in Executions | Run |
+
+    - Copied is everything that the form has: for a training who learns, map settings, brain or model of the opponent, enemies, rewards, threshold and the table of stages as it was started, not a new proposal; for a series the episode settings, brain or model, number of episodes, threads and recording; for a live run the episode settings and brain or model. Results, progress and state are not copied. The values are the saved ones, also where today's defaults differ.
+    - The name of a training is not copied, because names are unique: the field has the default name of requirement 7, which follows the settings. The form says from which one it was filled.
+    - **(proposed)** The seed is copied and stands in its field, which can be emptied with one click for a new one. With an equal seed and equal maps the effect of one changed setting can be compared; a hint at the field says that an equal seed gives equal maps.
+    - When a model that was used is deleted, its field is empty and marked, and the form cannot be sent before another brain is chosen. A value that is no longer allowed is shown with its error; it is not corrected silently.
+    - A series on a ready map cannot be started in the UI yet (spec 0016), so its button is disabled with this reason.
+    - When the existing one was deleted in the meantime, the form says so and has its defaults.
+    - A reload of the page fills the form again from the same one.
+
 ## Acceptance criteria
 - AC-1 [test]: Given each list of requirement 1 (bUnit), when rows are ticked on two pages and the list is read again, then the ticks and their number stay; the box in the header changes only the shown page; a click on a box does not open the row; *Clear selection* removes all; a row that is gone is not counted.
 - AC-2 [test]: Given Executions, when rows are ticked in *Series runs* and the user switches to *Live runs*, then none of them is ticked or deleted there.
@@ -85,6 +103,8 @@ Old trainings, series and recordings pile up, and today they can only be removed
 - AC-11 [one-off]: Given Run and Start series in the browser with 1700 x 950 pixels, then *Save as preset* is at the field *Preset* with a clear gap before *Brain*, and the limits of lines and rows of spec 0010 hold.
 - AC-12 [test]: Given calculated learnings with known times and episodes, then the time left is the one calculated by hand: with 30 episodes in one learning (3 learnings are used), with 3 learnings of 5 episodes (more are used), after the start of a new stage (*not known yet*), and in the last rollout (*finishing*).
 - AC-14 [test]: Given the options, the form and a request without a threshold, then a new training without enemies has 55 and one with enemies 30. A training saved before with 80 is still judged and shown by 80; so is a stage without enemies in a training with enemies.
+- AC-15 [test]: Given a training whose every setting differs from the default, with a changed table of stages, when *Start similar* is pressed, then the form has all its values, the name is the default one for them, and an unchanged start sends the same settings and seed. The same for a series with recording and a trained model, and for a saved live run. Nothing is sent before the start, and the existing one is unchanged.
+- AC-16 [test]: Given a training or series whose used model is deleted, then the brain is marked and the start is not possible before another one is chosen. Given a value outside the limits of today, then it is shown with its error. Given a series on a ready map, then the button is disabled with the reason. Given an id that does not exist, then the form says so and has the defaults.
 - AC-13 [manual]: Given the lists, the forms and a running training, when the user works with them, then selection, preset buttons and time left are clear.
 
 ## Constraints and assumptions
@@ -100,3 +120,4 @@ Old trainings, series and recordings pile up, and today they can only be removed
 1. Name of a training: which change did not show in the name? The form of the user had the typed name *PPO* (screenshot, 2026-12-27), and a typed name does not follow the settings. Is it enough to make that visible with a way back to the default name, or shall the settings be added to a typed name? Separate from this, proposed: add the speed.
 2. Unfinished rows: may they be ticked and deleted together with the others? Proposed: yes, named separately in the dialog.
 3. Recordings: single recordings too, or only trainings and series? Proposed: yes, because the wish says every list.
+4. *Start similar*: is the seed copied, or left empty? Proposed: copied, as the wish says all the same parameters, and it can be emptied with one click.
