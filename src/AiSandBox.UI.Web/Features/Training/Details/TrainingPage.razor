@@ -38,6 +38,12 @@ else
 {
     <div class="mb-4">
         <MudText Class="training-summary" Typo="Typo.h6" HtmlTag="p">@TrainingTexts.GetSummary(training)</MudText>
+        @if (TimeLeftText.Create(training) is { } left)
+        {
+            <MudTooltip Text="@left.Explanation">
+                <MudText Class="training-time-left" Typo="Typo.body2" aria-description="@left.Explanation">@left.Text</MudText>
+            </MudTooltip>
+        }
         <QueuePlace Place="training.Queue" />
         @if (TrainingTexts.GetReasonNotToRun(training) is { } reason)
         {

@@ -27,7 +27,8 @@ internal sealed class TrainingPointMapping : IEntityTypeConfiguration<TrainingPo
         builder.Property(point => point.TurnLimits).HasColumnName("turn_limits");
         builder.Property(point => point.Steps).HasColumnName("steps");
 
-        // Optional groups: all their columns are null for a side that does not learn.
+        // Optional groups: all their columns are null in a point of before feature 0021, or for a side that does not learn.
+        builder.ComplexProperty(point => point.Collisions, collisions => collisions.HasCollisionColumns());
         builder.ComplexProperty(point => point.Hero, side => Configure(side, "hero"));
         builder.ComplexProperty(point => point.Enemies, side => Configure(side, "enemy"));
     }

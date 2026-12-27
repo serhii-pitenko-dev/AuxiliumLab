@@ -114,7 +114,21 @@ public sealed class TrainingPointsStorageTests
         await using var trainer = await StartTrainerAsync(isJoint);
         await using var scenario = await StartAsync(trainer);
         var id = await StartTrainingAsync(scenario, isJoint, stages: 1);
-        Assert.AreEqual("Completed", (await WaitForEndAsync(scenario, id, Token)).State);
+        var training = await WaitForEndAsync(scenario, id, Token);
+        Assert.AreEqual("Completed", training.State);
+
+        // Spec 0021: nobody is blocked. Without enemies 1,024 episodes of 64 steps have ended, and the latest 1,000 count.
+        var stage = training.Stages[0];
+        Assert.AreEqual(
+            (new CountedShareDto(0, isJoint ? 2080 : 64_000), new CountedShareDto(0, 0), new CountedShareDto(0, isJoint ? 4160 : 0)),
+            (stage.BlockedSteps, stage.WalkedIntoEnemy, stage.EnemiesInEachOthersWay));
+        Assert.AreSequenceEqual(
+            [isJoint ? "0 0 4160 0" : "0 0 0 0"],
+            await scenario.QueryAsync(
+                """
+                SELECT concat_ws(' ', sum(blocked_steps), sum(walked_into_enemy), sum(enemy_steps), sum(enemy_steps_blocked_by_enemy))
+                FROM simulation.training_points
+                """));
 
         using var response = await scenario.Host.Client.GetAsync($"/api/trainings/{id}/points", Token);
         var text = await response.Content.ReadAsStringAsync(Token);

@@ -24,7 +24,21 @@ public sealed record SeriesFigures
     public required ValueSpread? WonTurns { get; init; }
 
     /// <summary>All blocked steps / all steps, over won and lost episodes.</summary>
-    public required double? BlockedStepShare { get; init; }
+    public required CountedShare BlockedSteps { get; init; }
+
+    /// <summary>
+    /// How many won and lost episodes have the numbers for the two figures below. Those played before feature 0021 have none, and
+    /// are in neither part of the shares.
+    /// </summary>
+    public required int EpisodesWithCollisions { get; init; }
+
+    /// <summary>
+    /// Episodes that ended by <see cref="EpisodeResult.WalkedIntoEnemy"/> / all caught ones. Null when no episode has the number.
+    /// </summary>
+    public required CountedShare? WalkedIntoEnemy { get; init; }
+
+    /// <summary>Steps of enemies that another enemy has blocked / all steps of enemies. Null as above.</summary>
+    public required CountedShare? EnemiesInEachOthersWay { get; init; }
 
     /// <summary>
     /// The average of steps / shortest path over the won episodes that have a shortest path; 1 is perfect.

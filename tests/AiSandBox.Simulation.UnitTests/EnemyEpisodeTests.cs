@@ -70,11 +70,11 @@ public sealed class EnemyEpisodeTests
     }
 
     [TestMethod]
-    [DataRow("A..#1.E", ActorAction.Left, DisplayName = "Block")]
-    [DataRow("A..1.E", ActorAction.Up, DisplayName = "Edge")]
-    [DataRow("A..1E", ActorAction.Right, DisplayName = "Exit")]
-    [DataRow("A..12.E", ActorAction.Right, DisplayName = "Other enemy")]
-    public async Task EnemyIsBlocked(string world, ActorAction action)
+    [DataRow("A..#1.E", ActorAction.Left, 0, DisplayName = "Block")]
+    [DataRow("A..1.E", ActorAction.Up, 0, DisplayName = "Edge")]
+    [DataRow("A..1E", ActorAction.Right, 0, DisplayName = "Exit")]
+    [DataRow("A..12.E", ActorAction.Right, 1, DisplayName = "Other enemy")]
+    public async Task EnemyIsBlocked(string world, ActorAction action, int blockedByEnemy)
     {
         // A wall in a row would close the way to the exit.
         var decisions = new ScriptedDecisionService(ActorAction.Stay, action, ActorAction.Stay, ActorAction.Stay);
@@ -83,7 +83,8 @@ public sealed class EnemyEpisodeTests
 
         var step = listener.Steps[1];
         Assert.AreEqual((First, StepResult.Blocked, 0), (step.ActorId, step.Result, step.Changes.Count));
-        Assert.AreEqual((1, 0), (result.Steps, result.BlockedSteps));
+        Assert.AreEqual(
+            (1, 0, blockedByEnemy), (result.Steps, result.BlockedSteps, result.EnemyStepsBlockedByEnemy));
         Assert.AreEqual(decisions.Observations[1].Position, decisions.Observations[2].Position);
     }
 
@@ -136,8 +137,36 @@ public sealed class EnemyEpisodeTests
         Assert.AreEqual(
             new EpisodeResult(EpisodeOutcome.Caught, 1, 2, 0, Seed, 5) 
             {
-                AllSteps = 2, CaughtBy = new ActorId(102), CaughtByNumber = 2,
+                AllSteps = 2, CaughtBy = new ActorId(102), CaughtByNumber = 2, WalkedIntoEnemy = true,
             }, result);
+    }
+
+    /// <summary>Spec 0021, requirement 12: only what the hero saw before the step counts.</summary>
+    [TestMethod]
+    [DataRow("A1.E", 0, false, ActorAction.Right)]
+    [DataRow("A1.E", 1, true, ActorAction.Right)]
+    [DataRow("A1.E", EpisodeLimits.WholeMapVision, true, ActorAction.Right)]
+    [DataRow("A.1E", 1, true, ActorAction.Right, ActorAction.Right, DisplayName = "Seen only after the first step")]
+    // Diagonal: further away than 1.
+    [DataRow("A../.1E", 1, false, ActorAction.DownRight)]
+    [DataRow("A../.1E", 2, true, ActorAction.DownRight)]
+    [DataRow("A.1.E", 5, false, ActorAction.Stay, ActorAction.Left, ActorAction.Left, DisplayName = "The enemy comes")]
+    public async Task HeroWalksOnlyIntoAnEnemyThatItSees(string world, int radius, bool expected, params ActorAction[] actions)
+    {
+        var result = await RunAsync(world, new ScriptedDecisionService(actions), maxTurns: 1, radius);
+
+        Assert.AreEqual((EpisodeOutcome.Caught, expected), (result.Outcome, result.WalkedIntoEnemy));
+    }
+
+    [TestMethod]
+    public async Task CellThatAnEnemyHasLeftIsFree()
+    {
+        var decisions = new ScriptedDecisionService(
+            ActorAction.Stay, ActorAction.Up, ActorAction.Stay, ActorAction.Right, ActorAction.Stay, ActorAction.Stay);
+
+        var result = await RunAsync("..../A1.E", decisions, maxTurns: 2);
+
+        Assert.AreEqual((EpisodeOutcome.TurnLimitReached, false), (result.Outcome, result.WalkedIntoEnemy));
     }
 
     [TestMethod]

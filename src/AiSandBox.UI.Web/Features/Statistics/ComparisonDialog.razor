@@ -34,7 +34,7 @@
                     @foreach (var (label, get) in FigureTexts.Comparison)
                     {
                         <tr @key="label">
-                            <th scope="row">@label</th>
+                            <th scope="row"><FigureName Name="@label" /></th>
                             @foreach (var figures in answer.Series)
                             {
                                 <td @key="figures.Series.Id" style="text-align: right">
@@ -45,6 +45,13 @@
                     }
                 </tbody>
             </MudSimpleTable>
+            @foreach (var figures in answer.Series)
+            {
+                if (FigureTexts.GetCollisionRemark(figures) is { } remark)
+                {
+                    <MudText @key="figures.Series.Id" Class="mt-2" Typo="Typo.body2">Series @figures.Series.Id: @remark</MudText>
+                }
+            }
             @if (answer.Series.Any(figures => figures.Series.Enemies.Count > 0))
             {
                 <MudText Class="mt-2" Typo="Typo.body2">@SeriesTexts.OnlyHeroCounts</MudText>

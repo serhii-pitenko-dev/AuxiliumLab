@@ -49,6 +49,9 @@ public sealed class BarPlotTests
     [DataRow("Turn limit", "22.2%")]
     [DataRow("Average steps of won episodes", "1,001.3")]
     [DataRow("Path compared with the shortest", "1.24")]
+    [DataRow("Blocked steps", "12.3% (12,345 of 100,000 steps of the hero)")]
+    [DataRow("Walked into an enemy", "— (no enemies)")]
+    [DataRow("Enemies in each other's way", "— (no enemies)")]
     public void ValuesAreOfTheEpisodesWithAResult(string value, string text)
     {
         var plot = Create(RunAxis.MapSize, RunValue.All.Single(item => item.Name == value), ChartData.Series(1));

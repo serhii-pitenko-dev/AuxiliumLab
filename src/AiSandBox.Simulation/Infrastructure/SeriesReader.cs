@@ -260,6 +260,10 @@ internal sealed class SeriesReader(DatabaseReader database)
                 min(turns) AS "MinTurns",
                 max(turns) AS "MaxTurns",
                 sum(blocked_steps) AS "BlockedSteps",
+                count(walked_into_enemy)::int AS "EpisodesWithCollisions",
+                count(*) FILTER (WHERE walked_into_enemy) AS "WalkedIntoEnemy",
+                coalesce(sum(all_steps - steps) FILTER (WHERE walked_into_enemy IS NOT NULL), 0) AS "EnemySteps",
+                coalesce(sum(enemy_steps_blocked_by_enemy), 0) AS "EnemyStepsBlockedByEnemy",
                 count(shortest_path)::int AS "EpisodesWithShortestPath",
                 coalesce(sum(steps::double precision / shortest_path), 0) AS "PathRatios"
             FROM simulation.episode_results

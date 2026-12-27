@@ -1,6 +1,6 @@
 namespace AiSandBox.Api.Dtos;
 
-/// <summary>A training with its settings and its progress, as it was saved last.</summary>
+/// <summary>A training with its settings and its progress, as it was saved last. Only the time left is of now.</summary>
 public sealed record TrainingDto
 {
     /// <summary>Also the id of its models, one for each side that learns.</summary>
@@ -74,6 +74,9 @@ public sealed record TrainingDto
 
     /// <summary>Over all stages.</summary>
     public required long RunningSeconds { get; init; }
+
+    /// <summary>Only while the training is running.</summary>
+    public required TimeLeftDto? TimeLeft { get; init; }
 
     /// <summary>How many points for the charts are saved.</summary>
     public required int Points { get; init; }

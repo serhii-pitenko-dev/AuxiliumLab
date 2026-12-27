@@ -48,6 +48,20 @@ public sealed record TrainingStageDto
     /// <summary>The share of those that the turn limit has ended, like <see cref="FoundExitRate"/>.</summary>
     public required double? TurnLimitRate { get; init; }
 
+    /// <summary>
+    /// Blocked steps / all steps of the hero in the same episodes. Null, like the two below, when it was not counted: the stage has
+    /// not played yet, or did before this was counted.
+    /// </summary>
+    public required CountedShareDto? BlockedSteps { get; init; }
+
+    /// <summary>
+    /// Episodes that the hero ended by entering the cell of an enemy that it saw before / all caught ones among these episodes.
+    /// </summary>
+    public required CountedShareDto? WalkedIntoEnemy { get; init; }
+
+    /// <summary>Steps of enemies that another enemy has blocked / all steps of enemies in these episodes.</summary>
+    public required CountedShareDto? EnemiesInEachOthersWay { get; init; }
+
     /// <summary>Of the won ones among these episodes. Null when none was won.</summary>
     public required double? AverageWonSteps { get; init; }
 

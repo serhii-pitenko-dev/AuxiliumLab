@@ -35,6 +35,9 @@ public sealed class TrainingsApiTests
                 FoundExitRate = 0.25,
                 CaughtRate = 0,
                 TurnLimitRate = 0.75,
+                BlockedSteps = new CountedShare(1, 4),
+                WalkedIntoEnemy = new CountedShare(0, 0),
+                EnemiesInEachOthersWay = null,
                 AverageWonSteps = 12.5,
                 RunningSeconds = 61,
             },
@@ -45,6 +48,7 @@ public sealed class TrainingsApiTests
         Started = Time,
         Ended = Time,
         RunningSeconds = 61,
+        TimeLeft = new TimeLeft(TimeLeftState.Finishing, null, 90.5, 34, 3),
         Points = 7,
         ThresholdNotReached = false,
         Failure = new TrainingFailure(
@@ -71,10 +75,12 @@ public sealed class TrainingsApiTests
             "exitReward":2.5,"caughtPenalty":null,"penalty":-1,"enemyRewards":null,"thresholdPercent":80,"seed":-5,
             "stages":[{"number":1,"width":10,"height":20,"episodesToPlay":100,"maxTurns":200,"withEnemies":false,"enemyCount":0,"thresholdPercent":80,
             "games":8,"stepsPerGame":2048,"state":"Running",
-            "episodes":120,"foundExitRate":0.25,"caughtRate":0,"turnLimitRate":0.75,"averageWonSteps":12.5,"runningSeconds":61}],
+            "episodes":120,"foundExitRate":0.25,"caughtRate":0,"turnLimitRate":0.75,
+            "blockedSteps":{"count":1,"of":4,"value":0.25},"walkedIntoEnemy":{"count":0,"of":0,"value":null},"enemiesInEachOthersWay":null,
+            "averageWonSteps":12.5,"runningSeconds":61}],
             "learningParameters":{"batch_size":"256"},"versions":{"torch":"2.16.0"},
             "created":"2026-12-22T10:00:00+00:00","started":"2026-12-22T10:00:00+00:00","ended":"2026-12-22T10:00:00+00:00",
-            "runningSeconds":61,"points":7,"thresholdNotReached":false,
+            "runningSeconds":61,"timeLeft":{"state":"Finishing","stageSeconds":null,"trainingSeconds":90.5,"episodes":34,"learnings":3},"points":7,"thresholdNotReached":false,
             "failure":{"code":"TrainerFailed","time":"2026-12-22T10:00:00+00:00","stage":1,"episodes":120,
             "traceId":"0123456789abcdef0123456789abcdef","trainerText":"<b>text</b>"},
             "hasUsableModel":false,"queue":null}
@@ -103,6 +109,7 @@ public sealed class TrainingsApiTests
             """
             [{"number":3,"stage":2,"runningMilliseconds":61234,"totalEpisodes":5000000000,"totalSteps":70000000000,
             "episodes":10,"exits":3,"catches":5,"turnLimits":2,"steps":140,
+            "collisions":{"blockedSteps":5000000000,"walkedIntoEnemy":1,"enemySteps":6000000000,"enemyStepsBlockedByEnemy":7},
             "sides":[{"side":"Hero","rewardSum":-1.5,"rewardEpisodes":10,"randomness":0.625,"prediction":null},
             {"side":"Enemy","rewardSum":0,"rewardEpisodes":0,"randomness":0,"prediction":-3}]}]
             """.ReplaceLineEndings(""),
@@ -850,6 +857,7 @@ public sealed class TrainingsApiTests
                         Catches = 5,
                         TurnLimits = 2,
                         Steps = 140,
+                        Collisions = new CollisionSums(5_000_000_000, 1, 6_000_000_000, 7),
                         Sides =
                         [
                             new PointSideFigures(ActorSide.Hero, -1.5, 10, 0.625, null),

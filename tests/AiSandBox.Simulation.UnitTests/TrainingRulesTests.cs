@@ -209,13 +209,16 @@ public sealed class TrainingRulesTests
     {
         var outcomes = new StageOutcomes();
         Add(1500, EpisodeOutcome.ExitReached, 50);
-        Assert.AreEqual(new StageCounts(1500, 1000, 1000, 50_000), outcomes.Counts);
+        Assert.AreEqual(Counts(1500, 1000, 1000, 50_000, steps: 50_000), outcomes.Counts);
 
         Add(600, EpisodeOutcome.TurnLimitReached, 7);
-        Assert.AreEqual(new StageCounts(2100, 1000, 400, 20_000), outcomes.Counts);
+        Assert.AreEqual(Counts(2100, 1000, 400, 20_000, steps: 24_200), outcomes.Counts);
 
         Add(100, EpisodeOutcome.ExitReached, 3);
-        Assert.AreEqual(new StageCounts(2200, 1000, 400, 15_300), outcomes.Counts);
+        Assert.AreEqual(Counts(2200, 1000, 400, 15_300, steps: 19_500), outcomes.Counts);
+
+        static StageCounts Counts(long episodes, int latest, int won, long wonSteps, long steps) =>
+            new(episodes, latest, won, wonSteps) { LatestSteps = steps, LatestCollisions = CollisionSums.Zero };
 
         void Add(int count, EpisodeOutcome outcome, int steps)
         {

@@ -28,6 +28,20 @@ public sealed record OutcomeTotals
 
     public required long BlockedSteps { get; init; }
 
+    /// <summary>
+    /// The results that have the numbers of the collisions, those below; the ones saved before feature 0021 have none and are in
+    /// none of these numbers.
+    /// </summary>
+    public required int EpisodesWithCollisions { get; init; }
+
+    /// <summary>See <see cref="EpisodeResult.WalkedIntoEnemy"/>.</summary>
+    public required long WalkedIntoEnemy { get; init; }
+
+    /// <summary>All steps of all enemies.</summary>
+    public required long EnemySteps { get; init; }
+
+    public required long EnemyStepsBlockedByEnemy { get; init; }
+
     /// <summary>The results that have a shortest path; those saved before feature 0008 have none.</summary>
     public required int EpisodesWithShortestPath { get; init; }
 

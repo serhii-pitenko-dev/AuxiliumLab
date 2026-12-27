@@ -10,18 +10,24 @@ internal sealed class StageOutcomes
 {
     private readonly Queue<EpisodeResult> latest = new(TrainingLimits.LatestEpisodes + 1);
 
-    public StageCounts Counts { get; private set; }
+    public StageCounts Counts { get; private set; } =
+        new() { LatestSteps = 0, LatestCollisions = CollisionSums.Zero };
 
     public void Add(EpisodeResult result)
     {
         latest.Enqueue(result);
         var (won, wonSteps, caught) = Count(result);
+        long steps = result.Steps;
+        var collisions = Counts.LatestCollisions! + CollisionSums.Of(result);
         if (latest.Count > TrainingLimits.LatestEpisodes)
         {
-            var (oldWon, oldWonSteps, oldCaught) = Count(latest.Dequeue());
+            var old = latest.Dequeue();
+            var (oldWon, oldWonSteps, oldCaught) = Count(old);
             won -= oldWon;
             wonSteps -= oldWonSteps;
             caught -= oldCaught;
+            steps -= old.Steps;
+            collisions -= CollisionSums.Of(old);
         }
 
         Counts = new StageCounts(
@@ -29,7 +35,11 @@ internal sealed class StageOutcomes
             latest.Count,
             Counts.LatestWon + won,
             Counts.LatestWonSteps + wonSteps,
-            Counts.LatestCaught + caught);
+            Counts.LatestCaught + caught)
+        {
+            LatestSteps = Counts.LatestSteps + steps,
+            LatestCollisions = collisions,
+        };
     }
 
     private static (int Won, long WonSteps, int Caught) Count(EpisodeResult result) => result.Outcome switch

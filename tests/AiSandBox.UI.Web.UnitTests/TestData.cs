@@ -196,7 +196,10 @@ internal static class TestData
         Losses = [new LossCountDto("TurnLimitReached", series.Lost)],
         WonSteps = new ValueSpreadDto(1000.25 + series.Id, 900.5, 7, 4321),
         WonTurns = new ValueSpreadDto(33.33, 30, 3, 1441),
-        BlockedStepShare = 0.12345,
+        BlockedSteps = new CountedShareDto(12_345, 100_000),
+        EpisodesWithCollisions = series.Won + series.Lost,
+        WalkedIntoEnemy = new CountedShareDto(0, 0),
+        EnemiesInEachOthersWay = new CountedShareDto(0, 0),
         PathRatio = 1.2367,
     };
 
@@ -236,6 +239,7 @@ internal static class TestData
         Started = null,
         Ended = null,
         RunningSeconds = 125,
+        TimeLeft = null,
         Points = 0,
         ThresholdNotReached = false,
         Failure = null,
@@ -262,6 +266,9 @@ internal static class TestData
         FoundExitRate = found,
         CaughtRate = found is null ? null : 0,
         TurnLimitRate = 1 - found,
+        BlockedSteps = found is null ? null : new CountedShareDto(1, 8),
+        WalkedIntoEnemy = found is null ? null : new CountedShareDto(0, 0),
+        EnemiesInEachOthersWay = found is null ? null : new CountedShareDto(0, 0),
         AverageWonSteps = found is null ? null : 12.34,
         RunningSeconds = 60,
     };

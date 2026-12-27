@@ -32,6 +32,18 @@ public sealed record TrainingStageProgress
     /// <summary>Those among these episodes that the turn limit has ended, like <see cref="FoundExitRate"/>.</summary>
     public required double? TurnLimitRate { get; init; }
 
+    /// <summary>
+    /// Blocked steps / all steps of the hero in the same episodes. Null, like the two below, when it was not counted: before the
+    /// stage has played, and when it was played before feature 0021.
+    /// </summary>
+    public required CountedShare? BlockedSteps { get; init; }
+
+    /// <summary>Those that ended by <see cref="EpisodeResult.WalkedIntoEnemy"/> / all caught ones among these episodes.</summary>
+    public required CountedShare? WalkedIntoEnemy { get; init; }
+
+    /// <summary>Steps of enemies that another enemy has blocked / all steps of enemies in these episodes.</summary>
+    public required CountedShare? EnemiesInEachOthersWay { get; init; }
+
     /// <summary>Of the won ones among these episodes. Null when none was won.</summary>
     public required double? AverageWonSteps { get; init; }
 

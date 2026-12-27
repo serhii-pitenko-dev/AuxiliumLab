@@ -328,10 +328,10 @@ public sealed class ResultsApiTests
         Assert.StartsWith("""{"sameConditions":false,"series":[{"series":{"id":13,"state":"Completed","episodes":4,""", text);
         Assert.Contains(""" "won":2,"lost":1,"failed":1, """.Trim(), text);
         Assert.Contains("""
-            "successRate":0.6666666666666666,"losses":[{"outcome":"TurnLimitReached","episodes":1}],"wonSteps":{"average":2.5,"median":2.5,"min":2,"max":3},"wonTurns":{"average":1,"median":1,"min":1,"max":1},"blockedStepShare":0.1,"pathRatio":1.25},{"series":{"id":12,
+            "successRate":0.6666666666666666,"losses":[{"outcome":"TurnLimitReached","episodes":1}],"wonSteps":{"average":2.5,"median":2.5,"min":2,"max":3},"wonTurns":{"average":1,"median":1,"min":1,"max":1},"blockedSteps":{"count":1,"of":10,"value":0.1},"episodesWithCollisions":2,"walkedIntoEnemy":{"count":0,"of":0,"value":null},"enemiesInEachOthersWay":{"count":3,"of":4,"value":0.75},"pathRatio":1.25},{"series":{"id":12,
             """, text);
         Assert.EndsWith("""
-            "successRate":null,"losses":[{"outcome":"TurnLimitReached","episodes":0}],"wonSteps":null,"wonTurns":null,"blockedStepShare":null,"pathRatio":null}],"readyMapGroups":[[13,12]]}
+            "successRate":null,"losses":[{"outcome":"TurnLimitReached","episodes":0}],"wonSteps":null,"wonTurns":null,"blockedSteps":{"count":0,"of":0,"value":null},"episodesWithCollisions":0,"walkedIntoEnemy":null,"enemiesInEachOthersWay":null,"pathRatio":null}],"readyMapGroups":[[13,12]]}
             """, text);
     }
 
@@ -444,7 +444,10 @@ public sealed class ResultsApiTests
                 Losses = [new LossCount(EpisodeOutcome.TurnLimitReached, 0)],
                 WonSteps = null,
                 WonTurns = null,
-                BlockedStepShare = null,
+                BlockedSteps = new CountedShare(0, 0),
+                EpisodesWithCollisions = 0,
+                WalkedIntoEnemy = null,
+                EnemiesInEachOthersWay = null,
                 PathRatio = null,
             };
             var everything = nothing with
@@ -454,7 +457,10 @@ public sealed class ResultsApiTests
                 Losses = [new LossCount(EpisodeOutcome.TurnLimitReached, 1)],
                 WonSteps = new ValueSpread(2.5, 2.5, 2, 3),
                 WonTurns = new ValueSpread(1, 1, 1, 1),
-                BlockedStepShare = 0.1,
+                BlockedSteps = new CountedShare(1, 10),
+                EpisodesWithCollisions = 2,
+                WalkedIntoEnemy = new CountedShare(0, 0),
+                EnemiesInEachOthersWay = new CountedShare(3, 4),
                 PathRatio = 1.25,
             };
             return Task.FromResult(new SeriesComparison(false, [everything, nothing], [[13, 12]]));

@@ -8,6 +8,13 @@ internal readonly record struct ResultRow(bool Won, int Turns, int Steps, int Bl
 /// <summary>Writes rows as the program would have saved them.</summary>
 internal static class SavedRows
 {
+    /// <summary>The columns of feature 0021 in the results of episodes. Null in all rows of before.</summary>
+    public const string CollisionsOfResults = "walked_into_enemy,enemy_steps_blocked_by_enemy";
+
+    /// <summary>The same in the stages of trainings.</summary>
+    public const string CollisionsOfStages =
+        "latest_steps,latest_blocked_steps,latest_walked_into_enemy,latest_enemy_steps,latest_enemy_steps_blocked_by_enemy";
+
     /// <summary>Saves a series with results from number 1 on and returns its id.</summary>
     /// <param name="state">The number in the database: 3 is Stopped, 5 Completed, 6 Failed.</param>
     /// <param name="recordingMaximum">Null: the series does not record.</param>

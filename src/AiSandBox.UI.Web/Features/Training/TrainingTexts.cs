@@ -2,6 +2,7 @@ using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Series;
+using AiSandBox.UI.Web.Features.Statistics;
 using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.Training;
@@ -54,6 +55,32 @@ internal static class TrainingTexts
 
     /// <summary>99.8%</summary>
     public static string GetShare(double? share) => share is { } value ? Format.Percent(value) : Format.None;
+
+    /// <summary>A figure of <see cref="CollisionTexts"/> over the latest episodes of a stage, like the found exits.</summary>
+    /// <param name="name">Of the figure.</param>
+    public static FigureText GetCollisions(TrainingStageDto stage, string name)
+    {
+        const string suffix = " in the latest episodes";
+        if (stage.Episodes == 0)
+        {
+            return new FigureText(Format.None, "no ended episodes yet");
+        }
+
+        if (name == CollisionTexts.BlockedSteps)
+        {
+            return CollisionTexts.GetBlockedSteps(stage.BlockedSteps, "no steps", suffix);
+        }
+
+        if (!stage.WithEnemies)
+        {
+            return new FigureText(Format.None, CollisionTexts.NoEnemies);
+        }
+
+        return name == CollisionTexts.WalkedIntoEnemy
+            ? CollisionTexts.GetWalkedIntoEnemy(stage.WalkedIntoEnemy, CollisionTexts.NoCaughtEpisode + suffix, suffix)
+            : CollisionTexts.GetEnemiesInEachOthersWay(
+                stage.EnemiesInEachOthersWay, CollisionTexts.NoEnemySteps + suffix, suffix);
+    }
 
     /// <summary><c>10,412 / 10,000</c></summary>
     public static string GetEpisodes(TrainingStageDto stage) =>

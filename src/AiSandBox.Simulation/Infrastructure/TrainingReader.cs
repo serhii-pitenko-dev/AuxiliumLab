@@ -81,6 +81,7 @@ internal sealed class TrainingReader(DatabaseReader database)
         Catches = point.Catches,
         TurnLimits = point.TurnLimits,
         Steps = point.Steps,
+        Collisions = point.Collisions,
         Sides =
         [
             .. from side in new[] { ActorSide.Hero, ActorSide.Enemy }
@@ -183,6 +184,8 @@ internal sealed class TrainingReader(DatabaseReader database)
                     LatestWon = stage.LatestWon,
                     LatestWonSteps = stage.LatestWonSteps,
                     LatestCaught = stage.LatestCaught,
+                    LatestSteps = stage.LatestSteps,
+                    LatestCollisions = stage.LatestCollisions,
                     RunningTime = stage.RunningTime,
                 })
                 .ToList(),

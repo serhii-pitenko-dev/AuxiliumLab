@@ -51,6 +51,30 @@ public sealed class PointRecorderTests
         AssertPoint(fourth, 4, 2, 2000, (29, 177), (1, 1, 0, 0, 4), new(3, 1, 0.25, null), new(-3, 1, 1, 1));
     }
 
+    /// <summary>Spec 0021, AC-17: sums, so that a short episode does not count as much as a long one.</summary>
+    [TestMethod]
+    public void CollisionsOfAPointAreSums()
+    {
+        var recorder = new PointRecorder(7, [ActorSide.Hero]);
+        recorder.StartStage(1, episodes: 100);
+        recorder.AddEpisode(
+            new EpisodeResult(EpisodeOutcome.Caught, 1, 10, 5, 1, 1)
+            {
+                AllSteps = 30, WalkedIntoEnemy = true, EnemyStepsBlockedByEnemy = 4,
+            },
+            Rewards(hero: 1));
+        recorder.AddEpisode(
+            new EpisodeResult(EpisodeOutcome.TurnLimitReached, 1, 90, 0, 1, 1) { AllSteps = 95, EnemyStepsBlockedByEnemy = 1 },
+            Rewards(hero: 1));
+
+        var first = recorder.EndMessage(Learned(hero: new(2, 0.5, 0.5)), Milliseconds(1))!;
+        Add(recorder, 1, EpisodeOutcome.ExitReached, steps: 3, hero: 1, enemies: null);
+        var second = recorder.EndStage(Nobody, Milliseconds(2))!;
+
+        Assert.AreEqual((100L, new CollisionSums(5, 1, 25, 5)), (first.Steps, first.Collisions));
+        Assert.AreEqual((3L, CollisionSums.Zero), (second.Steps, second.Collisions));
+    }
+
     /// <summary>
     /// With a learning after every episode. The rest is what the last point does not cover: 101 episodes are 50 points of 2 and 1.
     /// </summary>

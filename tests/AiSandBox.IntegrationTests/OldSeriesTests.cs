@@ -27,7 +27,7 @@ public sealed class OldSeriesTests
 
     /// <summary>What the results had before the enemies.</summary>
     private const string EarlierResults =
-        "SELECT (to_jsonb(result) - '{all_steps,caught_by}'::text[])::text FROM simulation.episode_results result";
+        "SELECT (to_jsonb(result) - '{all_steps,caught_by," + SavedRows.CollisionsOfResults + "}'::text[])::text FROM simulation.episode_results result";
 
     /// <summary>What the migration of the enemies has set in every series, preset and result.</summary>
     private const string EnemyValues =
@@ -96,7 +96,7 @@ public sealed class OldSeriesTests
 
         var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
 
-        Assert.AreEqual((0, 8), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 9), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(presets, await QueryAsync(EarlierPresets));
         Assert.AreSequenceEqual(series, await QueryAsync(EarlierSeries));
         foreach (var (rows, expected) in others.Zip(before))
@@ -109,7 +109,8 @@ public sealed class OldSeriesTests
         // The database has no value of its own that could take the place of one of the program.
         Assert.AreSequenceEqual(
             [
-                "episode_results all_steps NO -", "episode_results caught_by YES -",
+                "episode_results all_steps NO -", "episode_results caught_by YES -", "episode_results enemy_steps_blocked_by_enemy YES -",
+                "episode_results walked_into_enemy YES -",
                 "presets enemy_brain NO -", "presets enemy_model_id YES -", "presets enemy_speed NO -",
                 "presets enemy_value NO -", "presets enemy_vision_radius NO -", "presets enemy_way NO -",
                 "presets map_enemy_count NO -", "presets map_enemy_distance NO -",
@@ -221,7 +222,7 @@ public sealed class OldSeriesTests
 
         var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
 
-        Assert.AreEqual((0, 7), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 8), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(series, await ReadAsync("series"));
         Assert.AreSequenceEqual(presets, await ReadAsync("presets"));
         Assert.AreSequenceEqual(results.Order(), (await QueryAsync(EarlierResults)).Order());
@@ -283,9 +284,9 @@ public sealed class OldSeriesTests
     /// and 4 waits in the queue.
     /// </summary>
     [TestMethod]
-    [DataRow("0007", 11)]
-    [DataRow("0008", 10)]
-    [DataRow("0005", 9, DisplayName = "0005, the last one before the diagonal moves")]
+    [DataRow("0007", 12)]
+    [DataRow("0008", 11)]
+    [DataRow("0005", 10, DisplayName = "0005, the last one before the diagonal moves")]
     public async Task EarlierSeriesAreDeletedAndPresetsStay(string feature, int migrations)
     {
         var database = await server.CreateDatabaseAsync(TestContext.CancellationToken);

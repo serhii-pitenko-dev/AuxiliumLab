@@ -322,7 +322,33 @@ public sealed class EnemyTrainingRulesTests
                 number < 900 ? EpisodeOutcome.Caught : EpisodeOutcome.TurnLimitReached, 1, 1, 0, 1, 1));
         }
 
-        Assert.AreEqual(new StageCounts(1500, 1000, 0, 0, 400), outcomes.Counts);
+        Assert.AreEqual(
+            new StageCounts(1500, 1000, 0, 0, 400) { LatestSteps = 1000, LatestCollisions = CollisionSums.Zero },
+            outcomes.Counts);
+    }
+
+    /// <summary>Spec 0021, AC-18: an episode that leaves the latest ones takes its numbers with it.</summary>
+    [TestMethod]
+    public void OnlyTheLatestCollisionsCount()
+    {
+        var outcomes = new StageOutcomes();
+        for (var number = 1; number <= 1500; number++)
+        {
+            outcomes.Add(new EpisodeResult(EpisodeOutcome.Caught, 1, number, number % 3, 1, 1)
+            {
+                AllSteps = 3 * number, WalkedIntoEnemy = number % 2 == 0, EnemyStepsBlockedByEnemy = number % 5,
+            });
+        }
+
+        var latest = Enumerable.Range(501, 1000).ToList();
+        Assert.AreEqual(latest.Sum(number => (long)number), outcomes.Counts.LatestSteps);
+        Assert.AreEqual(
+            new CollisionSums(
+                latest.Sum(number => number % 3),
+                latest.Count(number => number % 2 == 0),
+                latest.Sum(number => 2L * number),
+                latest.Sum(number => number % 5)),
+            outcomes.Counts.LatestCollisions);
     }
 
     /// <summary>The form makes the same names, see TrainingFormTests.</summary>

@@ -1,3 +1,4 @@
+@using AiSandBox.UI.Web.Features.Statistics
 @* The stages of a training: which one is played now, how far it is and how well the sides do. *@
 <MudSimpleTable Class="mb-1 training-stages" Dense="true" Elevation="0" Outlined="true">
     <thead>
@@ -9,6 +10,10 @@
             {
                 <th scope="col" style="text-align: right">Caught</th>
                 <th scope="col" style="text-align: right">Turn limit</th>
+            }
+            @foreach (var name in CollisionNames)
+            {
+                <th @key="name" scope="col" style="text-align: right"><FigureName Name="@name" /></th>
             }
             <th scope="col" style="text-align: right">
                 @(HasEnemies ? "Average steps to the exit" : "Average steps of won episodes")
@@ -45,6 +50,12 @@
                 {
                     <td style="text-align: right">@TrainingTexts.GetShare(stage.CaughtRate)</td>
                     <td style="text-align: right">@TrainingTexts.GetShare(stage.TurnLimitRate)</td>
+                }
+                @foreach (var name in CollisionNames)
+                {
+                    <td @key="name" style="text-align: right">
+                        <FigureValue Figure="TrainingTexts.GetCollisions(stage, name)" />
+                    </td>
                 }
                 <td style="text-align: right">
                     @(stage.AverageWonSteps is { } steps ? Format.OneDecimal(steps) : Format.None)
@@ -94,6 +105,10 @@
     private TrainingStageDto? Current => TrainingTexts.GetCurrentStage(Training);
 
     private bool CanRun => TrainingTexts.GetStageToRun(Training) is not null;
+
+    private IReadOnlyList<string> CollisionNames => HasEnemies
+        ? [CollisionTexts.BlockedSteps, CollisionTexts.WalkedIntoEnemy, CollisionTexts.EnemiesInEachOthersWay]
+        : [CollisionTexts.BlockedSteps];
 
     private bool HasEnemies => Training.Stages.Any(stage => stage.WithEnemies);
 

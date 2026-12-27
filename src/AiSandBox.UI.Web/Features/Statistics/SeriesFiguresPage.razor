@@ -34,6 +34,7 @@
         <MudTh Style="text-align: right">Success rate</MudTh>
         <MudTh Style="text-align: right">Average steps of won episodes</MudTh>
         <MudTh Style="text-align: right">Path compared with the shortest</MudTh>
+        <MudTh Style="text-align: right"><FigureName Name="@CollisionTexts.BlockedSteps" /></MudTh>
     </HeaderContent>
     <RowTemplate>
         <MudTd>
@@ -48,12 +49,13 @@
             <FigureValue Figure="FigureTexts.GetAverage(context.Figures.WonSteps)" />
         </MudTd>
         <MudTd Style="text-align: right"><FigureValue Figure="FigureTexts.GetPath(context.Figures)" /></MudTd>
+        <MudTd Style="text-align: right"><FigureValue Figure="FigureTexts.GetBlockedSteps(context.Figures)" /></MudTd>
     </RowTemplate>
     <ChildRowContent>
         @if (context.IsOpen)
         {
             <MudTr>
-                <td colspan="7">
+                <td colspan="8">
                     <FiguresPanel Figures="context.Figures" />
                 </td>
             </MudTr>

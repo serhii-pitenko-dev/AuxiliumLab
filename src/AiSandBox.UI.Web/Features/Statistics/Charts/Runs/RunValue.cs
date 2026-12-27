@@ -34,8 +34,20 @@ public sealed class RunValue : IAxisChoice
         IsShare = false,
     };
 
+    public static readonly RunValue BlockedSteps =
+        CreateCounted(CollisionTexts.BlockedSteps, figures => figures.BlockedSteps, FigureTexts.GetBlockedSteps);
+
+    public static readonly RunValue WalkedIntoEnemy =
+        CreateCounted(CollisionTexts.WalkedIntoEnemy, figures => figures.WalkedIntoEnemy, FigureTexts.GetWalkedIntoEnemy);
+
+    public static readonly RunValue EnemiesInEachOthersWay = CreateCounted(
+        CollisionTexts.EnemiesInEachOthersWay,
+        figures => figures.EnemiesInEachOthersWay,
+        FigureTexts.GetEnemiesInEachOthersWay);
+
     /// <summary>The default first.</summary>
-    public static readonly IReadOnlyList<RunValue> All = [Success, Caught, TurnLimit, AverageSteps, Path];
+    public static readonly IReadOnlyList<RunValue> All =
+        [Success, Caught, TurnLimit, AverageSteps, Path, BlockedSteps, WalkedIntoEnemy, EnemiesInEachOthersWay];
 
     private RunValue()
     {
@@ -49,6 +61,9 @@ public sealed class RunValue : IAxisChoice
     /// <summary>Why there is no value. Null when there is one.</summary>
     public required Func<SeriesFiguresDto, string?> GetReason { get; init; }
 
+    /// <summary>The numbers behind the value, for the tooltip. Null when there are none to show.</summary>
+    public Func<SeriesFiguresDto, string?> GetDetail { get; init; } = _ => null;
+
     public required Func<double, string> Format { get; init; }
 
     /// <summary>The axis is always 0 to 100%. Otherwise it goes from 0 to the highest value.</summary>
@@ -61,6 +76,17 @@ public sealed class RunValue : IAxisChoice
         Name = name,
         Get = figures => GetEnded(figures.Series) is var ended and > 0 ? (double)getPart(figures) / ended : null,
         GetReason = figures => GetEnded(figures.Series) > 0 ? null : FigureTexts.NoEndedEpisodes,
+        Format = ChartTexts.Percent,
+        IsShare = true,
+    };
+
+    private static RunValue CreateCounted(
+        string name, Func<SeriesFiguresDto, CountedShareDto?> getShare, Func<SeriesFiguresDto, FigureText> getText) => new()
+    {
+        Name = name,
+        Get = figures => getShare(figures)?.Value,
+        GetReason = figures => getText(figures).Reason,
+        GetDetail = figures => getText(figures).Detail,
         Format = ChartTexts.Percent,
         IsShare = true,
     };

@@ -19,7 +19,8 @@ internal sealed record LineTooltip(ChartLine Line, string Stage, string Horizont
             line,
             GetStage(line, point.Point.Stage),
             $"{plot.Horizontal.Name}: {plot.Horizontal.Format(point.X)}",
-            $"{plot.Vertical.Name}: {plot.Vertical.Format(point.Y)}",
+            $"{plot.Vertical.Name}: {plot.Vertical.Format(point.Y)}"
+                + (plot.Vertical.GetDetail(point.Point) is { } detail ? $" ({detail})" : ""),
             point.Point.Episodes == 1 ? "1 episode" : $"{Format.Count(point.Point.Episodes)} episodes");
     }
 

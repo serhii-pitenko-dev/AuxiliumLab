@@ -81,6 +81,10 @@ internal static class TrainingMapping
             Started = training.Started,
             Ended = training.Ended,
             RunningSeconds = training.RunningSeconds,
+            TimeLeft = training.TimeLeft is { } left
+                ? new TimeLeftDto(
+                    left.State.ToString(), left.StageSeconds, left.TrainingSeconds, left.Episodes, left.Learnings)
+                : null,
             Points = training.Points,
             ThresholdNotReached = training.ThresholdNotReached,
             Failure = training.Failure is { } failure
@@ -125,6 +129,10 @@ internal static class TrainingMapping
         Catches = point.Catches,
         TurnLimits = point.TurnLimits,
         Steps = point.Steps,
+        Collisions = point.Collisions is { } sums
+            ? new CollisionSumsDto(
+                sums.BlockedSteps, sums.WalkedIntoEnemy, sums.EnemySteps, sums.EnemyStepsBlockedByEnemy)
+            : null,
         Sides =
         [
             .. point.Sides.Select(side => new TrainingPointSideDto(
@@ -260,6 +268,9 @@ internal static class TrainingMapping
         FoundExitRate = stage.FoundExitRate,
         CaughtRate = stage.CaughtRate,
         TurnLimitRate = stage.TurnLimitRate,
+        BlockedSteps = stage.BlockedSteps?.ToDto(),
+        WalkedIntoEnemy = stage.WalkedIntoEnemy?.ToDto(),
+        EnemiesInEachOthersWay = stage.EnemiesInEachOthersWay?.ToDto(),
         AverageWonSteps = stage.AverageWonSteps,
         RunningSeconds = stage.RunningSeconds,
     };

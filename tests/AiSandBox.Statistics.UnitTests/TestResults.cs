@@ -18,6 +18,10 @@ internal static class TestResults
         MinTurns = 1,
         MaxTurns = 1,
         BlockedSteps = blocked,
+        EpisodesWithCollisions = episodes,
+        WalkedIntoEnemy = 0,
+        EnemySteps = 0,
+        EnemyStepsBlockedByEnemy = 0,
         EpisodesWithShortestPath = episodes,
         PathRatios = episodes,
     };

@@ -30,12 +30,15 @@ public sealed class SeriesFiguresPageTests
         var page = context.RenderPage<SeriesFiguresPage>();
 
         CollectionAssert.AreEqual(
-            new List<string> { "2", "Random", "1,000", "80.3%", "1,002.3", "1.24" }, GetCells(page, 2));
+            new List<string> { "2", "Random", "1,000", "80.3%", "1,002.3", "1.24", "12.3%" }, GetCells(page, 2));
         CollectionAssert.AreEqual(
-            new List<string> { "1", "Random", "1,000", "80.3%", "—", "—" }, GetCells(page, 1));
+            new List<string> { "1", "Random", "1,000", "80.3%", "—", "—", "12.3%" }, GetCells(page, 1));
         CollectionAssert.AreEqual(
             new List<string?> { "no won episodes yet", "no won episodes yet" },
-            page.FindComponents<MudTooltip>().Select(tooltip => tooltip.Instance.Text).ToList());
+            page.FindComponents<MudTooltip>().Select(tooltip => tooltip.Instance.Text)
+                .Where(text => text!.StartsWith("no ", StringComparison.Ordinal)).ToList());
+        Assert.HasCount(
+            2, page.FindComponents<MudTooltip>().Where(tooltip => tooltip.Instance.Text == "12,345 of 100,000 steps of the hero"));
     }
 
     [TestMethod]

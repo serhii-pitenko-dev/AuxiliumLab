@@ -103,6 +103,8 @@ public sealed class LinePlotterTests
     [DataRow("Turn limit", "237.6", null)]
     // 10 alone is in the middle.
     [DataRow("Average steps", "156", null)]
+    // 20% on an axis of 0 to 100%.
+    [DataRow("Blocked steps", "237.6", null)]
     // 1 and 0.5 are the ends of the axis.
     [DataRow("Average reward", "20", "292")]
     // 80% and 40%.
@@ -247,6 +249,9 @@ public sealed class LinePlotterTests
     [DataRow("Caught", 1)]
     [DataRow("Turn limit", 1)]
     [DataRow("Average steps", 1)]
+    [DataRow("Blocked steps", 1)]
+    [DataRow("Walked into an enemy", 1)]
+    [DataRow("Enemies in each other's way", 1)]
     [DataRow("Average reward", 2)]
     [DataRow("Randomness", 2)]
     [DataRow("Prediction", 2)]

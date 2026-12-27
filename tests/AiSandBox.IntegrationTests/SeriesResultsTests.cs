@@ -107,7 +107,7 @@ public sealed class SeriesResultsTests
         Assert.AreEqual((double)won.Length / results.Count, figures.SuccessRate);
         Assert.AreEqual(new LossCountDto("TurnLimitReached", results.Count - won.Length), figures.Losses.Single(loss => loss.Outcome == "TurnLimitReached"));
         Assert.AreEqual(
-            (double)results.Sum(item => item.BlockedSteps) / results.Sum(item => item.Steps), figures.BlockedStepShare);
+            (double)results.Sum(item => item.BlockedSteps) / results.Sum(item => item.Steps), figures.BlockedSteps.Value);
 
         // The seeds are fixed, so there are always won episodes.
         Assert.IsNotEmpty(won);

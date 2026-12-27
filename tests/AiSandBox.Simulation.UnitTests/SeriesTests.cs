@@ -445,7 +445,9 @@ public sealed class SeriesTests
             steps: 1,
             allSteps: 1,
             blockedSteps: 0,
-            shortestPath: 1)),
+            shortestPath: 1,
+            walkedIntoEnemy: false,
+            enemyStepsBlockedByEnemy: 0)),
     ];
 
     private static void AssertConflict(SeriesState state, Action<Series> command)

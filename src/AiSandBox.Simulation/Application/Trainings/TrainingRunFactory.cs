@@ -11,6 +11,7 @@ internal sealed class TrainingRunFactory(
     IDecisionService brains,
     IModelInputs modelInputs,
     ITrainedModelLoader modelLoader,
+    RunningTimeLeft timeLeft,
     TimeProvider timeProvider,
     ILogger<TrainingRun> logger,
     ILogger<EpisodeRunner> episodeLogger)
@@ -18,5 +19,6 @@ internal sealed class TrainingRunFactory(
     /// <param name="training">Was just saved as running.</param>
     /// <param name="opponentModel">The one that its opponent needs. Null when it needs none, and when it is missing.</param>
     public TrainingRun Start(Training training, SavedModel? opponentModel = null) => new(
-        training, opponentModel, database, trainer, brains, modelInputs, modelLoader, timeProvider, logger, episodeLogger);
+        training, opponentModel, database, trainer, brains, modelInputs, modelLoader, timeLeft, timeProvider, logger,
+        episodeLogger);
 }

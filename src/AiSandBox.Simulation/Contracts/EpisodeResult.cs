@@ -25,4 +25,13 @@ public sealed record EpisodeResult(
 
     /// <summary>The number of this enemy: its place among the enemies in the order of their ids, from 1.</summary>
     public int? CaughtByNumber { get; init; }
+
+    /// <summary>
+    /// The hero has ended the episode by entering the cell of an enemy that it saw before this step, whatever its brain does with
+    /// what it sees. False when an enemy has entered the cell of the hero, or the hero did not see it.
+    /// </summary>
+    public bool WalkedIntoEnemy { get; init; }
+
+    /// <summary>The steps of enemies that another enemy has blocked.</summary>
+    public int EnemyStepsBlockedByEnemy { get; init; }
 }

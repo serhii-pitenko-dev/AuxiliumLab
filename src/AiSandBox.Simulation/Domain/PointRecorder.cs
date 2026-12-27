@@ -28,6 +28,7 @@ internal sealed class PointRecorder(long trainingId, IReadOnlyList<ActorSide> si
     private long catches;
     private long turnLimits;
     private long steps;
+    private CollisionSums collisions = CollisionSums.Zero;
     private bool hasLearned;
 
     private long Episodes => exits + catches + turnLimits;
@@ -61,6 +62,7 @@ internal sealed class PointRecorder(long trainingId, IReadOnlyList<ActorSide> si
         }
 
         steps += result.Steps;
+        collisions += CollisionSums.Of(result);
         totalEpisodes++;
         totalSteps += result.Steps;
         foreach (var (side, reward) in rewards)
@@ -109,6 +111,7 @@ internal sealed class PointRecorder(long trainingId, IReadOnlyList<ActorSide> si
             Catches = catches,
             TurnLimits = turnLimits,
             Steps = steps,
+            Collisions = collisions,
             Hero = sums.GetValueOrDefault(ActorSide.Hero)?.ToPoint(),
             Enemies = sums.GetValueOrDefault(ActorSide.Enemy)?.ToPoint(),
         };
@@ -119,6 +122,7 @@ internal sealed class PointRecorder(long trainingId, IReadOnlyList<ActorSide> si
     private void Reset()
     {
         (exits, catches, turnLimits, steps, hasLearned) = (0, 0, 0, 0, false);
+        collisions = CollisionSums.Zero;
         foreach (var side in sides)
         {
             sums[side] = new SumsOfSide();

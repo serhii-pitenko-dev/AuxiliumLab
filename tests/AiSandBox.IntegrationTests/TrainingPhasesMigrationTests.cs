@@ -20,11 +20,11 @@ public sealed class TrainingPhasesMigrationTests
     private static readonly string[] OldRows =
     [
         "SELECT (to_jsonb(item) - '{learnings_per_phase,enemy_way,enemy_value}'::text[])::text FROM simulation.trainings item ORDER BY id",
-        "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.training_stages item ORDER BY training_id, number",
+        $"SELECT concat_ws(' ', to_jsonb(item) - '{{{SavedRows.CollisionsOfStages}}}'::text[], xmin) FROM simulation.training_stages item ORDER BY training_id, number",
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.trained_models item ORDER BY training_id",
         "SELECT (to_jsonb(item) - '{enemy_way,enemy_value}'::text[])::text FROM simulation.series item ORDER BY id",
         "SELECT (to_jsonb(item) - '{enemy_way,enemy_value}'::text[])::text FROM simulation.presets item ORDER BY id",
-        "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.episode_results item ORDER BY series_id, number",
+        $"SELECT concat_ws(' ', to_jsonb(item) - '{{{SavedRows.CollisionsOfResults}}}'::text[], xmin) FROM simulation.episode_results item ORDER BY series_id, number",
     ];
 
     private static readonly byte[] Model = ReadModel("model-v2-r3.onnx");
@@ -51,7 +51,7 @@ public sealed class TrainingPhasesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 3), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 4), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadOldRowsAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);

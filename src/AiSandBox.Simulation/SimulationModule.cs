@@ -67,6 +67,7 @@ public static class SimulationModule
         services.AddSingleton<QueueCoordinator>();
         services.AddSingleton<IQueueWorker, QueueWorker>();
         services.AddSingleton<TrainingRunFactory>();
+        services.AddSingleton<RunningTimeLeft>();
         services.AddSingleton<RecordingKeeper>();
         services.AddSingleton<LiveRunKeeper>();
         services.AddSingleton<ILiveRunShutdown, LiveRunShutdown>();

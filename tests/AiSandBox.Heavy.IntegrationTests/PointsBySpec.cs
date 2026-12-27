@@ -55,6 +55,7 @@ internal sealed class PointsBySpec(bool heroLearns, bool enemiesLearn)
             Catches = episodes.Count(episode => episode.Outcome == EpisodeOutcome.Caught),
             TurnLimits = episodes.Count(episode => episode.Outcome == EpisodeOutcome.TurnLimitReached),
             Steps = episodes.Sum(episode => episode.HeroSteps),
+            Collisions = null,
             Sides =
             [
                 .. heroLearns ? [CreateSide(ActorSides.Hero, true, [.. episodes.Select(episode => episode.HeroReward)])] : Array.Empty<TrainingPointSideDto>(),
@@ -113,11 +114,11 @@ internal sealed class PointsBySpec(bool heroLearns, bool enemiesLearn)
         }
     }
 
-    /// <summary>A record compares its lists by reference.</summary>
+    /// <summary>A record compares its lists by reference. The collisions are not calculated here.</summary>
     private sealed class WithoutSides : IEqualityComparer<TrainingPointDto>
     {
         public bool Equals(TrainingPointDto? x, TrainingPointDto? y) =>
-            x is not null && y is not null && x with { Sides = y.Sides } == y;
+            x is not null && y is not null && x with { Sides = y.Sides, Collisions = y.Collisions } == y;
 
         public int GetHashCode(TrainingPointDto obj) => obj.Number;
     }

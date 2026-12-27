@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227140702_EnemyWays";
+    public override string LastMigrationId => "20261227151508_Collisions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -491,6 +491,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("caught_by");
 
+                b.Property<int?>("EnemyStepsBlockedByEnemy")
+                    .HasColumnType("integer")
+                    .HasColumnName("enemy_steps_blocked_by_enemy");
+
                 b.Property<int>("Outcome")
                     .HasColumnType("integer")
                     .HasColumnName("outcome");
@@ -506,6 +510,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Turns")
                     .HasColumnType("integer")
                     .HasColumnName("turns");
+
+                b.Property<bool?>("WalkedIntoEnemy")
+                    .HasColumnType("boolean")
+                    .HasColumnName("walked_into_enemy");
 
                 b.HasKey("SeriesId", "Number");
 
@@ -804,6 +812,25 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("turn_limits");
 
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Collisions", "AiSandBox.Simulation.Domain.TrainingPoint.Collisions#CollisionSums", b1 =>
+                    {
+                        b1.Property<long>("BlockedSteps")
+                            .HasColumnType("bigint")
+                            .HasColumnName("blocked_steps");
+
+                        b1.Property<long>("EnemySteps")
+                            .HasColumnType("bigint")
+                            .HasColumnName("enemy_steps");
+
+                        b1.Property<long>("EnemyStepsBlockedByEnemy")
+                            .HasColumnType("bigint")
+                            .HasColumnName("enemy_steps_blocked_by_enemy");
+
+                        b1.Property<long>("WalkedIntoEnemy")
+                            .HasColumnType("bigint")
+                            .HasColumnName("walked_into_enemy");
+                    });
+
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Enemies", "AiSandBox.Simulation.Domain.TrainingPoint.Enemies#PointOfSide", b1 =>
                     {
                         b1.Property<double?>("Prediction")
@@ -873,6 +900,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("latest_episodes");
 
+                b.Property<long?>("LatestSteps")
+                    .HasColumnType("bigint")
+                    .HasColumnName("latest_steps");
+
                 b.Property<int>("LatestWon")
                     .HasColumnType("integer")
                     .HasColumnName("latest_won");
@@ -892,6 +923,25 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("StepsPerGame")
                     .HasColumnType("integer")
                     .HasColumnName("steps_per_game");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "LatestCollisions", "AiSandBox.Simulation.Domain.TrainingStage.LatestCollisions#CollisionSums", b1 =>
+                    {
+                        b1.Property<long>("BlockedSteps")
+                            .HasColumnType("bigint")
+                            .HasColumnName("latest_blocked_steps");
+
+                        b1.Property<long>("EnemySteps")
+                            .HasColumnType("bigint")
+                            .HasColumnName("latest_enemy_steps");
+
+                        b1.Property<long>("EnemyStepsBlockedByEnemy")
+                            .HasColumnType("bigint")
+                            .HasColumnName("latest_enemy_steps_blocked_by_enemy");
+
+                        b1.Property<long>("WalkedIntoEnemy")
+                            .HasColumnType("bigint")
+                            .HasColumnName("latest_walked_into_enemy");
+                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Settings", "AiSandBox.Simulation.Domain.TrainingStage.Settings#TrainingStageSettings", b1 =>
                     {

@@ -41,7 +41,7 @@ public sealed class CompareSeriesTests
             [new LossCount(EpisodeOutcome.TurnLimitReached, 1), new LossCount(EpisodeOutcome.Caught, 0)], figures.Losses);
         Assert.AreEqual(new ValueSpread(17 / 3.0, 5, 2, 10), figures.WonSteps);
         Assert.AreEqual(new ValueSpread(7 / 3.0, 2, 1, 4), figures.WonTurns);
-        Assert.AreEqual(0.25, figures.BlockedStepShare);
+        Assert.AreEqual(0.25, figures.BlockedSteps.Value);
         Assert.AreEqual(1.5, figures.PathRatio);
     }
 
@@ -55,7 +55,7 @@ public sealed class CompareSeriesTests
             [new LossCount(EpisodeOutcome.TurnLimitReached, 0), new LossCount(EpisodeOutcome.Caught, 0)], figures.Losses);
         Assert.IsNull(figures.WonSteps);
         Assert.IsNull(figures.WonTurns);
-        Assert.IsNull(figures.BlockedStepShare);
+        Assert.IsNull(figures.BlockedSteps.Value);
         Assert.IsNull(figures.PathRatio);
     }
 
@@ -69,8 +69,45 @@ public sealed class CompareSeriesTests
         Assert.AreEqual(2, figures.Losses.Single(loss => loss.Outcome == EpisodeOutcome.TurnLimitReached).Episodes);
         Assert.IsNull(figures.WonSteps);
         Assert.IsNull(figures.WonTurns);
-        Assert.AreEqual(0.25, figures.BlockedStepShare);
+        Assert.AreEqual(0.25, figures.BlockedSteps.Value);
         Assert.IsNull(figures.PathRatio);
+    }
+
+    /// <summary>
+    /// Spec 0021, AC-23: a resumed series has episodes with and without the new numbers. Only the counted ones are below the line.
+    /// </summary>
+    [TestMethod]
+    public async Task CollisionsAreOnlyThoseOfTheCountedEpisodes()
+    {
+        var caught = Totals(EpisodeOutcome.Caught, episodes: 4, steps: 40, blocked: 10) with
+        {
+            EpisodesWithCollisions = 2, WalkedIntoEnemy = 1, EnemySteps = 3, EnemyStepsBlockedByEnemy = 1,
+        };
+        var won = Totals(EpisodeOutcome.ExitReached, episodes: 3, steps: 40, blocked: 0) with
+        {
+            EpisodesWithCollisions = 1, EnemySteps = 1,
+        };
+
+        var figures = await GetFiguresAsync(Generated() with { Outcomes = [won, caught] });
+
+        Assert.AreEqual(new CountedShare(10, 80), figures.BlockedSteps);
+        Assert.AreEqual(3, figures.EpisodesWithCollisions);
+        Assert.AreEqual((0.5, 0.25), (figures.WalkedIntoEnemy?.Value, figures.EnemiesInEachOthersWay?.Value));
+
+        figures = await GetFiguresAsync(Generated() with
+        {
+            Outcomes = [won, caught with { EpisodesWithCollisions = 0, WalkedIntoEnemy = 0 }],
+        });
+        Assert.AreEqual(new CountedShare(0, 0), figures.WalkedIntoEnemy);
+        Assert.IsNull(figures.WalkedIntoEnemy?.Value);
+
+        figures = await GetFiguresAsync(Generated() with
+        {
+            Outcomes = [Totals(EpisodeOutcome.Caught, episodes: 4, steps: 40, blocked: 10) with { EpisodesWithCollisions = 0 }],
+        });
+        Assert.AreEqual(0.25, figures.BlockedSteps.Value);
+        Assert.IsNull(figures.WalkedIntoEnemy);
+        Assert.IsNull(figures.EnemiesInEachOthersWay);
     }
 
     [TestMethod]
@@ -87,7 +124,7 @@ public sealed class CompareSeriesTests
         Assert.IsNull(figures.PathRatio);
         Assert.AreEqual(1.0, figures.SuccessRate);
         Assert.AreEqual(4.0, figures.WonSteps?.Average);
-        Assert.AreEqual(0.0, figures.BlockedStepShare);
+        Assert.AreEqual(0.0, figures.BlockedSteps.Value);
     }
 
     [TestMethod]
@@ -107,7 +144,7 @@ public sealed class CompareSeriesTests
 
         Assert.AreEqual(0.5, figures.SuccessRate);
         Assert.AreEqual(100_000.0, figures.WonSteps?.Average);
-        Assert.AreEqual(0.25, figures.BlockedStepShare);
+        Assert.AreEqual(0.25, figures.BlockedSteps.Value);
     }
 
     [TestMethod]

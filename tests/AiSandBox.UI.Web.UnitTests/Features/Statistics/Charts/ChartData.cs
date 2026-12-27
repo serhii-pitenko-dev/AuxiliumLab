@@ -21,6 +21,7 @@ internal static class ChartData
         Catches = 10 - exits,
         TurnLimits = 0,
         Steps = 100,
+        Collisions = new CollisionSumsDto(20, 0, 0, 0),
         Sides = sides is [] ? [Side(ActorSides.Hero)] : sides,
     };
 

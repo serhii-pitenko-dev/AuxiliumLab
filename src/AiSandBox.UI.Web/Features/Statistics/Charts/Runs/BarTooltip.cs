@@ -28,6 +28,6 @@ internal static class BarTooltip
     }
 
     private static string GetValue(RunValue vertical, SeriesFiguresDto figures) => vertical.Get(figures) is { } value
-        ? vertical.Format(value)
+        ? vertical.Format(value) + (vertical.GetDetail(figures) is { } detail ? $" ({detail})" : "")
         : $"{Format.None} ({vertical.GetReason(figures)})";
 }
