@@ -3,16 +3,18 @@ id: 0021-ui-improvements-2    # <feature>: folder name; dependencies live only i
 status: draft          # draft | approved
 approved:              # date, set by the architect only after the user's explicit approval
 ---
-# Improvements of the UI, the statistics and the enemies
+# Improvements of the UI, the statistics and the enemies, and faster tests
 
-> Points marked **(proposed)** are not decided by the user yet.
+> Points marked **(proposed)** are choices of the architect. The user agreed with the content of this text on 2026-12-27; the approval comes after the external review.
 
 ## Problem
 Old trainings, series and recordings pile up, and today they can only be removed one by one (recordings: only all of a series). A few other places of the UI mislead or lack information: the name of a new training stops following the settings once the user has typed one, the preset buttons seem to belong to the brain, a running training does not say how long it will still take, and to repeat a training or run with one change, all its settings have to be typed again.
 
 Two things are missing in what the statistics and the settings say: how often actors walk into walls and into each other, and a number of enemies that fits the size of the map.
 
-All of it is one spec by decision of the user (2026-12-27). It has four parts, built in this order; each can be built and tested alone: **A** lists and forms (requirements 1 to 8, 10; the name gets the way of setting the enemies with B), **B** ways to set the enemies (20 to 31), **C** *Start similar* and *Run* from a training (11, 32), after B because they copy its setting, **D** blocked steps, collisions and time left (9, 12 to 19), and last the tooltips and names in lists (33 to 35), because they cover the fields of all parts.
+Besides, the full test run takes 15 to 22 minutes, nearly all of it in the integration tests, and it runs several times per feature. That slows every spec, this one included.
+
+All of it is one spec by decision of the user (2026-12-27). It has five parts, built in this order; each can be built and tested alone: **T** faster tests (36 to 41), first, so that the other parts already gain from it, **A** lists and forms (requirements 1 to 8, 10; the name gets the way of setting the enemies with B), **B** ways to set the enemies (20 to 31), **C** *Start similar* and *Run* from a training (11, 32), after B because they copy its setting, **D** blocked steps, collisions and time left (9, 12 to 19), and last the tooltips, the names in lists and the one-row layout of New training (33 to 35, 42), because they cover the fields of all parts.
 
 ## Scope
 - In scope:
@@ -30,6 +32,8 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
   | W-9 | From a finished training open Run with the settings of the training and its model (2026-12-27) | 32 |
   | W-10 | Clear labels, and a tooltip that explains every setting (2026-12-27) | 33, 34 |
   | W-11 | Lists: readable names with a very short explanation in brackets (2026-12-27) | 35 |
+  | W-12 | Tests: a much shorter full run, and only one full run per spec, at its end (2026-12-27) | 36 to 41 |
+  | W-13 | New training: the settings in one row, every label on the line of its value (2026-12-27) | 42 |
 - Out of scope:
   - Undo, a recycle bin, or deletion by a filter ("all failed").
   - Stop or resume of several rows at once.
@@ -38,6 +42,7 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
   - A reward or penalty for a blocked step or a collision: not decided. A change of the rules of movement, of the placing and of the order of the random numbers.
   - Enemies that walk into blocks, the edge or the exit; other useless moves, for example walking in circles or *stay*.
   - Blocked steps of trainings, and collisions of trainings and series, from before this feature: the numbers were not saved.
+  - Fewer or weaker tests, shorter waiting times inside a test, several Hosts in one test process; the tests of `ml/`.
   - A number of enemies of its own for every stage; ready maps, whose enemies are on the map.
 
 ## Requirements
@@ -50,7 +55,7 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
    | Trainings | the training with its data and models, as *Cancel* on its page |
    | Executions, *Series runs* and *Live runs* | the series with its results and recordings, as *Cancel* in its row |
    | Series figures | the same series; the ticks that exist there for *Compare selected* are used |
-   | Recordings of a series **(proposed, easy to drop: only this row, the last sentence of requirement 3 and AC-8 depend on it)** | the recordings of the ticked episodes; the series and its figures stay |
+   | Recordings of a series **(proposed)** | the recordings of the ticked episodes; the series and its figures stay |
 
 2. **Ticking.** A click on the box does not open the row. The box in the header ticks or unticks all rows of the shown page. When the list has more pages, *Select all N* then ticks the rows of all of them, as they are at this moment; a row that is added later is not ticked. Ticks stay when the list is read again and on another page; the two lists of Executions have their own. The page says how many rows are ticked and has *Clear selection*. A row that no longer exists loses its tick. Leaving the page forgets the ticks. *Delete selected* is disabled without a tick.
 3. **Unfinished rows** (user decision, 2026-12-27). All rows can be ticked and are deleted in one batch: queued, running, stopped and interrupted ones too, as *Cancel* already deletes them in every state. The dialog of requirement 4 names them separately. A running one is ended first. For recordings the existing rule stays: not while their series is running.
@@ -68,7 +73,7 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
 7. **Name** (user decision, 2026-12-27; replaces requirement 11 of spec 0010). The automatic name is made as today (specs 0014, 0015) from who learns, the largest stage, the block share, the radius and the enemies, for example `PPO hero 30x30 b20 r5 e3` (`e3`: 3 enemies, requirement 26).
    - By default the name follows the settings, also after the user has typed one: every change of a setting of the form sets the automatic name again. So a typed name counts only when typing it was the last change. A setting that is left without a change, and an error of the server, do not touch the name.
    - A small checkbox at the field, *Keep my name*, is off by default. While it is on, no setting changes the name. Switching it on keeps the text that is there; switching it off sets the automatic name at once.
-   - The hint under the field says what holds now: the name follows the settings and gets the number of the training; or a typed name that the next change of a setting replaces; or a name that is kept.
+   - The hint of the field (requirement 42: with the focus and in the tooltip) says what holds now: the name follows the settings and gets the number of the training; or a typed name that the next change of a setting replaces; or a name that is kept.
    - An emptied field gets the automatic name when it is left; with *Keep my name* it is an error of the form, *Enter a name or switch off Keep my name*.
    - Only the automatic name is made by Host and gets the number of the training. A typed or kept name is sent as it is.
    - **(proposed)** The automatic name also has the speed of the learning side, `s3`, after the radius: `PPO 30x30 b20 r5 s3`.
@@ -170,7 +175,7 @@ Today a training has one number of enemies for all its stages. Three enemies on 
     | *Per 10x10, by side* | 0 to 50, at most 2 decimals | value x √(width x height) / 10 |
 
     - The value 0 means no enemies in every way, and is the default as today. A mode of training that needs enemies starts with 1.
-    - *% of cells* and *by area* always give the same numbers, because 10x10 has 100 cells: 3% is 3 per 10x10. Both are there as the user asked (open question 8).
+    - *% of cells* and *by area* always give the same numbers, because 10x10 has 100 cells: 3% is 3 per 10x10. Both are there as the user asked (choice 8 below).
     - **(proposed)** The dropdown begins with *Fixed number* in Run, Start series and new presets, because they have one map, and with *Per 10x10, by side* in New training. Choosing another way keeps the value; a value that is not possible there is an error, for example 1.5 as a fixed number.
 21. **Rounding.** To the nearest whole number, a half up, and at least 1 when the value is above 0. All cells of the map count, also blocks. No rounding error of a binary fraction changes the number; by side it is the largest whole *n* with (20n - 10)² <= 4 x value² x width x height.
 
@@ -194,7 +199,7 @@ Today a training has one number of enemies for all its stages. Three enemies on 
 ### Explanations of the settings
 33. **Labels and tooltips** (user decision, 2026-12-27). Every setting of New training, Run and Start series, with their presets, has a tooltip that explains it in simple English: what it does, and what a larger or smaller value changes.
     - It opens with the mouse over the field after a short delay, and with the keyboard focus; it closes when the mouse or the focus leaves and never covers the field or an open list. It is there for locked fields too. A screen reader reads it as the description of the field.
-    - It begins with the full label. In a compact field it also has what is cut there today: the chosen name or the error. It replaces the tooltip of the browser on these fields, so there are never two. The limits stay in the hint of the field.
+    - It begins with the full label. In a compact field it also has what is cut there today: the chosen name or the error. It replaces the tooltip of the browser on these fields, so there are never two. The limits stay in the hint of the field; in New training, where the hint is shown only with the focus (requirement 42), the tooltip ends with them.
     - The same setting has the same text everywhere; the texts stand in one place in the code.
     - In a table the head of the column has the tooltip, and the fields of the column have it with the focus.
     - The labels that were not clear change. When a label does not fit into the layout of spec 0010, the shorter form is allowed, but never again only *Distance* or *Radius*.
@@ -207,7 +212,7 @@ Today a training has one number of enemies for all its stages. Three enemies on 
       | *Speed*, *Radius* of the enemies | *Enemy speed*, *Enemy vision radius* |
 
     - **(proposed)** The learning parameters on the page of a training, which can only be read, have tooltips too. A parameter without a text, for example of a later version of the trainer, is shown without one.
-34. **Texts (proposed)**, to be read and corrected here by the user.
+34. **Texts (proposed)**.
 
     *Map and episode*
 
@@ -318,6 +323,54 @@ Today a training has one number of enemies for all its stages. Three enemies on 
     - Trained models and presets keep the names that the user gave them. The outcomes of a recording and the axes of the charts have readable names already.
     - Only the texts of the UI change. Saved values, the API and the log keep `BothInTurns`, `GoRight` and so on. A value that the UI does not know is shown as it is.
 
+### New training in few rows
+42. **One row** (user decision, 2026-12-27). In New training the label stands to the left of its field, on the same line, and a field is only as wide as its value needs. **(Details proposed)**
+
+    | Block | Row | Fields |
+    |---|---|---|
+    | Settings | 1, always the same | *Name*, *Keep*, *Who learns*, *Blocks, %*, *Hero speed*, *Vision radius*, *Seed*, *Enemies* (way and value) |
+    | Settings | 2, only with enemies | *Learnings per phase* or *Brain of the hero* when the mode has it, *Min distance to hero at start*, *Enemy speed*, *Enemy vision radius*, *Enemy brain* |
+    | Reward | one per learning side | its rewards; the sentence with the reward after half of the episode stays below |
+    | Stages | 1, above the table | *Propose stages for a map of* with *Width*, *Height* and the button, the threshold, *Episodes per stage* |
+
+    - Each of these rows is one line in a window of 1700 px, the width of spec 0010. In a narrower one it wraps between fields, never between a label and its field.
+    - *Learnings per phase* and *Brain of the hero* stand in row 2, because only modes with enemies have them. So row 1 does not change with the mode.
+    - Short labels: *Keep* for *Keep my name*, *Blocks, %* for *Block share, %*. The full label is the beginning of the tooltip and the name for screen readers.
+    - Range and hint are shown only with the focus, and in the tooltip (requirement 33). An error is always shown, and so is the reason why a field is locked. None of them moves another field.
+    - A text that does not fit, for example a name of 50 characters or a seed of 19 digits, is cut and is whole in the tooltip.
+    - The table of the stages, Run and Start series keep their layout; there the label stays above the field.
+
+### Faster tests
+Where the time goes, from the log of the last passed full run (2026-12-26, 253 integration tests, 15:10; times to 1 to 3 s) and a measurement of 2026-12-25 with 156 tests:
+
+| Tests | Number | Time |
+|---|---|---|
+| `TrainingBySpecTests` | 7 | about 3 min |
+| `LostDatabaseLosesAtMostTheLastPoint` (in `TrainingPointsStorageTests`) | 15 | about 1 min 50 s |
+| `GoRightLongWayTests` | 1 | about 1 min |
+| the other integration tests | 230 | about 9 min, much of it preparation: about 2 of 3 s per test in the measurement of 2026-12-25 |
+
+36. **Database by copy** (user decision, 2026-12-27). The integration tests run the real migration runner once per PostgreSQL server of the tests. Every test that needs a migrated database gets its own copy of that result (`CREATE DATABASE … TEMPLATE …`) instead of running all migrations again. Tests never share a database, and none changes the template.
+    - Tests of the migrations and of the runner go on running the real runner on their own database.
+    - If the migration of the template fails, the tests that need it fail with the output of the runner; none is skipped.
+37. **Heavy tests in parallel** (user decision, 2026-12-27). The three groups named in the table move to a test project of their own **(name proposed: `AiSandBox.Heavy.IntegrationTests`)**. `dotnet test` runs the projects at the same time, each in its own process.
+    - Inside each of the two projects the tests with a Host still run one at a time, because the log of Serilog is one per process.
+    - What both projects need is shared source in `tests/Shared`, not a copy.
+    - The project is part of `AiSandBox.slnx`, of `check-references.ps1` and of every full run: `full-tests.ps1` does not pass without it. It is not a `*.UnitTests` project, so preflight and the hook do not run it.
+38. **Same checks.** Every test and every data row of before still exists and checks the same. Only the preparation and the place of a test change, not its assertions, sizes, seeds or limits of time.
+39. **During the work** only the tests of the changed part run, for the UI and for the backend (user decision, 2026-12-27; it replaces the full run in the first test round and after every change of the backend). **(Details proposed)**
+    - `full-tests.ps1 affected` runs the test projects of the UI as today. For a change of the backend it runs the unit test projects that reach the changed project through project references. A changed test file runs its own project; for integration tests see the next point.
+    - Integration tests run by class: those that the plan names for the task and those that are new or changed. When nobody can name them, both integration projects run.
+    - A change that belongs to no single project, for example of `Directory.Build.props`, `global.json` or the solution, runs everything.
+    - It says which projects ran and why, and that the integration classes are not part of it. It still records nothing and allows no merge.
+40. **One full run per spec, at its end** (user decision, 2026-12-27). It comes after the last review round and before the merge, also for every single spec of a batch, so that a failure points to one spec. **(Details proposed)**
+    - The main session starts it with `full-tests.ps1 run` in the background, not the tester, so no agent waits for it.
+    - When it fails, the failing tests are findings: back to *implement*, only the affected tests and a new review of the fix, then the full run again. So "one" means one successful run; a failure costs another one.
+    - The end of a batch does not repeat it when the last run already covers the final commit (`full-tests.ps1 check`).
+    - The gate stays: no merge into `main` without a passed full run on exactly this code.
+    - The price: a test outside the changed part that breaks is seen only at the end of the spec, not in the first test round.
+41. **Docs.** The rules follow in the same change: `CLAUDE.md`, `.claude/rules/tests.md`, the agents `implementer` and `tester`, the stages `test`, `review` and `batch` of the architect skill, `overview.md`. The number *about 3 minutes* for the integration tests in the text of the implementer is corrected with the measured one.
+
 ## Acceptance criteria
 Whether a model learns well is never checked.
 - AC-1 [test]: Given each list of requirement 1 (bUnit), when rows are ticked on two pages and the list is read again, then the ticks and their number stay; the box in the header changes only the shown page; *Select all N* ticks the rows of all pages, but not one that is added afterwards; a click on a box does not open the row; *Clear selection* removes all; a row that is gone is not counted.
@@ -364,9 +417,19 @@ Whether a model learns well is never checked.
 - AC-42 [test]: Given a training with all parameters of today and an unknown one, then those of requirement 34 have their text and the unknown one is shown without a tooltip.
 - AC-43 [manual]: Given the forms, when the user reads the tooltips, then every setting is clear, above all the distance at the start and the vision radius.
 - AC-44 [test]: Given the lists of requirement 35 (bUnit), then every entry has its new text, the chosen one is sent and saved with the name of today, and pages, tables and charts show the name without brackets, also for trainings, series and presets from before this feature. An unknown value is shown as it is.
+- AC-45 [test]: Given two databases copied from the template, when one gets rows and a changed table, then the other and a later copy do not have them, and each has the same tables, views, seeds and migration history as a database that the runner has migrated itself.
+- AC-46 [one-off]: Given a migration that fails on purpose (scratch copy), then the tests that need a migrated database fail with the output of the runner and none is skipped.
+- AC-47 [one-off]: Given the lists of tests with their data rows before and after part T, then every one of before is there exactly once, apart from its project; the comparison of the moved tests shows no changed assertion, size, seed or limit of time.
+- AC-48 [one-off]: Given the full run after part T, then it passes three times in a row, with both integration projects at the same time and all tests run; with a failing test in the new project (scratch copy) `full-tests.ps1 run` refuses.
+- AC-49 [one-off]: Given an idle PC, when `full-tests.ps1 run` is measured on the commit before part T and on the one after it, with the same number of runs in turn (method in the plan), then the median after is **at most half (proposed)** of the median before. The report has both times, in total and per project.
+- AC-50 [one-off]: Given a scratch copy with a change only in the UI, only in `Decision`, only in `SharedKernel`, only in an integration test, in `global.json`, and only in documents, then `affected` starts the projects of requirement 39 and names them; after none of them is a merge possible.
+- AC-51 [one-off]: Given the changed rules, when they are read from *implement* to the merge, single and in a batch, then exactly one place starts a full run, the main session at the end of the spec, plus the repetition after a failure.
+- AC-52 [one-off]: Given New training in the browser with 1700 px, in all four modes, with and without enemies, with the longest automatic name and the largest values, then every row of requirement 42 is one line, the label is on the line of its value, and nothing overlaps or is cut without a tooltip. With 1000 px every field can be reached and read, and no label is parted from its field.
+- AC-53 [test]: Given New training (bUnit), then a range is shown only for the field with the focus, an error and the reason of a locked field always, and every field has its full label as its name for screen readers.
+- AC-54 [manual]: Given New training, when the user sets up a training with and without enemies, then the form is compact and clear.
 
 ## Constraints and assumptions
-- Constraints: deletion uses the existing commands and their rules (specs 0007, 0013, 0014); no new rule about what may be deleted. No change of the messages to the trainer: Host already knows everything that is counted. No new package. The limit of 100,000 steps per episode stays.
+- Constraints: deletion uses the existing commands and their rules (specs 0007, 0013, 0014); no new rule about what may be deleted. No change of the messages to the trainer: Host already knows everything that is counted. No new package; one new test project (requirement 37). The limit of 100,000 steps per episode stays.
 - Trial build: not needed, the architecture does not change.
 - Found in the code on 2026-12-27 (read, not run):
   - Trainings and series each have a command that deletes one; the UI can send them one after another. Whether that or a common command is used is decided in the plan.
@@ -377,19 +440,28 @@ Whether a model learns well is never checked.
   - *Run* and *Start series* on the page of a training give only the model and its side in the address (`Routes.GetRun`), and the form takes only the vision radius from it (`EpisodeForm.Choose`).
   - Compact fields have the tooltip of the browser (`title` in `CompactField`) with the full label and the hint or error, but no explanation; other fields have none. `MudTooltip` of MudBlazor 9.17 can open with the mouse and with the focus (`ShowOnHover`, `ShowOnFocus`: documented in the package).
   - The texts of requirement 34 were compared with the rules in the code (`TrainingReward`, `EpisodeLimits`, `MapGenerator`, `learner.py`) and with specs 0007 to 0014. What a larger or smaller value changes in learning is general knowledge about PPO, not measured here.
+- One row in New training: a drawing in plain HTML (Edge, Segoe UI, 1700 px, not MudBlazor) needs 1,547 of 1,604 px for row 1 and at most 1,243 for the others. With the labels *Keep my name* and *Block share, %*, a wider name field and the fields of the mode in row 1 it did not fit (1,681 to 1,994). The rest is small: if the real fields are wider, the name field gets narrower first.
+- Tests, found in the code on 2026-12-27 (read, not run):
+  - `PostgresServer.CreateMigratedDatabaseAsync` is the one place where tests get a migrated database, and it starts the runner as a process each time. Most classes start a PostgreSQL container of their own, so with requirement 36 alone the migrations still run once per class; whether classes can share a server is decided in the plan. Tests that stop or pause the server need their own.
+  - `GoRightLongWayTests` may already run in parallel, but MSTest runs such tests before those marked `[DoNotParallelize]` (assumption, check in the plan), so all others wait for it.
+  - `LostDatabaseLosesAtMostTheLastPoint` is one method of a class with other tests; only it moves.
+- Estimates, not measured: requirement 36 saves 4 to 5 minutes, 37 up to 5; together 15 minutes become 5 to 7. The heavy project alone needs about 5 to 6, so it sets the lower limit.
+- Risk: with two integration projects at once the processor load rises, and tests that wait for something can reach their limit of time. AC-48 checks it; a longer limit is a change of a test and needs the user.
 - What the ways mean for the hero (reasoning, not measured): by percent or area the density is equal, but the way to the exit gets longer, so the hero meets more enemies on every larger map. By side the density falls in the measure in which the way gets longer, so the number of enemies near the way stays about the same.
 - Calculated, speeds 3 and 2: 15 enemies on 50x50 are 33 steps per turn, so the usual 1,000 turns fit into the limit; 50 enemies are 103, so at most 970 turns.
 - Assumption to check in the plan: the points of spec 0019 are not enough for requirement 9, because one point can cover several learnings; Host then has to keep the latest learnings of the running stage.
 
 ## Open questions
-The text follows the proposals below. They are choices of the architect; the user judges them with the whole text.
+None. The user agreed on 2026-12-27 with the content, with these choices as proposed:
 1. Automatic name of a training: shall it also have the speed? Proposed: yes.
-2. Recordings: single recordings too, or only trainings and series? In the draft: yes, because the wish says every list; not confirmed by the user, easy to drop.
+2. Recordings: single recordings too, or only trainings and series? Proposed: single recordings too, because the wish says every list.
 3. *Start similar*: is the seed copied, or left empty? Proposed: copied, as the wish says all the same parameters, and it can be emptied with one click.
 4. More than 50 enemies on a map? Proposed: no, a value that gives more is refused. By percent and area this happens early: on 50x50 above 2, on 100x100 above 0.5. A higher limit is possible, but the speed of trainings and of the player has to be measured first.
 5. With which way does the dropdown begin? Proposed: *Per 10x10, by side* in New training, *Fixed number* everywhere else.
 6. *Walked into an enemy*: is "the hero saw the enemy and stepped into its cell" the right meaning of the user's "deliberately"? Proposed: yes.
 7. Are blocked steps and collisions also wanted for every stage on the page of a training? Proposed: yes, with the latest episodes, like *Found exits*.
-8. *% of cells* and *by area* are the same calculation. Merge them into one choice, or keep both? In the draft: both; the user has been asked.
+8. *% of cells* and *by area* are the same calculation. Merge them into one choice, or keep both? Kept: both, as the user asked for them; they always give the same number.
 9. *Start series* on the page of a training: filled in the same way as *Run*? Proposed: yes.
-10. The new labels, the texts of requirement 34, tooltips for the learning parameters, and the names of the brains and ways in requirement 35: as proposed there? The user can correct every text in the table.
+10. The new labels, the texts of requirement 34, tooltips for the learning parameters, and the names of the brains and ways in requirement 35: as proposed there? Proposed: yes.
+11. Faster tests: are the details right that the user has not decided: the name of the project, at most half of the time as the goal, which tests run during the work (39), and that the main session starts the full run (40)? Proposed: yes.
+12. One row in New training: are the short labels *Keep* and *Blocks, %* right, and shall Run and Start series keep the label above the field? Proposed: yes to both.
