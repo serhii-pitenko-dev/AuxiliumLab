@@ -1,7 +1,7 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.Simulation.Contracts;
 
-namespace AiSandBox.IntegrationTests;
+namespace AiSandBox.Heavy.IntegrationTests;
 
 /// <summary>What a learning of the scripted trainer reports.</summary>
 internal sealed record LearningBySpec(bool IsHero, int Decisions, double? Randomness, double? Prediction);

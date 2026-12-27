@@ -3,6 +3,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="AiSandBox.Host.UnitTests" />
     <InternalsVisibleTo Include="AiSandBox.Integrations.AI.UnitTests" />
+    <InternalsVisibleTo Include="AiSandBox.Heavy.IntegrationTests" />
     <InternalsVisibleTo Include="AiSandBox.IntegrationTests" />
   </ItemGroup>
 

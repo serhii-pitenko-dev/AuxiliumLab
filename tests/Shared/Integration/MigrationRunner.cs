@@ -14,7 +14,9 @@ internal sealed record MigrationRunner(int ExitCode, string Output)
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "MigrationRunnerPath").Value!;
 
-    /// <summary>Output has standard output and standard error, in this order.</summary>
+    /// <summary>
+    /// Output has standard output and standard error, in this order. A run over the limit is stopped and has the exit code -1.
+    /// </summary>
     public static async Task<MigrationRunner> RunAsync(string connectionString, CancellationToken cancellationToken)
     {
         // Without a value the runner would fall back to the developer's user secrets.
@@ -33,18 +35,22 @@ internal sealed record MigrationRunner(int ExitCode, string Output)
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(Limit);
         using var process = Process.Start(start)!;
+
+        // Without a token: both end with the process, and what a stopped run has written is still needed.
+        var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        var error = process.StandardError.ReadToEndAsync(CancellationToken.None);
         try
         {
-            var output = process.StandardOutput.ReadToEndAsync(limit.Token);
-            var error = process.StandardError.ReadToEndAsync(limit.Token);
             await process.WaitForExitAsync(limit.Token);
-            return new MigrationRunner(process.ExitCode, await output + await error);
         }
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            throw;
+            cancellationToken.ThrowIfCancellationRequested();
+            return new MigrationRunner(-1, $"{await output}{await error}Stopped after {Limit}.");
         }
+
+        return new MigrationRunner(process.ExitCode, await output + await error);
     }
 
     /// <summary>Returns the number of applied migrations the runner reports for a context, or null without a report.</summary>

@@ -55,17 +55,8 @@ public sealed class OldSeriesTests
     public required TestContext TestContext { get; init; }
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     /// <summary>
     /// The actors of the series before the vision radius saw the whole map (spec 0009, requirement 8). The user has deleted

@@ -3,7 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using Npgsql;
 
-namespace AiSandBox.IntegrationTests;
+namespace AiSandBox.Heavy.IntegrationTests;
 
 /// <summary>Where the connection of a save of points breaks.</summary>
 public enum BreakAt

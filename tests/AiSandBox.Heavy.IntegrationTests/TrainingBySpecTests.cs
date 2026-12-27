@@ -6,7 +6,7 @@ using AiSandBox.Simulation.Contracts;
 using Aisandbox.Training.V1;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace AiSandBox.IntegrationTests;
+namespace AiSandBox.Heavy.IntegrationTests;
 
 /// <summary>
 /// Spec 0014, AC-11, AC-13, AC-14 and AC-16 for every mode: whole trainings from the request to the messages of gRPC, with the
@@ -39,17 +39,8 @@ public sealed class TrainingBySpecTests
     private CancellationToken Token => TestContext.CancellationToken;
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     /// <summary>The second stage has its episodes above 1,000, so that the first ones do not count for its result.</summary>
     [TestMethod]

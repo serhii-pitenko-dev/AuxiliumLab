@@ -2,7 +2,7 @@ using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace AiSandBox.IntegrationTests;
+namespace AiSandBox.Heavy.IntegrationTests;
 
 /// <summary>
 /// Spec 0012, AC-13. Needs no database. It is here because it takes more than a minute, which is too long for the unit tests

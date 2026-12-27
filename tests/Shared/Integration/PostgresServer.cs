@@ -8,13 +8,21 @@ namespace AiSandBox.IntegrationTests;
 /// <summary>The tests' own PostgreSQL container on a free port, never the Compose database.</summary>
 internal sealed class PostgresServer : IAsyncDisposable
 {
+    // Without the token of a test: a cancelled one does not stop the server of the others.
+    private static readonly Lazy<Task<PostgresServer>> Shared = new(() => StartAsync(CancellationToken.None));
+
     private readonly PostgreSqlContainer container;
+    private readonly CancellationTokenSource stop = new();
+    private readonly Lazy<Task<string>> template;
 
     private PostgresServer(string password, int? hostPort)
     {
         Password = password;
-        var builder = new PostgreSqlBuilder("postgres:18").WithPassword(password);
+
+        // The databases of all tests of the process live in the shared one.
+        var builder = new PostgreSqlBuilder("postgres:18").WithPassword(password).WithCommand("-c", "max_connections=500");
         container = (hostPort is { } port ? builder.WithPortBinding(port, PostgreSqlBuilder.PostgreSqlPort) : builder).Build();
+        template = new(() => CreateTemplateAsync(stop.Token));
     }
 
     /// <summary>Unique, so a test can look for it in output and logs.</summary>
@@ -39,22 +47,40 @@ internal sealed class PostgresServer : IAsyncDisposable
         }
     }
 
-    /// <summary>Creates an empty database and returns its connection string.</summary>
-    public async Task<string> CreateDatabaseAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// The one server of all test classes that do not stop, pause or block theirs; the first caller starts it. No test class
+    /// disposes it, see <see cref="DisposeSharedAsync"/>.
+    /// </summary>
+    public static Task<PostgresServer> GetSharedAsync(CancellationToken cancellationToken) =>
+        Shared.Value.WaitAsync(cancellationToken);
+
+    /// <summary>For the end of the test process.</summary>
+    public static async Task DisposeSharedAsync()
     {
-        var name = $"test_{Guid.NewGuid():N}";
-        await ExecuteAsync(container.GetConnectionString(), $"CREATE DATABASE {name}", cancellationToken);
-        return new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name }.ConnectionString;
+        if (!Shared.IsValueCreated)
+        {
+            return;
+        }
+
+        // One that did not start has already removed itself, and its error is that of the tests.
+        await ((Task)Shared.Value).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (Shared.Value.IsCompletedSuccessfully)
+        {
+            await (await Shared.Value).DisposeAsync();
+        }
     }
 
-    /// <summary>Creates a database with the tables of all contexts and returns its connection string.</summary>
-    public async Task<string> CreateMigratedDatabaseAsync(CancellationToken cancellationToken)
-    {
-        var database = await CreateDatabaseAsync(cancellationToken);
-        var run = await MigrationRunner.RunAsync(database, cancellationToken);
-        Assert.AreEqual(0, run.ExitCode, run.Output);
-        return database;
-    }
+    /// <summary>Creates an empty database and returns its connection string.</summary>
+    public Task<string> CreateDatabaseAsync(CancellationToken cancellationToken) =>
+        CreateDatabaseAsync($"test_{Guid.NewGuid():N}", source: null, cancellationToken);
+
+    /// <summary>
+    /// Creates a database with the tables of all contexts and returns its connection string. It is a copy of a database that the
+    /// real runner has migrated once for this server. If that failed, every caller fails with the output of the runner.
+    /// </summary>
+    public async Task<string> CreateMigratedDatabaseAsync(CancellationToken cancellationToken) =>
+        await CreateDatabaseAsync(
+            $"test_{Guid.NewGuid():N}", await template.Value.WaitAsync(cancellationToken), cancellationToken);
 
     public Task StopAsync(CancellationToken cancellationToken) => container.StopAsync(cancellationToken);
 
@@ -64,7 +90,17 @@ internal sealed class PostgresServer : IAsyncDisposable
 
     public Task UnpauseAsync(CancellationToken cancellationToken) => container.UnpauseAsync(cancellationToken);
 
-    public ValueTask DisposeAsync() => container.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await stop.CancelAsync();
+        if (template.IsValueCreated)
+        {
+            await ((Task)template.Value).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        await container.DisposeAsync();
+        stop.Dispose();
+    }
 
     /// <summary>
     /// A database that can be read but not written, or writable again. The setting counts only for new connections, so the
@@ -106,6 +142,40 @@ internal sealed class PostgresServer : IAsyncDisposable
         }
 
         return [.. values];
+    }
+
+    /// <param name="source">The database that is copied. Null: the new one is empty.</param>
+    private async Task<string> CreateDatabaseAsync(string name, string? source, CancellationToken cancellationToken)
+    {
+        await ExecuteAsync(
+            container.GetConnectionString(),
+            source is null ? $"CREATE DATABASE {name}" : $"CREATE DATABASE {name} TEMPLATE {source}",
+            cancellationToken);
+        return new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name }.ConnectionString;
+    }
+
+    /// <summary>Returns the name of a migrated database to which nothing is connected and nothing can connect.</summary>
+    private async Task<string> CreateTemplateAsync(CancellationToken cancellationToken)
+    {
+        var name = $"template_{Guid.NewGuid():N}";
+        var run = await MigrationRunner.RunAsync(
+            await CreateDatabaseAsync(name, source: null, cancellationToken), cancellationToken);
+        Assert.AreEqual(0, run.ExitCode, run.Output.Replace(Password, "***", StringComparison.Ordinal));
+
+        // PostgreSQL refuses to copy a database that somebody is connected to.
+        await ExecuteAsync(
+            container.GetConnectionString(), $"ALTER DATABASE {name} WITH ALLOW_CONNECTIONS false", cancellationToken);
+        await SeriesHost.WaitUntilAsync(
+            async () =>
+            {
+                var connected = await QueryAsync(
+                    container.GetConnectionString(),
+                    $"SELECT concat_ws(' ', pid, backend_type, state) FROM pg_stat_activity WHERE datname = '{name}'",
+                    cancellationToken);
+                return (connected.Length == 0, $"Still connected to the template: {string.Join("; ", connected)}");
+            },
+            cancellationToken);
+        return name;
     }
 
     private static int GetFreePort()

@@ -14,17 +14,8 @@ public sealed class SeriesTests
     public required TestContext TestContext { get; init; }
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     [TestMethod]
     public async Task SeriesRunsToItsEndWithTheResultsOfItsEpisodes()

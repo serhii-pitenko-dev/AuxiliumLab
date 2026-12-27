@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace AiSandBox.IntegrationTests;
+namespace AiSandBox.Heavy.IntegrationTests;
 
 /// <summary>Notes who was asked by Host for an episode, and every decision. The brains behind it stay the real ones.</summary>
 internal sealed class RecordedBrains

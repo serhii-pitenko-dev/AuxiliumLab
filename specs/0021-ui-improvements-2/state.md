@@ -45,3 +45,4 @@ updated: 2026-12-27
 - 2026-12-27: preflight passed (WARN only for ports and Playwright, both not configured)
 - 2026-12-27: plan written; feasibility: a copy of a migrated database takes about 45 ms, the runner 3.6 s; the points of 0019 are not enough for the time left
 - 2026-12-27: plan confirmed by the user, who is away now and approves the work of the spec; go on through the stages without waiting
+- 2026-12-27: T-1 and T-2 done, build and 3089 unit tests green; heavy project about 6 min in two partial runs (report implement-1)

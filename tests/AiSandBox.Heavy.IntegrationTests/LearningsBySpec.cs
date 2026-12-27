@@ -1,6 +1,6 @@
 using Aisandbox.Training.V1;
 
-namespace AiSandBox.IntegrationTests;
+namespace AiSandBox.Heavy.IntegrationTests;
 
 /// <summary>
 /// When which of two sides has to learn, from the text of spec 0014 (requirements 15, 18 and 19). In turns every decision has the

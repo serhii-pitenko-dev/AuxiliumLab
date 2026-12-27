@@ -2,7 +2,7 @@ using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.UnitTests;
 
-namespace AiSandBox.IntegrationTests;
+namespace AiSandBox.Heavy.IntegrationTests;
 
 /// <summary>A decision of the opponent, as Host has made it.</summary>
 internal readonly record struct OpponentDecision(int Actor, ActorAction Action);
