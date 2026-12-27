@@ -58,3 +58,4 @@ updated: 2026-12-27
 - 2026-12-27: T-12, T-13 done, part C complete, with the leftover of T-11 (report implement-7)
 - 2026-12-27: T-14, T-15, T-16 done, part D complete, migration Collisions, run only on test databases (report implement-8). For the tester: AC-25 second part, AC-12 with both sides, AC-17 and 18 in PointsBySpec have no independent check yet
 - 2026-12-27: T-17, T-18, T-19 done, all tasks implemented (report implement-9). Its 3 open questions about small UI details go into test round 1, slice 2
+- 2026-12-27: local database migrated with the yes of the user (EnemyWays, Collisions; 4 trainings and 1 preset kept), backup D:/Backups/AuxiliumLab/aisandbox-before-0021-2026-12-27.dump. Host started and the main pages opened with the real data, then stopped. From now on the user works with the program: ask before any change in this folder
