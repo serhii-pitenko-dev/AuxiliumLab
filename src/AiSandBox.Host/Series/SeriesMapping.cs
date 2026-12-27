@@ -31,6 +31,8 @@ internal static class SeriesMapping
         States = dto.Unfinished is true ? Unfinished : null,
     };
 
+    public static ListedRowDto ToDto(this ListedSeries series) => new(series.Id, Name: null, series.State.ToString());
+
     public static SeriesDto ToDto(this SeriesProgress progress) => new()
     {
         Id = progress.Id,

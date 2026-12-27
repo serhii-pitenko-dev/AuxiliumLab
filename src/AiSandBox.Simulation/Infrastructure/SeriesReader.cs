@@ -4,8 +4,10 @@ using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
 using AiSandBox.Simulation.Application.Queries.ListPresets;
+using AiSandBox.Simulation.Application.Queries.ListRecordingIds;
 using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
+using AiSandBox.Simulation.Application.Queries.ListSeriesIds;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +16,7 @@ namespace AiSandBox.Simulation.Infrastructure;
 
 internal sealed class SeriesReader(DatabaseReader database)
     : IGetSeriesReader, IListSeriesReader, IGetSeriesResultsReader, IListRecordingsReader, IGetRecordingReader,
-        IListPresetsReader
+        IListPresetsReader, IListSeriesIdsReader, IListRecordingIdsReader
 {
     public Task<SavedSeries?> FindAsync(long id, CancellationToken cancellationToken) =>
         database.ReadSnapshotAsync(context => FindSeriesAsync(context, id, cancellationToken), cancellationToken);
@@ -32,6 +34,23 @@ internal sealed class SeriesReader(DatabaseReader database)
                     await AddPlacesAsync(context, page, cancellationToken), await matching.CountAsync(cancellationToken));
             },
             cancellationToken);
+
+    public Task<IReadOnlyList<ListedSeries>> ListSeriesIdsAsync(
+        SeriesFilter filter, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<ListedSeries>>(async context => await Filter(context.Series, filter)
+            .OrderByDescending(series => series.Id)
+            .Select(series => new ListedSeries(series.Id, series.State))
+            .ToListAsync(cancellationToken));
+
+    public Task<IReadOnlyList<int>?> ListRecordingIdsAsync(long seriesId, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<int>?>(async context => await context.Series
+            .Where(series => series.Id == seriesId)
+            .Select(series => context.Recordings
+                .Where(recording => recording.SeriesId == series.Id)
+                .OrderBy(recording => recording.Number)
+                .Select(recording => recording.Number)
+                .ToList())
+            .SingleOrDefaultAsync(cancellationToken));
 
     public Task<IReadOnlyList<Preset>> ListPresetsAsync(CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<Preset>>(async context => await context.Presets

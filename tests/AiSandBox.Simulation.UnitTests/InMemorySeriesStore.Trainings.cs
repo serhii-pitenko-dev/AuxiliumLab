@@ -6,6 +6,7 @@ using AiSandBox.Simulation.Application.Queries;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
 using AiSandBox.Simulation.Application.Queries.GetTrainingPoints;
 using AiSandBox.Simulation.Application.Queries.ListModels;
+using AiSandBox.Simulation.Application.Queries.ListTrainingIds;
 using AiSandBox.Simulation.Application.Queries.ListTrainings;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
@@ -17,6 +18,7 @@ namespace AiSandBox.Simulation.UnitTests;
 internal sealed partial class InMemorySeriesStore
     : IGetTrainingReader,
         IListTrainingsReader,
+        IListTrainingIdsReader,
         IGetTrainingPointsReader,
         IListModelsReader,
         IStartedTrainingReader,
@@ -79,6 +81,19 @@ internal sealed partial class InMemorySeriesStore
                         .Select(ToSavedTraining),
                 ],
                 trainings.Count));
+        }
+    }
+
+    public Task<IReadOnlyList<ListedTraining>> ListTrainingIdsAsync(CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            return Task.FromResult<IReadOnlyList<ListedTraining>>(
+            [
+                .. trainings.Values.OrderByDescending(training => training.Id)
+                    .Select(training => new ListedTraining(training.Id, training.Name, training.State)),
+            ]);
         }
     }
 

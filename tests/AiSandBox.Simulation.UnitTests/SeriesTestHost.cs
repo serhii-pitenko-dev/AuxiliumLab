@@ -9,8 +9,11 @@ using AiSandBox.Simulation.Application.Queries.GetTraining;
 using AiSandBox.Simulation.Application.Queries.GetTrainingPoints;
 using AiSandBox.Simulation.Application.Queries.ListModels;
 using AiSandBox.Simulation.Application.Queries.ListPresets;
+using AiSandBox.Simulation.Application.Queries.ListRecordingIds;
 using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
+using AiSandBox.Simulation.Application.Queries.ListSeriesIds;
+using AiSandBox.Simulation.Application.Queries.ListTrainingIds;
 using AiSandBox.Simulation.Application.Queries.ListTrainings;
 using AiSandBox.Simulation.Application.Recordings;
 using AiSandBox.Simulation.Contracts;
@@ -64,12 +67,15 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             .AddSingleton<ISeriesUnitOfWorkFactory>(Store)
             .AddSingleton<IGetSeriesReader>(Store)
             .AddSingleton<IListSeriesReader>(Store)
+            .AddSingleton<IListSeriesIdsReader>(Store)
             .AddSingleton<IGetSeriesResultsReader>(Store)
             .AddSingleton<IListRecordingsReader>(Store)
+            .AddSingleton<IListRecordingIdsReader>(Store)
             .AddSingleton<IGetRecordingReader>(Store)
             .AddSingleton<IListPresetsReader>(Store)
             .AddSingleton<IGetTrainingReader>(Store)
             .AddSingleton<IListTrainingsReader>(Store)
+            .AddSingleton<IListTrainingIdsReader>(Store)
             .AddSingleton<IGetTrainingPointsReader>(Store)
             .AddSingleton<IListModelsReader>(Store)
             .AddSingleton<IStartedTrainingReader>(Store)
@@ -167,6 +173,9 @@ internal sealed class SeriesTestHost : IAsyncDisposable
 
     public Task DeleteRecordingsAsync(long id) =>
         Limit(Get<IDeleteRecordings>().ExecuteAsync(id, CancellationToken.None));
+
+    public Task DeleteRecordingAsync(long id, int episode) =>
+        Limit(Get<IDeleteRecording>().ExecuteAsync(id, episode, CancellationToken.None));
 
     public Task<SeriesProgress> GetAsync(long id) =>
         Limit(Get<IGetSeries>().ExecuteAsync(id, CancellationToken.None));

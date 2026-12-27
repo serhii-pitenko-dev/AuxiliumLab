@@ -18,7 +18,7 @@ updated: 2026-12-27
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
-| TD-1 | 1a | minor | `affected`: a changed integration test that is not named is not run, and nothing says so | open |
+| TD-1 | 1a | minor | `affected`: a changed integration test that is not named is not run, and nothing says so | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -49,3 +49,4 @@ updated: 2026-12-27
 - 2026-12-27: T-1 and T-2 done, build and 3089 unit tests green; heavy project about 6 min in two partial runs (report implement-1)
 - 2026-12-27: T-3 and T-4 done (report implement-2)
 - 2026-12-27: test round 1, slice T passed (report test-1a); all 8 projects ran complete: 3089 unit, 234 + 23 integration. Counts as `affected passed` for the commit of this entry. The two integration projects took 7:41 and 7:31 with load on the computer: AC-49 is at risk
+- 2026-12-27: TD-1, T-5, T-6 done, affected tests passed (report implement-3). Opening the player stays on the page, so a running deletion goes on

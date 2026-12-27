@@ -17,6 +17,8 @@ internal sealed class SeriesTable(string origin)
 
     public Paging Paging { get; } = new(PageSize);
 
+    public RowSelection Selection { get; } = new();
+
     public SeriesFilterDto Filter { get; } = new() { Origin = origin };
 
     /// <summary>The series that make the mark of this list while the other one is shown.</summary>

@@ -25,6 +25,9 @@ internal interface IApiClient
     /// <summary>Highest id first.</summary>
     Task<PagedListDto<TrainingSummaryDto>> GetTrainingsAsync(int skip, int take, CancellationToken cancellationToken);
 
+    /// <summary>All of the list at one moment, highest id first.</summary>
+    Task<IReadOnlyList<ListedRowDto>> GetTrainingIdsAsync(CancellationToken cancellationToken);
+
     Task<TrainingDto> GetTrainingAsync(long id, CancellationToken cancellationToken);
 
     /// <summary>The points of a training for the charts, in their order. Empty when it has none.</summary>
@@ -95,6 +98,9 @@ internal interface IApiClient
     Task<PagedListDto<SeriesDto>> GetSeriesListAsync(
         SeriesFilterDto filter, int skip, int take, CancellationToken cancellationToken);
 
+    /// <summary>All of the list with this filter at one moment, highest id first.</summary>
+    Task<IReadOnlyList<ListedRowDto>> GetSeriesIdsAsync(SeriesFilterDto filter, CancellationToken cancellationToken);
+
     Task<SeriesDto> GetSeriesAsync(long id, CancellationToken cancellationToken);
 
     /// <param name="series">The new series.</param>
@@ -122,6 +128,9 @@ internal interface IApiClient
     Task<RecordingListDto> GetRecordingsAsync(
         long seriesId, int skip, int take, CancellationToken cancellationToken);
 
+    /// <summary>All of the series at one moment, by episode number, which is their id.</summary>
+    Task<IReadOnlyList<ListedRowDto>> GetRecordingIdsAsync(long seriesId, CancellationToken cancellationToken);
+
     /// <inheritdoc cref="GetLiveRunStepsAsync"/>
     Task<PagedListDto<ViewedStepDto>> GetRecordingStepsAsync(
         long seriesId, int episode, int from, int take, CancellationToken cancellationToken);
@@ -136,6 +145,9 @@ internal interface IApiClient
     /// <summary>All of the series.</summary>
     Task DeleteRecordingsAsync(long seriesId, CancellationToken cancellationToken);
 
+    /// <summary>That of one episode.</summary>
+    Task DeleteRecordingAsync(long seriesId, int episode, CancellationToken cancellationToken);
+
     // Statistics
 
     /// <summary>
@@ -147,4 +159,7 @@ internal interface IApiClient
     /// The completed series with their figures, highest id first. Read it with <see cref="ApiReader.FiguresLimit"/>.
     /// </summary>
     Task<PagedListDto<SeriesFiguresDto>> GetFiguresListAsync(int skip, int take, CancellationToken cancellationToken);
+
+    /// <summary>All completed series at one moment, without figures, highest id first.</summary>
+    Task<IReadOnlyList<ListedRowDto>> GetFiguresIdsAsync(CancellationToken cancellationToken);
 }

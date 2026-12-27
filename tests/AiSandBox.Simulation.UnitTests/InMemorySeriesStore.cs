@@ -6,8 +6,10 @@ using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
 using AiSandBox.Simulation.Application.Queries.ListPresets;
+using AiSandBox.Simulation.Application.Queries.ListRecordingIds;
 using AiSandBox.Simulation.Application.Queries.ListRecordings;
 using AiSandBox.Simulation.Application.Queries.ListSeries;
+using AiSandBox.Simulation.Application.Queries.ListSeriesIds;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
 using AiSandBox.Simulation.Infrastructure;
@@ -21,7 +23,7 @@ namespace AiSandBox.Simulation.UnitTests;
 /// </summary>
 internal sealed partial class InMemorySeriesStore(StateWatch watch)
     : ISeriesUnitOfWorkFactory, IGetSeriesReader, IListSeriesReader, IGetSeriesResultsReader, IListRecordingsReader,
-        IGetRecordingReader, IListPresetsReader
+        IGetRecordingReader, IListPresetsReader, IListSeriesIdsReader, IListRecordingIdsReader
 {
     private static readonly PropertyInfo[] StoredProperties =
         [.. typeof(Series).GetProperties().Where(property => property.CanWrite)];
@@ -208,6 +210,31 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
             return Task.FromResult(new SavedSeriesPage(
                 [.. matching.OrderByDescending(series => series.Id).Skip(skip).Take(take).Select(ToSavedSeries)],
                 matching.Length));
+        }
+    }
+
+    public Task<IReadOnlyList<ListedSeries>> ListSeriesIdsAsync(SeriesFilter filter, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            return Task.FromResult<IReadOnlyList<ListedSeries>>(
+            [
+                .. SeriesReader.Filter(rows.Values.Select(row => row.Series).AsQueryable(), filter)
+                    .OrderByDescending(series => series.Id)
+                    .Select(series => new ListedSeries(series.Id, series.State)),
+            ]);
+        }
+    }
+
+    public Task<IReadOnlyList<int>?> ListRecordingIdsAsync(long seriesId, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            return Task.FromResult<IReadOnlyList<int>?>(rows.ContainsKey(seriesId)
+                ? [.. GetRecordings(seriesId).Select(recording => recording.Number)]
+                : null);
         }
     }
 
@@ -512,6 +539,18 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
             var found = store.GetRecordings(seriesId);
             removedRecordings.AddRange(found.Select(recording => (recording.SeriesId, recording.Number)));
             return Task.FromResult(found.Count);
+        }
+
+        public Task<bool> RemoveRecordingAsync(long seriesId, int number, CancellationToken cancellationToken)
+        {
+            store.CheckAvailable();
+            var exists = store.GetRecordings(seriesId).Any(recording => recording.Number == number);
+            if (exists)
+            {
+                removedRecordings.Add((seriesId, number));
+            }
+
+            return Task.FromResult(exists);
         }
 
         public async Task<PresetList> LockPresetsAsync(CancellationToken cancellationToken)

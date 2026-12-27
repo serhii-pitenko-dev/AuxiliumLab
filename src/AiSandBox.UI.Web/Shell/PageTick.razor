@@ -1,0 +1,30 @@
+@* The box in the header of a list: ticks or unticks the rows of the shown page. Undecided when only some are ticked; a click then
+   ticks all. *@
+<MudCheckBox T="bool?" Value="@Selection.IsPageTicked(Rows)" ValueChanged="TickAsync" Dense="true"
+             Disabled="@(Rows.Count == 0)" aria-label="Select all rows of this page" />
+
+@code {
+    [Parameter, EditorRequired]
+    public RowSelection Selection { get; set; } = null!;
+
+    /// <summary>Of the shown page.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ListedRowDto> Rows { get; set; } = [];
+
+    [Parameter]
+    public EventCallback OnChange { get; set; }
+
+    private Task TickAsync(bool? isTicked)
+    {
+        if (isTicked == true)
+        {
+            Selection.Tick(Rows);
+        }
+        else
+        {
+            Selection.Untick(Rows.Select(row => row.Id));
+        }
+
+        return OnChange.InvokeAsync();
+    }
+}

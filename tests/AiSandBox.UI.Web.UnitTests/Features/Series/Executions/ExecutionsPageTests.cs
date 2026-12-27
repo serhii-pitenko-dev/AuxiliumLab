@@ -401,7 +401,7 @@ public sealed class ExecutionsPageTests
 
         var page = context.RenderPage<ExecutionsPage>();
 
-        Assert.AreEqual(expected, GetRow(page, 16).QuerySelectorAll("td")[2].TextContent.Trim());
+        Assert.AreEqual(expected, GetRow(page, 16).QuerySelectorAll("td")[3].TextContent.Trim());
     }
 
     [TestMethod]
@@ -569,7 +569,7 @@ public sealed class ExecutionsPageTests
                 .Select(row => row.Series.Id).ToArray());
 
     private static IElement GetRow(IRenderedComponent<MainLayout> page, long id) =>
-        page.FindAll("tbody tr").Single(row => row.QuerySelector("td")?.TextContent == $"{id}");
+        page.FindAll("tbody tr").Single(row => row.QuerySelector("td:nth-child(2)")?.TextContent == $"{id}");
 
     private static IReadOnlyList<IElement> GetButtons(IRenderedComponent<MainLayout> page, long id) =>
         [.. GetRow(page, id).QuerySelectorAll("button")];

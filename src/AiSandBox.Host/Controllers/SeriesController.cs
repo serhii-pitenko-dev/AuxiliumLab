@@ -46,6 +46,20 @@ public sealed class SeriesController : ControllerBase
         return new PagedListDto<SeriesDto>([.. series.Items.Select(progress => progress.ToDto())], series.Total);
     }
 
+    /// <summary>All series of the list with this filter at one moment, the highest id first.</summary>
+    [HttpGet("ids")]
+    public async Task<ActionResult<IReadOnlyList<ListedRowDto>>> ListIds(
+        [FromQuery] SeriesFilterDto filter,
+        [FromServices] IValidator<SeriesFilterDto> validator,
+        [FromServices] IListSeriesIds listIds,
+        CancellationToken cancellationToken)
+    {
+        validator.ValidateAndThrow(filter);
+
+        var series = await listIds.ExecuteAsync(filter.ToFilter(), cancellationToken);
+        return series.Select(item => item.ToDto()).ToArray();
+    }
+
     [HttpGet("{id}")]
     public async Task<ActionResult<SeriesDto>> Get(
         long id,

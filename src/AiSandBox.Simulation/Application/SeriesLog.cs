@@ -115,6 +115,9 @@ internal static partial class SeriesLog
     [LoggerMessage(LogLevel.Information, "{Recordings} recordings of series {SeriesId} deleted")]
     public static partial void RecordingsDeleted(this ILogger logger, int recordings, long seriesId);
 
+    [LoggerMessage(LogLevel.Information, "Recording of episode {Episode} of series {SeriesId} deleted")]
+    public static partial void RecordingDeleted(this ILogger logger, int episode, long seriesId);
+
     [LoggerMessage(
         LogLevel.Information,
         "Series {SeriesId} accepted: settings {Settings}, seed {Seed}, requested threads {Threads}, "

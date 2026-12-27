@@ -31,9 +31,9 @@ public sealed class TrainingsPageTests
         var page = context.RenderPage<TrainingsPage>();
 
         var rows = page.GetRows(".mud-table");
-        Assert.AreEqual("Queued Waiting for training Mine 1 before it in the queue", rows[0][1]);
-        Assert.AreSequenceEqual(["—", "—"], rows[0][2..4]);
-        Assert.AreSequenceEqual(["Training 3", "Running", "2. 20x20", "71.0%"], rows[1][..4]);
+        Assert.AreEqual("Queued Waiting for training Mine 1 before it in the queue", rows[0][2]);
+        Assert.AreSequenceEqual(["—", "—"], rows[0][3..5]);
+        Assert.AreSequenceEqual(["Training 3", "Running", "2. 20x20", "71.0%"], rows[1][1..5]);
 
         list[0] = list[1] with
         {
@@ -42,15 +42,15 @@ public sealed class TrainingsPageTests
             CurrentStage = list[1].CurrentStage! with { FoundExitRate = 0.2, CaughtRate = 0.315 },
         };
         await context.AdvanceAsync(page, 5);
-        page.WaitForAssertion(() => Assert.AreEqual("31.5% catches", page.GetRows(".mud-table")[0][3]));
+        page.WaitForAssertion(() => Assert.AreEqual("31.5% catches", page.GetRows(".mud-table")[0][4]));
 
         list[0] = list[0] with { Sides = [ActorSides.Hero, ActorSides.Enemy] };
         await context.AdvanceAsync(page, 5);
-        page.WaitForAssertion(() => Assert.AreEqual("20.0% exits, 31.5% catches", page.GetRows(".mud-table")[0][3]));
+        page.WaitForAssertion(() => Assert.AreEqual("20.0% exits, 31.5% catches", page.GetRows(".mud-table")[0][4]));
 
         list[1] = list[1] with { State = TrainingStates.Completed };
         await context.AdvanceAsync(page, 5);
-        page.WaitForAssertion(() => Assert.AreEqual("Completed", page.GetRows(".mud-table")[1][1]));
+        page.WaitForAssertion(() => Assert.AreEqual("Completed", page.GetRows(".mud-table")[1][2]));
 
         page.FindAll(".mud-table tbody tr")[1].Click();
         Assert.EndsWith("/trainings/3", context.Services.GetRequiredService<NavigationManager>().Uri);
@@ -73,7 +73,7 @@ public sealed class TrainingsPageTests
 
         var page = context.RenderPage<TrainingsPage>();
 
-        page.WaitForAssertion(() => Assert.AreEqual(expected, page.GetRows(".mud-table")[0][2]));
+        page.WaitForAssertion(() => Assert.AreEqual(expected, page.GetRows(".mud-table")[0][3]));
     }
 
     [TestMethod]

@@ -5,6 +5,7 @@
 #                                    ones included (default: where the branch left main); records nothing, so it never
 #                                    allows a merge. <base> has to be a commit on which the affected tests passed.
 #                                    -Classes: the integration tests by class; without it they run completely when needed.
+#                                    Changed and new test classes of the integration projects are added to the named ones.
 #   full-tests.ps1 check [<ref>]     is there a passed run for this commit (default HEAD)?
 #   full-tests.ps1 merge <branch>    check, then merges the branch into main with --no-ff; does not push
 # Read the exit code, never the text: 0 passed or done, 1 failed or refused (the reason is printed).
@@ -202,15 +203,29 @@ if ($Action -eq 'affected') {
 
     # A class is in one of the integration projects. With the dots SeriesTests does not take OldSeriesTests too.
     $integration = @($testProjects | Where-Object Name -like '*.IntegrationTests')
+
+    # A test class that has changed is run too when the caller has forgotten to name it.
+    $added = @(
+        if ($classNames) {
+            foreach ($file in ($changes -match '\.cs$' | Where-Object { Test-Path -LiteralPath $_ })) {
+                $owners = $integration | Where-Object { $file.StartsWith($_.Folder, 'OrdinalIgnoreCase') -or (Test-Linked $file $_) }
+                $text = $owners ? (Get-Content -LiteralPath $file -Raw) : ''
+                if ($text -notmatch '\[(TestClass|TestMethod)\b') { continue }
+                [regex]::Matches($text, '(?m)^(?:\w+ )*class (\w+)') | ForEach-Object { $_.Groups[1].Value }
+            }
+        }
+    ) | Where-Object { $_ -notin $classNames } | Select-Object -Unique
+
     $classesOf = @{}
-    foreach ($class in $classNames) {
+    foreach ($class in @($classNames) + @($added)) {
         $known = $false
         foreach ($project in $integration) {
             $output = dotnet test --project $project.Path --no-build --list-tests text --filter "FullyQualifiedName~.$class."
             if ($LASTEXITCODE -eq 0) { $known = $true; $classesOf[$project.Name] = @($classesOf[$project.Name] | Where-Object { $_ }) + $class }
             elseif ($LASTEXITCODE -ne 8) { $output | Out-Host; Write-Host "full-tests: FAILED: cannot list the tests of $($project.Name)"; exit 1 }
         }
-        if (-not $known) { Write-Host "full-tests: FAILED: no integration test in a class $class"; exit 1 }
+        # A changed file can also have a class without tests.
+        if (-not $known -and $class -notin $added) { Write-Host "full-tests: FAILED: no integration test in a class $class"; exit 1 }
     }
 
     $needsIntegration = @($integration | Where-Object { $because[$_.Name].Count })
@@ -223,7 +238,10 @@ if ($Action -eq 'affected') {
                 $own = $classesOf[$project.Name]
                 if (-not $own) { continue }
                 $filter = ($own | ForEach-Object { "FullyQualifiedName~.$_." }) -join '|'
-                $reason = "only $($own -join ', '), named by -Classes"
+                $reason = 'only ' + (@(
+                    @($own | Where-Object { $_ -notin $added }) -join ', ' | Where-Object { $_ } | ForEach-Object { "$_, named by -Classes" }
+                    @($own | Where-Object { $_ -in $added }) -join ', ' | Where-Object { $_ } | ForEach-Object { "$_, not named, but changed" }
+                ) -join '; ')
             }
             elseif (-not $needsIntegration) { continue }
             else { $reason = "complete, because no class is named; changed: $($reason ? $reason : "only for $($needsIntegration[0].Name)")" }

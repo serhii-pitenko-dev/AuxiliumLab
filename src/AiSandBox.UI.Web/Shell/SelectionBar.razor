@@ -1,0 +1,93 @@
+@* Above a list whose rows can be ticked: how many are, and what can be done with them. Give it the selection as its key, so that
+   a read for a list that was left ends with it. *@
+@inherits PollingComponent
+
+@if (Paging.Total > 0 || Selection.Count > 0 || Deletion.IsBusy)
+{
+    <div class="d-flex flex-wrap align-center gap-4 mb-2">
+        <MudText Typo="Typo.body2">@Format.Count(Selection.Count) selected</MudText>
+        @if (Paging.PageCount > 1)
+        {
+            <BusyButton Text="@($"Select all {Format.Count(Paging.Total)}")" Variant="Variant.Text" Busy="isReading"
+                        Disabled="Deletion.IsBusy" OnClick="SelectAllAsync" />
+        }
+        <BusyButton Text="Clear selection" Variant="Variant.Text" Disabled="@(Selection.Count == 0 || isReading)"
+                    OnClick="ClearAsync" />
+        <BusyButton Text="Delete selected" Color="Color.Error" Busy="@(Deletion.Progress is not null)"
+                    Disabled="@(Selection.Count == 0 || Reason is not null || Disabled || Deletion.IsBusy)" OnClick="OnDelete" />
+        <div role="status">
+            @if ((Deletion.Progress ?? Reason) is { } text)
+            {
+                <MudText Typo="Typo.body2">@text</MudText>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private bool isReading;
+
+    [Parameter, EditorRequired]
+    public RowSelection Selection { get; set; } = null!;
+
+    /// <summary>Of the page.</summary>
+    [Parameter, EditorRequired]
+    public BulkDeletion Deletion { get; set; } = null!;
+
+    /// <summary>Of the list.</summary>
+    [Parameter, EditorRequired]
+    public Paging Paging { get; set; } = null!;
+
+    /// <summary>One call of <see cref="IApiClient"/> for the rows of all pages, with the filter of the list.</summary>
+    [Parameter, EditorRequired]
+    public Func<CancellationToken, Task<IReadOnlyList<ListedRowDto>>> ReadAll { get; set; } = null!;
+
+    /// <summary>Why nothing can be deleted now. Null when it can.</summary>
+    [Parameter]
+    public string? Reason { get; set; }
+
+    /// <summary>Nothing can be deleted for a moment, for example during another command.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>The ticks have changed.</summary>
+    [Parameter]
+    public EventCallback OnChange { get; set; }
+
+    [Parameter]
+    public EventCallback OnDelete { get; set; }
+
+    /// <summary>All of one moment. Not page after page: rows move between the pages while others come and go.</summary>
+    private async Task SelectAllAsync()
+    {
+        var closing = Closing;
+        isReading = true;
+        try
+        {
+            var rows = await Reader.ReadAsync(ReadAll, closing);
+            closing.ThrowIfCancellationRequested();
+            Selection.Tick(rows);
+        }
+        catch (OperationCanceledException) when (closing.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (ApiException exception)
+        {
+            // Otherwise the bar at the top says it.
+            if (!exception.IsUnavailable)
+            {
+                Notifications.Error(exception, "Select all");
+            }
+        }
+
+        isReading = false;
+        await OnChange.InvokeAsync();
+    }
+
+    private Task ClearAsync()
+    {
+        Selection.Clear();
+        return OnChange.InvokeAsync();
+    }
+}

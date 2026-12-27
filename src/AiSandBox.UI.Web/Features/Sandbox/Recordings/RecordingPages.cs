@@ -14,6 +14,9 @@ internal sealed class RecordingPages(Func<int, int, CancellationToken, Task<Reco
 
     public Paging Paging { get; } = new(PageSize);
 
+    /// <summary>By episode number. Here, so that no tick goes over to the same episode of another series.</summary>
+    public RowSelection Selection { get; } = new();
+
     /// <summary>The shown page. Null before the first answer.</summary>
     public RecordingListDto? List { get; private set; }
 

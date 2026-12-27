@@ -4,6 +4,7 @@ using AiSandBox.Simulation.Application.Queries;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
 using AiSandBox.Simulation.Application.Queries.GetTrainingPoints;
 using AiSandBox.Simulation.Application.Queries.ListModels;
+using AiSandBox.Simulation.Application.Queries.ListTrainingIds;
 using AiSandBox.Simulation.Application.Queries.ListTrainings;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
@@ -14,6 +15,7 @@ namespace AiSandBox.Simulation.Infrastructure;
 internal sealed class TrainingReader(DatabaseReader database)
     : IGetTrainingReader,
         IListTrainingsReader,
+        IListTrainingIdsReader,
         IGetTrainingPointsReader,
         IListModelsReader,
         IStartedTrainingReader,
@@ -41,6 +43,12 @@ internal sealed class TrainingReader(DatabaseReader database)
                     await context.Trainings.CountAsync(cancellationToken));
             },
             cancellationToken);
+
+    public Task<IReadOnlyList<ListedTraining>> ListTrainingIdsAsync(CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<ListedTraining>>(async context => await context.Trainings
+            .OrderByDescending(training => training.Id)
+            .Select(training => new ListedTraining(training.Id, training.Name, training.State))
+            .ToListAsync(cancellationToken));
 
     public Task<IReadOnlyList<TrainingPointFigures>?> FindPointsAsync(
         long trainingId, int after, CancellationToken cancellationToken) =>

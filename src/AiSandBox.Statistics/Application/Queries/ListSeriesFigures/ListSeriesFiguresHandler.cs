@@ -6,13 +6,11 @@ namespace AiSandBox.Statistics.Application.Queries.ListSeriesFigures;
 internal sealed class ListSeriesFiguresHandler(IListSeries listSeries, IGetSeriesResults getSeriesResults)
     : IListSeriesFigures
 {
-    private static readonly SeriesFilter Completed = new() { States = [SeriesState.Completed] };
-
     public async Task<SeriesFiguresList> ExecuteAsync(int skip, int take, CancellationToken cancellationToken)
     {
         while (true)
         {
-            var page = await listSeries.ExecuteAsync(Completed, skip, take, cancellationToken);
+            var page = await listSeries.ExecuteAsync(FiguresFilter.Completed, skip, take, cancellationToken);
             try
             {
                 return new SeriesFiguresList(await GetFiguresAsync(page.Items, cancellationToken), page.Total);

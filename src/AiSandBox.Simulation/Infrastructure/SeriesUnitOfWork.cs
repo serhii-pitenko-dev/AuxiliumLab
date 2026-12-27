@@ -108,11 +108,21 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
                 .Where(recording => recording.SeriesId == seriesId)
                 .Select(recording => recording.Number)
                 .ToListAsync(cancellationToken);
-
-            // A deletion needs only the key, so the other values are not read. Not ExecuteDelete: it would delete at once,
-            // outside of the transaction of SaveAsync.
-            context.Recordings.RemoveRange(numbers.Select(number => new SavedRecording(seriesId, number, 0, default, [])));
+            context.Recordings.RemoveRange(numbers.Select(number => ToDelete(seriesId, number)));
             return numbers.Count;
+        });
+
+    public Task<bool> RemoveRecordingAsync(long seriesId, int number, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(async () =>
+        {
+            var exists = await context.Recordings.AnyAsync(
+                recording => recording.SeriesId == seriesId && recording.Number == number, cancellationToken);
+            if (exists)
+            {
+                context.Recordings.Remove(ToDelete(seriesId, number));
+            }
+
+            return exists;
         });
 
     public Task<PresetList> LockPresetsAsync(CancellationToken cancellationToken) =>
@@ -209,6 +219,12 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
             await context.Database.ExecuteSqlRawAsync(lockStatement, [id], cancellationToken);
             return await FindTrainingAsync(id, cancellationToken);
         });
+
+    /// <summary>
+    /// A deletion needs only the key, so the other values are not read. Not ExecuteDelete: it would delete at once, outside of
+    /// the transaction of <see cref="SaveAsync"/>.
+    /// </summary>
+    private static SavedRecording ToDelete(long seriesId, int number) => new(seriesId, number, 0, default, []);
 
     private IQueryable<Training> TrainingsWithStages =>
         context.Trainings.Include(training => training.Stages.OrderBy(stage => stage.Number));

@@ -95,6 +95,9 @@ internal static class TrainingMapping
         };
     }
 
+    public static ListedRowDto ToDto(this ListedTraining training) =>
+        new(training.Id, training.Name, training.State.ToString());
+
     public static TrainingSummaryDto ToDto(this TrainingSummary training) => new()
     {
         Id = training.Id,

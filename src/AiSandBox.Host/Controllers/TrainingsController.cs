@@ -47,6 +47,15 @@ public sealed class TrainingsController : ControllerBase
             [.. trainings.Items.Select(training => training.ToDto())], trainings.Total);
     }
 
+    /// <summary>All trainings at one moment, the highest id first.</summary>
+    [HttpGet("ids")]
+    public async Task<ActionResult<IReadOnlyList<ListedRowDto>>> ListIds(
+        [FromServices] IListTrainingIds listIds, CancellationToken cancellationToken)
+    {
+        var trainings = await listIds.ExecuteAsync(cancellationToken);
+        return trainings.Select(training => training.ToDto()).ToArray();
+    }
+
     /// <summary>The stages for a new training with these settings on a map of this size. Needs neither the database nor the trainer.</summary>
     [HttpGet("proposed-stages")]
     public ActionResult<IReadOnlyList<ProposedStageDto>> ProposeStages(

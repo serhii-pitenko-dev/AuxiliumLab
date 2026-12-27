@@ -1,15 +1,23 @@
 @attribute [Route(Routes.Trainings)]
 @inherits PollingComponent
 @inject NavigationManager Navigation
+@inject IDialogService Dialogs
 
 <PageHeader Title="Trainings">
     <MudLink Href="@Routes.StartTraining">New training</MudLink>
 </PageHeader>
 
+<SelectionBar Selection="table.Selection" Deletion="deletion" Paging="table.Paging" ReadAll="Api.GetTrainingIdsAsync"
+              OnChange="StateHasChanged" OnDelete="DeleteSelectedAsync" />
+
 <MudTable Items="@(table.Rows ?? [])" Loading="@(table.Rows is null)" Hover="true" Dense="true"
           Breakpoint="Breakpoint.None" T="TrainingRow" OnRowClick="@(click => Open(click.Item))"
           RowStyle="cursor: pointer">
     <HeaderContent>
+        <MudTh>
+            <PageTick Selection="table.Selection" Rows="@([.. (table.Rows ?? []).Select(row => ListedRows.Of(row.Training))])"
+                      OnChange="StateHasChanged" />
+        </MudTh>
         <MudTh>Name</MudTh>
         <MudTh>State</MudTh>
         <MudTh>Current stage</MudTh>
@@ -18,6 +26,10 @@
         <MudTh Style="text-align: right">Running time</MudTh>
     </HeaderContent>
     <RowTemplate>
+        <MudTd>
+            <RowTick Selection="table.Selection" Row="ListedRows.Of(context.Training)" OnChange="StateHasChanged"
+                     Label="@($"training {context.Training.Name}")" />
+        </MudTd>
         <MudTd>
             @* A link too, for the keyboard. The click of the row would open the page a second time. *@
             <span @onclick:stopPropagation="true">
@@ -53,13 +65,35 @@
 @code {
     private readonly TrainingTable table = new();
     private Poller trainings = null!;
+    private BulkDeletion deletion = null!;
 
-    protected override void OnInitialized() =>
-        trainings = Poll(token => Api.GetTrainingsAsync(table.Paging.Skip, table.Paging.Size, token), Show);
-
-    private void Show(PagedListDto<TrainingSummaryDto> answer)
+    protected override void OnInitialized()
     {
-        if (!table.Show(answer))
+        deletion = new BulkDeletion(Dialogs, Commands, Notifications, StateHasChanged);
+        trainings = Poll(ReadAsync);
+    }
+
+    private async Task<Action> ReadAsync(CancellationToken cancellationToken)
+    {
+        var answer = await Reader.ReadAsync(
+            token => Api.GetTrainingsAsync(table.Paging.Skip, table.Paging.Size, token), cancellationToken);
+        var checkTicks = await table.Selection.CheckAsync(
+            [.. answer.Items.Select(ListedRows.Of)],
+            answer.Total,
+            () => Reader.ReadAsync(Api.GetTrainingIdsAsync, cancellationToken));
+        return () =>
+        {
+            checkTicks();
+            if (!table.Show(answer))
+            {
+                trainings.ReadNow();
+            }
+        };
+    }
+
+    private async Task DeleteSelectedAsync()
+    {
+        if (await deletion.RunAsync(DeletedKind.Trainings, table.Selection, Api.CancelTrainingAsync, Closing))
         {
             trainings.ReadNow();
         }
