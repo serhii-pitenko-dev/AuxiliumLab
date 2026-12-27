@@ -12,7 +12,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
 
 Two things are missing in what the statistics and the settings say: how often actors walk into walls and into each other, and a number of enemies that fits the size of the map.
 
-All of it is one spec by decision of the user (2026-12-27). It has four parts, built in this order; each can be built and tested alone: **A** lists and forms (requirements 1 to 8, 10; the name gets the way of setting the enemies with B), **B** ways to set the enemies (20 to 31), **C** *Start similar* (11), after B because it copies its setting, **D** blocked steps, collisions and time left (9, 12 to 19).
+All of it is one spec by decision of the user (2026-12-27). It has four parts, built in this order; each can be built and tested alone: **A** lists and forms (requirements 1 to 8, 10; the name gets the way of setting the enemies with B), **B** ways to set the enemies (20 to 31), **C** *Start similar* and *Run* from a training (11, 32), after B because they copy its setting, **D** blocked steps, collisions and time left (9, 12 to 19).
 
 ## Scope
 - In scope:
@@ -27,6 +27,7 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
   | W-6 | Start a new training or run from an existing one, with its parameters filled in and free to change (2026-12-27) | 11 |
   | W-7 | Statistics: how often the hero walks into a wall, the hero into an enemy, an enemy into an enemy (2026-12-27) | 12 to 19 |
   | W-8 | Enemies: a dropdown with the ways to set them: fixed number, percentage of the cells, by area, by side (2026-12-27) | 20 to 31 |
+  | W-9 | From a finished training open Run with the settings of the training and its model (2026-12-27) | 32 |
 - Out of scope:
   - Undo, a recycle bin, or deletion by a filter ("all failed").
   - Stop or resume of several rows at once.
@@ -104,6 +105,25 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
     - A series on a ready map cannot be started in the UI yet (spec 0016), so its button is disabled with this reason.
     - When the existing one was deleted in the meantime, the form says so and has its defaults.
     - A reload of the page fills the form again from the same one.
+
+### Watch a training
+32. **Run from a training.** The button *Run* on the page of a training opens the form Run with the settings of the training, so that the user only has to press *Run* there. Today it fills in only the model and its vision radius; everything else comes from the default preset, for example another map and no enemies.
+
+    | Field of Run | From |
+    |---|---|
+    | Width, height, maximum turns | the stage: the last one that has finished **(proposed)** |
+    | Block share, speed of the hero | the training |
+    | Brain and vision radius of the hero | its new model; when only the enemies have learned, the brain or model that played the hero |
+    | Enemies: way, value, distance, speed | the training; the value 0 when the stage was without enemies |
+    | Brain and vision radius of the enemies | their new model; when only the hero has learned, the brain or model that played them |
+    | Seed | empty, so that a new map is played **(proposed)** |
+
+    - The user can change everything before the start, and nothing starts by itself. The form says from which training and stage it was filled. A reload fills it again.
+    - **(proposed)** Every finished stage in the table of the stages has a *Run* of its own, for its map, turns and enemies. It plays with the model that the training has now, not with the one from the end of that stage, because only the latest is kept; the tooltip says so.
+    - A joint training has one *Run* with both models instead of a button for each side. When only one side has a model, the other field is marked and the user chooses a brain.
+    - **(proposed)** *Start series* on the same page fills its row in the same way; the number of episodes is the default.
+    - As today the buttons are there when the training has a model that can be chosen: *Completed*, or *Failed* with at least one finished stage. A deleted model of the opponent and values that are no longer allowed are treated as in requirement 11.
+    - The rewards, the threshold and the number of episodes of the training have no meaning in Run and are not taken over.
 
 ### Blocked steps and collisions
 *Share of blocked steps* of a series exists since spec 0008, but only in the opened panel of *Series figures* and in the comparison. A training counts the blocked steps of the hero and then drops them. What the rules do today (spec 0014, requirements 5 and 6; they do not change):
@@ -207,6 +227,9 @@ Whether a model learns well is never checked.
 - AC-34 [test]: Given series with the same way and value on two sizes, with the same number set in two ways, an old one, and one on a ready map, then groups, warnings and *same conditions* are those of requirement 27.
 - AC-35 [one-off]: Given Run, Start series and New training in the browser, then the layout of spec 0010 holds and the calculated numbers can be seen without a tooltip.
 - AC-36 [manual]: Given a new training with enemies, when the user sets the enemies in each of the four ways, then it is clear how many enemies each stage gets.
+- AC-37 [test]: Given finished trainings of the hero, of the enemies and of both, with settings that all differ from the defaults, when *Run* is pressed, then the form has every value of the table in requirement 32 for the last finished stage, the seed is empty, and what is sent on *Run* is exactly this. The same with the *Run* of an earlier stage and of one without enemies, and with *Start series*. Nothing is sent before.
+- AC-38 [test]: Given a failed training with one finished stage of three, then *Run* takes this stage. Given one without a finished stage, then there is no *Run*. Given a deleted model of the opponent, or a joint training with the model of one side, then the field is marked and the start is not possible before a brain is chosen.
+- AC-39 [manual]: Given a finished training of the user, when the user presses *Run* on its page and *Run* in the form, then the player shows the model under the conditions of the training.
 
 ## Constraints and assumptions
 - Constraints: deletion uses the existing commands and their rules (specs 0007, 0013, 0014); no new rule about what may be deleted. No change of the messages to the trainer: Host already knows everything that is counted. No new package. The limit of 100,000 steps per episode stays.
@@ -217,6 +240,7 @@ Whether a model learns well is never checked.
   - The ticks of Series figures are kept by the page itself, because the selection of MudTable forgets rows of other pages (comment in `SeriesFiguresPage.razor`).
   - The rules of the table about moves are in `World.CanEnter` and `Episode.Apply`; `EpisodeResult.BlockedSteps` exists for training episodes too, but `PointRecorder` and `StageOutcomes` do not use it; the results of episodes have `blocked_steps` since spec 0007. For collisions there is no number yet, so results, points and stages need new columns.
   - The number of enemies is one value of the training for all stages (`TrainingGames`, `TrainingSettings.GetStepsPerTurn`); placing takes the first *n* of shuffled cells, so only *n* changes (`MapGenerator`); the limit is `EpisodeLimits.MaxEnemies`.
+  - *Run* and *Start series* on the page of a training give only the model and its side in the address (`Routes.GetRun`), and the form takes only the vision radius from it (`EpisodeForm.Choose`).
 - What the ways mean for the hero (reasoning, not measured): by percent or area the density is equal, but the way to the exit gets longer, so the hero meets more enemies on every larger map. By side the density falls in the measure in which the way gets longer, so the number of enemies near the way stays about the same.
 - Calculated, speeds 3 and 2: 15 enemies on 50x50 are 33 steps per turn, so the usual 1,000 turns fit into the limit; 50 enemies are 103, so at most 970 turns.
 - Assumption to check in the plan: the points of spec 0019 are not enough for requirement 9, because one point can cover several learnings; Host then has to keep the latest learnings of the running stage.
@@ -231,3 +255,4 @@ The text follows the proposals below. They are choices of the architect; the use
 6. *Walked into an enemy*: is "the hero saw the enemy and stepped into its cell" the right meaning of the user's "deliberately"? Proposed: yes.
 7. Are blocked steps and collisions also wanted for every stage on the page of a training? Proposed: yes, with the latest episodes, like *Found exits*.
 8. *% of cells* and *by area* are the same calculation. Merge them into one choice, or keep both? In the draft: both; the user has been asked.
+9. *Run* from a training: the map of the last finished stage, a *Run* for every finished stage, an empty seed, and the same for *Start series*? Proposed: yes.

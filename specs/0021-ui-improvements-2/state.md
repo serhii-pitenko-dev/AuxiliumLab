@@ -33,3 +33,4 @@ updated: 2026-12-27
 - 2026-12-27: rows in one batch, *Start similar*, threshold 55 added
 - 2026-12-27: the user wants all improvements in one spec: drafts 0022 (blocked steps) and 0023 (share of enemies) merged into this one and deleted; time left also for the whole training
 - 2026-12-27: a dropdown for the enemies: fixed number, % of cells, by area, by side (user decision)
+- 2026-12-27: *Run* from a training with its settings added (requirement 32)
