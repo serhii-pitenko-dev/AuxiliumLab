@@ -13,7 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-27
 
 ## Next step
-- Implement tasks T-1 to T-4 (part T), then its tests and the measurement OC-4, then part A.
+- Tests of part T (TT-1, OC-1, OC-2, OC-5), then part A. The measurement OC-4 only when the user says that the computer is free (user, 2026-12-27: a game may run now).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -46,3 +46,4 @@ updated: 2026-12-27
 - 2026-12-27: plan written; feasibility: a copy of a migrated database takes about 45 ms, the runner 3.6 s; the points of 0019 are not enough for the time left
 - 2026-12-27: plan confirmed by the user, who is away now and approves the work of the spec; go on through the stages without waiting
 - 2026-12-27: T-1 and T-2 done, build and 3089 unit tests green; heavy project about 6 min in two partial runs (report implement-1)
+- 2026-12-27: T-3 and T-4 done (report implement-2)

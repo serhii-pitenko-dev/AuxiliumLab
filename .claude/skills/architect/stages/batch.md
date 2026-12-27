@@ -19,9 +19,9 @@ The Git steps where a mistake would be costly are in `scripts/batch.ps1`. It che
 4. `pwsh -NoProfile -File .claude/skills/architect/scripts/batch.ps1 start` creates the batch branch. It refuses when a finished feature is not merged into `main`: do not start the run, name the feature. The user has it merged (see Accepting a run) or decides not to use it for now; then set `status: parked` with the reason in its `state.md`.
 5. For each feature, sequentially, one at a time:
    - Its dependencies in `specs/queue.md` must be on the batch branch: their `state.md` there says `stage: done`. Otherwise it is `blocked by <id>`: do not start it. Nothing else is merged into a feature branch in batch mode.
-   - On the batch branch: preflight (creates the feature branch from it, so the baseline is checked together with the features finished before) -> plan -> implement -> test -> review -> done. Set `mode: batch` and `from: batch/<...>` in its `state.md`.
+   - On the batch branch: preflight (creates the feature branch from it, so the baseline is checked together with the features finished before) -> plan -> implement -> test -> review -> full run (`stages/review.md`) -> done. Set `mode: batch` and `from: batch/<...>` in its `state.md`.
    - One-off UI checks (`Run by` Architect) are done in the run (user decision, 2026-12-24): start the Compose database and Host yourself, check in the built-in browser, and stop Host afterwards. Only when the browser or Host really does not work, it is an environment problem (`stages/test.md`, step 6).
-   - After done: `pwsh -NoProfile -File .claude/skills/architect/scripts/batch.ps1 merge <feature>`. It also checks the committed specs and leaves the batch branch checked out.
+   - After done: `pwsh -NoProfile -File .claude/skills/architect/scripts/batch.ps1 merge <feature>`. It refuses a feature without a passed full run that covers it, checks the committed specs and leaves the batch branch checked out.
    - Before the next feature the working tree must be clean; if it is not, end the run and leave the files as they are.
 6. Finish (below).
 7. Do not ask the user anything after the start. Every decision that needs the user is a blocker.
@@ -30,7 +30,7 @@ The Git steps where a mistake would be costly are in `scripts/batch.ps1`. It che
 The same steps at the end of a run and, in an interactive session, after an interrupted one.
 1. Switch to the batch branch. The working tree must be clean; if it is not, stop and leave the files as they are.
 2. Nothing was merged into the batch branch: skip the tests, there is nothing to accept.
-3. Run every test project on this commit, also those outside the baseline: `pwsh -NoProfile -File engineering/full-tests.ps1 run` (needs Docker; its exit code is the result). The tests of earlier features have to pass with the code of later ones.
+3. `pwsh -NoProfile -File engineering/full-tests.ps1 check` (its exit code is the result). The full run of the last merged feature covers this commit and contains the features before it, so it is not repeated. Only when no run covers the commit, for example after `main` was merged in: Full run (`stages/review.md`) on it.
 4. Write the run summary (below) with the tested commit and the result: `passed`, `failed` with the failing tests, or `not run` with the reason. Commit only that file.
 5. `passed`: propose accepting the run. Anything else: do not propose it. Do not repair a red result in the run.
 
@@ -40,7 +40,7 @@ Repairing a red result, interactive session: record the failing tests as finding
 Only after the user's go-ahead, interactive session. **What is merged into `main` is always a commit that contains `main` and on which all tests passed.**
 - The whole run: the batch branch. Only its first features: list the merges with `git log --oneline --first-parent main..batch/<...>` and create `batch/<...>-part` at the merge commit of the last wanted feature (not at its feature branch); take over the run summary with a line on what was accepted.
 - `main` has changed since the start of the run: merge `main` into this branch first.
-- The commit differs from the tested one by more than the run summary: run all tests again (Finish, step 3).
+- The commit differs from the tested one by more than the run summary: Finish, step 3, again.
 - `pwsh -NoProfile -File engineering/full-tests.ps1 merge <branch>`.
 - A finished feature that the user did not accept: `status: parked` with the reason in its `state.md`, on its branch.
 

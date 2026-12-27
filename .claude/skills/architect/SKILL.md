@@ -39,7 +39,9 @@ flowchart TD
     TS -- "blocker / major" --> IM
     TS -- "pass" --> RV["7. review<br/>reviewer"]
     RV -- "blocker / major" --> IM
-    RV -- "approve" --> DN(["8. done<br/>Architect"])
+    RV -- "approve" --> FR["full run<br/>Architect"]
+    FR -- "red" --> IM
+    FR -- "green" --> DN(["8. done<br/>Architect"])
     PF -. "FAIL" .-> BL["blocked: ask user (interactive)<br/>parked: next feature (batch)"]
     IM -. "spec conflict / out of plan" .-> BL
     TS -. "round limit / repeated finding" .-> BL
@@ -55,7 +57,7 @@ flowchart TD
 | plan | Architect (+ user in interactive mode) | tasks, tests and review focus written | blocker if the spec cannot be planned | [stages/plan.md](stages/plan.md) |
 | implement | implementer + hook | assigned tasks/findings done, build and tests green | hook returns errors; spec conflict or out-of-plan change → blocker | [stages/implement.md](stages/implement.md) |
 | test | tester + Architect (one-off UI checks) | no blocker/major defects (minor go to the final summary only); every one-off check has passed in this or an earlier round that still counts; an undecided measurement is decided by the user | back to implement; round 7 → blocker; repeated finding → see Repeated findings | [stages/test.md](stages/test.md) |
-| review | reviewer | complete report, no blocker/major findings (minor go to the final summary only) | back to implement, then test again; round 7 → blocker; repeated finding → see Repeated findings | [stages/review.md](stages/review.md) |
+| review | reviewer, then Architect (full run) | complete report, no blocker/major findings (minor go to the final summary only); after the last round a passed full run, the only one of the spec | back to implement, then test again; round 7 → blocker; repeated finding → see Repeated findings | [stages/review.md](stages/review.md) |
 | done | Architect | state done, committed on the feature branch; interactive mode: every manual check confirmed or waived by the user | - | [stages/review.md](stages/review.md#done) |
 
 - Test and review loops are counted separately, max **6 rounds each**; counters in `state.md`.
@@ -90,7 +92,7 @@ Interactive mode: stop and ask the user. Batch mode: park the feature (see `stag
 - Batch branch `batch/<yyyy-MM-dd-HHmm>`: one per run, from `main`. It gets only merges of the features the run finished and the run summary `specs/runs/<file>.md`.
 - Changes to `docs/` or `.claude/` that belong to no feature (an ADR, a workflow fix) go on a branch `architecture/<topic>` or `process/<topic>` from `main`, merged into `main` with `--no-ff` after the user's go-ahead.
 - An external review of something else than a spec (a plan, the workflow): the commit that applies it has in its message, per finding, id, label, the error in one sentence and the decision, because the files in `.review/` are deleted. The same commit updates `docs/review-log.md` by the rules at its top.
-- Merge into `main` only with `pwsh -NoProfile -File engineering/full-tests.ps1 merge <branch>`: it refuses without a passed full run that covers the branch (a change only in documents and scripts needs none). Never judge a test run with a check of your own; push only after its exit code 0, in a command of its own.
+- Merge into `main` only with `pwsh -NoProfile -File engineering/full-tests.ps1 merge <branch>`: it refuses without a passed full run that covers the branch (a change only in documents and scripts needs none, except files that a test project uses, such as a table of cases in `specs/`). Never judge a test run with a check of your own; push only after its exit code 0, in a command of its own.
 - Never open a PR. Never push or merge into `main` without the user's go-ahead. Merging dependency branches into a new feature branch (above) and finished features into the batch branch of the run (only with `scripts/batch.ps1`) needs no go-ahead.
 
 ## Boundaries

@@ -1,6 +1,7 @@
 # Git steps of a batch run that must not go wrong unattended (stages/batch.md). Requires PowerShell 7 (pwsh).
 #   batch.ps1 start             creates and checks out batch/<yyyy-MM-dd-HHmm> from main
-#   batch.ps1 merge <feature>   merges the finished feature/<feature> into the batch branch it was created from
+#   batch.ps1 merge <feature>   merges the finished feature/<feature> into the batch branch it was created from;
+#                               needs a passed full run that covers it (engineering/full-tests.ps1 check)
 # Checks first, changes only when every check passes; never changes main. Exit code: 0 done, 1 refused or failed (the reason is printed).
 
 param(
@@ -70,6 +71,10 @@ if ($LASTEXITCODE -ne 0) { Stop-Batch "$source does not contain $batch" }
 # Specs of all features as approved on main; the hook guard-specs sees only the edit tools.
 git diff --quiet "main...$tip" -- ':(glob)specs/*/spec.md'
 if ($LASTEXITCODE -ne 0) { Stop-Batch "$source changes an approved spec.md" }
+
+# The full run at the end of the feature, so that a failure points to one spec.
+$check = pwsh -NoProfile -File "$PSScriptRoot/../../../../engineering/full-tests.ps1" check $tip
+if ($LASTEXITCODE -ne 0) { Stop-Batch "$source has no passed full run: $($check -join ' ')" }
 
 Invoke-Git switch $batch | Out-Null
 Invoke-Git merge --no-ff --no-edit $source | Out-Null

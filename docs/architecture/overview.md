@@ -29,7 +29,8 @@ The repository AuxiliumLab builds one product, AiSandBox (projects `AiSandBox.*`
 | `src/AiSandBox.Host` | External door, composition root | MVC controllers, FluentValidation of API DTOs, DI composition (calls each context's module), Serilog + OpenTelemetry, the `IExceptionHandler` that maps errors to ProblemDetails, the hosted service that runs `IQueueWorker`, the one that ends a live run at the shutdown. Later: the in-process event bus (with its first user). References Web only to serve its static files. |
 | `src/AiSandBox.UI.Web` | UI | Blazor WebAssembly with MudBlazor. `Features/<Area>/` (page, components and logic together), `Api/` (one typed client, retries, `ApiException`), `Shell/` (layout, notifications, polling, error texts). Progress by polling (ADR 0005). |
 | `src/AiSandBox.Migrations` | Database schema | EF Core migrations of all contexts (`MigrationsAssembly`), console runner, SQL scripts, seeds, statistics views. |
-| `tests/AiSandBox.IntegrationTests` | Tests that need PostgreSQL | MSTest, Testcontainers: the runner as a process, Host through the in-memory test host. |
+| `tests/AiSandBox.IntegrationTests` | Tests that need PostgreSQL | MSTest, Testcontainers: the runner as a process, Host through the in-memory test host. One server for most classes; every test has its own database, a copy of one that the runner has migrated. |
+| `tests/AiSandBox.Heavy.IntegrationTests` | The same, for the groups of tests that take minutes | Runs at the same time in a process of its own; shares its helpers with the project above through `tests/Shared/Integration`. |
 | `contracts/` | Cross-process contracts | `trainer.proto`: Host and the trainer. |
 | `ml/` | The trainer | Python with Stable-Baselines3, runs in a container (service `trainer` of `compose.yaml`); its tests in `ml/tests` run in its image. |
 | `tests/AiSandBox.<Context>.UnitTests` | Unit tests per context | MSTest. |
