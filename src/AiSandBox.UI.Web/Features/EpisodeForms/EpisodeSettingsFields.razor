@@ -41,9 +41,10 @@
                         Hint="@($"{LimitTexts.GetHint(Form.Options.VisionRadius)}, -1: the whole map")"
                         @bind-Value="Form.Settings.VisionRadius"
                         Check="@(value => Form.GetRefusal("visionRadius", sent => sent.VisionRadius, value))" />
-    <LimitedNumberField Label="Number of enemies" ShortLabel="Enemies" Width="4.5rem" Limits="Form.Options.Enemies.Count"
-                        Required="true" @bind-Value="Form.Settings.EnemyCount"
-                        Check="@(value => Form.GetRefusal("enemies.count", sent => sent.Enemies?.Count ?? 0, value))" />
+    <EnemyWayField Options="Form.Options.Enemies" IsCompact="true" @bind-Value="Form.Settings.EnemyWay"
+                   GetError="Form.GetEnemyWayError" />
+    <EnemyValueField Options="Form.Options.Enemies" IsCompact="true" Way="Form.Settings.EnemyWay"
+                     @bind-Value="Form.Settings.EnemyValue" Count="Form.EnemyCount" GetError="Form.GetEnemyValueError" />
 </MudForm>
 @AfterNumbers
 @if (Form.Settings.HasEnemies)
@@ -128,7 +129,9 @@
         return choices.IsValid && numbers.IsValid && enemies.IsValid;
     }
 
-    /// <summary>The error of the turns depends on the speeds and on the number of the enemies too.</summary>
+    /// <summary>
+    /// The error of the turns depends on the speeds and on the number of the enemies too, and that on the size of the map.
+    /// </summary>
     private Task CheckSumAsync() => numbers.ValidateAsync();
 
     /// <summary>

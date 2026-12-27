@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Sandbox.Run;
 using AiSandBox.UI.Web.Features.Series.Start;
 using AiSandBox.UI.Web.Shell;
@@ -47,7 +48,7 @@ public sealed class ModelChoiceTests
     {
         await using var context = CreateContext();
         var page = Render(context, isLiveRun);
-        await page.SetAsync("Number of enemies", "2");
+        await page.SetAsync(EnemyAmounts.ValueLabel, "2");
 
         UiTestContext.ChooseBrain(page, page, TestData.Model.Name);
 
@@ -133,7 +134,7 @@ public sealed class ModelChoiceTests
         var old = Failed with { SeesEnemies = false };
         context.Api.Models = _ => Task.FromResult<IReadOnlyList<ModelDto>>([TestData.Model, old, TestData.EnemyModel]);
         var page = Render(context, isLiveRun);
-        await page.SetAsync("Number of enemies", "2");
+        await page.SetAsync(EnemyAmounts.ValueLabel, "2");
 
         Assert.AreSequenceEqual(
             ["Random", "Chaser", TestData.EnemyModel.Name],
@@ -166,7 +167,7 @@ public sealed class ModelChoiceTests
         var page = Render(context, isLiveRun);
 
         page.WaitForAssertion(() => Assert.AreEqual(TestData.EnemyModel.Name, page.GetValue("Enemy brain")));
-        Assert.AreEqual(("1", "9", "Random"), (page.GetValue("Number of enemies"), page.GetValue("Enemy vision radius"), GetBrain(page)));
+        Assert.AreEqual(("1", "9", "Random"), (page.GetValue(EnemyAmounts.ValueLabel), page.GetValue("Enemy vision radius"), GetBrain(page)));
     }
 
     [TestMethod]

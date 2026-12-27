@@ -1,0 +1,39 @@
+@* How the number of the enemies is set. The value has a field of its own: EnemyValueField. *@
+@using AiSandBox.SharedKernel
+@if (IsCompact)
+{
+    <CompactField Width="7.5rem" MaxWidth="11rem"
+                  Title="@CompactField.GetTitle(EnemyAmounts.WayLabel, EnemyAmounts.GetName(Value), GetError(Value))">@Field</CompactField>
+}
+else
+{
+    @Field
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public EnemyOptionsDto Options { get; set; } = null!;
+
+    [Parameter]
+    public bool IsCompact { get; set; }
+
+    [Parameter, EditorRequired]
+    public EnemyWay Value { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<EnemyWay> ValueChanged { get; set; }
+
+    /// <summary>What the server said about it.</summary>
+    [Parameter, EditorRequired]
+    public Func<EnemyWay, string?> GetError { get; set; } = null!;
+
+    private RenderFragment Field =>
+        @<MudSelect T="EnemyWay" Label="@EnemyAmounts.WayLabel" Value="Value" ValueChanged="ValueChanged"
+                    Margin="@(IsCompact ? Margin.Dense : Margin.None)" RelativeWidth="DropdownWidth.Adaptive"
+                    ToStringFunc="EnemyAmounts.GetName" Validation="GetError">
+            @foreach (var way in Options.Ways.Select(EnemyAmounts.GetWay))
+            {
+                <MudSelectItem @key="way" T="EnemyWay" Value="way" />
+            }
+        </MudSelect>;
+}

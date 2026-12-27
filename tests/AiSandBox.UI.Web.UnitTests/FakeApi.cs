@@ -159,8 +159,9 @@ internal sealed class FakeApi : IApiClient
     public Task<IReadOnlyList<ProposedStageDto>> GetProposedStagesAsync(
         ProposedStagesQueryDto query, CancellationToken cancellationToken)
     {
-        var enemies = query.EnemyCount > 0
-            ? $" {query.Learns}, {query.EnemyCount} enemies, speed {query.EnemySpeed}, distance {query.EnemyDistance}"
+        var amount = query.EnemyWay is null ? $"{query.EnemyCount}" : $"{query.EnemyWay} {query.EnemyValue}";
+        var enemies = (query.EnemyValue ?? query.EnemyCount) > 0
+            ? $" {query.Learns}, {amount} enemies, speed {query.EnemySpeed}, distance {query.EnemyDistance}"
             : "";
         return Record($"propose {query.Width}x{query.Height} {query.ActorSpeed}{enemies}", ProposedStages)(
             query, cancellationToken);

@@ -35,6 +35,11 @@ public sealed class TrainingStageFields(
     internal int? Cells =>
         IsWithin(form.Options.Width, Width) && IsWithin(form.Options.Height, Height) ? Width * Height : null;
 
+    /// <summary>On the maps of the stage. Null while a field it depends on is empty or not valid.</summary>
+    internal int? EnemyCount => form.EnemyValue is null ? null
+        : WithEnemies ? form.GetEnemyCount(Cells is null ? null : Width, Cells is null ? null : Height)
+        : 0;
+
     /// <summary>
     /// In steps of an actor of a side that learns. Null while a field it depends on is empty or not valid, as are the values below.
     /// </summary>

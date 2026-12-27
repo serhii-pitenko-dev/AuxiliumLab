@@ -1,6 +1,7 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Sandbox.Player;
 
 namespace AiSandBox.UI.Web.Features.Sandbox.Run;
@@ -83,7 +84,7 @@ public sealed class ShownLiveRun : IDisposable
         {
             Way = start.Enemies?.Way ?? nameof(EnemyWay.FixedNumber),
             Value = start.Enemies?.Value,
-            Count = start.Enemies?.Count ?? 0,
+            Count = EnemyAmounts.Get(start.Enemies).GetCount(start.Width!.Value, start.Height!.Value),
             Distance = start.Enemies?.Distance,
             Speed = start.Enemies?.Speed ?? 0,
             VisionRadius = start.Enemies?.VisionRadius ?? 0,

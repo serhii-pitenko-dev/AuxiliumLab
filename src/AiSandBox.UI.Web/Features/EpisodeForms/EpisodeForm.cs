@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Shell;
 
@@ -40,6 +41,14 @@ public sealed class EpisodeForm
 
     /// <inheritdoc cref="IsVisionRadiusFixed"/>
     internal bool IsEnemyVisionRadiusFixed => Settings.EnemyModelId is not null;
+
+    /// <summary>For the size of the map. Null while a field it depends on is empty or not valid.</summary>
+    internal int? EnemyCount => EnemyAmounts.GetCount(
+        Options.Enemies,
+        Settings.EnemyWay,
+        Settings.EnemyValue,
+        LimitTexts.GetErrorOfRequired(Options.Width, Settings.Width) is null ? Settings.Width : null,
+        LimitTexts.GetErrorOfRequired(Options.Height, Settings.Height) is null ? Settings.Height : null);
 
     /// <summary>The last request with these settings, if it was refused.</summary>
     internal Refusal? Refusal { get; set; }
@@ -90,7 +99,7 @@ public sealed class EpisodeForm
             return;
         }
 
-        Settings.EnemyCount = Settings.HasEnemies ? Settings.EnemyCount : 1;
+        Settings.EnemyValue = Settings.HasEnemies ? Settings.EnemyValue : 1;
         ChooseForEnemies(choice, models);
     }
 
@@ -130,13 +139,37 @@ public sealed class EpisodeForm
         id => GetRefusal("enemies.modelId", sent => sent.Enemies?.ModelId, id),
         brain => GetRefusal("enemies.brain", sent => sent.Enemies?.Brain, brain));
 
+    internal string? GetEnemyWayError(EnemyWay way) =>
+        GetRefusal("enemies.way", sent => EnemyAmounts.GetWay(sent.Enemies?.Way), way);
+
+    /// <summary>Of the value and of the number that it gives on this map.</summary>
+    internal string? GetEnemyValueError(decimal? value)
+    {
+        var way = Settings.EnemyWay;
+        if (EnemyAmounts.GetError(Options.Enemies, way, value) is { } error)
+        {
+            return error;
+        }
+
+        var amount = new EnemyAmount(way, value!.Value);
+        var isSize = LimitTexts.GetErrorOfRequired(Options.Width, Settings.Width) is null
+            && LimitTexts.GetErrorOfRequired(Options.Height, Settings.Height) is null;
+        return (isSize ? EnemyAmounts.GetErrorOfNumber(amount, Settings.Width!.Value, Settings.Height!.Value, "on a map") : null)
+            ?? GetRefusal(
+                EnemyAmounts.GetField(way),
+                sent => (EnemyAmounts.Get(sent.Enemies), sent.Width, sent.Height),
+                (amount, Settings.Width, Settings.Height));
+    }
+
     /// <summary>
     /// All actors together have a limit of steps for one episode. Host says it at the turns too, so what it said holds only as
     /// long as nothing of the sum has changed.
     /// </summary>
     internal string? GetMaxTurnsError(int? turns)
     {
-        if (Settings is { ActorSpeed: { } speed, EnemyCount: > 0 and { } count, EnemySpeed: { } enemySpeed }
+        // Too many enemies are an error of their own.
+        if (Settings is { ActorSpeed: { } speed, EnemySpeed: { } enemySpeed }
+            && EnemyCount is > 0 and <= EnemyAmount.MaxCount and { } count
             && turns * (speed + ((long)count * enemySpeed)) > Options.MaxEpisodeSteps)
         {
             return GetErrorOfAllSteps(Options.MaxEpisodeSteps, speed + ((long)count * enemySpeed));
@@ -145,8 +178,8 @@ public sealed class EpisodeForm
         var enemies = Settings.ToEnemies();
         return GetRefusal(
             "maxTurns",
-            sent => (sent.MaxTurns, sent.ActorSpeed, sent.Enemies?.Count, sent.Enemies?.Speed),
-            (turns, Settings.ActorSpeed, enemies?.Count, enemies?.Speed));
+            sent => (sent.MaxTurns, sent.Width, sent.Height, sent.ActorSpeed, EnemyAmounts.Get(sent.Enemies), sent.Enemies?.Speed),
+            (turns, Settings.Width, Settings.Height, Settings.ActorSpeed, EnemyAmounts.Get(enemies), enemies?.Speed));
     }
 
     /// <inheritdoc cref="Api.Refusal.GetError"/>

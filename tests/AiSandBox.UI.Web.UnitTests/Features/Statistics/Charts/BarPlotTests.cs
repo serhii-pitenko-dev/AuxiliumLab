@@ -87,6 +87,34 @@ public sealed class BarPlotTests
             [1L, 2L], Create(RunAxis.BlockShare, RunValue.Success, series).Bars.Select(bar => bar.Figures.Series.Id));
     }
 
+    /// <summary>Spec 0021, requirement 27.</summary>
+    [TestMethod]
+    public void SeriesAreGroupedByTheSettingOfTheirEnemies()
+    {
+        SeriesDto[] series =
+        [
+            Ready(1) with { Enemies = Enemies(null, null, 9) }, Set(2, "Per10x10BySide", 3, 6), Set(3, "Per10x10BySide", 3.00m, 9),
+            Set(4, "PercentOfCells", 2.5m, 10), Set(5, "PercentOfCells", 10, 40), Set(6, "FixedNumber", null, 9),
+            Set(7, "FixedNumber", null, 0), Set(8, "Per10x10ByArea", 0, 0),
+        ];
+
+        Assert.AreSequenceEqual(
+            [
+                "no enemies: 7 8", "9 enemies: 6", "2.5% of cells: 4", "10% of cells: 5", "3 per 10x10 by side: 2 3", "Ready map: 1",
+            ],
+            Create(RunAxis.EnemySetting, RunValue.Success, series).Groups.Select(
+                group => $"{group.Text}: {string.Join(' ', group.Bars.Select(bar => bar.Figures.Series.Id).Order())}"));
+        Assert.AreSequenceEqual(
+            ["0", "6", "9", "10", "40"],
+            Create(RunAxis.EnemyCount, RunValue.Success, series).Groups.Select(group => group.Text));
+
+        static SeriesDto Set(long id, string way, decimal? value, int count) =>
+            ChartData.Series(id) with { Enemies = Enemies(way, value, count) };
+
+        static EnemiesDto Enemies(string? way, decimal? value, int count) =>
+            TestData.NoEnemies with { Way = way, Value = value, Count = count };
+    }
+
     [TestMethod]
     public void ModelsAreTheSameWhenTheirIdsAre()
     {

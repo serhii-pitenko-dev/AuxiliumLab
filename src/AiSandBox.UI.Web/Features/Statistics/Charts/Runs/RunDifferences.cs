@@ -19,6 +19,11 @@ public sealed record RunDifferences(IReadOnlyList<string> Warnings, IReadOnlyLis
                 .Where(setting => setting.Warning is not null && setting.Axis != axis && setting.Differs(drawn))
                 .Select(setting => setting.Warning!),
         ];
+        if (GetEnemyWarning(drawn, axis) is { } enemies)
+        {
+            warnings.Add(enemies);
+        }
+
         if (GetMapWarning(drawn, axis, readyMapGroups) is { } maps)
         {
             warnings.Add(maps);
@@ -29,6 +34,21 @@ public sealed record RunDifferences(IReadOnlyList<string> Warnings, IReadOnlyLis
     }
 
     private static bool IsGenerated(SeriesDto series) => series.MapSource.Kind == MapSourceDto.Generated;
+
+    /// <summary>
+    /// An equal way and value is no difference, whatever number it gives on maps of different size. A ready map has only its number.
+    /// </summary>
+    private static string? GetEnemyWarning(IReadOnlyList<SeriesDto> drawn, RunAxis axis)
+    {
+        if (axis == RunAxis.EnemySetting || axis == RunAxis.EnemyCount)
+        {
+            return null;
+        }
+
+        return RunSetting.EnemySetting.Differs(drawn) ? "The settings of the enemies are different."
+            : !drawn.All(IsGenerated) && RunSetting.EnemyCount.Differs(drawn) ? "The numbers of enemies are different."
+            : null;
+    }
 
     /// <summary>One sentence. With the axis <see cref="RunAxis.MapSize"/> only series of one size have to have the same map.</summary>
     private static string? GetMapWarning(

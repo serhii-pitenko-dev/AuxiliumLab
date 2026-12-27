@@ -150,6 +150,19 @@ public sealed class CompareSeriesTests
         await AssertSameAsync(false, one, WithSettings(one, settings => settings with { Map = new MapSettings { Width = 11 } }));
     }
 
+    /// <summary>Spec 0021, requirement 27: the number counts, not how it was set.</summary>
+    [TestMethod]
+    public async Task WayToSetTheEnemiesIsNotACondition()
+    {
+        var bySide = With(new EnemyAmount(EnemyWay.Per10x10BySide, 3), 9);
+
+        await AssertSameAsync(true, bySide, With(EnemyAmount.Fixed(9), 9));
+        await AssertSameAsync(false, bySide, With(new EnemyAmount(EnemyWay.Per10x10BySide, 3), 8));
+
+        static SeriesResults With(EnemyAmount amount, int count) => WithSettings(
+            Generated(), settings => settings with { EnemyAmount = amount, Map = settings.Map! with { EnemyCount = count } });
+    }
+
     [TestMethod]
     public async Task ReadyMapsAreTheSameWithEqualSizeAndObjects()
     {

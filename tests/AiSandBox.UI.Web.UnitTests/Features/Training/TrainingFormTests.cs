@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Training.Start;
@@ -100,19 +101,19 @@ public sealed class TrainingFormTests
     [TestMethod]
     public void EveryChangeOfASettingReplacesATypedName()
     {
-        form.SetEnemyCount(2);
+        form.SetEnemyValue(2);
         var models = new ModelList();
         Action[] changes =
         [
             () => form.BlockSharePercent = 7, () => form.ActorSpeed = 4, () => form.VisionRadius = 6, () => form.Seed = 9,
             () => form.EnemyDistance = 4, () => form.EnemySpeed = 5, () => form.EnemyVisionRadius = 7,
             () => form.ChooseForEnemies(new BrainChoice("Random"), models), () => form.ExitReward = 2, () => form.CaughtPenalty = -2,
-            () => form.Penalty = -3, () => form.ThresholdPercent = 31, () => form.SetEnemyCount(3), () => form.Stages[0].Width = 11,
+            () => form.Penalty = -3, () => form.ThresholdPercent = 31, () => form.SetEnemyValue(3), () => form.Stages[0].Width = 11,
             () => form.Stages[0].Height = 12, () => form.Stages[0].Episodes = 101, () => form.Stages[0].MaxTurns = 13,
             () => form.Stages[0].IsMarked = false, () => form.AddBelow(form.Stages[0]), () => form.Remove(form.Stages[0]),
             () => form.SetMode("BothInTurns"), () => form.LearningsPerPhase = 8, () => form.CatchReward = 3, () => form.CatchBonus = 4,
             () => form.ExitPenalty = -5, () => form.EnemyPenalty = -6, () => form.SetMode("Enemies"),
-            () => form.Choose(new BrainChoice("Random"), models),
+            () => form.Choose(new BrainChoice("Random"), models), () => form.SetEnemyWay(EnemyWay.PercentOfCells),
         ];
         foreach (var (index, change) in changes.Index())
         {
@@ -152,11 +153,11 @@ public sealed class TrainingFormTests
     /// <summary>The user goes on to the name while the stages still follow the last setting.</summary>
     [TestMethod]
     [DataRow(true, "Mine")]
-    [DataRow(false, "PPO hero 50x10 b20 r5 s3 e2")]
+    [DataRow(false, "PPO hero 50x10 b20 r5 s3 e2s")]
     public async Task OnlyAProposalThatTheUserAsksForReplacesATypedName(bool isFollowing, string expected)
     {
         IReadOnlyList<ProposedStageDto> answer = [new(50, 10, 700, 5, true, 1)];
-        form.SetEnemyCount(2);
+        form.SetEnemyValue(2);
 
         await (isFollowing ? form.FollowSettingsAsync(ReadAsync) : form.ProposeAsync(ReadAsync));
 
@@ -175,16 +176,16 @@ public sealed class TrainingFormTests
     public void ThresholdFollowsTheSettingsUntilOneIsTyped()
     {
         Assert.AreEqual(55, form.ThresholdPercent);
-        form.SetEnemyCount(1);
+        form.SetEnemyValue(1);
         Assert.AreEqual((30, 80), (form.ThresholdPercent, form.ThresholdWithoutEnemies));
-        form.SetEnemyCount(0);
+        form.SetEnemyValue(0);
         Assert.AreEqual((55, null), (form.ThresholdPercent, form.ThresholdWithoutEnemies));
 
         // The number that stands there already.
         form.Name = "Mine";
         form.KeepThreshold();
         Assert.AreEqual("Mine", form.Name);
-        form.SetEnemyCount(1);
+        form.SetEnemyValue(1);
         Assert.AreEqual(55, form.ThresholdPercent);
     }
 
@@ -214,12 +215,13 @@ public sealed class TrainingFormTests
 
     /// <summary>Host makes the same names, see EnemyTrainingRulesTests.</summary>
     [TestMethod]
-    [DynamicData(nameof(TrainingNameCase.KeysWithFixedNumber), typeof(TrainingNameCase))]
+    [DynamicData(nameof(TrainingNameCase.Keys), typeof(TrainingNameCase))]
     public void NameIsThatOfHost(string key)
     {
         var item = TrainingNameCase.Get(key);
         form.SetMode(item.Learns);
-        form.SetEnemyCount((int)item.Enemies);
+        form.SetEnemyWay(item.Way);
+        form.SetEnemyValue(item.Enemies);
         (form.BlockSharePercent, form.VisionRadius, form.ActorSpeed) = (item.BlockSharePercent, item.HeroRadius, item.HeroSpeed);
         (form.EnemyVisionRadius, form.EnemySpeed) = (item.EnemyRadius, item.EnemySpeed);
         while (form.Stages.Count > item.Sizes.Count)
@@ -233,6 +235,48 @@ public sealed class TrainingFormTests
         }
 
         Assert.AreEqual(item.Name, form.Name);
+    }
+
+    /// <summary>Spec 0021, requirements 22 and 23: the stage with the most cells decides, and only stages with enemies count.</summary>
+    [TestMethod]
+    public void NumberOfEnemiesBelongsToTheStage()
+    {
+        form.SetEnemyValue(3);
+        Assert.AreSequenceEqual([3, 6, 9], form.Stages.Select(stage => stage.EnemyCount!.Value));
+        form.SetEnemyWay(EnemyWay.PercentOfCells);
+        Assert.AreSequenceEqual([3, 12, 27], form.Stages.Select(stage => stage.EnemyCount!.Value));
+
+        SetSize(form.Stages[1], 50, 50);
+        Assert.AreEqual(
+            "Gives 75 enemies in stage 2 with 50x50, but at most 50 are possible. The largest value there is 2.01.",
+            form.GetEnemyValueError(3));
+        Assert.IsNull(form.GetTurnsError(form.Stages[1], 1_000));
+        form.Stages[1].IsMarked = false;
+        Assert.AreEqual(0, form.Stages[1].EnemyCount);
+        Assert.IsNull(form.GetEnemyValueError(3));
+
+        // 27 enemies with speed 2 and the hero with 3 make 57 steps in a turn.
+        Assert.IsNull(form.GetTurnsError(form.Stages[2], 1_754));
+        Assert.AreEqual(
+            "At most 1,754: all actors together can make 100,000 steps.", form.GetTurnsError(form.Stages[2], 1_755));
+
+        form.SetEnemyValue(1.5m);
+        form.SetEnemyWay(EnemyWay.FixedNumber);
+        Assert.AreEqual("Must be a whole number.", form.GetEnemyValueError(form.EnemyValue));
+        Assert.IsNull(form.Stages[0].EnemyCount);
+    }
+
+    /// <summary>The field of the value says why, and the stages stay.</summary>
+    [TestMethod]
+    public void NothingIsProposedByItselfForTooManyEnemies()
+    {
+        form.SetEnemyWay(EnemyWay.PercentOfCells);
+        form.SetEnemyValue(5.62m);
+        Assert.IsFalse(form.NeedsProposal);
+        Assert.IsNotNull(form.GetEnemyValueError(5.62m));
+        form.SetEnemyValue(5.61m);
+        Assert.IsTrue(form.NeedsProposal);
+        Assert.IsNull(form.GetEnemyValueError(5.61m));
     }
 
     [TestMethod]
@@ -352,7 +396,7 @@ public sealed class TrainingFormTests
         };
         var models = new ModelList();
         models.Show([TestData.Model, TestData.EnemyModel]);
-        form.SetEnemyCount(1);
+        form.SetEnemyValue(1);
         form.SetMode(playing);
         Choose(BrainChoice.Of(TestData.Model.Id));
         await AssertRadiusAsync(radiusOfModel, isFixed: true);

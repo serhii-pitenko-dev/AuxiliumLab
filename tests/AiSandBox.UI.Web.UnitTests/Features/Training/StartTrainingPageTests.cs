@@ -1,6 +1,7 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Training.Start;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
@@ -311,7 +312,7 @@ public sealed class StartTrainingPageTests
 
         await page.SetAsync("Vision radius", "8");
         await page.SetAsync("Width of stage 3", "50");
-        await page.SetAsync("Number of enemies", "2");
+        await page.SetAsync(EnemyAmounts.ValueLabel, "2");
         Assert.AreEqual("Mine", page.GetValue("Name"));
 
         await page.SetAsync("Name", "");
@@ -720,5 +721,5 @@ public sealed class StartTrainingPageTests
         [.. Enumerable.Range(1, stages).Select(stage => page.GetValue($"Episodes of stage {stage}")!)];
 
     private static void AssertCalculated(IRenderedComponent<MainLayout> page, int row, params string[] expected) =>
-        page.WaitForAssertion(() => Assert.AreSequenceEqual(expected, page.GetRows(Stages)[row][5..9]));
+        page.WaitForAssertion(() => Assert.AreSequenceEqual(expected, page.GetRows(Stages)[row][6..10]));
 }

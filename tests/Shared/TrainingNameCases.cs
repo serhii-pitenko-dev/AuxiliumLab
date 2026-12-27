@@ -49,10 +49,6 @@ internal sealed record TrainingNameCase(
     /// <summary>One text per case, for the rows of a test: a public method cannot have this type as a parameter.</summary>
     public static IEnumerable<string> Keys => All.Select(item => item.ToString());
 
-    /// <summary>As <see cref="Keys"/>, for the form as long as it has only the fixed number.</summary>
-    public static IEnumerable<string> KeysWithFixedNumber =>
-        All.Where(item => item.Way == EnemyWay.FixedNumber).Select(item => item.ToString());
-
     public static TrainingNameCase Get(string key) => All.Single(item => item.ToString() == key);
 
     public override string ToString() => $"{Learns}, {Way}: {Name}";

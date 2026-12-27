@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Sandbox.Run;
@@ -14,7 +15,7 @@ namespace AiSandBox.UI.Web.UnitTests.Features.EpisodeForms;
 [TestClass]
 public sealed class EnemyFieldsTests
 {
-    private const string Count = "Number of enemies";
+    private const string Count = EnemyAmounts.ValueLabel;
     private const string Distance = "Smallest distance of the enemies to the hero at the start";
     private const string Speed = "Enemy speed, steps per turn";
     private const string Radius = "Enemy vision radius";
@@ -162,7 +163,7 @@ public sealed class EnemyFieldsTests
     public void StartedLiveRunHasTheEnemiesOfTheForm()
     {
         var form = new EpisodeForm(TestData.Options);
-        form.Settings.EnemyCount = 3;
+        form.Settings.EnemyValue = 3;
         var start = new StartLiveRunDto
         {
             Width = 10, Height = 10, BlockSharePercent = 20, MaxTurns = 100, ActorSpeed = 3, VisionRadius = 5,
@@ -179,6 +180,73 @@ public sealed class EnemyFieldsTests
         });
         Assert.AreEqual(
             "Host has played 3 steps of all actors, caught by enemy 2", LiveRunTexts.GetProgress(progress, hasEnemies: true));
+    }
+
+    /// <summary>Spec 0021, AC-32.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task NumberFollowsTheWayTheValueAndTheSize(bool isRun)
+    {
+        await using var context = CreateContext();
+        var page = Render(context, isRun);
+        await page.SetAsync(Count, "3");
+        AssertNumber("= 3");
+        await page.SetAsync("Width", "30");
+        await page.SetAsync("Height", "30");
+        AssertNumber("= 3");
+        await page.ChooseWayAsync(EnemyWay.Per10x10BySide);
+        AssertNumber("= 9");
+        await page.ChooseWayAsync(EnemyWay.PercentOfCells);
+        AssertNumber("= 27");
+
+        await page.SetAsync("Width", "60");
+        AssertNumber("= 54");
+        page.WaitForAssertion(() => Assert.AreEqual(
+            "Gives 54 enemies on a map with 60x30, but at most 50 are possible. The largest value there is 2.8.",
+            page.GetDescription(Count).TextContent.Trim()));
+        await page.SetAsync("Width", "30");
+
+        await page.SetAsync(Count, "1.5");
+        await page.ChooseWayAsync(EnemyWay.FixedNumber);
+        page.WaitForAssertion(() => Assert.AreEqual("Must be a whole number.", page.GetDescription(Count).TextContent.Trim()));
+        Assert.AreEqual("1.5", page.GetValue(Count));
+        AssertNumber("= —");
+        page.Click("Run");
+        await context.AdvanceAsync(page, 1);
+        Assert.IsEmpty(sent);
+
+        await page.ChooseWayAsync(EnemyWay.Per10x10BySide);
+        AssertNumber("= 5");
+        page.Click("Run");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(
+            new EnemySettingsDto
+            {
+                Way = "Per10x10BySide", Value = 1.5m, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser",
+            },
+            sent[0].Enemies);
+
+        void AssertNumber(string expected) => page.WaitForAssertion(
+            () => Assert.AreEqual(expected, page.Find(".mud-input-adornment-text, .mud-input-adornment p").TextContent.Trim()));
+    }
+
+    /// <summary>The way of the preset is not lost without enemies.</summary>
+    [TestMethod]
+    public void WayAndValueComeFromThePresetAndAreSentAlsoWithoutEnemies()
+    {
+        var form = new EpisodeForm(TestData.Options);
+        Assert.AreEqual(EnemyWay.FixedNumber, form.Settings.EnemyWay);
+        var preset = TestData.DefaultPreset with
+        {
+            Enemies = TestData.NoEnemies with { Way = "PercentOfCells", Value = 2.5m, Count = 3 },
+        };
+        form.Fill(preset);
+        Assert.AreEqual((EnemyWay.PercentOfCells, 2.5m, 3), (form.Settings.EnemyWay, form.Settings.EnemyValue, form.EnemyCount));
+        Assert.AreSame(preset, form.Preset);
+
+        form.Settings.EnemyValue = 0;
+        Assert.AreEqual(new EnemySettingsDto { Way = "PercentOfCells", Value = 0 }, form.ToPreset("Mine").Enemies);
     }
 
     /// <summary>A sent row of the batch is locked, so a new one is changed.</summary>

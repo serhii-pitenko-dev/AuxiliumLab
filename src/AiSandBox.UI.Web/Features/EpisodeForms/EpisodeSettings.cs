@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
 
 namespace AiSandBox.UI.Web.Features.EpisodeForms;
 
@@ -22,7 +23,11 @@ public sealed record EpisodeSettings
     /// <summary>Only with the brain <see cref="Api.Brains.TrainedModel"/>.</summary>
     public long? ModelId { get; set; }
 
-    public int? EnemyCount { get; set; }
+    /// <summary>What <see cref="EnemyValue"/> means.</summary>
+    public EnemyWay EnemyWay { get; set; } = EnemyWay.FixedNumber;
+
+    /// <summary>The number of enemies follows from it, see <see cref="EpisodeForm.EnemyCount"/>.</summary>
+    public decimal? EnemyValue { get; set; }
 
     /// <summary>The smallest one to the hero at the start.</summary>
     public int? EnemyDistance { get; set; }
@@ -37,7 +42,7 @@ public sealed record EpisodeSettings
     public long? EnemyModelId { get; set; }
 
     /// <summary>The other settings of the enemies have a meaning, and their fields are shown.</summary>
-    internal bool HasEnemies => EnemyCount > 0;
+    internal bool HasEnemies => EnemyValue > 0;
 
     /// <summary>The defaults of Host.</summary>
     internal static EpisodeSettings From(OptionsDto options) => new()
@@ -49,7 +54,7 @@ public sealed record EpisodeSettings
         ActorSpeed = options.ActorSpeed.Default,
         VisionRadius = options.VisionRadius.Default,
         Brain = options.DefaultBrain,
-        EnemyCount = options.Enemies.Count.Default,
+        EnemyValue = options.Enemies.Count.Default,
         EnemyDistance = options.Enemies.Distance.Default,
         EnemySpeed = options.Enemies.Speed.Default,
         EnemyVisionRadius = options.Enemies.VisionRadius.Default,
@@ -66,7 +71,8 @@ public sealed record EpisodeSettings
         VisionRadius = preset.VisionRadius,
         Brain = preset.Brain,
         ModelId = preset.ModelId,
-        EnemyCount = preset.Enemies.Count,
+        EnemyWay = EnemyAmounts.GetWay(preset.Enemies.Way),
+        EnemyValue = preset.Enemies.Value ?? preset.Enemies.Count,
         EnemyDistance = preset.Enemies.Distance,
         EnemySpeed = preset.Enemies.Speed,
         EnemyVisionRadius = preset.Enemies.VisionRadius,
@@ -74,21 +80,32 @@ public sealed record EpisodeSettings
         EnemyModelId = preset.Enemies.ModelId,
     };
 
-    /// <summary>For a request. Null without enemies: the hidden fields can have any text, and Host saves the defaults.</summary>
-    internal EnemySettingsDto? ToEnemies() => !HasEnemies ? null : new EnemySettingsDto
+    /// <summary>
+    /// For a request. Without enemies only the way and the value 0, for a fixed number nothing: the hidden fields can have any
+    /// text, and Host saves the defaults.
+    /// </summary>
+    internal EnemySettingsDto? ToEnemies()
     {
-        Count = EnemyCount,
-        Distance = EnemyDistance,
-        Speed = EnemySpeed,
-        VisionRadius = EnemyVisionRadius,
-        Brain = EnemyBrain,
-        ModelId = EnemyModelId,
-    };
+        var amount = EnemyAmounts.ToDto(EnemyWay, EnemyValue);
+        if (!HasEnemies)
+        {
+            return amount.Way is null ? null : amount;
+        }
+
+        return amount with
+        {
+            Distance = EnemyDistance,
+            Speed = EnemySpeed,
+            VisionRadius = EnemyVisionRadius,
+            Brain = EnemyBrain,
+            ModelId = EnemyModelId,
+        };
+    }
 
     /// <summary>The same episodes. Without enemies their other settings make no difference.</summary>
     internal bool IsSameAs(EpisodeSettings other) => WithoutUnused() == other.WithoutUnused();
 
-    private EpisodeSettings WithoutUnused() => EnemyCount != 0
+    private EpisodeSettings WithoutUnused() => EnemyValue != 0
         ? this
         : this with
         {

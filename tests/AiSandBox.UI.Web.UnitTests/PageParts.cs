@@ -1,7 +1,9 @@
+using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using MudBlazor;
 
 namespace AiSandBox.UI.Web.UnitTests;
 
@@ -44,6 +46,13 @@ internal static class PageParts
         public Task SetAsync(string label, string value) => page.GetInput(label).ChangeAsync(value);
 
         public string? GetValue(string label) => page.GetInput(label).GetAttribute("value");
+
+        /// <summary>Chooses how the number of the enemies is set. For a page with one such field.</summary>
+        public Task ChooseWayAsync(EnemyWay way)
+        {
+            var field = page.FindComponents<MudSelect<EnemyWay>>().Single();
+            return page.InvokeAsync(() => field.Instance.SelectOption(way));
+        }
 
         /// <summary>Opens the list of the field <i>Preset</i> and waits for its lines.</summary>
         /// <param name="part">The part of the page with the field.</param>

@@ -1,6 +1,7 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Training.Start;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
@@ -15,7 +16,7 @@ namespace AiSandBox.UI.Web.UnitTests.Features.Training;
 public sealed class TrainingWithEnemiesPageTests
 {
     private const string Stages = ".new-stages";
-    private const string Count = "Number of enemies";
+    private const string Count = EnemyAmounts.ValueLabel;
     private const string Distance = "Smallest distance of the enemies to the hero at the start";
     private const string Speed = "Enemy speed, steps per turn";
     private const string Radius = "Enemy vision radius";
@@ -53,7 +54,7 @@ public sealed class TrainingWithEnemiesPageTests
 
         var training = Start(page);
         Assert.AreEqual(("Hero", 55), (training.Learns, training.ThresholdPercent));
-        Assert.IsNull(training.Enemies);
+        Assert.AreEqual(new EnemySettingsDto { Way = "Per10x10BySide", Value = 0 }, training.Enemies);
         Assert.IsNull(training.CaughtPenalty);
         Assert.IsNull(training.EnemyRewards);
         Assert.IsTrue(training.Stages!.All(stage => stage!.WithEnemies is null));
@@ -63,7 +64,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task EveryValueOfAHeroAgainstEnemiesIsSentAsItStandsInTheForm()
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         await page.SetAsync(Count, "3");
         page.WaitForAssertion(() => Assert.AreEqual("3000", page.GetValue("Episodes of stage 1")));
         AssertShown(page, [Distance, Speed, Radius, "Enemy brain", .. HeroRewards]);
@@ -107,7 +108,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task EveryValueOfLearningEnemiesIsSentAsItStandsInTheForm()
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         await ChooseModeAsync(page, "Enemies");
         page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
         Assert.AreEqual(("1", "30000"), (page.GetValue(Count), page.GetValue(PerStage)));
@@ -155,7 +156,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task EveryValueOfBothSidesIsSentAsItStandsInTheForm(string mode, int? learningsPerPhase)
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         AssertHidden(page, PerPhase);
         await ChooseModeAsync(page, "BothInTurns");
         page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
@@ -217,7 +218,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task ThresholdComesBackAfterAModeWithoutOne(string mode, string? typed, string expected)
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         if (typed is not null)
         {
             // The number that stands there already is no change for the browser, so it only reports the typing.
@@ -237,7 +238,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task LongestEpisodeOfBothSidesIsLimited(string speedOfHero, string speedOfEnemies)
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         await ChooseModeAsync(page, "BothInTurns");
         page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
         await SetAsync(page, ("Actor speed, steps per turn", speedOfHero), (Speed, speedOfEnemies), ("Turns of stage 1", "5001"));
@@ -250,7 +251,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task UnchangedStagesFollowTheSettings()
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         AssertLast("propose 30x30 3");
         await page.SetAsync("Actor speed, steps per turn", "4");
         await page.SetAsync("Vision radius", "6");
@@ -277,7 +278,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task ChangedStagesStayUntilTheUserAsksForOthers()
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         await page.SetAsync("Turns of stage 2", "77");
 
         await page.SetAsync(Count, "2");
@@ -293,7 +294,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task EpisodesOfTheUserStayWithAnotherProposal()
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         await page.SetAsync(PerStage, "500");
         await page.GetInput(PerStage).BlurAsync(new FocusEventArgs());
 
@@ -309,7 +310,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task FirstStageWithoutEnemiesCanBeRemovedAndMarksCanBeChanged()
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         await page.SetAsync(Count, "1");
         page.WaitForAssertion(() => Assert.AreEqual("3000", page.GetValue("Episodes of stage 1")));
         Assert.HasCount(2, page.FindAll("[aria-label$=' with enemies'][checked]"));
@@ -325,7 +326,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task TrainingNeedsAStageWithEnemies()
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         await page.SetAsync(Count, "1");
         page.WaitForAssertion(() => Assert.AreEqual("3000", page.GetValue("Episodes of stage 1")));
         await page.Find("[aria-label='Stage 2 with enemies']").ChangeAsync(false);
@@ -346,7 +347,7 @@ public sealed class TrainingWithEnemiesPageTests
     {
         const string threshold = "Threshold, % of found exits";
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         if (typed is not null)
         {
             // The number that stands there already is no change for the browser, so it only reports the typing.
@@ -363,7 +364,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task RowsAreCheckedAgainstTheEnemies()
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         await page.SetAsync(Count, "20");
         page.WaitForAssertion(() => Assert.AreEqual("3000", page.GetValue("Episodes of stage 1")));
 
@@ -385,7 +386,7 @@ public sealed class TrainingWithEnemiesPageTests
     public async Task ReasonOfARefusedProposalIsShown()
     {
         await using var context = CreateContext();
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         context.Api.ProposedStages = (_, _) => throw TestData.Refused("enemyDistance", "Must be smaller than the width.");
 
         await page.SetAsync(Count, "1");
@@ -406,7 +407,7 @@ public sealed class TrainingWithEnemiesPageTests
     {
         await using var context = CreateContext();
         context.Api.StartTraining = (_, _, _) => throw TestData.Refused(field, "Not this.");
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         await page.SetAsync(Count, "1");
         page.WaitForAssertion(() => Assert.AreEqual("3000", page.GetValue("Episodes of stage 1")));
 
@@ -420,13 +421,58 @@ public sealed class TrainingWithEnemiesPageTests
     {
         await using var context = CreateContext();
         context.Api.StartTraining = (_, _, _) => throw TestData.Refused("learningsPerPhase", "Not this.");
-        var page = context.RenderPage<StartTrainingPage>();
+        var page = await RenderWithFixedNumberAsync(context);
         await ChooseModeAsync(page, "BothInTurns");
         page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
 
         page.Click("Start");
 
         page.WaitForAssertion(() => Assert.StartsWith("Not this.", page.GetDescription(PerPhase).TextContent.Trim()));
+    }
+
+    /// <summary>Spec 0021, AC-32: the numbers of the stages follow the way, the value, the size and the mark.</summary>
+    [TestMethod]
+    public async Task NumberOfEveryStageFollowsTheSettings()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        AssertNumbers("0", "0", "0");
+        await page.SetAsync(Count, "3");
+        AssertNumbers("0", "3", "9");
+        await page.ChooseWayAsync(EnemyWay.Per10x10ByArea);
+        AssertNumbers("0", "3", "27");
+        await page.SetAsync("Width of stage 2", "20");
+        AssertNumbers("0", "6", "27");
+        await page.Find("[aria-label='Stage 1 with enemies']").ChangeAsync(true);
+        AssertNumbers("3", "6", "27");
+
+        await page.SetAsync(Count, "1.5");
+        AssertNumbers("2", "3", "14");
+        await page.ChooseWayAsync(EnemyWay.FixedNumber);
+        page.WaitForAssertion(() => Assert.AreEqual("Must be a whole number.", page.GetDescription(Count).TextContent.Trim()));
+        Assert.AreEqual("1.5", page.GetValue(Count));
+        page.Click("Start");
+        await context.AdvanceAsync(page, 2);
+        Assert.IsEmpty(sent);
+
+        await page.ChooseWayAsync(EnemyWay.PercentOfCells);
+        Assert.AreEqual("PPO hero 30x30 b20 r5 s3 e1.5%", page.GetValue("Name"));
+        var enemies = Start(page).Enemies!;
+        Assert.AreEqual(("PercentOfCells", 1.5m, null), (enemies.Way, enemies.Value, enemies.Count));
+
+        void AssertNumbers(params string[] expected) => page.WaitForAssertion(() =>
+        {
+            var column = page.FindAll($"{Stages} thead th").Select(cell => cell.TextContent.Trim()).ToList().IndexOf("Enemies");
+            Assert.AreSequenceEqual(expected, page.GetRows(Stages).Select(row => row[column]));
+        });
+    }
+
+    /// <summary>The form begins with another way.</summary>
+    private static async Task<IRenderedComponent<MainLayout>> RenderWithFixedNumberAsync(UiTestContext context)
+    {
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.ChooseWayAsync(EnemyWay.FixedNumber);
+        return page;
     }
 
     private static StartTrainingStageDto Stage(int width, int height, int episodes, int turns, bool withEnemies) => new()
@@ -480,7 +526,7 @@ public sealed class TrainingWithEnemiesPageTests
         context.Api.Options = _ => Task.FromResult(TestData.Options);
         context.Api.Models = _ => Task.FromResult<IReadOnlyList<ModelDto>>([TestData.Model, TestData.EnemyModel]);
         context.Api.ProposedStages = (query, _) => Task.FromResult(
-            query.EnemyCount is null or 0 ? TestData.ProposedStages : query.Learns == "Hero" ? ForHero : ForEnemies);
+            (query.EnemyValue ?? query.EnemyCount) is null or 0 ? TestData.ProposedStages : query.Learns == "Hero" ? ForHero : ForEnemies);
         context.Api.StartTraining = (training, _, _) =>
         {
             sent.Add(training);

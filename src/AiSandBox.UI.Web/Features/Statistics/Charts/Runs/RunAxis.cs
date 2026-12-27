@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Series;
 using AiSandBox.UI.Web.Features.Statistics.Charts.Drawing;
 using AiSandBox.UI.Web.Shell;
@@ -30,13 +31,27 @@ public sealed class RunAxis : IAxisChoice
         series => new RunGroup(
             series.VisionRadius < 0 ? long.MaxValue : series.VisionRadius, 0, SeriesTexts.GetVision(series.VisionRadius)));
 
-    /// <summary>As set, with a ready map that of the map.</summary>
+    /// <summary>
+    /// The way and the value, first the fixed numbers. Without enemies the way makes no difference. A ready map has no setting: all
+    /// of them are the last group.
+    /// </summary>
+    public static readonly RunAxis EnemySetting = new(
+        "Setting of the enemies",
+        series => EnemyAmounts.Get(series.Enemies) switch
+        {
+            null => new RunGroup(long.MaxValue, 0, "Ready map"),
+            { Value: 0 } none => new RunGroup(0, 0, EnemyAmounts.GetText(none)),
+            // The value has at most 2 decimals.
+            { } amount => new RunGroup((long)amount.Way, (long)(amount.Value * 100), EnemyAmounts.GetText(amount)),
+        });
+
+    /// <summary>On the map, however it was set.</summary>
     public static readonly RunAxis EnemyCount = new(
         "Number of enemies",
         series => new RunGroup(series.Enemies.Count ?? 0, 0, Format.Count(series.Enemies.Count ?? 0)));
 
     /// <summary>The default first.</summary>
-    public static readonly IReadOnlyList<RunAxis> All = [MapSize, BlockShare, VisionRadius, EnemyCount];
+    public static readonly IReadOnlyList<RunAxis> All = [MapSize, BlockShare, VisionRadius, EnemySetting, EnemyCount];
 
     private RunAxis(string name, Func<SeriesDto, RunGroup?> getGroup) => (Name, GetGroup) = (name, getGroup);
 

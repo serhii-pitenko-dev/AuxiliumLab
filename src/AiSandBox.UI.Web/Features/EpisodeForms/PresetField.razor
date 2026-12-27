@@ -5,7 +5,7 @@
 @implements IAsyncDisposable
 @inject IKeyInterceptorService Keys
 
-<CompactField Width="14rem" Title="@CompactField.GetTitle(Label, Chosen?.Name ?? OwnSettings, Presets.Hint)">
+<CompactField Width="9rem" MaxWidth="14rem" Title="@CompactField.GetTitle(Label, Chosen?.Name ?? OwnSettings, Presets.Hint)">
     <div id="@fieldId" class="preset-field" @onclick="Open" @onkeydown="OpenWithKey">
         <MudTextField T="string" Label="@Label" Placeholder="@OwnSettings" Value="@Chosen?.Name" ReadOnly="true"
                       Margin="Margin.Dense" Disabled="IsLocked" HelperText="@Presets.Hint" Adornment="Adornment.End"

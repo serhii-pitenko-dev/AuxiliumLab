@@ -1,7 +1,8 @@
 @* The brain of one side: a brain of Host, or a trained model of this side. *@
 @if (IsCompact)
 {
-    <CompactField Width="14rem" Title="@CompactField.GetTitle(Label, GetText(Value), GetError(Value) ?? Hint)">@Field</CompactField>
+    <CompactField Width="9rem" MaxWidth="14rem"
+                  Title="@CompactField.GetTitle(Label, GetText(Value), GetError(Value) ?? Hint)">@Field</CompactField>
 }
 else
 {

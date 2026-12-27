@@ -13,32 +13,35 @@ public sealed class RunDifferencesTests
     private static readonly SeriesDto Ready =
         One with { BlockSharePercent = null, MapSource = new MapSourceDto(MapSourceDto.Json) };
 
-    public static IEnumerable<(string Text, SeriesDto Other, RunAxis? Axis)> Settings =>
+    public static IEnumerable<(string Text, SeriesDto Other, RunAxis[] Axes)> Settings =>
     [
-        ("The speeds of the hero are different.", One with { ActorSpeed = 9 }, null),
-        ("The vision radii of the hero are different.", One with { VisionRadius = 9 }, RunAxis.VisionRadius),
-        ("The shares of blocks are different.", One with { BlockSharePercent = 9 }, RunAxis.BlockShare),
-        ("The map sizes are different.", One with { Width = 9 }, RunAxis.MapSize),
-        ("The numbers of episodes are different.", One with { Episodes = 9 }, null),
-        ("The maximum turns are different.", One with { MaxTurns = 9 }, RunAxis.MapSize),
-        ("The numbers of enemies are different.", One with { Enemies = One.Enemies with { Count = 9 } }, RunAxis.EnemyCount),
-        ("The speeds of the enemies are different.", One with { Enemies = One.Enemies with { Speed = 9 } }, null),
-        ("The vision radii of the enemies are different.", One with { Enemies = One.Enemies with { VisionRadius = 9 } }, null),
+        ("The speeds of the hero are different.", One with { ActorSpeed = 9 }, []),
+        ("The vision radii of the hero are different.", One with { VisionRadius = 9 }, [RunAxis.VisionRadius]),
+        ("The shares of blocks are different.", One with { BlockSharePercent = 9 }, [RunAxis.BlockShare]),
+        ("The map sizes are different.", One with { Width = 9 }, [RunAxis.MapSize]),
+        ("The numbers of episodes are different.", One with { Episodes = 9 }, []),
+        ("The maximum turns are different.", One with { MaxTurns = 9 }, [RunAxis.MapSize]),
+        (
+            "The settings of the enemies are different.",
+            One with { Enemies = One.Enemies with { Count = 9 } },
+            [RunAxis.EnemySetting, RunAxis.EnemyCount]),
+        ("The speeds of the enemies are different.", One with { Enemies = One.Enemies with { Speed = 9 } }, []),
+        ("The vision radii of the enemies are different.", One with { Enemies = One.Enemies with { VisionRadius = 9 } }, []),
         (
             "The smallest distances of the enemies are different.",
             One with { Enemies = One.Enemies with { Distance = 9 } },
-            null),
+            []),
     ];
 
     [TestMethod]
     [DynamicData(nameof(Settings))]
-    public void DifferentSettingIsAWarningUnlessItIsOnTheAxis(string text, SeriesDto other, RunAxis? axis)
+    public void DifferentSettingIsAWarningUnlessItIsOnTheAxis(string text, SeriesDto other, RunAxis[] axes)
     {
         foreach (var chosen in RunAxis.All)
         {
             var found = Find(chosen, [], One, other with { Id = 2 });
 
-            Assert.AreSequenceEqual(chosen == axis ? [] : [text], found.Warnings, chosen.Name);
+            Assert.AreSequenceEqual(axes.Contains(chosen) ? [] : [text], found.Warnings, chosen.Name);
             Assert.IsEmpty(found.Remarks);
         }
     }
@@ -62,7 +65,34 @@ public sealed class RunDifferencesTests
     {
         var without = One with { Id = 2, Enemies = TestData.NoEnemies with { Speed = 9, VisionRadius = 9, Distance = 9 } };
 
-        Assert.AreSequenceEqual(["The numbers of enemies are different."], Find(RunAxis.MapSize, [], One, without).Warnings);
+        Assert.AreSequenceEqual(["The settings of the enemies are different."], Find(RunAxis.MapSize, [], One, without).Warnings);
+    }
+
+    /// <summary>Spec 0021, requirement 27.</summary>
+    [TestMethod]
+    public void EnemiesDifferInTheirSettingAndNotInTheirNumber()
+    {
+        var small = Set(1, "Per10x10BySide", 3, 6);
+        var large = Set(2, "Per10x10BySide", 3.00m, 9) with { Width = 30, Height = 30 };
+        var other = Set(3, "FixedNumber", null, 6);
+        Assert.AreSequenceEqual(["The map sizes are different."], Find(RunAxis.VisionRadius, [], small, large).Warnings);
+        Assert.IsEmpty(Find(RunAxis.MapSize, [], small, large).Warnings);
+        Assert.AreSequenceEqual(["The settings of the enemies are different."], Find(RunAxis.MapSize, [], small, other).Warnings);
+        Assert.IsEmpty(Find(RunAxis.EnemyCount, [], small, other).Warnings);
+        Assert.IsEmpty(Find(RunAxis.EnemySetting, [], small, other).Warnings);
+
+        // A ready map has only its number.
+        var ready = Set(4, null, null, 6) with { BlockSharePercent = null, MapSource = new(MapSourceDto.Json), Width = 9 };
+        Assert.IsEmpty(Find(RunAxis.MapSize, [], small, ready).Warnings);
+        Assert.AreSequenceEqual(
+            ["The numbers of enemies are different."],
+            Find(RunAxis.MapSize, [], small, ready with { Enemies = ready.Enemies with { Count = 7 } }).Warnings);
+
+        // In every way there are none.
+        Assert.IsEmpty(Find(RunAxis.MapSize, [], Set(5, "PercentOfCells", 0, 0), Set(6, "FixedNumber", null, 0)).Warnings);
+
+        static SeriesDto Set(long id, string? way, decimal? value, int count) =>
+            One with { Id = id, Enemies = One.Enemies with { Way = way, Value = value, Count = count } };
     }
 
     [TestMethod]
@@ -106,7 +136,7 @@ public sealed class RunDifferencesTests
             var found = Find(axis, [], One, other);
 
             Assert.AreSequenceEqual(
-                Settings.Where(setting => setting.Axis != axis).Select(setting => setting.Text).Order(),
+                Settings.Where(setting => !setting.Axes.Contains(axis)).Select(setting => setting.Text).Order(),
                 found.Warnings.Order(),
                 axis.Name);
             Assert.AreSequenceEqual(["The seeds of the generated maps are different."], found.Remarks);

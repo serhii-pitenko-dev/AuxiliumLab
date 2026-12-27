@@ -101,11 +101,14 @@ else
                         }
                     </MudSelect>
                 </MudItem>
+                <MudItem xs="6" sm="4" md="3">
+                    <EnemyWayField Options="form.EnemyOptions" Value="form.EnemyWay" ValueChanged="form.SetEnemyWay"
+                                   GetError="form.GetEnemyWayError" />
+                </MudItem>
                 <MudItem xs="6" sm="4" md="2">
-                    <LimitedNumberField Label="Number of enemies" Limits="form.EnemyCountLimits" Required="true"
-                                        Value="form.EnemyCount" ValueChanged="form.SetEnemyCount"
-                                        Check="@(value =>
-                                            form.GetRefusal("enemies.count", sent => sent.Enemies?.Count ?? 0, value))" />
+                    <EnemyValueField Options="form.EnemyOptions" Way="form.EnemyWay" Value="form.EnemyValue"
+                                     ValueChanged="form.SetEnemyValue" NeedsEnemies="form.NeedsEnemies"
+                                     GetError="form.GetEnemyValueError" />
                 </MudItem>
                 @if (form.Meaning.LearningsPerPhase is not null)
                 {
@@ -305,6 +308,7 @@ else
                         {
                             <th scope="col">With enemies</th>
                         }
+                        <th scope="col" style="text-align: right">Enemies</th>
                         <th scope="col" style="text-align: right">Longest episode, steps@(OfBothSides)</th>
                         <th scope="col" style="text-align: right">Penalty per step@(OfBothSides)</th>
                         @if (!form.HasEnemies)
@@ -351,6 +355,7 @@ else
                                                  aria-label="@($"Stage {number} with enemies")" />
                                 </td>
                             }
+                            <td style="text-align: right">@Show(stage.EnemyCount)</td>
                             <td style="text-align: right">@ShowPerSide(side => Show(stage.GetLongestEpisode(side)))</td>
                             <td style="text-align: right">@ShowPerSide(side => Show(stage.GetPenaltyPerStep(side)))</td>
                             @if (!form.HasEnemies)

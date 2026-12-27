@@ -1,5 +1,7 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.Series;
@@ -41,18 +43,23 @@ internal static class SeriesTexts
         : GetBrain(series);
 
     /// <summary>
-    /// <c>3 enemies: distance at least 5, speed 2, vision 5 cells, Chaser</c>. Those of a ready map have no distance, and those that
-    /// learn no brain.
+    /// <c>3 enemies: distance at least 5, speed 2, vision 5 cells, Chaser</c>, or <c>3% of cells (27 enemies): ...</c> when they are
+    /// set in another way. Without the number in a training, where every stage has its own. Those of a ready map have no distance,
+    /// and those that learn no brain.
     /// </summary>
     public static string GetEnemies(EnemiesDto enemies)
     {
-        if (enemies.Count == 0)
+        var amount = EnemyAmounts.Get(enemies);
+        if (enemies.Count == 0 || amount is { Value: 0 })
         {
             return "none";
         }
 
         var distance = enemies.Distance is { } cells ? $"distance at least {cells}, " : "";
-        return $"{enemies.Count} {(enemies.Count == 1 ? "enemy" : "enemies")}: {distance}speed {enemies.Speed}, "
+        var number = enemies.Count is { } count ? EnemyAmounts.GetText(count) : null;
+        var setting = amount is null or { Way: EnemyWay.FixedNumber } ? number
+            : $"{EnemyAmounts.GetText(amount)}{(number is null ? "" : $" ({number})")}";
+        return $"{setting}: {distance}speed {enemies.Speed}, "
             + $"vision {GetVision(enemies.VisionRadius)}{(enemies.Brain is null ? "" : $", {GetBrain(enemies)}")}";
     }
 

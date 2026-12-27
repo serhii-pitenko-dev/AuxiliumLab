@@ -13,7 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-27
 
 ## Next step
-- T-11 (forms of part B), then C, D, Last. The measurement OC-4 and the three passes of AC-48 only when the user says that the computer is free.
+- Part C (T-12, T-13), then D, Last. The measurement OC-4 and the three passes of AC-48 only when the user says that the computer is free.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -52,3 +52,4 @@ updated: 2026-12-27
 - 2026-12-27: TD-1, T-5, T-6 done, affected tests passed (report implement-3). Opening the player stays on the page, so a running deletion goes on
 - 2026-12-27: T-7, T-8 done, part A complete (report implement-4). RequestDuringThePauseEndsTheRun("shutdown", 4) failed once and passed again, not examined; watch it
 - 2026-12-27: T-9, T-10 done, migration EnemyWays, run only on test databases (report implement-5). LeavingAsksWhileTheStartIsNotConfirmed(True) of UI.Web failed once and passed again, cause unknown; watch it
+- 2026-12-27: T-11 done, part B complete (report implement-6). Decided: the value 0 is one group in the charts whatever the way (requirement 20). Left for T-12: a proposal that is not possible is also shown at the value field, without blocking the start (requirement 23)

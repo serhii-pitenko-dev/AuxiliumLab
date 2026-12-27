@@ -1,0 +1,53 @@
+@* The value of the way in EnemyWayField. A compact field also shows the number of enemies that follows from it: it is the
+   adornment, because the text under the field gives way to an error. *@
+@using AiSandBox.SharedKernel
+@if (IsCompact)
+{
+    <CompactField Width="6rem"
+                  Title="@CompactField.GetTitle(EnemyAmounts.ValueLabel, ShownCount, GetError(Value) ?? Hint)">@Field</CompactField>
+}
+else
+{
+    @Field
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public EnemyOptionsDto Options { get; set; } = null!;
+
+    [Parameter]
+    public bool IsCompact { get; set; }
+
+    [Parameter, EditorRequired]
+    public EnemyWay Way { get; set; }
+
+    [Parameter, EditorRequired]
+    public decimal? Value { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<decimal?> ValueChanged { get; set; }
+
+    /// <summary>The value 0 is not possible.</summary>
+    [Parameter]
+    public bool NeedsEnemies { get; set; }
+
+    /// <summary>The number for the size of the map, shown in a compact field. Null while it is not known.</summary>
+    [Parameter]
+    public int? Count { get; set; }
+
+    [Parameter, EditorRequired]
+    public Func<decimal?, string?> GetError { get; set; } = null!;
+
+    private string Hint => EnemyAmounts.GetHint(Options, Way, NeedsEnemies);
+
+    private string? ShownCount => Count is { } count ? $"{EnemyAmounts.GetText(count)} on the map" : null;
+
+    private RenderFragment Field =>
+        @<MudNumericField T="decimal?" Label="@(IsCompact ? "Enemies" : EnemyAmounts.ValueLabel)"
+                          aria-label="@(IsCompact ? EnemyAmounts.ValueLabel : null)" Value="Value" ValueChanged="ValueChanged"
+                          Culture="Format.PointOnly" HideSpinButtons="IsCompact"
+                          Margin="@(IsCompact ? Margin.Dense : Margin.None)"
+                          Adornment="@(IsCompact ? Adornment.End : Adornment.None)"
+                          AdornmentText="@(IsCompact ? $"= {(Count is { } count ? Format.Count(count) : Format.None)}" : null)"
+                          HelperText="@Hint" HelperTextOnFocus="IsCompact" Validation="GetError" />;
+}
