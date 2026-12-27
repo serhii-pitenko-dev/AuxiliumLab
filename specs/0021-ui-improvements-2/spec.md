@@ -12,7 +12,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
 
 Two things are missing in what the statistics and the settings say: how often actors walk into walls and into each other, and a number of enemies that fits the size of the map.
 
-All of it is one spec by decision of the user (2026-12-27). It has four parts, built in this order; each can be built and tested alone: **A** lists and forms (requirements 1 to 8, 10; the name gets the way of setting the enemies with B), **B** ways to set the enemies (20 to 31), **C** *Start similar* and *Run* from a training (11, 32), after B because they copy its setting, **D** blocked steps, collisions and time left (9, 12 to 19).
+All of it is one spec by decision of the user (2026-12-27). It has four parts, built in this order; each can be built and tested alone: **A** lists and forms (requirements 1 to 8, 10; the name gets the way of setting the enemies with B), **B** ways to set the enemies (20 to 31), **C** *Start similar* and *Run* from a training (11, 32), after B because they copy its setting, **D** blocked steps, collisions and time left (9, 12 to 19), and last the tooltips (33, 34), because they cover the fields of all parts.
 
 ## Scope
 - In scope:
@@ -28,6 +28,7 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
   | W-7 | Statistics: how often the hero walks into a wall, the hero into an enemy, an enemy into an enemy (2026-12-27) | 12 to 19 |
   | W-8 | Enemies: a dropdown with the ways to set them: fixed number, percentage of the cells, by area, by side (2026-12-27) | 20 to 31 |
   | W-9 | From a finished training open Run with the settings of the training and its model (2026-12-27) | 32 |
+  | W-10 | Clear labels, and a tooltip that explains every setting (2026-12-27) | 33, 34 |
 - Out of scope:
   - Undo, a recycle bin, or deletion by a filter ("all failed").
   - Stop or resume of several rows at once.
@@ -189,6 +190,112 @@ Today a training has one number of enemies for all its stages. Three enemies on 
 30. **Learning.** The input of a model and the messages to the trainer do not change. Existing models can play with any number.
 31. **Docs.** Glossary (the four ways), `overview.md`, the rules that name the setting.
 
+### Explanations of the settings
+33. **Labels and tooltips** (user decision, 2026-12-27). Every setting of New training, Run and Start series, with their presets, has a tooltip that explains it in simple English: what it does, and what a larger or smaller value changes.
+    - It opens with the mouse over the field after a short delay, and with the keyboard focus; it closes when the mouse or the focus leaves and never covers the field or an open list. It is there for locked fields too. A screen reader reads it as the description of the field.
+    - It begins with the full label. In a compact field it also has what is cut there today: the chosen name or the error. It replaces the tooltip of the browser on these fields, so there are never two. The limits stay in the hint of the field.
+    - The same setting has the same text everywhere; the texts stand in one place in the code.
+    - In a table the head of the column has the tooltip, and the fields of the column have it with the focus.
+    - The labels that were not clear change. When a label does not fit into the layout of spec 0010, the shorter form is allowed, but never again only *Distance* or *Radius*.
+
+      | Today | New **(proposed)** |
+      |---|---|
+      | *Distance* | *Min distance to hero at start* |
+      | *Radius* of the hero | *Vision radius* |
+      | *Speed*, *Actor speed, steps per turn* of the hero | *Hero speed* |
+      | *Speed*, *Radius* of the enemies | *Enemy speed*, *Enemy vision radius* |
+
+    - **(proposed)** The learning parameters on the page of a training, which can only be read, have tooltips too. A parameter without a text, for example of a later version of the trainer, is shown without one.
+34. **Texts (proposed)**, to be read and corrected here by the user.
+
+    *Map and episode*
+
+    | Setting | Tooltip |
+    |---|---|
+    | Preset | Fills the form with saved settings. You can change every value afterwards; the preset itself does not change. |
+    | Width, Height | Size of the map in cells. On a larger map the way to the exit is longer, so the hero usually needs more turns. |
+    | Block share, % | How many of the cells are walls. More walls make more detours. There is always a way to the exit, so a map can get fewer walls than set. |
+    | Maximum turns | After this many turns the episode ends as lost. Too few turns make a far exit impossible to reach; many turns make lost episodes long. |
+    | Hero speed | How many steps the hero can make in one turn, before the enemies move. A larger value makes it easier to escape. |
+    | Vision radius | How far the hero sees, in cells. Walls hide what is behind them. A larger value shows more of the map at once. -1: it sees the whole map, also behind walls. |
+    | Brain, Brain of the hero | Who decides the steps of the hero. Random: every step by chance. GoRight: looks for the exit on the right side and remembers what it has seen. A trained model: what it has learned. |
+    | Seed | The start number for everything random. The same seed with the same map settings gives the same maps. Empty: a new number is drawn. |
+
+    *Enemies*
+
+    | Setting | Tooltip |
+    |---|---|
+    | Enemies: the way | How the number of enemies is calculated. Fixed number: the same on every map. % of cells: this share of all cells. Per 10x10, by area: twice the width and height gives four times as many. Per 10x10, by side: twice the width and height gives twice as many. |
+    | Enemies: the value | How many enemies there are, in the way chosen next to it. 0: no enemies. More enemies make it harder to reach the exit. |
+    | Min distance to hero at start | No enemy starts closer to the hero than this many cells. It counts only at the start; later the enemies can come as close as they want. A larger value gives the hero more time, but on a small map there may be room for fewer enemies. |
+    | Enemy speed | How many steps every enemy can make in one turn, after the hero has moved. If it is larger than the speed of the hero, running away hardly helps. |
+    | Enemy vision radius | How far an enemy sees during the game, in cells. Walls hide the hero. If it is smaller than the distance at the start, no enemy sees the hero at first. -1: enemies see the whole map. |
+    | Enemy brain | Who decides the steps of the enemies. Random: every step by chance. Chaser: goes to the hero when it sees it, then to the place where it saw it last. A trained model: what it has learned. |
+
+    *New training*
+
+    | Setting | Tooltip |
+    |---|---|
+    | Name | The name of the training and of its model. It follows the settings until you type your own, and again after the next change of a setting. |
+    | Keep my name | On: your name stays when you change settings. Off: every change of a setting sets the automatic name again. |
+    | Who learns | Hero: only the hero learns. Enemies: only the enemies learn, all with one common model. BothInTurns: one side learns while the other one stays as it is, then they change. BothAtOnce: both learn in the same games. |
+    | Learnings per phase | Only for BothInTurns: how often one side learns before the other one goes on. A small value changes sides often; a large one gives a side more time to adapt. |
+    | Plus: reward for the exit | What the hero gets when it reaches the exit. Compared with the minus values it says how much the exit is worth. |
+    | Minus: hero is caught | What the hero loses when it is caught. A stronger minus makes it more careful; too strong, it may only run away. |
+    | Minus: whole episode without the exit | The cost of all steps of the longest episode together. Every step costs its part, so a quick exit is worth more than a slow one. A stronger minus gives more reason to hurry. |
+    | Plus: catch, for every enemy | What every enemy gets when any of them catches the hero. It rewards working together. |
+    | Plus: bonus of the one that catches | What the enemy that catches the hero gets in addition. A larger bonus makes the enemies compete. |
+    | Minus: hero reaches the exit | What every enemy loses when the hero reaches the exit. |
+    | Minus: whole episode without a catch | The cost of all steps of an enemy in the longest episode together. Every step costs its part, so a quick catch is worth more. |
+    | Propose stages: Width, Height | The size of the last and largest map. *Propose stages* fills the table with maps that grow up to this size and replaces what is there. |
+    | Threshold | How many of the latest episodes (at most 1,000) must be a success for the stage to count as reached. After two stages one after another below it the training ends early. It does not change how the model learns. |
+    | Episodes per stage | Sets the number of episodes of all stages at once. You can change single stages afterwards. |
+    | Stage: Width, Height | Size of the maps in this stage. Small maps first are easier: the model finds the exit by chance more often. |
+    | Stage: Episodes | How many episodes are played at least. More episodes give the model more to learn from and take longer. |
+    | Stage: Maximum turns | After this many turns an episode ends. It also sets how much one step costs: more turns, smaller cost per step. |
+    | Stage: With enemies | Off: this stage is played without enemies, for example to learn the way to the exit first. |
+    | Stage: Enemies | The number of enemies on the map of this stage, calculated from the setting above. |
+    | Stage: Longest episode, steps | Maximum turns x speed: the most steps one actor can make in an episode. |
+    | Stage: Penalty per step | The minus for a whole episode divided by the steps of the longest one. |
+    | Stage: Steps per game in a rollout | How many steps every game plays before the model learns once. |
+    | Stage: Games at the same time | How many games are played side by side. The model learns from all of them together. |
+
+    *Run and Start series*
+
+    | Setting | Tooltip |
+    |---|---|
+    | Steps per second | How fast the player shows the steps. It changes only what you see, not the game. |
+    | Pause between turns | How long the player waits after every turn. 0: no pause. |
+    | As fast as possible | The player shows the steps without waiting. Speed and pause are not used. |
+    | Episodes | How many episodes the series plays. More episodes give more reliable figures and take longer. |
+    | Threads | How many episodes are played at the same time. More threads are faster and use more of the processor; the results stay the same. |
+    | Same seed for all | On: all series of this page get the same seed, so with the same map settings they play the same maps and can be compared fairly. |
+    | Record episodes | Saves episodes step by step, so that you can watch them later. It needs space in the database. |
+    | Recording: Outcome | Only episodes that end like this are recorded. |
+    | Recording: Steps from, to | Only episodes with this many steps of the hero are recorded. Empty: no limit. |
+    | Recording: Path from, to | Only won episodes are recorded whose way was this many times as long as the shortest one. 1: the shortest way; 2: twice as long. |
+    | Recording: Maximum recordings | At most this many episodes of the series are recorded. |
+
+    *Learning parameters on the page of a training*
+
+    | Parameter | Tooltip |
+    |---|---|
+    | algorithm | The method of learning. PPO improves the model in small, careful steps. |
+    | policy, net_arch, activation_fn | The neural network: its kind, the size of its hidden layers, and the function between them. |
+    | optimizer | The method that changes the weights of the network. |
+    | learning_rate | How strongly one update changes the weights. Larger learns faster, but less steadily. |
+    | batch_size | How many decisions are used for one update of the weights. |
+    | n_epochs | How often the same collected decisions are used in one learning. |
+    | gamma | How much later rewards count. With 0.99 a reward 100 decisions later counts about 37%. |
+    | gae_lambda | How far the real rewards are followed before the estimate of the model is used. Larger: less bias, but more noise. |
+    | clip_range | How far one learning may move the probabilities of the actions from the old ones. Smaller is more careful. |
+    | clip_range_vf | The same limit for the estimate of the rewards. None: no limit. |
+    | normalize_advantage | Whether the advantages of a batch are brought to a common scale. It makes learning steadier. |
+    | ent_coef | The extra reward for staying random. Larger makes the model try more. 0: none. |
+    | vf_coef | How much the error of the estimate of the rewards counts in an update. |
+    | max_grad_norm | The largest size of one update; a larger one is cut. It prevents jumps. |
+    | target_kl | A learning stops early when the model has changed more than this. None: never. |
+
 ## Acceptance criteria
 Whether a model learns well is never checked.
 - AC-1 [test]: Given each list of requirement 1 (bUnit), when rows are ticked on two pages and the list is read again, then the ticks and their number stay; the box in the header changes only the shown page; *Select all N* ticks the rows of all pages, but not one that is added afterwards; a click on a box does not open the row; *Clear selection* removes all; a row that is gone is not counted.
@@ -230,6 +337,10 @@ Whether a model learns well is never checked.
 - AC-37 [test]: Given finished trainings of the hero, of the enemies and of both, with settings that all differ from the defaults, when *Run* is pressed, then the form has every value of the table in requirement 32 for the last finished stage, the seed is empty, and what is sent on *Run* is exactly this. The same with the *Run* of an earlier stage and of one without enemies, and with *Start series*. Nothing is sent before.
 - AC-38 [test]: Given a failed training with one finished stage of three, then *Run* takes this stage. Given one without a finished stage, then there is no *Run*. Given a deleted model of the opponent, or a joint training with the model of one side, then the field is marked and the start is not possible before a brain is chosen.
 - AC-39 [manual]: Given a finished training of the user, when the user presses *Run* on its page and *Run* in the form, then the player shows the model under the conditions of the training.
+- AC-40 [test]: Given New training in every mode, Run and Start series with everything switched on (bUnit), then every field, switch and column of requirement 34 has its text, the same setting has the same one on all pages, and there is no setting without a text. The full label is in it and is the name for screen readers, the text their description.
+- AC-41 [one-off]: Given the forms in the browser, when the mouse rests on a field or it gets the focus by keyboard, then exactly one tooltip opens, also for a locked field; it does not cover the field or its open list and is gone afterwards. The layout of spec 0010 holds with the new labels.
+- AC-42 [test]: Given a training with all parameters of today and an unknown one, then those of requirement 34 have their text and the unknown one is shown without a tooltip.
+- AC-43 [manual]: Given the forms, when the user reads the tooltips, then every setting is clear, above all the distance at the start and the vision radius.
 
 ## Constraints and assumptions
 - Constraints: deletion uses the existing commands and their rules (specs 0007, 0013, 0014); no new rule about what may be deleted. No change of the messages to the trainer: Host already knows everything that is counted. No new package. The limit of 100,000 steps per episode stays.
@@ -241,6 +352,8 @@ Whether a model learns well is never checked.
   - The rules of the table about moves are in `World.CanEnter` and `Episode.Apply`; `EpisodeResult.BlockedSteps` exists for training episodes too, but `PointRecorder` and `StageOutcomes` do not use it; the results of episodes have `blocked_steps` since spec 0007. For collisions there is no number yet, so results, points and stages need new columns.
   - The number of enemies is one value of the training for all stages (`TrainingGames`, `TrainingSettings.GetStepsPerTurn`); placing takes the first *n* of shuffled cells, so only *n* changes (`MapGenerator`); the limit is `EpisodeLimits.MaxEnemies`.
   - *Run* and *Start series* on the page of a training give only the model and its side in the address (`Routes.GetRun`), and the form takes only the vision radius from it (`EpisodeForm.Choose`).
+  - Compact fields have the tooltip of the browser (`title` in `CompactField`) with the full label and the hint or error, but no explanation; other fields have none. `MudTooltip` of MudBlazor 9.17 can open with the mouse and with the focus (`ShowOnHover`, `ShowOnFocus`: documented in the package).
+  - The texts of requirement 34 were compared with the rules in the code (`TrainingReward`, `EpisodeLimits`, `MapGenerator`, `learner.py`) and with specs 0007 to 0014. What a larger or smaller value changes in learning is general knowledge about PPO, not measured here.
 - What the ways mean for the hero (reasoning, not measured): by percent or area the density is equal, but the way to the exit gets longer, so the hero meets more enemies on every larger map. By side the density falls in the measure in which the way gets longer, so the number of enemies near the way stays about the same.
 - Calculated, speeds 3 and 2: 15 enemies on 50x50 are 33 steps per turn, so the usual 1,000 turns fit into the limit; 50 enemies are 103, so at most 970 turns.
 - Assumption to check in the plan: the points of spec 0019 are not enough for requirement 9, because one point can cover several learnings; Host then has to keep the latest learnings of the running stage.
@@ -256,3 +369,4 @@ The text follows the proposals below. They are choices of the architect; the use
 7. Are blocked steps and collisions also wanted for every stage on the page of a training? Proposed: yes, with the latest episodes, like *Found exits*.
 8. *% of cells* and *by area* are the same calculation. Merge them into one choice, or keep both? In the draft: both; the user has been asked.
 9. *Start series* on the page of a training: filled in the same way as *Run*? Proposed: yes.
+10. The new labels, the texts of requirement 34 and tooltips for the learning parameters: as proposed there? The user can correct every text in the table.
