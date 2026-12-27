@@ -3,7 +3,7 @@ namespace AiSandBox.Simulation.Contracts;
 /// <summary>
 /// The stages that Host proposes for a training on a map, and the defaults of a single stage. The only calculation of both.
 /// All sizes and settings must be within <see cref="TrainingLimits"/> and <see cref="EpisodeLimits"/>. Of the settings only who
-/// learns, the speeds and the number and distance of the enemies count.
+/// learns, the speeds and the number and distance of the enemies count. Too many enemies for a map are not refused here.
 /// </summary>
 public static class ProposedStages
 {
@@ -29,7 +29,7 @@ public static class ProposedStages
     /// <exception cref="InvalidEpisodeSetupException">The map itself is too narrow for the distance of the enemies.</exception>
     public static IReadOnlyList<TrainingStageSettings> Create(int width, int height, TrainingSettings settings)
     {
-        var withEnemies = settings.Enemies.Count > 0;
+        var withEnemies = settings.HasEnemies;
         if (withEnemies && settings.Enemies.Distance >= width)
         {
             throw new InvalidEpisodeSetupException(
@@ -69,7 +69,7 @@ public static class ProposedStages
             turns = Math.Min(turns, TrainingLimits.MaxEpisodeSteps / settings.GetSpeed(side));
         }
 
-        return Math.Min(turns, EpisodeLimits.MaxEpisodeSteps / settings.GetStepsPerTurn(withEnemies));
+        return Math.Min(turns, EpisodeLimits.MaxEpisodeSteps / settings.GetStepsPerTurn(width, height, withEnemies));
     }
 
     private static TrainingStageSettings CreateStage(

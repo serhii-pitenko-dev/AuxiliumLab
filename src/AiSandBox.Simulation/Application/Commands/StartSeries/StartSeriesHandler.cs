@@ -106,8 +106,10 @@ internal sealed class StartSeriesHandler(
         var settings = command.Settings;
 
         // Without enemies their settings have no effect.
-        var enemyCount = readyMap?.State.CountEnemies() ?? settings.Map!.EnemyCount;
-        var enemies = enemyCount > 0 ? settings.Enemies : new EnemySettings();
+        var hasEnemies = readyMap is null
+            ? EnemyRules.HasEnemies(settings.Map!, settings.EnemyAmount)
+            : readyMap.Source.EnemyCount > 0;
+        var enemies = hasEnemies ? settings.Enemies : new EnemySettings();
         var used = await ModelsToUse.FindAsync(unitOfWork, settings.ModelId, enemies.ModelId, cancellationToken);
         if (LiveRunRequestKey.IsOfLiveRun(command.RequestKey))
         {

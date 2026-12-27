@@ -90,7 +90,7 @@ public sealed class SeriesMapsApiTests
 
         await StartAsync(host, """{"episodes":1,"recording":null,"startFrom":null,"map":null}""");
         Assert.AreEqual(
-            new StartSeriesCommand(new SeriesSettings { Episodes = 1 }, host.Commands.Started!.Seed, null),
+            new StartSeriesCommand(new SeriesSettings { Episodes = 1, EnemyAmount = EnemyAmount.Fixed(0) }, host.Commands.Started!.Seed, null),
             host.Commands.Started);
     }
 

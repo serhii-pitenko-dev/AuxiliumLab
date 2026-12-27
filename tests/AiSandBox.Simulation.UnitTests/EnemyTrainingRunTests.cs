@@ -513,14 +513,14 @@ public sealed class EnemyTrainingRunTests
     }
 
     private static StartTrainingCommand CreateForEnemies(int count, int maxTurns, int stages) => new(
-        TrainingSettings.GetDefaults(LearningMode.Enemies, count) with { BlockSharePercent = 0 },
+        TrainingDefaults.Get(LearningMode.Enemies, count) with { BlockSharePercent = 0 },
         Seed,
         [.. Enumerable.Repeat(new TrainingStageSettings(10, 10, 100, maxTurns, WithEnemies: true), stages)]);
 
     /// <summary>Two stages with two enemies.</summary>
     /// <param name="learningsPerPhase">Null: both sides learn at the same time.</param>
     private static StartTrainingCommand CreateForBoth(int? learningsPerPhase) => new(
-        TrainingSettings.GetDefaults(learningsPerPhase is null ? LearningMode.BothAtOnce : LearningMode.BothInTurns, 2) with
+        TrainingDefaults.Get(learningsPerPhase is null ? LearningMode.BothAtOnce : LearningMode.BothInTurns, 2) with
         {
             BlockSharePercent = 0, LearningsPerPhase = learningsPerPhase,
         },
@@ -531,7 +531,7 @@ public sealed class EnemyTrainingRunTests
     /// <param name="opponent">The model of the enemies. Null: they play with the Chaser.</param>
     private static StartTrainingCommand CreateForHero(long? opponent = null)
     {
-        var settings = TrainingSettings.GetDefaults(LearningMode.Hero, 2);
+        var settings = TrainingDefaults.Get(LearningMode.Hero, 2);
         return new StartTrainingCommand(
             settings with
             {

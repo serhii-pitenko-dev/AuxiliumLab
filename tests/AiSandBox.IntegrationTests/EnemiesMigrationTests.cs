@@ -12,16 +12,16 @@ namespace AiSandBox.IntegrationTests;
 public sealed class EnemiesMigrationTests
 {
     private const string NewSeriesColumns =
-        "map_enemy_count,map_enemy_distance,ready_map_enemy_count,enemy_speed,enemy_vision_radius,enemy_brain,"
+        "enemy_way,enemy_value,map_enemy_count,map_enemy_distance,ready_map_enemy_count,enemy_speed,enemy_vision_radius,enemy_brain,"
         + "enemy_model_id,deleted_enemy_model_name";
 
     private const string NewTrainingColumns =
-        "learns,learnings_per_phase,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
+        "enemy_way,enemy_value,learns,learnings_per_phase,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
         + "caught_penalty,enemy_catch_reward,enemy_catch_bonus,enemy_exit_penalty,enemy_penalty,hero_learnings,enemy_learnings,"
         + "hero_model_stage,enemy_model_stage,deleted_opponent_name";
 
     private static readonly EnemiesDto NoEnemies =
-        new() { Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
+        new() { Way = "FixedNumber", Value = null, Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
 
     /// <summary>The rows without the new columns, and with xmin where the migration must not write at all.</summary>
     private static readonly string[] OldRows =
@@ -61,7 +61,7 @@ public sealed class EnemiesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 4), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 5), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         var after = await ReadOldRowsAsync();
         foreach (var (rows, expected, actual) in OldRows.Zip(before, after))
         {
@@ -150,7 +150,8 @@ public sealed class EnemiesMigrationTests
         {
             var series = await scenario.WaitForStateAsync(id, "Completed");
             Assert.AreEqual((series.Episodes, 0), (series.Done, series.Failed), $"Series {id}");
-            Assert.AreEqual(NoEnemies with { Distance = id is 2 or 3 ? null : 5 }, series.Enemies, $"Series {id}");
+            Assert.AreEqual(
+                id is 2 or 3 ? NoEnemies with { Way = null, Distance = null } : NoEnemies, series.Enemies, $"Series {id}");
         }
 
         // The episodes that were played now are of the same kind as the old ones.

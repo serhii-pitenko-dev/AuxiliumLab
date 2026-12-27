@@ -19,7 +19,7 @@ internal static class TrainingSettingsValidator
                 $"is {settings.Learns}, but must be one of: {string.Join(", ", LearningModes.All)}");
         }
 
-        var defaults = TrainingSettings.GetDefaults(settings.Learns, settings.Enemies.Count);
+        var defaults = TrainingSettings.GetDefaults(settings.Learns, settings.HasEnemies);
         CheckIsGiven(nameof(TrainingSettings.LearningsPerPhase), settings.LearningsPerPhase, defaults.LearningsPerPhase);
         if (settings.LearningsPerPhase is { } learnings)
         {
@@ -45,7 +45,7 @@ internal static class TrainingSettingsValidator
         CheckBrain(ActorSide.Hero, nameof(TrainingSettings.ActorBrain), settings.ActorBrain, settings.ModelId);
 
         // Without enemies their brain has no effect, but is no error, as in the other settings of episodes.
-        if (settings.Enemies.Count > 0)
+        if (settings.HasEnemies)
         {
             CheckIsGiven(
                 GetPathOfEnemies(nameof(TrainingEnemySettings.Brain)), settings.Enemies.Brain, defaults.Enemies.Brain);
@@ -79,10 +79,14 @@ internal static class TrainingSettingsValidator
         }
     }
 
-    /// <summary>What is saved: without enemies their other settings have no effect and get their defaults.</summary>
+    /// <summary>
+    /// What is saved: without enemies their other settings have no effect and get their defaults. How the number was set stays.
+    /// </summary>
     /// <param name="settings">Valid ones.</param>
     public static TrainingSettings ToSaved(TrainingSettings settings) =>
-        settings.Enemies.Count > 0 ? settings : settings with { Enemies = new TrainingEnemySettings() };
+        settings.HasEnemies
+            ? settings
+            : settings with { Enemies = new TrainingEnemySettings { Amount = settings.Enemies.Amount } };
 
     /// <param name="settings">Valid ones.</param>
     /// <param name="stages">In their order.</param>
@@ -106,6 +110,7 @@ internal static class TrainingSettingsValidator
         }
 
         CheckMarks(settings, stages);
+        CheckNumbers(settings, stages);
         for (var index = 0; index < stages.Count; index++)
         {
             CheckLength(settings, stages[index], GetPath(index, nameof(TrainingStageSettings.MaxTurns)));
@@ -121,16 +126,12 @@ internal static class TrainingSettingsValidator
 
     private static void CheckEnemies(TrainingSettings settings)
     {
-        CheckLimits(
-            GetPathOfEnemies(nameof(TrainingEnemySettings.Count)),
-            settings.Enemies.Count,
-            EpisodeLimits.MinEnemies,
-            EpisodeLimits.MaxEnemies);
-        if (settings.Enemies.Count == 0 && settings.Learns.NeedsEnemies())
+        EnemyRules.CheckAmount(settings.Enemies.Amount);
+        if (!settings.HasEnemies && settings.Learns.NeedsEnemies())
         {
             throw Invalid(
-                GetPathOfEnemies(nameof(TrainingEnemySettings.Count)),
-                $"is 0, but must be at least 1 when {settings.Learns} learns");
+                EnemyRules.GetSettingOfValue(settings.Enemies.Amount),
+                $"is 0, but must be above 0 when {settings.Learns} learns");
         }
 
         CheckLimits(
@@ -166,7 +167,7 @@ internal static class TrainingSettingsValidator
     /// <summary>Which stages have enemies.</summary>
     private static void CheckMarks(TrainingSettings settings, IReadOnlyList<TrainingStageSettings> stages)
     {
-        var hasEnemies = settings.Enemies.Count > 0;
+        var hasEnemies = settings.HasEnemies;
         for (var index = 0; index < stages.Count; index++)
         {
             var setting = GetPath(index, nameof(TrainingStageSettings.WithEnemies));
@@ -187,6 +188,23 @@ internal static class TrainingSettingsValidator
         }
     }
 
+    /// <summary>
+    /// The number of enemies in every stage with them. The error names the one with the most cells: what is possible there is
+    /// possible in every stage.
+    /// </summary>
+    private static void CheckNumbers(TrainingSettings settings, IReadOnlyList<TrainingStageSettings> stages)
+    {
+        var largest = Enumerable.Range(0, stages.Count)
+            .Where(index => stages[index].WithEnemies)
+            .OrderByDescending(index => stages[index].Width * stages[index].Height)
+            .Take(1);
+        foreach (var index in largest)
+        {
+            EnemyRules.CheckNumber(
+                settings.Enemies.Amount, stages[index].Width, stages[index].Height, $"a map of stage {index + 1}");
+        }
+    }
+
     private static void CheckLength(TrainingSettings settings, TrainingStageSettings stage, string setting)
     {
         foreach (var side in settings.Learns.GetSides())
@@ -198,7 +216,7 @@ internal static class TrainingSettingsValidator
             }
         }
 
-        var allSteps = stage.MaxTurns * settings.GetStepsPerTurn(stage.WithEnemies);
+        var allSteps = stage.MaxTurns * settings.GetStepsPerTurn(stage.Width, stage.Height, stage.WithEnemies);
         if (allSteps > EpisodeLimits.MaxEpisodeSteps)
         {
             throw Invalid(

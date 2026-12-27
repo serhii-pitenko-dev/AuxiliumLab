@@ -1,3 +1,4 @@
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Contracts;
 
@@ -11,7 +12,7 @@ public sealed class PresetTests
     public async Task PresetsAreSavedListedByNameAndDeleted()
     {
         await using var host = new SeriesTestHost();
-        var settings = new PresetSettings { Map = new MapSettings { Width = 30, Height = 20 }, ActorSpeed = 5 };
+        var settings = new PresetSettings { Map = new MapSettings { Width = 30, Height = 20 }, ActorSpeed = 5, EnemyAmount = EnemyAmount.Fixed(0) };
 
         var small = await host.SavePresetAsync("small");
         var big = await host.SavePresetAsync("Big", settings);

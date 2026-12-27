@@ -1,3 +1,5 @@
+using AiSandBox.SharedKernel;
+
 namespace AiSandBox.Tests.Shared;
 
 /// <summary>
@@ -13,10 +15,11 @@ internal sealed record TrainingNameCase(
     int BlockSharePercent,
     int HeroRadius,
     int HeroSpeed,
-    int Enemies,
+    decimal Enemies,
     int EnemyRadius,
     int EnemySpeed,
-    string Name)
+    string Name,
+    EnemyWay Way = EnemyWay.FixedNumber)
 {
     /// <summary>The longest text that a name can have without its number, in every way to set the enemies.</summary>
     public const int MaxLength = 39;
@@ -30,6 +33,11 @@ internal sealed record TrainingNameCase(
         new("BothInTurns", "20x20", 20, 7, 3, 2, 6, 4, "PPO both 20x20 b20 r7 s3 e2"),
         new("BothAtOnce", "20x20", 20, 7, 3, 2, 6, 4, "PPO both 20x20 b20 r7 s3 e2"),
         new("Enemies", "150x100", 50, 10, 10, 50, 10, 10, "PPO enemies 150x100 b50 r10 s10 e50"),
+        new("Hero", "30x30", 20, 5, 3, 3, 6, 2, "PPO hero 30x30 b20 r5 s3 e3%", EnemyWay.PercentOfCells),
+        new("Hero", "30x30", 20, 5, 3, 3, 6, 2, "PPO hero 30x30 b20 r5 s3 e3a", EnemyWay.Per10x10ByArea),
+        new("BothInTurns", "30x30", 20, 5, 3, 1.50m, 6, 2, "PPO both 30x30 b20 r5 s3 e1.5s", EnemyWay.Per10x10BySide),
+        new("Hero", "30x30", 20, 5, 3, 0, 5, 2, "PPO 30x30 b20 r5 s3", EnemyWay.Per10x10BySide),
+        new("Enemies", "10x10", 50, 10, 10, 49.99m, 10, 10, "PPO enemies 10x10 b50 r10 s10 e49.99%", EnemyWay.PercentOfCells),
     ];
 
     /// <summary><see cref="Stages"/> as numbers.</summary>
@@ -41,7 +49,11 @@ internal sealed record TrainingNameCase(
     /// <summary>One text per case, for the rows of a test: a public method cannot have this type as a parameter.</summary>
     public static IEnumerable<string> Keys => All.Select(item => item.ToString());
 
+    /// <summary>As <see cref="Keys"/>, for the form as long as it has only the fixed number.</summary>
+    public static IEnumerable<string> KeysWithFixedNumber =>
+        All.Where(item => item.Way == EnemyWay.FixedNumber).Select(item => item.ToString());
+
     public static TrainingNameCase Get(string key) => All.Single(item => item.ToString() == key);
 
-    public override string ToString() => $"{Learns}: {Name}";
+    public override string ToString() => $"{Learns}, {Way}: {Name}";
 }

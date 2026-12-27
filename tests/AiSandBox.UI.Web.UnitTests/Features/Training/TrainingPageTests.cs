@@ -61,7 +61,8 @@ public sealed class TrainingPageTests
                 Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: 1_234, HasUsableModel: true, SeesEnemies: true)],
                 Enemies = new EnemiesDto
                 {
-                    Count = 3, Distance = 7, Speed = 4, VisionRadius = 9, Brain = "TrainedModel", ModelId = 8, ModelName = "Hunter",
+                    Way = "FixedNumber", Value = null, Count = 3,
+                    Distance = 7, Speed = 4, VisionRadius = 9, Brain = "TrainedModel", ModelId = 8, ModelName = "Hunter",
                     ModelDeleted = true,
                 },
                 ExitReward = 2.25m,

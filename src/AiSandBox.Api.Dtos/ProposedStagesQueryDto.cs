@@ -15,8 +15,14 @@ public sealed record ProposedStagesQueryDto
     /// <summary>As <see cref="StartTrainingDto.Learns"/>. Omitted: the hero.</summary>
     public string? Learns { get; init; }
 
-    /// <summary>Omitted: no enemies.</summary>
+    /// <summary>As <see cref="EnemySettingsDto.Way"/>.</summary>
+    public string? EnemyWay { get; init; }
+
+    /// <summary>As <see cref="EnemySettingsDto.Count"/>. Omitted without a way: no enemies.</summary>
     public int? EnemyCount { get; init; }
+
+    /// <summary>As <see cref="EnemySettingsDto.Value"/>.</summary>
+    public decimal? EnemyValue { get; init; }
 
     /// <summary>The number of steps of an enemy in a turn.</summary>
     public int? EnemySpeed { get; init; }

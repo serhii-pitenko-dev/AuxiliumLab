@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -122,6 +123,42 @@ public sealed class TrainingStorageTests
         Assert.AreSequenceEqual(
             [(failed.Id, true), (interrupted.Id, true)],
             (await ListModelsAsync(scenario)).Select(model => (model.Id, model.TrainingFailed)));
+    }
+
+    /// <summary>Spec 0021, requirement 28: also with the value 0, and after a restart of Host. Only a fixed number has its column.</summary>
+    [TestMethod]
+    public async Task WayAndValueOfTheEnemiesAreKept()
+    {
+        var trainer = new Trainer();
+        await using var scenario = await StartAsync(trainer);
+        var saved = new Dictionary<long, TrainingSettings>();
+        foreach (var amount in new EnemyAmount[]
+        {
+            new(EnemyWay.FixedNumber, 3), new(EnemyWay.PercentOfCells, 1.25m), new(EnemyWay.Per10x10ByArea, 1.25m),
+            new(EnemyWay.Per10x10BySide, 3), new(EnemyWay.Per10x10BySide, 0),
+        })
+        {
+            var settings = TrainingSettings.GetDefaults(LearningMode.Hero, hasEnemies: amount.Value > 0);
+            settings = settings with { Enemies = settings.Enemies with { Amount = amount } };
+            var started = await StartAsync(scenario, new StartTrainingCommand(settings, Seed: 1));
+            saved.Add(started.Id, settings);
+        }
+
+        await trainer.UntilHeldAsync();
+        await scenario.StopHostAsync();
+        trainer.Release();
+        await scenario.RestartAsync();
+
+        foreach (var (id, settings) in saved)
+        {
+            Assert.AreEqual(settings, (await GetAsync(scenario, id)).Settings);
+        }
+
+        Assert.AreSequenceEqual(
+            ["1 3.00 3", "2 1.25 -", "3 1.25 -", "4 3.00 -", "4 0.00 -"],
+            await QueryAsync(
+                scenario,
+                "SELECT concat_ws(' ', enemy_way, enemy_value, coalesce(enemy_count::text, '-')) FROM simulation.trainings ORDER BY id"));
     }
 
     private static T Get<T>(SeriesScenario scenario)

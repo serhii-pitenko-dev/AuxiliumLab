@@ -117,7 +117,7 @@ internal sealed class TrainingReader(DatabaseReader database)
                        training.Name,
                        side,
                        training.Settings.GetVisionRadius(side),
-                       SeesEnemies: training.Settings.Enemies.Count > 0,
+                       SeesEnemies: training.Settings.HasEnemies,
                        TrainingFailed: training.State == TrainingState.Failed),
             ];
         });

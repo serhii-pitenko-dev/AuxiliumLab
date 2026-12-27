@@ -45,11 +45,13 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
             ("height", query.Height),
             ("actorSpeed", query.ActorSpeed),
             ("learns", query.Learns),
+            ("enemyWay", query.EnemyWay),
             ("enemyCount", query.EnemyCount),
+            ("enemyValue", query.EnemyValue),
             ("enemySpeed", query.EnemySpeed),
             ("enemyDistance", query.EnemyDistance),
         ];
-        var given = values.Where(value => value.Value is not null).Select(value => $"{value.Name}={value.Value}");
+        var given = values.Where(value => value.Value is not null).Select(value => FormattableString.Invariant($"{value.Name}={value.Value}"));
         return GetAsync<IReadOnlyList<ProposedStageDto>>(
             $"api/trainings/proposed-stages?{string.Join('&', given)}", cancellationToken);
     }

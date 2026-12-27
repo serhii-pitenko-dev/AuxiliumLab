@@ -8,7 +8,7 @@ namespace AiSandBox.Simulation.UnitTests;
 [TestClass]
 public sealed class PresetListTests
 {
-    private static readonly PresetSettings Settings = new() { Map = new MapSettings { Width = 30 }, MaxTurns = 7 };
+    private static readonly PresetSettings Settings = new() { Map = new MapSettings { Width = 30 }, MaxTurns = 7, EnemyAmount = EnemyAmount.Fixed(0) };
 
     [TestMethod]
     [DataRow("a")]
@@ -59,10 +59,12 @@ public sealed class PresetListTests
     {
         var enemies = new EnemySettings { Speed = 4, VisionRadius = 9, Brain = BrainKind.Random };
         var settings = new PresetSettings { Map = new MapSettings { EnemyCount = 1, EnemyDistance = 7 }, Enemies = enemies };
+        var kept = settings with { EnemyAmount = EnemyAmount.Fixed(1) };
 
-        Assert.AreEqual(settings, List(1).Add("a", settings).Settings);
+        Assert.AreEqual(kept, List(1).Add("a", settings).Settings);
         Assert.AreEqual(
-            new PresetSettings(), List(1).Add("a", settings with { Map = settings.Map with { EnemyCount = 0 } }).Settings);
+            new PresetSettings { EnemyAmount = EnemyAmount.Fixed(0) },
+            List(1).Add("a", settings with { Map = settings.Map with { EnemyCount = 0 } }).Settings);
     }
 
     [TestMethod]

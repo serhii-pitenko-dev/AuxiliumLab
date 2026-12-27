@@ -36,7 +36,7 @@ public sealed record RunSetting(string Name, Func<SeriesDto, string?> Get, strin
             RunAxis.VisionRadius),
         new(
             "Number of enemies",
-            series => Format.Count(series.Enemies.Count),
+            series => Format.Count(series.Enemies.Count ?? 0),
             "The numbers of enemies are different.",
             RunAxis.EnemyCount),
         new(

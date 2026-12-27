@@ -42,6 +42,7 @@ internal sealed class TrainingMapping : IEntityTypeConfiguration<Training>
             .HasColumnName("normalized_name").HasMaxLength(TrainingLimits.MaxNameLength);
         builder.ComplexProperty(training => training.Settings, settings =>
         {
+            settings.Ignore(item => item.HasEnemies);
             settings.Property(item => item.Learns).HasColumnName("learns");
             settings.Property(item => item.LearningsPerPhase).HasColumnName("learnings_per_phase");
             settings.Property(item => item.BlockSharePercent).HasColumnName("block_share_percent");
@@ -53,6 +54,7 @@ internal sealed class TrainingMapping : IEntityTypeConfiguration<Training>
             settings.Property(item => item.ModelId).HasColumnName("model_id");
             settings.ComplexProperty(item => item.Enemies, enemies =>
             {
+                enemies.ComplexProperty(item => item.Amount, amount => amount.HasEnemyAmountColumns());
                 enemies.Property(item => item.Count).HasColumnName("enemy_count");
                 enemies.Property(item => item.Distance).HasColumnName("enemy_distance");
                 enemies.Property(item => item.Speed).HasColumnName("enemy_speed");

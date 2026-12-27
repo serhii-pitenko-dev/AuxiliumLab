@@ -159,7 +159,7 @@ public sealed class ResultsApiTests
             "mapSource":{"kind":"Json","seriesId":null,"episode":null,"step":null}
             """, text);
         Assert.Contains("""
-            "enemies":{"count":4,"distance":null,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}
+            "enemies":{"way":null,"value":null,"count":4,"distance":null,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}
             """, text);
     }
 

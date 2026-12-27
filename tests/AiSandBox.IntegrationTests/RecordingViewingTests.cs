@@ -268,8 +268,8 @@ public sealed class RecordingViewingTests
                         INSERT INTO simulation.series (seed, state, queue_position, won, lost, failed, running_time,
                             latest_run_episodes, latest_run_time, created, actor_brain, actor_speed, vision_radius,
                             episodes, max_turns, map_block_share_percent, map_height, map_width,
-                            map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain)
-                        SELECT 1, 3, 5, 0, 0, 0, '0', 0, '0', now(), 1, 3, 5, 1, 200, 20, 10, 10, 0, 5, 2, 5, 4
+                            map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain, enemy_way, enemy_value)
+                        SELECT 1, 3, 5, 0, 0, 0, '0', 0, '0', now(), 1, 3, 5, 1, 200, 20, 10, 10, 0, 5, 2, 5, 4, 1, 0
                         FROM generate_series(1, 40);
                         """);
                     await scenario.ExecuteAsync(

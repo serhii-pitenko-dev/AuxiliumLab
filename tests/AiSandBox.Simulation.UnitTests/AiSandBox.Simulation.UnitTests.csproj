@@ -22,6 +22,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\EveryMove.cs" Link="Shared\EveryMove.cs" />
     <Compile Include="..\Shared\TrainingNameCases.cs" Link="Shared\TrainingNameCases.cs" />
+    <Compile Include="..\Shared\TrainingDefaults.cs" Link="Shared\TrainingDefaults.cs" />
     <Compile Include="..\Shared\VisionCases.cs" Link="Shared\VisionCases.cs" />
   </ItemGroup>
 

@@ -26,7 +26,10 @@ internal static class TestData
         Threads = new LimitsDto(1, 24, 12),
         Enemies = new EnemyOptionsDto
         {
+            Ways = ["FixedNumber", "PercentOfCells", "Per10x10ByArea", "Per10x10BySide"],
             Count = new LimitsDto(0, 50, 0),
+            Value = new DecimalLimitsDto(0, 50, 0),
+            ValueDecimals = 2,
             Distance = new LimitsDto(1, 100, 5),
             Speed = new LimitsDto(1, 10, 2),
             VisionRadius = new LimitsDto(-1, 100, 5),
@@ -125,11 +128,11 @@ internal static class TestData
     };
 
     public static readonly EnemiesDto NoEnemies =
-        new() { Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
+        new() { Way = "FixedNumber", Value = null, Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
 
     /// <summary>What Host proposes for 30x30.</summary>
     public static readonly IReadOnlyList<ProposedStageDto> ProposedStages =
-        [new(10, 10, 10_000, 200, false), new(20, 20, 10_000, 400, false), new(30, 30, 10_000, 600, false)];
+        [new(10, 10, 10_000, 200, false, 0), new(20, 20, 10_000, 400, false, 0), new(30, 30, 10_000, 600, false, 0)];
 
     public static SeriesDto CreateSeries(long id, string state) => new()
     {
@@ -249,6 +252,7 @@ internal static class TestData
         EpisodesToPlay = 10_000,
         MaxTurns = number * 200,
         WithEnemies = false,
+        EnemyCount = 0,
         ThresholdPercent = 80,
         Games = 8,
         StepsPerGame = 2048,

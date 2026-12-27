@@ -110,7 +110,7 @@ public sealed class StartTrainingPageTests
         Assert.IsTrue(page.GetInput("Width").IsDisabled());
         Assert.IsTrue(page.GetButton("Add below stage 1").IsDisabled());
         Assert.AreEqual("propose 50x10 4", context.Api.Calls[^1]);
-        await page.InvokeAsync(() => answer.SetResult([new(25, 10, 10_000, 500, false), new(50, 10, 10_000, 1000, false)]));
+        await page.InvokeAsync(() => answer.SetResult([new(25, 10, 10_000, 500, false, 0), new(50, 10, 10_000, 1000, false, 0)]));
 
         page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
         Assert.AreEqual(("50", "500"), (page.GetValue("Width of stage 2"), page.GetValue("Episodes of stage 2")));

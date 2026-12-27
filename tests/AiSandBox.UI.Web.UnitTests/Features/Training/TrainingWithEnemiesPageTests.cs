@@ -24,10 +24,10 @@ public sealed class TrainingWithEnemiesPageTests
 
     /// <summary>What Host proposes for the hero with enemies: the first stage has none.</summary>
     private static readonly IReadOnlyList<ProposedStageDto> ForHero =
-        [new(10, 10, 3_000, 200, false), new(10, 10, 10_000, 200, true), new(30, 30, 10_000, 600, true)];
+        [new(10, 10, 3_000, 200, false, 0), new(10, 10, 10_000, 200, true, 1), new(30, 30, 10_000, 600, true, 1)];
 
     private static readonly IReadOnlyList<ProposedStageDto> ForEnemies =
-        [new(10, 10, 30_000, 200, true), new(30, 30, 30_000, 600, true)];
+        [new(10, 10, 30_000, 200, true, 1), new(30, 30, 30_000, 600, true, 1)];
 
     private static readonly string[] HeroRewards =
         ["Plus: reward for the exit", "Minus: hero is caught", "Minus: whole episode without the exit"];

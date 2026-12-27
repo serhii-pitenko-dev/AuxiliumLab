@@ -10,7 +10,7 @@ internal sealed class EnemySettingsDtoValidator : AbstractValidator<EnemySetting
     // The rules accept null: an omitted setting gets its default.
     public EnemySettingsDtoValidator()
     {
-        RuleFor(dto => dto.Count).InclusiveBetween(EpisodeLimits.MinEnemies, EpisodeLimits.MaxEnemies);
+        this.AmountMustFit(dto => dto.Way, dto => dto.Count, dto => dto.Value);
         RuleFor(dto => dto.Distance).InclusiveBetween(EpisodeLimits.MinEnemyDistance, EpisodeLimits.MaxEnemyDistance);
         RuleFor(dto => dto.Speed).InclusiveBetween(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed);
         RuleFor(dto => dto.VisionRadius).InclusiveBetween(EpisodeLimits.MinVisionRadius, EpisodeLimits.MaxVisionRadius);

@@ -17,7 +17,7 @@ public sealed class PresetStorageTests
     private const string AnyLock = "LOCK TABLE simulation.presets IN SHARE ROW EXCLUSIVE MODE";
 
     private static readonly EnemiesDto NoEnemies =
-        new() { Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
+        new() { Way = "FixedNumber", Value = null, Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
 
     /// <summary>The defaults of the settings, written a second time on purpose.</summary>
     private static readonly PresetDto Default = new()
@@ -117,6 +117,30 @@ public sealed class PresetStorageTests
 
         // The name is free again.
         await SaveAsync(scenario, new SavePresetDto { Name = "default" });
+    }
+
+    /// <summary>Spec 0021, requirement 28: also with the value 0. A preset and a series, after a restart of Host.</summary>
+    [TestMethod]
+    [DataRow("PercentOfCells", "1.5", 6)]
+    [DataRow("Per10x10ByArea", "1.5", 6)]
+    [DataRow("Per10x10BySide", "3", 6)]
+    [DataRow("Per10x10BySide", "0", 0)]
+    public async Task WayAndValueOfTheEnemiesAreKept(string way, string value, int count)
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var number = decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+        var enemies = new EnemySettingsDto { Way = way, Value = number };
+        var preset = await SaveAsync(scenario, new SavePresetDto { Name = "ways", Width = 20, Height = 20, Enemies = enemies });
+        var series = await scenario.PostAsync(
+            "/series", new StartSeriesDto { Episodes = 1, Width = 20, Height = 20, Enemies = enemies });
+        Assert.AreEqual(HttpStatusCode.Created, series.Status, series.Text);
+        await scenario.RestartAsync();
+
+        var expected = NoEnemies with { Way = way, Value = number, Count = count };
+        Assert.AreEqual(expected, preset.Enemies);
+        Assert.AreEqual(expected, (await ListAsync(scenario)).Single(item => item.Name == "ways").Enemies);
+        var id = JsonElement.Parse(series.Text).GetProperty("id").GetInt64();
+        Assert.AreEqual(expected, (await scenario.GetAsync(id)).Enemies);
     }
 
     /// <summary>A text that PostgreSQL cannot store is the fault of the request, not a lost database.</summary>
@@ -264,8 +288,8 @@ public sealed class PresetStorageTests
         $"""
         INSERT INTO simulation.presets (name, normalized_name, actor_brain, actor_speed, vision_radius, max_turns,
             map_block_share_percent, map_height, map_width,
-            map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain)
-        SELECT {names}, 1, 3, 5, 200, 20, 10, 10, 0, 5, 2, 5, 4 FROM {from}
+            map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain, enemy_way, enemy_value)
+        SELECT {names}, 1, 3, 5, 200, 20, 10, 10, 0, 5, 2, 5, 4, 1, 0 FROM {from}
         """;
 
     private static async Task<PresetDto> SaveAsync(SeriesScenario scenario, SavePresetDto preset)

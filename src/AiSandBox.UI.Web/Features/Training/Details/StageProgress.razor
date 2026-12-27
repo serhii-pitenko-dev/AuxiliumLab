@@ -72,7 +72,7 @@
 
     private TrainingStageDto? Current => TrainingTexts.GetCurrentStage(Training);
 
-    private bool HasEnemies => Training.Enemies.Count > 0;
+    private bool HasEnemies => Training.Stages.Any(stage => stage.WithEnemies);
 
     private static string GetBelowText(TrainingStageDto stage) => $"Below the threshold of {stage.ThresholdPercent}%";
 }

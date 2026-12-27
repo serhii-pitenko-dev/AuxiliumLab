@@ -1,3 +1,4 @@
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 
 namespace AiSandBox.Simulation.Domain;
@@ -102,10 +103,11 @@ internal sealed class Series
     {
         EpisodeSetupValidator.CheckLimits(
             nameof(SeriesSettings.Episodes), settings.Episodes, SeriesLimits.MinEpisodes, SeriesLimits.MaxEpisodes);
+        var (map, amount) = GetMap(settings);
         EpisodeSetupValidator.Validate(new EpisodeSetup
         {
             Seed = seed,
-            Map = settings.Map,
+            Map = map,
             InitialState = readyMap?.State,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
@@ -129,12 +131,20 @@ internal sealed class Series
                 SeriesLimits.MaxRequestKeyLength);
         }
 
-        var (map, enemies) = EnemyRules.ToSaved(
-            settings.Map, settings.Enemies, settings.Map?.EnemyCount ?? readyMap!.Source.EnemyCount);
+        var enemies = settings.Enemies;
+        if (map is not null)
+        {
+            (map, enemies) = EnemyRules.ToSaved(map, enemies);
+        }
+        else if (readyMap!.Source.EnemyCount == 0)
+        {
+            enemies = new EnemySettings();
+        }
+
         return new Series
         {
             RequestKey = requestKey,
-            Settings = settings with { Map = map, Enemies = enemies },
+            Settings = settings with { Map = map, EnemyAmount = amount, Enemies = enemies },
             ReadyMap = readyMap?.Source,
             Recording = recording,
             Seed = seed,
@@ -332,6 +342,18 @@ internal sealed class Series
         {
             throw new InvalidOperationException($"Series {Id} is {State}, but must be {state}.");
         }
+    }
+
+    /// <summary>The settings of the generated maps and how their number of enemies is set. Both null with a ready map.</summary>
+    private static (MapSettings? Map, EnemyAmount? Amount) GetMap(SeriesSettings settings)
+    {
+        if (settings.Map is { } map)
+        {
+            return EnemyRules.Calculate(map, settings.EnemyAmount);
+        }
+
+        EnemyRules.CheckIsOmitted(settings.EnemyAmount);
+        return default;
     }
 
     private static void CheckThreads(int? threads, ProcessorCount processors)

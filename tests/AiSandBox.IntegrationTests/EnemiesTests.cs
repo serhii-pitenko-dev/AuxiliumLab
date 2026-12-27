@@ -78,7 +78,7 @@ public sealed class EnemiesTests
             var series = await scenario.GetAsync(id);
             Assert.AreEqual((1, 2, 0), (series.Won, series.Lost, series.Failed));
             Assert.AreEqual(
-                new EnemiesDto { Count = 2, Distance = null, Speed = 3, VisionRadius = 1, Brain = "Random" }, series.Enemies);
+                new EnemiesDto { Way = null, Value = null, Count = 2, Distance = null, Speed = 3, VisionRadius = 1, Brain = "Random" }, series.Enemies);
             var figures = (await scenario.ReadAsync<SeriesComparisonDto>($"/statistics?seriesId={id}")).Series.Single();
             Assert.AreEqual(1 / 3.0, figures.SuccessRate!.Value, 1e-9);
             Assert.AreSequenceEqual(
@@ -230,7 +230,7 @@ public sealed class EnemiesTests
         Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Post, $"/{id}/resume"));
         var resumed = await scenario.WaitForStateAsync(id, "Completed");
 
-        var expected = new EnemiesDto { Count = 5, Distance = 4, Speed = 3, VisionRadius = 7, Brain = enemies };
+        var expected = new EnemiesDto { Way = "FixedNumber", Value = null, Count = 5, Distance = 4, Speed = 3, VisionRadius = 7, Brain = enemies };
         Assert.AreEqual((expected, expected), (whole.Enemies, resumed.Enemies));
         Assert.AreEqual((whole.Won, whole.Lost, episodes), (resumed.Won, resumed.Lost, resumed.Recordings));
         var results = await ReadAsync(whole.Id, "to_jsonb(item) - 'series_id'", "episode_results");
@@ -273,15 +273,15 @@ public sealed class EnemiesTests
     {
         await using var scenario = await SeriesScenario.StartAsync(server, Token);
         var enemies = new EnemySettingsDto { Count = 3, Distance = 2, Speed = 1, VisionRadius = -1, Brain = "Chaser" };
-        var expected = new EnemiesDto { Count = 3, Distance = 2, Speed = 1, VisionRadius = -1, Brain = "Chaser" };
+        var expected = new EnemiesDto { Way = "FixedNumber", Value = null, Count = 3, Distance = 2, Speed = 1, VisionRadius = -1, Brain = "Chaser" };
         var preset = await scenario.PostAsync("/presets", new SavePresetDto { Name = "both", Brain = "GoRight", Enemies = enemies });
         Assert.IsTrue(preset.Code is null, preset.Text);
 
         // AC-3: every limit itself is accepted for a preset too.
         EnemiesDto[] limits =
         [
-            new() { Count = 1, Distance = 100, Speed = 10, VisionRadius = 100, Brain = "Chaser" },
-            new() { Count = 50, Distance = 1, Speed = 1, VisionRadius = -1, Brain = "Random" },
+            new() { Way = "FixedNumber", Value = null, Count = 1, Distance = 100, Speed = 10, VisionRadius = 100, Brain = "Chaser" },
+            new() { Way = "FixedNumber", Value = null, Count = 50, Distance = 1, Speed = 1, VisionRadius = -1, Brain = "Random" },
         ];
         foreach (var limit in limits)
         {

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
@@ -152,7 +153,9 @@ public sealed class SeriesApiTests
         Assert.AreEqual(
             $$"""{"id":7,"seed":{{seed}}}""",
             await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
-        Assert.AreEqual(new StartSeriesCommand(new SeriesSettings { Episodes = 1 }, seed, null), host.Commands.Started);
+        Assert.AreEqual(
+            new StartSeriesCommand(new SeriesSettings { Episodes = 1, EnemyAmount = EnemyAmount.Fixed(0) }, seed, null),
+            host.Commands.Started);
     }
 
     [TestMethod]
@@ -242,6 +245,7 @@ public sealed class SeriesApiTests
         {
             Episodes = 1_000_000,
             Map = new MapSettings { Width = 100, Height = 1, BlockSharePercent = 50 },
+            EnemyAmount = EnemyAmount.Fixed(0),
             MaxTurns = 10_000,
             ActorSpeed = 10,
             VisionRadius = 100,

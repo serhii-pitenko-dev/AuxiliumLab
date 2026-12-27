@@ -21,7 +21,7 @@ internal sealed class StartLiveRunHandler(
         ModelChoice.Check(settings.ActorBrain, settings.ModelId, settings.Enemies);
 
         // Without enemies their settings have no effect.
-        var enemies = settings.Map.EnemyCount > 0 ? settings.Enemies : new EnemySettings();
+        var enemies = EnemyRules.HasEnemies(settings.Map, settings.EnemyAmount) ? settings.Enemies : new EnemySettings();
         var model = await FindAsync(
             ActorSide.Hero, settings.ModelId, useRadiusOfModel ? null : settings.VisionRadius, cancellationToken);
         var enemyModel = await FindAsync(

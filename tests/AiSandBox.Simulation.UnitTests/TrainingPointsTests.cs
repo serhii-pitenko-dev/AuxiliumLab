@@ -258,7 +258,7 @@ public sealed class TrainingPointsTests
 
     /// <summary>Two enemies, stages of 100 episodes with 100 turns.</summary>
     private static StartTrainingCommand Create(LearningMode mode, int stages) => new(
-        TrainingSettings.GetDefaults(mode, 2) with
+        TrainingDefaults.Get(mode, 2) with
         {
             BlockSharePercent = 0, LearningsPerPhase = mode == LearningMode.BothInTurns ? 1 : null,
         },

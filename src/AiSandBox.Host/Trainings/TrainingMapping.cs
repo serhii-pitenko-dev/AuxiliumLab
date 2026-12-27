@@ -27,12 +27,14 @@ internal static class TrainingMapping
     /// <summary>The settings that count for a proposal. The DTO must be valid.</summary>
     public static TrainingSettings ToSettings(this ProposedStagesQueryDto dto)
     {
-        var defaults = TrainingSettings.GetDefaults(ToMode(dto.Learns), dto.EnemyCount ?? 0);
+        var amount = EpisodeSettingsMapping.ToAmount(dto.EnemyWay, dto.EnemyCount, dto.EnemyValue);
+        var defaults = TrainingSettings.GetDefaults(ToMode(dto.Learns), hasEnemies: amount.Value > 0);
         return defaults with
         {
             ActorSpeed = dto.ActorSpeed!.Value,
             Enemies = defaults.Enemies with
             {
+                Amount = amount,
                 Speed = dto.EnemySpeed ?? defaults.Enemies.Speed,
                 Distance = dto.EnemyDistance ?? defaults.Enemies.Distance,
             },
@@ -72,7 +74,7 @@ internal static class TrainingMapping
             EnemyRewards = ToDto(settings.EnemyRewards),
             ThresholdPercent = settings.ThresholdPercent,
             Seed = training.Seed,
-            Stages = [.. training.Stages.Select(stage => ToDto(stage, settings.GetThreshold(stage.Settings)))],
+            Stages = [.. training.Stages.Select(stage => ToDto(stage, settings))],
             LearningParameters = training.Trainer?.LearningParameters,
             Versions = training.Trainer?.Versions,
             Created = training.Created,
@@ -104,7 +106,7 @@ internal static class TrainingMapping
         Name = training.Name,
         State = training.State.ToString(),
         Sides = GetSides(training.Settings.Learns),
-        CurrentStage = training.CurrentStage is { } stage ? ToDto(stage, training.Settings.GetThreshold(stage.Settings)) : null,
+        CurrentStage = training.CurrentStage is { } stage ? ToDto(stage, training.Settings) : null,
         Created = training.Created,
         RunningSeconds = training.RunningSeconds,
         Points = training.Points,
@@ -130,8 +132,10 @@ internal static class TrainingMapping
         ],
     };
 
-    public static ProposedStageDto ToDto(this TrainingStageSettings stage) =>
-        new(stage.Width, stage.Height, stage.Episodes, stage.MaxTurns, stage.WithEnemies);
+    /// <param name="stage">The proposed one.</param>
+    /// <param name="enemyCount">For its size, see <see cref="TrainingSettings.GetEnemyCount(TrainingStageSettings)"/>.</param>
+    public static ProposedStageDto ToDto(this TrainingStageSettings stage, int enemyCount) =>
+        new(stage.Width, stage.Height, stage.Episodes, stage.MaxTurns, stage.WithEnemies, enemyCount);
 
     /// <summary>What a form needs to know about a mode.</summary>
     public static TrainingModeDto ToDto(this LearningMode mode) => new()
@@ -140,8 +144,8 @@ internal static class TrainingMapping
         Sides = GetSides(mode),
         CanHaveStagesWithoutEnemies = !mode.NeedsEnemies(),
         Episodes = ProposedStages.GetDefaultEpisodes(mode),
-        WithoutEnemies = mode.NeedsEnemies() ? null : ToDefaults(TrainingSettings.GetDefaults(mode, enemyCount: 0)),
-        WithEnemies = ToDefaults(TrainingSettings.GetDefaults(mode, enemyCount: 1)),
+        WithoutEnemies = mode.NeedsEnemies() ? null : ToDefaults(TrainingSettings.GetDefaults(mode, hasEnemies: false)),
+        WithEnemies = ToDefaults(TrainingSettings.GetDefaults(mode, hasEnemies: true)),
     };
 
     /// <summary>The name must be valid. Null: the default.</summary>
@@ -150,7 +154,8 @@ internal static class TrainingMapping
 
     private static TrainingSettings ToSettings(this StartTrainingDto dto)
     {
-        var defaults = TrainingSettings.GetDefaults(ToMode(dto.Learns), dto.Enemies?.Count ?? 0);
+        var amount = dto.Enemies.ToAmount();
+        var defaults = TrainingSettings.GetDefaults(ToMode(dto.Learns), hasEnemies: amount.Value > 0);
         return defaults with
         {
             LearningsPerPhase = dto.LearningsPerPhase ?? defaults.LearningsPerPhase,
@@ -161,6 +166,7 @@ internal static class TrainingMapping
             ModelId = dto.ModelId,
             Enemies = defaults.Enemies with
             {
+                Amount = amount,
                 Distance = dto.Enemies?.Distance ?? defaults.Enemies.Distance,
                 Speed = dto.Enemies?.Speed ?? defaults.Enemies.Speed,
                 VisionRadius = dto.Enemies?.VisionRadius ?? defaults.Enemies.VisionRadius,
@@ -186,7 +192,7 @@ internal static class TrainingMapping
     private static TrainingStageSettings ToSettings(StartTrainingStageDto dto, TrainingSettings settings)
     {
         var (width, height) = (dto.Width!.Value, dto.Height!.Value);
-        var withEnemies = dto.WithEnemies ?? settings.Enemies.Count > 0;
+        var withEnemies = dto.WithEnemies ?? settings.HasEnemies;
         return new TrainingStageSettings(
             width,
             height,
@@ -197,6 +203,8 @@ internal static class TrainingMapping
 
     private static EnemiesDto ToDto(TrainingEnemySettings enemies, UsedModel? model) => new()
     {
+        Way = enemies.Amount.Way.ToString(),
+        Value = enemies.Amount.GetValueForDto(),
         Count = enemies.Count,
         Distance = enemies.Distance,
         Speed = enemies.Speed,
@@ -235,7 +243,7 @@ internal static class TrainingMapping
 
     private static string[] GetSides(LearningMode mode) => [.. mode.GetSides().Select(side => side.ToString())];
 
-    private static TrainingStageDto ToDto(TrainingStageProgress stage, int? thresholdPercent) => new()
+    private static TrainingStageDto ToDto(TrainingStageProgress stage, TrainingSettings settings) => new()
     {
         Number = stage.Number,
         Width = stage.Settings.Width,
@@ -243,7 +251,8 @@ internal static class TrainingMapping
         EpisodesToPlay = stage.Settings.Episodes,
         MaxTurns = stage.Settings.MaxTurns,
         WithEnemies = stage.Settings.WithEnemies,
-        ThresholdPercent = thresholdPercent,
+        EnemyCount = settings.GetEnemyCount(stage.Settings),
+        ThresholdPercent = settings.GetThreshold(stage.Settings),
         Games = stage.Games,
         StepsPerGame = stage.StepsPerGame,
         State = stage.State.ToString(),

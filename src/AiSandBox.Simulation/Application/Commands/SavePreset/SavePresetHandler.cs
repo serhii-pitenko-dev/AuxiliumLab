@@ -22,7 +22,9 @@ internal sealed class SavePresetHandler(SeriesDatabase database) : ISavePreset
 
                 // After the lock, which a deletion of a model takes too: it sees this preset, or its model is gone here. Without
                 // enemies their settings have no effect.
-                var enemies = settings.Map.EnemyCount > 0 ? settings.Enemies : new EnemySettings();
+                var enemies = EnemyRules.HasEnemies(settings.Map, settings.EnemyAmount)
+                    ? settings.Enemies
+                    : new EnemySettings();
                 var used = await ModelsToUse.FindAsync(unitOfWork, settings.ModelId, enemies.ModelId, token);
                 var added = presets.Add(name, settings with
                 {

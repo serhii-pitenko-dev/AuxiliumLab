@@ -28,6 +28,8 @@ internal sealed class StartSeriesDtoValidator : EpisodeSettingsValidator<StartSe
             // Also 0: the number of the enemies is that of the map.
             When(dto => dto.Enemies is not null, () =>
             {
+                MustBeOmitted(dto => dto.Enemies!.Way);
+                MustBeOmitted(dto => dto.Enemies!.Value);
                 MustBeOmitted(dto => dto.Enemies!.Count);
                 MustBeOmitted(dto => dto.Enemies!.Distance);
             });

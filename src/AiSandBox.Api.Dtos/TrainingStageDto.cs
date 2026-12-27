@@ -18,6 +18,9 @@ public sealed record TrainingStageDto
     /// <summary>Never in a training without enemies.</summary>
     public required bool WithEnemies { get; init; }
 
+    /// <summary>The number that follows from the setting for a map of this size. 0 without enemies.</summary>
+    public required int EnemyCount { get; init; }
+
     /// <summary>The success in whole percent that marks the stage as Reached. Null when both sides learn.</summary>
     public required int? ThresholdPercent { get; init; }
 

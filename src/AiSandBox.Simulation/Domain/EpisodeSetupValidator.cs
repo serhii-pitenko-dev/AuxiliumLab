@@ -31,8 +31,7 @@ internal static class EpisodeSetupValidator
         switch (setup)
         {
             case { Map: { } map, InitialState: null }:
-                CheckLimits(nameof(MapSettings.Width), map.Width, MinWidth, MaxWidth);
-                CheckLimits(nameof(MapSettings.Height), map.Height, MinHeight, MaxHeight);
+                CheckSize(map);
                 CheckLimits(
                     nameof(MapSettings.BlockSharePercent),
                     map.BlockSharePercent,
@@ -87,6 +86,13 @@ internal static class EpisodeSetupValidator
             throw new InvalidEpisodeSetupException(
                 radiusSetting, $"{radiusSetting} is {radius}, but the model was trained with {model.VisionRadius}.");
         }
+    }
+
+    /// <exception cref="InvalidEpisodeSetupException">The width or the height is outside its limits.</exception>
+    public static void CheckSize(MapSettings map)
+    {
+        CheckLimits(nameof(MapSettings.Width), map.Width, MinWidth, MaxWidth);
+        CheckLimits(nameof(MapSettings.Height), map.Height, MinHeight, MaxHeight);
     }
 
     /// <exception cref="InvalidEpisodeSetupException">The brain cannot play the side.</exception>

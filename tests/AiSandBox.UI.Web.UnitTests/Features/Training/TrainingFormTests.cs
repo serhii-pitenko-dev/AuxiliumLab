@@ -155,7 +155,7 @@ public sealed class TrainingFormTests
     [DataRow(false, "PPO hero 50x10 b20 r5 s3 e2")]
     public async Task OnlyAProposalThatTheUserAsksForReplacesATypedName(bool isFollowing, string expected)
     {
-        IReadOnlyList<ProposedStageDto> answer = [new(50, 10, 700, 5, true)];
+        IReadOnlyList<ProposedStageDto> answer = [new(50, 10, 700, 5, true, 1)];
         form.SetEnemyCount(2);
 
         await (isFollowing ? form.FollowSettingsAsync(ReadAsync) : form.ProposeAsync(ReadAsync));
@@ -214,12 +214,12 @@ public sealed class TrainingFormTests
 
     /// <summary>Host makes the same names, see EnemyTrainingRulesTests.</summary>
     [TestMethod]
-    [DynamicData(nameof(TrainingNameCase.Keys), typeof(TrainingNameCase))]
+    [DynamicData(nameof(TrainingNameCase.KeysWithFixedNumber), typeof(TrainingNameCase))]
     public void NameIsThatOfHost(string key)
     {
         var item = TrainingNameCase.Get(key);
         form.SetMode(item.Learns);
-        form.SetEnemyCount(item.Enemies);
+        form.SetEnemyCount((int)item.Enemies);
         (form.BlockSharePercent, form.VisionRadius, form.ActorSpeed) = (item.BlockSharePercent, item.HeroRadius, item.HeroSpeed);
         (form.EnemyVisionRadius, form.EnemySpeed) = (item.EnemyRadius, item.EnemySpeed);
         while (form.Stages.Count > item.Sizes.Count)
@@ -309,7 +309,7 @@ public sealed class TrainingFormTests
     [TestMethod]
     public async Task ProposalHasItsOwnEpisodesUntilTheUserSetsThem()
     {
-        IReadOnlyList<ProposedStageDto> proposed = [new(50, 10, 700, 5, false)];
+        IReadOnlyList<ProposedStageDto> proposed = [new(50, 10, 700, 5, false, 0)];
         await form.ProposeAsync(_ => Task.FromResult(proposed));
         Assert.AreEqual(700, form.Stages.Single().Episodes);
 

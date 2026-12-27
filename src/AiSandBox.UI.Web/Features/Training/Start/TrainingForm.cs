@@ -283,7 +283,8 @@ public sealed class TrainingForm
         {
             var size = GetLargestStage() is { } stage ? $"{TrainingTexts.GetSize(stage.Width, stage.Height)} " : "";
             var (learner, enemies) = HasEnemies
-                ? (Mode.Sides.Count > 1 ? "both " : HeroLearns ? "hero " : "enemies ", $" e{EnemyCount}")
+                ? (Mode.Sides.Count > 1 ? "both " : HeroLearns ? "hero " : "enemies ",
+                    $" e{EnemyAmount.Fixed(EnemyCount!.Value).ToShortText()}")
                 : ("", "");
             var (radius, speed) = HeroLearns ? (VisionRadius, ActorSpeed) : (EnemyVisionRadius, EnemySpeed);
             return $"PPO {learner}{size}b{BlockSharePercent} r{radius} s{speed}{enemies}";

@@ -64,10 +64,11 @@ public sealed class TrainingsController : ControllerBase
     {
         validator.ValidateAndThrow(query);
 
+        var settings = query.ToSettings();
         ProposedStageDto[] stages =
         [
-            .. ProposedStages.Create(query.Width!.Value, query.Height!.Value, query.ToSettings())
-                .Select(stage => stage.ToDto()),
+            .. ProposedStages.Create(query.Width!.Value, query.Height!.Value, settings)
+                .Select(stage => stage.ToDto(settings.GetEnemyCount(stage))),
         ];
         return stages;
     }

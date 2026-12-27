@@ -151,7 +151,7 @@ internal sealed class TrainingGames : IAsyncDisposable
         var enemiesLearn = settings.Learns.Learns(ActorSide.Enemy);
         return episode with
         {
-            Map = map with { EnemyCount = enemies.Count, EnemyDistance = enemies.Distance },
+            Map = map with { EnemyCount = settings.GetEnemyCount(stage), EnemyDistance = enemies.Distance },
             Enemies = new EnemySettings
             {
                 Speed = enemies.Speed,

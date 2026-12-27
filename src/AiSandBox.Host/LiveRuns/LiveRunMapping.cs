@@ -14,6 +14,7 @@ internal static class LiveRunMapping
         return new LiveRunSettings
         {
             Map = dto.ToMap(),
+            EnemyAmount = dto.ToAmount(),
             MaxTurns = dto.MaxTurns ?? defaults.MaxTurns,
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
             VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
@@ -37,7 +38,8 @@ internal static class LiveRunMapping
         ModelId = liveRun.Settings.ModelId,
         ModelName = liveRun.Model?.Name,
         ModelDeleted = liveRun.Model?.IsDeleted is true,
-        Enemies = liveRun.Settings.Enemies.ToDto(liveRun.Settings.Map, liveRun.EnemyModel),
+        Enemies = liveRun.Settings.Enemies.ToDto(
+            liveRun.Settings.EnemyAmount, liveRun.Settings.Map, liveRun.EnemyModel),
         Seed = liveRun.Seed,
         Steps = liveRun.Steps,
         AllSteps = liveRun.AllSteps,

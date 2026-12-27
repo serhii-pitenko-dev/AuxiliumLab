@@ -56,7 +56,7 @@ public sealed class TrainingBySpecTests
         """,
         hero: new(Radius, new(HeroAtExit: 2.5, HeroCaught: -3.25, Bonus: 0, Steps: -0.75)),
         learnerOfEnemies: null,
-        new EnemiesDto { Count = 3, Distance = 4, Speed = 1, VisionRadius = enemyRadius, Brain = brain });
+        new EnemiesDto { Way = "FixedNumber", Value = null, Count = 3, Distance = 4, Speed = 1, VisionRadius = enemyRadius, Brain = brain });
 
     [TestMethod]
     [DataRow("GoRight", 5, 3, DisplayName = "3 enemies against GoRight")]
@@ -70,7 +70,7 @@ public sealed class TrainingBySpecTests
         """,
         hero: null,
         learnerOfEnemies: new(Radius, new(HeroAtExit: -2.5, HeroCaught: 1.5, Bonus: 0.35, Steps: -0.45)),
-        new EnemiesDto { Count = count, Distance = 2, Speed = 2, VisionRadius = Radius, Brain = null });
+        new EnemiesDto { Way = "FixedNumber", Value = null, Count = count, Distance = 2, Speed = 2, VisionRadius = Radius, Brain = null });
 
     /// <summary>
     /// Spec 0019, AC-2: a hero in the middle of a narrow map leaves few cells that are far enough away, so there are episodes with
@@ -86,7 +86,7 @@ public sealed class TrainingBySpecTests
         """,
         hero: null,
         learnerOfEnemies: new(Radius, new(HeroAtExit: -1, HeroCaught: 0.1, Bonus: 0.9, Steps: 0)),
-        new EnemiesDto { Count = 3, Distance = 9, Speed = 4, VisionRadius = Radius, Brain = null },
+        new EnemiesDto { Way = "FixedNumber", Value = null, Count = 3, Distance = 9, Speed = 4, VisionRadius = Radius, Brain = null },
         placed: [0, 1, 2, 3]);
 
     /// <summary>
@@ -104,7 +104,7 @@ public sealed class TrainingBySpecTests
         """,
         hero: new(Radius, new(HeroAtExit: 2.5, HeroCaught: -3.25, Bonus: 0, Steps: -0.75)),
         learnerOfEnemies: new(Radius - 1, new(HeroAtExit: -2.25, HeroCaught: 1.5, Bonus: 0.35, Steps: -0.45)),
-        new EnemiesDto { Count = 2, Distance = 3, Speed = 3, VisionRadius = Radius - 1, Brain = null },
+        new EnemiesDto { Way = "FixedNumber", Value = null, Count = 2, Distance = 3, Speed = 3, VisionRadius = Radius - 1, Brain = null },
         learningsPerPhase: 2);
 
     /// <summary>
@@ -122,7 +122,7 @@ public sealed class TrainingBySpecTests
         """,
         hero: new(Radius - 1, new(HeroAtExit: 1.75, HeroCaught: -2.5, Bonus: 0, Steps: -0.65)),
         learnerOfEnemies: new(Radius, new(HeroAtExit: -3.5, HeroCaught: 2.25, Bonus: 0.4, Steps: -0.85)),
-        new EnemiesDto { Count = 3, Distance = 4, Speed = 1, VisionRadius = Radius, Brain = null });
+        new EnemiesDto { Way = "FixedNumber", Value = null, Count = 3, Distance = 4, Speed = 1, VisionRadius = Radius, Brain = null });
 
     /// <param name="learningsPerPhase">0: one side learns, or both at the same time.</param>
     /// <param name="placed">The numbers of enemies that have to occur in an episode in which one of them has caught, and 0.</param>
@@ -533,7 +533,7 @@ public sealed class TrainingBySpecTests
                     Width = stage.Width,
                     Height = stage.Height,
                     BlockSharePercent = training.BlockSharePercent,
-                    EnemyCount = stage.WithEnemies ? training.Enemies.Count : 0,
+                    EnemyCount = stage.EnemyCount,
                     EnemyDistance = training.Enemies.Distance!.Value,
                 },
             };

@@ -16,14 +16,14 @@ public sealed class TrainingPhasesMigrationTests
 {
     private const int Radius = 3;
 
-    /// <summary>With xmin: the migration must not write any row.</summary>
+    /// <summary>With xmin where no migration must write. Trainings, series and presets get the way of the enemies (feature 0021).</summary>
     private static readonly string[] OldRows =
     [
-        "SELECT concat_ws(' ', to_jsonb(item) - 'learnings_per_phase', xmin) FROM simulation.trainings item ORDER BY id",
+        "SELECT (to_jsonb(item) - '{learnings_per_phase,enemy_way,enemy_value}'::text[])::text FROM simulation.trainings item ORDER BY id",
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.training_stages item ORDER BY training_id, number",
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.trained_models item ORDER BY training_id",
-        "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.series item ORDER BY id",
-        "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.presets item ORDER BY id",
+        "SELECT (to_jsonb(item) - '{enemy_way,enemy_value}'::text[])::text FROM simulation.series item ORDER BY id",
+        "SELECT (to_jsonb(item) - '{enemy_way,enemy_value}'::text[])::text FROM simulation.presets item ORDER BY id",
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.episode_results item ORDER BY series_id, number",
     ];
 
@@ -51,7 +51,7 @@ public sealed class TrainingPhasesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 2), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 3), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadOldRowsAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);

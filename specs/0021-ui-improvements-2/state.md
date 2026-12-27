@@ -13,7 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-27
 
 ## Next step
-- Part B (T-9 to T-11), then C, D, Last. The measurement OC-4 and the three passes of AC-48 only when the user says that the computer is free.
+- T-11 (forms of part B), then C, D, Last. The measurement OC-4 and the three passes of AC-48 only when the user says that the computer is free.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -51,3 +51,4 @@ updated: 2026-12-27
 - 2026-12-27: test round 1, slice T passed (report test-1a); all 8 projects ran complete: 3089 unit, 234 + 23 integration. Counts as `affected passed` for the commit of this entry. The two integration projects took 7:41 and 7:31 with load on the computer: AC-49 is at risk
 - 2026-12-27: TD-1, T-5, T-6 done, affected tests passed (report implement-3). Opening the player stays on the page, so a running deletion goes on
 - 2026-12-27: T-7, T-8 done, part A complete (report implement-4). RequestDuringThePauseEndsTheRun("shutdown", 4) failed once and passed again, not examined; watch it
+- 2026-12-27: T-9, T-10 done, migration EnemyWays, run only on test databases (report implement-5). LeavingAsksWhileTheStartIsNotConfirmed(True) of UI.Web failed once and passed again, cause unknown; watch it

@@ -33,7 +33,7 @@ public sealed class RunAxis : IAxisChoice
     /// <summary>As set, with a ready map that of the map.</summary>
     public static readonly RunAxis EnemyCount = new(
         "Number of enemies",
-        series => new RunGroup(series.Enemies.Count, 0, Format.Count(series.Enemies.Count)));
+        series => new RunGroup(series.Enemies.Count ?? 0, 0, Format.Count(series.Enemies.Count ?? 0)));
 
     /// <summary>The default first.</summary>
     public static readonly IReadOnlyList<RunAxis> All = [MapSize, BlockShare, VisionRadius, EnemyCount];

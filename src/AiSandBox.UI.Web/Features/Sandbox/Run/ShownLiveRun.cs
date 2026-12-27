@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.Sandbox.Player;
 
@@ -80,6 +81,8 @@ public sealed class ShownLiveRun : IDisposable
         // Without enemies the other values have no meaning. The first answer of Host has its defaults.
         Enemies = new EnemiesDto
         {
+            Way = start.Enemies?.Way ?? nameof(EnemyWay.FixedNumber),
+            Value = start.Enemies?.Value,
             Count = start.Enemies?.Count ?? 0,
             Distance = start.Enemies?.Distance,
             Speed = start.Enemies?.Speed ?? 0,

@@ -22,7 +22,7 @@ public sealed class SeriesTests
     [TestMethod]
     public void NewSeriesIsQueuedWithItsSettings()
     {
-        var settings = new SeriesSettings { Episodes = 5 };
+        var settings = new SeriesSettings { Episodes = 5, EnemyAmount = EnemyAmount.Fixed(0) };
 
         var series = Series.Create(
             settings, readyMap: null, recording: null, seed: -3, threads: 8, Processors, FirstPosition, Created);

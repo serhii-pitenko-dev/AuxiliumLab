@@ -130,7 +130,10 @@ public sealed class EnemyFieldsTests
         presets[0] = presets[0] with
         {
             Brain = "GoRight",
-            Enemies = new EnemiesDto { Count = 4, Distance = 6, Speed = 1, VisionRadius = 9, Brain = "Random" },
+            Enemies = new EnemiesDto
+            {
+                Way = "FixedNumber", Value = null, Count = 4, Distance = 6, Speed = 1, VisionRadius = 9, Brain = "Random",
+            },
         };
         SavePresetDto? saved = null;
         context.Api.SavePreset = (preset, _) =>

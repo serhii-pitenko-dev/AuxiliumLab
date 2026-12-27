@@ -52,7 +52,7 @@ else
                     <th scope="col">Stage</th>
                     <th scope="col" style="text-align: right">Episodes</th>
                     <th scope="col" style="text-align: right">Maximum turns</th>
-                    @if (training.Enemies.Count > 0)
+                    @if (training.Stages.Any(item => item.WithEnemies))
                     {
                         <th scope="col">With enemies</th>
                     }
@@ -70,7 +70,7 @@ else
                         <th scope="row">@TrainingTexts.GetStage(stage)</th>
                         <td style="text-align: right">@Format.Count(stage.EpisodesToPlay)</td>
                         <td style="text-align: right">@Format.Count(stage.MaxTurns)</td>
-                        @if (training.Enemies.Count > 0)
+                        @if (training.Stages.Any(item => item.WithEnemies))
                         {
                             <td>@(stage.WithEnemies ? "yes" : "no")</td>
                         }

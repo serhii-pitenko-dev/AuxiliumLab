@@ -318,8 +318,8 @@ public sealed class TrainingOverGrpcTests
         Assert.AreEqual("Completed", (await WaitForEndAsync(scenario, next)).State);
         Assert.AreSequenceEqual(
             [
-                new ModelDto(next, $"PPO 10x10 b20 r3 #{next}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: false),
-                new ModelDto(id, $"PPO 20x20 b20 r3 #{id}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: true),
+                new ModelDto(next, $"PPO 10x10 b20 r3 s3 #{next}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: false),
+                new ModelDto(id, $"PPO 20x20 b20 r3 s3 #{id}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: true),
             ],
             await scenario.ReadAsync<ModelDto[]>("/models"));
         await PlayAsync(scenario, id, seed: 9);

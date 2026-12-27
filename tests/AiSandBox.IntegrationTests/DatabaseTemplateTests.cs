@@ -62,15 +62,15 @@ public sealed class DatabaseTemplateTests
             seed, used_threads, state, queue_position, won, lost, failed, running_time, latest_run_episodes, latest_run_time,
             created, first_started, ended, actor_brain, actor_speed, vision_radius, episodes, max_turns,
             map_block_share_percent, map_height, map_width, map_enemy_count, map_enemy_distance, enemy_speed,
-            enemy_vision_radius, enemy_brain)
+            enemy_vision_radius, enemy_brain, enemy_way, enemy_value)
         VALUES (7, 1, 5, 1, 1, 1, 0, '1 s', 2, '1 s', '2026-01-01Z', '2026-01-01Z', '2026-01-02Z', 1, 3, 5, 2, 200, 20, 10, 10,
-            0, 5, 2, 5, 4);
+            0, 5, 2, 5, 4, 1, 0);
         INSERT INTO simulation.episode_results (series_id, number, outcome, turns, steps, all_steps, blocked_steps, shortest_path)
         SELECT id, number, number, 9, 20, 20, 1, 12 FROM simulation.series, generate_series(1, 2) number;
         INSERT INTO simulation.presets (name, normalized_name, map_width, map_height, map_block_share_percent, max_turns,
             actor_speed, actor_brain, vision_radius, map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius,
-            enemy_brain)
-        VALUES ('Second', 'SECOND', 10, 10, 20, 200, 3, 1, 5, 0, 5, 2, 5, 4);
+            enemy_brain, enemy_way, enemy_value)
+        VALUES ('Second', 'SECOND', 10, 10, 20, 200, 3, 1, 5, 0, 5, 2, 5, 4, 1, 0);
         """;
 
     private static PostgresServer server = null!;
@@ -98,7 +98,7 @@ public sealed class DatabaseTemplateTests
         Assert.Contains(line => line.StartsWith("constraint simulation simulation.episode_results", StringComparison.Ordinal), expected);
         Assert.Contains(line => line.StartsWith("index CREATE UNIQUE INDEX", StringComparison.Ordinal), expected);
         Assert.Contains(line => line.StartsWith("simulation.presets:", StringComparison.Ordinal) && line.Contains("\"Default\"", StringComparison.Ordinal), expected);
-        Assert.HasCount(13, expected.Where(line => line.Contains("__EFMigrationsHistory\": ", StringComparison.Ordinal)));
+        Assert.HasCount(14, expected.Where(line => line.Contains("__EFMigrationsHistory\": ", StringComparison.Ordinal)));
         Assert.AreSequenceEqual(expected, await DescribeAsync(copy));
 
         // The next ids, and what the views make of rows.
@@ -151,7 +151,7 @@ public sealed class DatabaseTemplateTests
         foreach (var database in databases)
         {
             var history = await PostgresServer.QueryAsync(database, HistoryWithTransactions, Token);
-            Assert.HasCount(13, history);
+            Assert.HasCount(14, history);
             histories.Add(string.Join('\n', history));
         }
 

@@ -24,6 +24,7 @@
     <Compile Include="..\Shared\HealthTestHost.cs" Link="Shared\HealthTestHost.cs" />
     <Compile Include="..\Shared\HostFactory.cs" Link="Shared\HostFactory.cs" />
     <Compile Include="..\Shared\ScriptedModel.cs" Link="Shared\ScriptedModel.cs" />
+    <Compile Include="..\Shared\TrainingDefaults.cs" Link="Shared\TrainingDefaults.cs" />
     <Compile Include="..\Shared\VisionCases.cs" Link="Shared\VisionCases.cs" />
   </ItemGroup>
 

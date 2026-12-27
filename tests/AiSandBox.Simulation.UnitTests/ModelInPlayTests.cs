@@ -162,7 +162,7 @@ public sealed class ModelInPlayTests
         var command = CreateSeries(id);
         var other = command with { Settings = command.Settings with { VisionRadius = 5 } };
         var liveRun = CreateLiveRun(id) with { VisionRadius = 5 };
-        var preset = new PresetSettings { ActorBrain = BrainKind.TrainedModel, ModelId = id };
+        var preset = new PresetSettings { ActorBrain = BrainKind.TrainedModel, ModelId = id, EnemyAmount = EnemyAmount.Fixed(0) };
 
         await AssertRefusedAsync("VisionRadius", () => host.StartAsync(other));
         await AssertRefusedAsync("VisionRadius", () => host.StartLiveRunAsync(liveRun, Seed));
@@ -378,6 +378,7 @@ public sealed class ModelInPlayTests
             VisionRadius = Radius,
             ActorBrain = BrainKind.TrainedModel,
             ModelId = model,
+            EnemyAmount = EnemyAmount.Fixed(0),
         },
         Seed,
         threads);
