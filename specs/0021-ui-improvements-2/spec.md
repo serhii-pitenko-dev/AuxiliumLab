@@ -1,0 +1,94 @@
+---
+id: 0021-ui-improvements-2    # <feature>: folder name; dependencies live only in specs/queue.md
+status: draft          # draft | approved
+approved:              # date, set by the architect only after the user's explicit approval
+---
+# Small improvements of the UI, part 2
+
+> Points marked **(proposed)** are not decided by the user yet.
+
+## Problem
+Old trainings, series and recordings pile up, and today they can only be removed one by one (recordings: only all of a series). A few other places of the UI mislead or lack information: the name of a new training does not show every setting that makes it different, the preset buttons seem to belong to the brain, and a running training does not say how long it will still take.
+
+## Scope
+- In scope:
+
+  | Id | Wish | Requirement |
+  |---|---|---|
+  | W-1 | Select several rows in every list and delete them together (2026-12-27) | 1 to 6 |
+  | W-2 | New training: the name changes when the conditions change (2026-12-27) | 7 |
+  | W-3 | Preset: save and delete stand where they belong (2026-12-26, confirmed) | 8 |
+  | W-4 | Running training: about how much time is left (2026-12-26, confirmed) | 9 |
+- Out of scope:
+  - Undo, a recycle bin, or deletion by a filter ("all failed").
+  - Stop or resume of several rows at once.
+  - Changes of the page Charts. Its lists and those of its dialogs choose what is drawn; nothing is deleted there.
+  - Other names: existing trainings keep theirs, series have none.
+
+## Requirements
+
+### Delete several rows
+1. **Where.** Every list of saved things has a tick box per row and the button *Delete selected*:
+
+   | Page | What is deleted |
+   |---|---|
+   | Trainings | the training with its data and models, as *Cancel* on its page |
+   | Executions, *Series runs* and *Live runs* | the series with its results and recordings, as *Cancel* in its row |
+   | Series figures | the same series; the ticks that exist there for *Compare selected* are used |
+   | Recordings of a series **(proposed)** | the recordings of the ticked episodes; the series and its figures stay |
+
+2. **Ticking.** A click on the box does not open the row. The box in the header ticks or unticks all rows of the shown page. Ticks stay when the list is read again and on another page; the two lists of Executions have their own. The page says how many rows are ticked and has *Clear selection*. A row that no longer exists loses its tick. Leaving the page forgets the ticks. *Delete selected* is disabled without a tick.
+3. **Unfinished rows (proposed).** Queued, running, stopped and interrupted rows can be ticked too, because *Cancel* already deletes them in every state. The dialog of requirement 4 names them separately. A running one is ended first. For recordings the existing rule stays: not while their series is running.
+4. **Confirmation.** One dialog for all: how many are deleted, what goes with them, which of them are not finished, and that it cannot be undone. Up to 10 are listed by name or id, then *and N more*. The button is red.
+5. **Result.** The rows are deleted one after another, each completely or not at all; one refusal does not stop the others.
+   - Newer trainings go before older ones, so that a waiting training that plays against the model of another ticked training does not block it.
+   - While it runs, the page shows *N of M*, and no second deletion can be started there.
+   - At the end one message says how many are deleted. Those that were refused stay ticked and are named with the reason, for example the series, presets or trainings that still use the model (`ModelInUse`).
+   - A row that somebody else has deleted in the meantime counts as deleted.
+   - When Host or the database cannot be reached, the rest is not tried. The message says that the outcome of the last one is not known, and the list is read again. Nothing is sent twice.
+   - Leaving the page sends no further deletions; what was sent is finished.
+6. **Existing buttons** stay: *Cancel* of a series and a training, *Delete all recordings*.
+
+### New training
+7. **Name.** Already there (specs 0010, 0014, 0015): the default name follows who learns, the largest stage, the block share, the radius and the number of enemies, for example `PPO hero 30x30 b20 r5 e2`. A name typed by the user stays as typed; an emptied field follows again. This does not change.
+   - New **(proposed)**: the default name also has the speed of the learning side, `s3`, after the radius. Without enemies: `PPO 30x30 b20 r5 s3`.
+   - The name that Host gives and the one in the form are always the same text, except for the number of the training. It has at most 50 characters with the largest values.
+
+### Presets
+8. **Buttons** (Run, Start series). *Delete* is inside the open list of presets, at each name; it asks first, does not choose the preset, and is disabled for the last one. *Save as preset* stands directly at the field *Preset*, and a clear gap separates both from *Brain*. Both can be reached by keyboard and have a label for screen readers. The limits of lines and rows of spec 0010 (requirements 2 and 4) still hold.
+
+### Page of a running training
+9. **Time left.** The current stage shows about how much time it still needs.
+   - It is the episodes that are missing in this stage, multiplied by the time per episode in the *window*: the latest whole learnings of this stage, with the playing before each and the pauses for learning, as few as contain at least 3 learnings and at least 30 ended episodes. Thirty episodes alone can lie inside one rollout and would miss the pauses.
+   - A tooltip says from how many episodes and learnings it is calculated, that it is for the current stage only because later stages have other maps, and that the last rollout is played to its end.
+   - While the window is not full, *not known yet* is shown. When the number of episodes is reached and the last rollout still plays, *finishing* is shown. Without a running stage nothing is shown.
+   - It is rounded so that it does not pretend to be exact: to minutes from 2 minutes on, to 5 minutes from 1 hour on.
+
+## Acceptance criteria
+- AC-1 [test]: Given each list of requirement 1 (bUnit), when rows are ticked on two pages and the list is read again, then the ticks and their number stay; the box in the header changes only the shown page; a click on a box does not open the row; *Clear selection* removes all; a row that is gone is not counted.
+- AC-2 [test]: Given Executions, when rows are ticked in *Series runs* and the user switches to *Live runs*, then none of them is ticked or deleted there.
+- AC-3 [test]: Given 12 ticked rows, 2 of them not finished, when *Delete selected* is pressed, then the dialog has the number, 10 names, *and 2 more* and the unfinished ones; after *no* nothing is sent.
+- AC-4 [test]: Given 3 ticked trainings, the second one with a model in use by a preset, when they are deleted, then two are gone, the second stays ticked, and the message names it and the preset.
+- AC-5 [test]: Given a training and a newer queued one that plays against its model, when both are ticked and deleted, then both are gone.
+- AC-6 [test]: Given 3 ticked rows and a connection that breaks at the second, then the third is not sent, the message says that the outcome of the second is not known, and nothing is sent twice. A row answered with *not found* counts as deleted.
+- AC-7 [test]: Given a running, a queued and a completed series on PostgreSQL, when they are deleted together, then all three are gone with results and recordings, and the queue goes on with the next one.
+- AC-8 [test]: Given a series with recordings that is not running, when two of them are deleted, then only these are gone, and series, figures and the other recordings are unchanged. While the series runs, it is refused and nothing changes.
+- AC-9 [test]: Given the form of a training, when each setting of requirement 7 is changed, then the default name changes with it and equals the name of Host without the number; a typed name stays; an emptied field follows again. With the largest values it has at most 50 characters.
+- AC-10 [test]: Given the list of presets, when *Delete* at a preset that is not chosen is confirmed, then this one is deleted and the choice stays; the last one cannot be deleted.
+- AC-11 [one-off]: Given Run and Start series in the browser with 1700 x 950 pixels, then *Save as preset* is at the field *Preset* with a clear gap before *Brain*, and the limits of lines and rows of spec 0010 hold.
+- AC-12 [test]: Given calculated learnings with known times and episodes, then the time left is the one calculated by hand: with 30 episodes in one learning (3 learnings are used), with 3 learnings of 5 episodes (more are used), after the start of a new stage (*not known yet*), and in the last rollout (*finishing*).
+- AC-13 [manual]: Given the lists, the forms and a running training, when the user works with them, then selection, preset buttons and time left are clear.
+
+## Constraints and assumptions
+- Constraints: deletion uses the existing commands and their rules (specs 0007, 0013, 0014); no new rule about what may be deleted.
+- Trial build: not needed, the architecture does not change.
+- Found in the code on 2026-12-27 (read, not run):
+  - Trainings and series each have a command that deletes one; the UI can send them one after another. Whether that or a common command is used is decided in the plan.
+  - Recordings can only be deleted all at once, so deleting single ones needs a new command and API.
+  - The ticks of Series figures are kept by the page itself, because the selection of MudTable forgets rows of other pages (comment in `SeriesFiguresPage.razor`).
+- Assumption to check in the plan: the points of spec 0019 are not enough for requirement 9, because one point can cover several learnings; Host then has to keep the latest learnings of the running stage.
+
+## Open questions
+1. Name of a training: which change did not show in the name? The form of the user had the typed name *PPO* (screenshot, 2026-12-27), and a typed name does not follow the settings. Is it enough to make that visible with a way back to the default name, or shall the settings be added to a typed name? Separate from this, proposed: add the speed.
+2. Unfinished rows: may they be ticked and deleted together with the others? Proposed: yes, named separately in the dialog.
+3. Recordings: single recordings too, or only trainings and series? Proposed: yes, because the wish says every list.
