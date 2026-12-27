@@ -30,6 +30,10 @@ Keep under 100 lines.
 - Roles: architect (main session, skill); implementer, tester, reviewer (subagents).
 - Only the user approves a spec: the Architect sets `status: approved` only after the user's explicit approval. An approved `spec.md` is read-only for Claude (hook `guard-specs`); only the user reopens it.
 
+## While the user tests
+- While the user tests the program, nothing in the repository folder changes without their permission (user rule, 2026-12-27): no builds, tests or other `dotnet` commands, no file changes, no branch switches or merges, no restart of Host or Docker. Host runs from this folder on the local database. Reading is fine.
+- Unclear whether they test (Host runs, or they said so): ask and wait. An approval of the work itself is not this permission. Drafts are written outside the folder and sent as files.
+
 ## Invariants
 - Spec is the source of truth for behavior; code and tests follow the spec, not the other way round.
 - A context references another context only through its `Contracts/`, never its internals.

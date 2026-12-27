@@ -13,6 +13,7 @@ Review the specification below. Find:
 3. Missing cases: errors, edge cases, concurrency, security, performance, data migration.
 4. Scope problems: hidden extra work, unclear boundaries.
 5. Unstated assumptions that could change the design.
+6. Corner cases of the tests. Think through every acceptance criterion: which error in the code would slip past it, which cases are missing (limits, empty, zero, old data, two things at once), and which criterion stays green although the feature is broken?
 
 Answer format:
 - First line of the answer: `Reviewed by: <the model you are>`, or `unknown` when you cannot tell. Do not guess.
