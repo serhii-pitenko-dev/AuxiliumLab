@@ -1,7 +1,7 @@
 # State: 0021-ui-improvements-2
 
-stage: spec-review     # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: preflight       # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch:                # feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-27
 
 ## Next step
-- The user approves the spec or says what to change. Then step 7 of `stages/spec-review.md`: approval, rows in `docs/review-log.md`, commit.
+- A new session: `/architect 0021` starts with preflight. Build order: part T first.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -41,3 +41,4 @@ updated: 2026-12-27
 - 2026-12-27: New training in one row with the labels left of the fields added (requirement 42, wish of the user)
 - 2026-12-27: the user agreed with the content (answer in the project chat, passed on by the coordinator); *% of cells* and *by area* stay two choices; sent to the external review.
 - 2026-12-27: external review round 1: 27 findings (3 blockers, 21 major, 3 minor), 24 accepted, 3 accepted partly, none rejected; the spec is changed (`reports/spec-review.md`)
+- 2026-12-27: spec approved by the user

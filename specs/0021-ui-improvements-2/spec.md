@@ -1,11 +1,11 @@
 ---
 id: 0021-ui-improvements-2    # <feature>: folder name; dependencies live only in specs/queue.md
-status: draft          # draft | approved
-approved:              # date, set by the architect only after the user's explicit approval
+status: approved       # draft | approved
+approved: 2026-12-27   # date, set by the architect only after the user's explicit approval
 ---
 # Improvements of the UI, the statistics and the enemies, and faster tests
 
-> Points marked **(proposed)** are choices of the architect. The user agreed with the content of this text on 2026-12-27; the approval comes after the external review.
+> Points marked **(proposed)** are choices of the architect. The user approved them with the whole text on 2026-12-27.
 
 ## Problem
 Old trainings, series and recordings pile up, and today they can only be removed one by one (recordings: only all of a series). A few other places of the UI mislead or lack information: the name of a new training stops following the settings once the user has typed one, the preset buttons seem to belong to the brain, a running training does not say how long it will still take, and to repeat a training or run with one change, all its settings have to be typed again.
