@@ -90,6 +90,7 @@ Interactive mode: stop and ask the user. Batch mode: park the feature (see `stag
 - Batch branch `batch/<yyyy-MM-dd-HHmm>`: one per run, from `main`. It gets only merges of the features the run finished and the run summary `specs/runs/<file>.md`.
 - Changes to `docs/` or `.claude/` that belong to no feature (an ADR, a workflow fix) go on a branch `architecture/<topic>` or `process/<topic>` from `main`, merged into `main` with `--no-ff` after the user's go-ahead.
 - An external review of something else than a spec (a plan, the workflow): the commit that applies it has in its message, per finding, id, label, the error in one sentence and the decision, because the files in `.review/` are deleted. The same commit updates `docs/review-log.md` by the rules at its top.
+- Merge into `main` only with `pwsh -NoProfile -File engineering/full-tests.ps1 merge <branch>`: it refuses without a passed full run that covers the branch (a change only in documents and scripts needs none). Never judge a test run with a check of your own; push only after its exit code 0, in a command of its own.
 - Never open a PR. Never push or merge into `main` without the user's go-ahead. Merging dependency branches into a new feature branch (above) and finished features into the batch branch of the run (only with `scripts/batch.ps1`) needs no go-ahead.
 
 ## Boundaries
