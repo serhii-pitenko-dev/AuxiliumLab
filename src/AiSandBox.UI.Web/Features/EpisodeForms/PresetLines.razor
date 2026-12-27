@@ -1,0 +1,100 @@
+@* The open list of the field Preset: in every line the button that chooses the preset and the one that deletes it. *@
+@inherits PollingComponent
+@inject IDialogService Dialogs
+
+<ul class="preset-lines">
+    @foreach (var preset in Presets.Items)
+    {
+        var isChosen = preset == Chosen;
+        <li @key="preset.Id">
+            <MudButton @ref="choices[preset.Id]" Class="preset-choice" Color="@(isChosen ? Color.Primary : Color.Inherit)"
+                       aria-current="@(isChosen ? "true" : null)" data-mud-initial-focus="@(isChosen ? "" : null)"
+                       OnClick="() => Choose.InvokeAsync(preset)">
+                @preset.Name
+            </MudButton>
+            <BusyIconButton @ref="deletions[preset.Id]" Text="@($"Delete preset {preset.Name}")"
+                            Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Busy="@(Presets.Deleting == preset.Id)"
+                            Disabled="@(!Presets.CanDelete)" OnClick="() => DeleteAsync(preset)" />
+        </li>
+    }
+</ul>
+
+@code {
+    /// <summary>The buttons by the id of their preset. Null when the line is gone.</summary>
+    private readonly Dictionary<long, MudButton?> choices = [];
+
+    /// <inheritdoc cref="choices"/>
+    private readonly Dictionary<long, BusyIconButton?> deletions = [];
+
+    /// <summary>Gives the focus to a button as soon as the lines are drawn.</summary>
+    private Func<ValueTask>? focusAsync;
+
+    [Parameter, EditorRequired]
+    public PresetList Presets { get; set; } = null!;
+
+    [Parameter]
+    public PresetDto? Chosen { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<PresetDto> Choose { get; set; }
+
+    /// <summary>A preset was deleted, or it is not known whether it was: read them again.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback PresetsChanged { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusAsync is { } focus)
+        {
+            focusAsync = null;
+            await focus();
+        }
+    }
+
+    private async Task DeleteAsync(PresetDto preset)
+    {
+        if (!await ConfirmDialog.AskAsync(Dialogs, "Delete preset", $"Delete preset {preset.Name}?", "Delete preset"))
+        {
+            FocusDeletion(preset.Id);
+            return;
+        }
+
+        var place = Presets.Items.TakeWhile(item => item.Id != preset.Id).Count();
+        // The list can have been read again while the question was open.
+        if (!Presets.CanDelete)
+        {
+            FocusChoice(place);
+            return;
+        }
+
+        Presets.Deleting = preset.Id;
+        try
+        {
+            await Commands.SendAsync(cancellationToken => Api.DeletePresetAsync(preset.Id, cancellationToken));
+            Presets.Remove(preset);
+            Notifications.Success($"Preset {preset.Name} is deleted.");
+            FocusChoice(place);
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, $"Preset {preset.Name}");
+            FocusDeletion(preset.Id);
+        }
+        finally
+        {
+            Presets.Deleting = null;
+        }
+
+        await PresetsChanged.InvokeAsync();
+    }
+
+    /// <summary>The line is still there: back to the button that was pressed.</summary>
+    private void FocusDeletion(long id) =>
+        focusAsync = () => deletions.GetValueOrDefault(id)?.FocusAsync() ?? ValueTask.CompletedTask;
+
+    /// <summary>The line is gone: to the name in the one that has taken its place, or in the last one.</summary>
+    private void FocusChoice(int place) =>
+        focusAsync = () => Presets.Items is { Count: > 0 } items
+            ? choices.GetValueOrDefault(items[Math.Min(place, items.Count - 1)].Id)?.FocusAsync() ?? ValueTask.CompletedTask
+            : ValueTask.CompletedTask;
+}

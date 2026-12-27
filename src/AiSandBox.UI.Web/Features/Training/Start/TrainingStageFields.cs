@@ -6,44 +6,27 @@ namespace AiSandBox.UI.Web.Features.Training.Start;
 /// A stage as its row in the form has it: its fields, and what Host will calculate from them. A row is this object: two rows
 /// can have the same values, and the number of a row changes when others come and go.
 /// </summary>
-public sealed class TrainingStageFields
+public sealed class TrainingStageFields(
+    TrainingForm form, int? width, int? height, int? episodes, int? maxTurns, bool isMarked)
 {
-    private readonly TrainingForm form;
-
-    /// <param name="form">The form with the row.</param>
-    /// <param name="stage">The values.</param>
-    /// <param name="isMarked">See <see cref="IsMarked"/>.</param>
-    internal TrainingStageFields(TrainingForm form, ProposedStageDto stage, bool isMarked)
-    {
-        this.form = form;
-        Width = stage.Width;
-        Height = stage.Height;
-        Episodes = stage.Episodes;
-        MaxTurns = stage.MaxTurns;
-        IsMarked = isMarked;
-    }
+    private readonly TrainingForm form = form;
 
     /// <summary>A copy.</summary>
     internal TrainingStageFields(TrainingStageFields original)
+        : this(original.form, original.Width, original.Height, original.Episodes, original.MaxTurns, original.IsMarked)
     {
-        form = original.form;
-        Width = original.Width;
-        Height = original.Height;
-        Episodes = original.Episodes;
-        MaxTurns = original.MaxTurns;
-        IsMarked = original.IsMarked;
     }
 
-    internal int? Width { get; set; }
+    internal int? Width { get; set => Set(ref field, value); } = width;
 
-    internal int? Height { get; set; }
+    internal int? Height { get; set => Set(ref field, value); } = height;
 
-    internal int? Episodes { get; set; }
+    internal int? Episodes { get; set => Set(ref field, value); } = episodes;
 
-    internal int? MaxTurns { get; set; }
+    internal int? MaxTurns { get; set => Set(ref field, value); } = maxTurns;
 
     /// <summary>The mark <em>With enemies</em>. It counts only while the form has it, see <see cref="WithEnemies"/>.</summary>
-    internal bool IsMarked { get; set; }
+    internal bool IsMarked { get; set => Set(ref field, value); } = isMarked;
 
     /// <summary>The maps of the stage have the enemies of the training.</summary>
     internal bool WithEnemies => form.HasEnemies && (IsMarked || !form.HasMarks);
@@ -75,4 +58,14 @@ public sealed class TrainingStageFields
             : null;
 
     internal static bool IsWithin(LimitsDto limits, int? value) => value >= limits.Min && value <= limits.Max;
+
+    /// <summary>The user changes the row.</summary>
+    private void Set<T>(ref T field, T value)
+    {
+        if (!EqualityComparer<T>.Default.Equals(field, value))
+        {
+            field = value;
+            form.FollowWithName();
+        }
+    }
 }

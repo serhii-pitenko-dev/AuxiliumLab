@@ -1,7 +1,8 @@
 @* A BusyButton with an icon instead of its text, which is the tooltip and the name for screen readers. The tooltip is around
    the button, because a disabled button does not get the mouse. *@
 <span class="@Class" title="@Text">
-    <MudIconButton Icon="@(Busy ? null : Icon)" Color="Color" Size="Size.Small" Disabled="@(Busy || Disabled)" OnClick="OnClick"
+    <MudIconButton @ref="button" Icon="@(Busy ? null : Icon)" Color="Color" Size="Size.Small"
+                   Disabled="@(Busy || Disabled)" OnClick="OnClick"
                    aria-label="@Text">
         @if (Busy)
         {
@@ -11,6 +12,8 @@
 </span>
 
 @code {
+    private MudIconButton button = null!;
+
     [Parameter, EditorRequired]
     public string Text { get; set; } = "";
 
@@ -31,4 +34,6 @@
 
     [Parameter]
     public EventCallback OnClick { get; set; }
+
+    public ValueTask FocusAsync() => button.FocusAsync();
 }

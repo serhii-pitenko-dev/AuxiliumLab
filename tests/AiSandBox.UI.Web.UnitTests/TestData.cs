@@ -55,7 +55,7 @@ internal static class TestData
                     WithoutEnemies = new TrainingDefaultsDto
                     {
                         LearningsPerPhase = null, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = null, Penalty = -1,
-                        EnemyRewards = null, ThresholdPercent = 80,
+                        EnemyRewards = null, ThresholdPercent = 55,
                     },
                     WithEnemies = new TrainingDefaultsDto
                     {
@@ -114,7 +114,8 @@ internal static class TestData
             Penalty = new DecimalLimitsDto(-100m, 0m, -1m),
             CatchBonus = new DecimalLimitsDto(0m, 100m, 0.2m),
             RewardDecimals = 2,
-            ThresholdPercent = new LimitsDto(1, 100, 80),
+            ThresholdPercent = new LimitsDto(1, 100, 55),
+            ThresholdPercentWithoutEnemies = 80,
             Episodes = new LimitsDto(100, 1_000_000, 10_000),
             MaxTurns = new LimitsDto(1, 10_000, null),
             MaxEpisodeSteps = 20_000,

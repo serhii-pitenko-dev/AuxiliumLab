@@ -5,22 +5,11 @@
 @inject IDialogService Dialogs
 
 <MudForm @ref="choices" Class="compact-form" Disabled="Disabled">
-    <CompactField Width="14rem"
-                  Title="@CompactField.GetTitle("Preset", Chosen?.Name ?? OwnSettings, Presets.Hint)">
-        <MudSelect T="PresetDto" Label="Preset" Placeholder="@OwnSettings" Value="Chosen" ValueChanged="Choose"
-                   Margin="Margin.Dense" RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="@(preset => preset?.Name)"
-                   Disabled="@(!Presets.IsAvailable)" HelperText="@Presets.Hint">
-            @foreach (var preset in Presets.Items)
-            {
-                <MudSelectItem @key="preset.Id" T="PresetDto" Value="preset" />
-            }
-        </MudSelect>
-    </CompactField>
-    <div class="compact-buttons">
+    <PresetField Presets="Presets" Value="Form.Preset" ValueChanged="Form.Fill" PresetsChanged="PresetsChanged"
+                 Disabled="Disabled" />
+    <div class="compact-buttons preset-save">
         <BusyIconButton Text="Save as preset" Icon="@Icons.Material.Filled.Save"
                         Disabled="@(Disabled || !Presets.IsAvailable)" OnClick="SaveAsync" />
-        <BusyIconButton Text="Delete preset" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Busy="isDeleting"
-                        Disabled="@(Disabled || !Presets.IsAvailable || Chosen is null)" OnClick="DeleteAsync" />
     </div>
     <BrainField Label="Brain" IsCompact="true" Value="Form.Brain" ValueChanged="@(brain => Form.Choose(brain, Models))"
                 Choices="Form.HeroBrains.GetChoices(Models)" Hint="@Models.Hint"
@@ -87,8 +76,6 @@
 }
 
 @code {
-    private const string OwnSettings = "Own settings";
-
     /// <summary>
     /// Two forms, so that a field of the page can be between them without belonging to them: its error must not hinder
     /// <em>Save as preset</em>.
@@ -102,7 +89,6 @@
     private MudForm? enemies;
 
     private (EpisodeSettings? Settings, Refusal? Refusal) validated;
-    private bool isDeleting;
 
     [Parameter, EditorRequired]
     public EpisodeForm Form { get; set; } = null!;
@@ -127,9 +113,6 @@
     /// <inheritdoc cref="BeforeNumbers"/>
     [Parameter]
     public RenderFragment? AfterNumbers { get; set; }
-
-    /// <summary>Not a preset that was deleted meanwhile, also from another form of the page.</summary>
-    private PresetDto? Chosen => Presets.Items.Contains(Form.Preset) ? Form.Preset : null;
 
     /// <summary>Shows the errors of all fields. False when there is one: then nothing may be sent.</summary>
     public async Task<bool> ValidateAsync()
@@ -157,14 +140,6 @@
         {
             validated = (Form.Settings, Form.Refusal);
             await ValidateAsync();
-        }
-    }
-
-    private void Choose(PresetDto? preset)
-    {
-        if (preset is not null)
-        {
-            Form.Fill(preset);
         }
     }
 
@@ -205,29 +180,5 @@
         StateHasChanged();
         await PresetsChanged.InvokeAsync();
         return nameError;
-    }
-
-    private async Task DeleteAsync()
-    {
-        if (Chosen is not { } preset
-            || !await ConfirmDialog.AskAsync(Dialogs, "Delete preset", $"Delete preset {preset.Name}?", "Delete preset"))
-        {
-            return;
-        }
-
-        isDeleting = true;
-        try
-        {
-            await Commands.SendAsync(cancellationToken => Api.DeletePresetAsync(preset.Id, cancellationToken));
-            Presets.Remove(preset);
-            Notifications.Success($"Preset {preset.Name} is deleted.");
-        }
-        catch (ApiException exception)
-        {
-            Notifications.Error(exception, $"Preset {preset.Name}");
-        }
-
-        isDeleting = false;
-        await PresetsChanged.InvokeAsync();
     }
 }

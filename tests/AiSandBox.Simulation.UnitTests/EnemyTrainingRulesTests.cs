@@ -324,18 +324,41 @@ public sealed class EnemyTrainingRulesTests
         Assert.AreEqual(new StageCounts(1500, 1000, 0, 0, 400), outcomes.Counts);
     }
 
+    /// <summary>The form makes the same names, see TrainingFormTests.</summary>
     [TestMethod]
-    [DataRow(LearningMode.Hero, 20, "PPO hero 20x20 b20 r7 e20 #3")]
-    [DataRow(LearningMode.Enemies, 2, "PPO enemies 20x20 b20 r6 e2 #3")]
-    [DataRow(LearningMode.BothInTurns, 2, "PPO both 20x20 b20 r7 e2 #3")]
-    [DataRow(LearningMode.BothAtOnce, 2, "PPO both 20x20 b20 r7 e2 #3")]
-    [DataRow(LearningMode.Hero, 0, "PPO 20x20 b20 r7 #3")]
-    public void DefaultNameSaysWhoLearns(LearningMode learns, int count, string expected)
+    [DynamicData(nameof(TrainingNameCase.Keys), typeof(TrainingNameCase))]
+    public void DefaultNameIsMadeFromTheSettings(string key)
     {
-        var settings = TrainingSettings.GetDefaults(learns, count) with { VisionRadius = 7 };
-        settings = settings with { Enemies = settings.Enemies with { VisionRadius = 6 } };
+        var item = TrainingNameCase.Get(key);
+        var settings = TrainingSettings.GetDefaults(Enum.Parse<LearningMode>(item.Learns), item.Enemies) with
+        {
+            BlockSharePercent = item.BlockSharePercent,
+            VisionRadius = item.HeroRadius,
+            ActorSpeed = item.HeroSpeed,
+        };
+        settings = settings with
+        {
+            Enemies = settings.Enemies with { VisionRadius = item.EnemyRadius, Speed = item.EnemySpeed },
+        };
+        var stages = item.Sizes.Select(size => new TrainingStageSettings(size.Width, size.Height, 100, 1, item.Enemies > 0)).ToArray();
 
-        Assert.AreEqual(expected, Create(settings, [count > 0 ? Marked : Unmarked]).Name);
+        var name = Training.Create(999_999_999, new StartTrainingCommand(settings, 1, stages), 1, Now).Name;
+
+        Assert.AreEqual($"{item.Name} #999999999", name);
+        Assert.IsLessThanOrEqualTo(TrainingNameCase.MaxLength, item.Name.Length);
+    }
+
+    /// <summary>AC-14: the 80% of a stage without enemies are not the default of a training without them.</summary>
+    [TestMethod]
+    public void StageWithoutEnemiesHasAThresholdOfItsOwn()
+    {
+        var training = Start(Hero, [Unmarked, Marked]);
+
+        Finish(training, won: 60, caught: 0);
+
+        Assert.AreEqual(TrainingStageState.NotReached, training.Stages[0].State);
+        Assert.AreEqual(55, new TrainingSettings().ThresholdPercent);
+        Assert.AreEqual((80, 30), (Hero.GetThreshold(Unmarked), Hero.GetThreshold(Marked)));
     }
 
     private static TrainingSettings Get(LearningMode learns) => TrainingSettings.GetDefaults(learns, enemyCount: 3);

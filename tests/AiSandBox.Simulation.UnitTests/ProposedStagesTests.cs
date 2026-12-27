@@ -85,7 +85,7 @@ public sealed class ProposedStagesTests
                         // The whole check of a training. Nothing is started.
                         var training = Training.Create(
                             1, new StartTrainingCommand(settings, 1, stages), 1, default);
-                        Assert.AreEqual($"PPO {width}x{height} b20 r5 #1", training.Name);
+                        Assert.AreEqual($"PPO {width}x{height} b20 r5 s{speed} #1", training.Name);
                     }
                 }
 

@@ -101,7 +101,7 @@ public sealed class StartTrainingPageTests
         await page.SetAsync("Actor speed, steps per turn", "4");
         await page.SetAsync("Episodes per stage", "500");
         Assert.HasCount(3, page.GetRows(Stages));
-        Assert.AreEqual("PPO 30x30 b20 r5", page.GetValue("Name"));
+        Assert.AreEqual("PPO 30x30 b20 r5 s4", page.GetValue("Name"));
 
         page.Click("Propose stages");
 
@@ -114,7 +114,7 @@ public sealed class StartTrainingPageTests
 
         page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
         Assert.AreEqual(("50", "500"), (page.GetValue("Width of stage 2"), page.GetValue("Episodes of stage 2")));
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x10 b20 r5", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x10 b20 r5 s4", page.GetValue("Name")));
         Assert.IsFalse(page.GetButton("Start").IsDisabled());
     }
 
@@ -190,8 +190,8 @@ public sealed class StartTrainingPageTests
         StartAll(context);
         var page = context.RenderPage<StartTrainingPage>();
         page.Click("Remove stage 3");
-        await page.SetAsync("Name", "Mine");
         await page.SetAsync("Episodes of stage 2", "300");
+        await page.SetAsync("Name", "Mine");
 
         page.Click("Start");
 
@@ -199,7 +199,7 @@ public sealed class StartTrainingPageTests
         var training = sent.Single().Training;
         Assert.AreEqual(("Mine", 20, 3, 5), (
             training.Name, training.BlockSharePercent, training.ActorSpeed, training.VisionRadius));
-        Assert.AreEqual((1m, -1m, 80, null), (
+        Assert.AreEqual((1m, -1m, 55, null), (
             training.ExitReward, training.Penalty, training.ThresholdPercent, training.Seed));
         Assert.AreSequenceEqual(
             [
@@ -250,23 +250,24 @@ public sealed class StartTrainingPageTests
     }
 
     [TestMethod]
-    public async Task NameFollowsTheSettingsUntilItIsChanged()
+    public async Task NameFollowsTheSettingsAlsoAfterOneWasTyped()
     {
         await using var context = CreateContext();
         StartAll(context);
         var page = context.RenderPage<StartTrainingPage>();
-        Assert.AreEqual("PPO 30x30 b20 r5", page.GetValue("Name"));
+        Assert.AreEqual("PPO 30x30 b20 r5 s3", page.GetValue("Name"));
 
         // Emptied, although its value has not changed since the page was opened.
         await page.SetAsync("Name", "");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r5", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r5 s3", page.GetValue("Name")));
         await page.SetAsync("Vision radius", "7");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r7", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r7 s3", page.GetValue("Name")));
         await page.SetAsync("Name", "Mine");
         await page.SetAsync("Vision radius", "8");
-        Assert.AreEqual("Mine", page.GetValue("Name"));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r8 s3", page.GetValue("Name")));
+        await page.SetAsync("Name", "Mine");
         await page.SetAsync("Name", "");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r8", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b20 r8 s3", page.GetValue("Name")));
 
         page.Click("Start");
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
@@ -274,18 +275,59 @@ public sealed class StartTrainingPageTests
     }
 
     [TestMethod]
-    public async Task TypedNameThatMatchesLaterIsSent()
+    [DataRow("Mine")]
+    [DataRow("PPO 30x30 b20 r5 s3")]
+    public async Task NameTypedLastIsSentAsTypedAlsoAfterARefusedStart(string name)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        context.Api.StartTraining = (_, _, _) => throw TestData.Refused("visionRadius", "Not this one.");
+        await page.SetAsync("Vision radius", "7");
+        await page.SetAsync("Vision radius", "5");
+        await page.GetInput("Name").InputAsync(name);
+        await page.SetAsync("Name", name);
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.Contains("Not this one.", page.Markup));
+        Assert.AreEqual(name, page.GetValue("Name"));
+
+        StartAll(context);
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(name, sent.Single().Training.Name);
+    }
+
+    /// <summary>AC-9 of spec 0021.</summary>
+    [TestMethod]
+    public async Task KeptNameIsChangedByNoSettingUntilItIsSwitchedOff()
     {
         await using var context = CreateContext();
         StartAll(context);
         var page = context.RenderPage<StartTrainingPage>();
-        await page.SetAsync("Name", "PPO 30x30 b20 r7");
-        await page.SetAsync("Vision radius", "7");
+        await page.SetAsync("Name", "Mine");
+        Assert.Contains("The next change of a setting replaces it", page.Markup);
+        await KeepAsync(true);
+        Assert.Contains("Your name is kept", page.Markup);
 
+        await page.SetAsync("Vision radius", "8");
+        await page.SetAsync("Width of stage 3", "50");
+        await page.SetAsync("Number of enemies", "2");
+        Assert.AreEqual("Mine", page.GetValue("Name"));
+
+        await page.SetAsync("Name", "");
+        page.WaitForAssertion(() => Assert.Contains("Enter a name or switch off Keep my name", page.Markup));
         page.Click("Start");
+        Assert.IsEmpty(sent);
 
+        await KeepAsync(false);
+        page.WaitForAssertion(() => Assert.StartsWith("PPO hero ", page.GetValue("Name")!));
+        page.WaitForAssertion(() => Assert.DoesNotContain("Enter a name", page.Markup));
+        page.Click("Start");
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
-        Assert.AreEqual("PPO 30x30 b20 r7", sent.Single().Training.Name);
+        Assert.IsNull(sent.Single().Training.Name);
+
+        Task KeepAsync(bool isOn) => page.FindAll("label").Single(label => label.TextContent.Trim() == "Keep my name")
+            .QuerySelector("input")!.ChangeAsync(isOn);
     }
 
     [TestMethod]
@@ -323,48 +365,13 @@ public sealed class StartTrainingPageTests
 
         await page.SetAsync("Width of stage 1", "50");
         await page.SetAsync("Height of stage 1", "20");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x20 b20 r5", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x20 b20 r5 s3", page.GetValue("Name")));
         await page.SetAsync("Block share, %", "35");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x20 b35 r5", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x20 b35 r5 s3", page.GetValue("Name")));
         await page.SetAsync("Vision radius", "8");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x20 b35 r8", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 50x20 b35 r8 s3", page.GetValue("Name")));
         Assert.Contains("The number of the training is added", page.Markup);
 
-        page.Click("Start");
-        page.WaitForAssertion(() => Assert.HasCount(1, sent));
-        Assert.IsNull(sent.Single().Training.Name);
-    }
-
-    [TestMethod]
-    public async Task ChangedNameIsKeptWhateverIsSetAndSentAsTyped()
-    {
-        await using var context = CreateContext();
-        StartAll(context);
-        var page = context.RenderPage<StartTrainingPage>();
-        await page.SetAsync("Name", "PPO 30x30 b20 r5 slow");
-
-        await page.SetAsync("Width of stage 1", "50");
-        await page.SetAsync("Block share, %", "35");
-        await page.SetAsync("Vision radius", "8");
-
-        Assert.AreEqual("PPO 30x30 b20 r5 slow", page.GetValue("Name"));
-        page.Click("Start");
-        page.WaitForAssertion(() => Assert.HasCount(1, sent));
-        Assert.AreEqual("PPO 30x30 b20 r5 slow", sent.Single().Training.Name);
-    }
-
-    [TestMethod]
-    public async Task DefaultNameThatIsTypedBackFollowsAgainAndIsNotSent()
-    {
-        await using var context = CreateContext();
-        StartAll(context);
-        var page = context.RenderPage<StartTrainingPage>();
-        await page.SetAsync("Name", "Mine");
-
-        await page.SetAsync("Name", "PPO 30x30 b20 r5");
-        await page.SetAsync("Block share, %", "10");
-
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 30x30 b10 r5", page.GetValue("Name")));
         page.Click("Start");
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
         Assert.IsNull(sent.Single().Training.Name);
@@ -653,13 +660,13 @@ public sealed class StartTrainingPageTests
         var page = context.RenderPage<StartTrainingPage>();
 
         await page.SetAsync("Width of stage 3", "40");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 40x30 b20 r5", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 40x30 b20 r5 s3", page.GetValue("Name")));
         page.Click("Remove stage 3");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 20x20 b20 r5", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 20x20 b20 r5 s3", page.GetValue("Name")));
         await page.SetAsync("Width of stage 2", "10");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 10x20 b20 r5", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 10x20 b20 r5 s3", page.GetValue("Name")));
         await page.SetAsync("Height of stage 2", "10");
-        page.WaitForAssertion(() => Assert.AreEqual("PPO 10x10 b20 r5", page.GetValue("Name")));
+        page.WaitForAssertion(() => Assert.AreEqual("PPO 10x10 b20 r5 s3", page.GetValue("Name")));
     }
 
     [TestMethod]

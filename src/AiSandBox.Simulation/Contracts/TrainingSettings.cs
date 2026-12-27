@@ -7,7 +7,13 @@ namespace AiSandBox.Simulation.Contracts;
 /// </summary>
 public sealed record TrainingSettings
 {
-    private const int DefaultThresholdPercent = 80;
+    /// <summary>
+    /// What marks a stage without enemies in a training with them, see <see cref="GetThreshold"/>. No default and no setting: it is
+    /// used whenever a training is read, so another number would change the marks of old trainings too.
+    /// </summary>
+    public const int ThresholdPercentWithoutEnemies = 80;
+
+    private const int DefaultThresholdPercent = 55;
     private const int DefaultThresholdPercentWithEnemies = 30;
     private const int DefaultLearningsPerPhase = 3;
 
@@ -88,7 +94,7 @@ public sealed record TrainingSettings
 
     /// <summary>What <see cref="ThresholdPercent"/> is for one of the stages. Null when both sides learn.</summary>
     public int? GetThreshold(TrainingStageSettings stage) =>
-        Enemies.Count > 0 && !stage.WithEnemies && !Learns.IsJoint() ? DefaultThresholdPercent : ThresholdPercent;
+        Enemies.Count > 0 && !stage.WithEnemies && !Learns.IsJoint() ? ThresholdPercentWithoutEnemies : ThresholdPercent;
 
     public int GetSpeed(ActorSide side) => side == ActorSide.Hero ? ActorSpeed : Enemies.Speed;
 

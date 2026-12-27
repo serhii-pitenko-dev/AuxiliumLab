@@ -52,7 +52,7 @@ public sealed class TrainingWithEnemiesPageTests
         Assert.Contains("the last rollout is played to its end", page.Markup);
 
         var training = Start(page);
-        Assert.AreEqual(("Hero", 80), (training.Learns, training.ThresholdPercent));
+        Assert.AreEqual(("Hero", 55), (training.Learns, training.ThresholdPercent));
         Assert.IsNull(training.Enemies);
         Assert.IsNull(training.CaughtPenalty);
         Assert.IsNull(training.EnemyRewards);
@@ -124,7 +124,7 @@ public sealed class TrainingWithEnemiesPageTests
             (Count, "4"), (Distance, "6"), (Speed, "3"), (Radius, "8"), (EnemyRewards[0], "1.5"), (EnemyRewards[1], "0.35"),
             (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.45"), ("Threshold, % of catches", "42"));
         Assert.AreEqual("1.28", page.Find(".halfway-catch-reward").TextContent);
-        Assert.AreEqual("PPO enemies 30x30 b20 r8 e4", page.GetValue("Name"));
+        Assert.AreEqual("PPO enemies 30x30 b20 r8 s3 e4", page.GetValue("Name"));
 
         var training = Start(page);
         Assert.AreEqual(
@@ -185,7 +185,7 @@ public sealed class TrainingWithEnemiesPageTests
             ("Actor speed, steps per turn", "4"), ("Vision radius", "6"), (Count, "4"), (Distance, "6"),
             (Speed, "2"), (Radius, "8"), (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.8"),
             (EnemyRewards[0], "1.5"), (EnemyRewards[1], "0.35"), (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.4"));
-        Assert.AreEqual("PPO both 30x30 b20 r6 e4", page.GetValue("Name"));
+        Assert.AreEqual("PPO both 30x30 b20 r6 s4 e4", page.GetValue("Name"));
         Assert.Contains("800 / 400", page.GetRows(Stages)[0]);
         Assert.Contains("-0.001 / -0.001", page.GetRows(Stages)[0]);
 
@@ -220,7 +220,8 @@ public sealed class TrainingWithEnemiesPageTests
         var page = context.RenderPage<StartTrainingPage>();
         if (typed is not null)
         {
-            await page.SetAsync("Threshold, % of found exits", typed);
+            // The number that stands there already is no change for the browser, so it only reports the typing.
+            await page.GetInput("Threshold, % of found exits").InputAsync(typed);
         }
 
         await ChooseModeAsync(page, mode);
@@ -339,7 +340,7 @@ public sealed class TrainingWithEnemiesPageTests
 
     /// <summary>The default threshold belongs to the number of enemies, but not the one of the user.</summary>
     [TestMethod]
-    [DataRow(null, "30", "80")]
+    [DataRow(null, "30", "55")]
     [DataRow("55", "55", "55")]
     public async Task DefaultThresholdFollowsTheSettings(string? typed, string withEnemies, string without)
     {
@@ -348,7 +349,8 @@ public sealed class TrainingWithEnemiesPageTests
         var page = context.RenderPage<StartTrainingPage>();
         if (typed is not null)
         {
-            await page.SetAsync(threshold, typed);
+            // The number that stands there already is no change for the browser, so it only reports the typing.
+            await page.GetInput(threshold).InputAsync(typed);
         }
 
         await page.SetAsync(Count, "1");

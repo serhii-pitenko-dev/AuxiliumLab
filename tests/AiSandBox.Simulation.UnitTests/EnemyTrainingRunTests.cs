@@ -374,7 +374,7 @@ public sealed class EnemyTrainingRunTests
 
         var refused = await Assert.ThrowsExactlyAsync<ModelInUseException>(() => host.CancelTrainingAsync(enemies));
         Assert.AreSequenceEqual(
-            [$"PPO hero 10x10 b0 r10 e2 #{running}", $"PPO hero 10x10 b0 r10 e2 #{waiting}"], refused.TrainingNames);
+            [$"PPO hero 10x10 b0 r10 s3 e2 #{running}", $"PPO hero 10x10 b0 r10 s3 e2 #{waiting}"], refused.TrainingNames);
         await host.CancelTrainingAsync(waiting);
         held.Release();
         await host.Store.UntilTrainingStateAsync(running, TrainingState.Completed);

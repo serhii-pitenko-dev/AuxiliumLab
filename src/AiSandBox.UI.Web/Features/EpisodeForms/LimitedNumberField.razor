@@ -38,6 +38,10 @@ else
     [Parameter]
     public EventCallback Left { get; set; }
 
+    /// <summary>The user is typing, perhaps the value that the field has already: that is no new value.</summary>
+    [Parameter]
+    public EventCallback Typed { get; set; }
+
     /// <summary>An empty field is an error.</summary>
     [Parameter]
     public bool Required { get; set; }
@@ -64,10 +68,14 @@ else
                           ValueChanged="ValueChanged" Disabled="Disabled" Clearable="@(!Required)"
                           Margin="@(Width is null ? Margin.None : Margin.Dense)" OnBlur="Blurred" OnKeyUp="KeyReleased"
                           Validation="@(new Func<int?, string?>(GetError))" HelperText="@ShownHint"
-                          HelperTextOnFocus="@(Width is not null && Reason is null)" />;
+                          HelperTextOnFocus="@(Width is not null && Reason is null)"
+                          @oninput="Typing" />;
 
     private EventCallback<FocusEventArgs> Blurred =>
         Left.HasDelegate ? EventCallback.Factory.Create<FocusEventArgs>(this, () => Left.InvokeAsync()) : default;
+
+    private EventCallback<ChangeEventArgs> Typing =>
+        Typed.HasDelegate ? EventCallback.Factory.Create<ChangeEventArgs>(this, () => Typed.InvokeAsync()) : default;
 
     /// <summary>Not when the key is pressed: the browser reports the new value only after that.</summary>
     private EventCallback<KeyboardEventArgs> KeyReleased => Left.HasDelegate

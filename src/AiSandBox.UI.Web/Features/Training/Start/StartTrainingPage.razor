@@ -64,8 +64,9 @@ else
             <MudGrid Spacing="4">
                 <MudItem xs="12" sm="8" md="4">
                     <MudTextField @ref="nameField" T="string" Label="Name" Value="form.Name" ValueChanged="SetNameAsync"
-                                  HelperText="@NameHint"
+                                  HelperText="@NameHint" @oninput="form.KeepTypedName"
                                   Validation="@(new Func<string?, string?>(form.GetNameError))" />
+                    <MudCheckBox T="bool" Label="Keep my name" @bind-Value="form.KeepsName" Dense="true" Color="Color.Primary" />
                 </MudItem>
                 <MudItem xs="6" sm="4" md="2">
                     <LimitedNumberField Label="Block share, %" Limits="form.Options.BlockSharePercent" Required="true"
@@ -282,7 +283,7 @@ else
                 <MudGrid Spacing="4">
                     <MudItem xs="6" sm="4" md="3">
                         <LimitedNumberField Label="@TrainingTexts.GetThresholdLabel(form.Mode.Sides)" Limits="form.Options.ThresholdPercent"
-                                            Required="true" @bind-Value="form.ThresholdPercent"
+                                            Required="true" @bind-Value="form.ThresholdPercent" Typed="form.KeepThreshold"
                                             Check="@(value => form.GetRefusal(
                                                 "thresholdPercent", sent => sent.ThresholdPercent, value))" />
                     </MudItem>
@@ -395,6 +396,9 @@ else
     private MudTextField<string> nameField = null!;
     private bool isTrainerOff;
 
+    /// <summary>The text of the name is being replaced by the page, not by the user.</summary>
+    private bool isShowingName;
+
     /// <summary>Fields have come or gone or got other limits, and have not been checked since they were drawn.</summary>
     private bool haveFieldsChanged;
 
@@ -434,9 +438,12 @@ else
             cancellationToken,
             needsDatabase: false);
 
-    private string NameHint => form!.HasNameOfHost
-        ? "The number of the training is added"
-        : $"Empty: {form.NameOfHost} with the number of the training";
+    private string NameHint => form switch
+    {
+        { KeepsName: true } => "Your name is kept, whatever setting changes",
+        { HasNameOfHost: true } => "Follows the settings. The number of the training is added",
+        _ => "Your name. The next change of a setting replaces it with the automatic one",
+    };
 
     private bool HasThreshold => form!.Meaning.ThresholdPercent is not null;
 
@@ -468,11 +475,18 @@ else
 
     private async Task SetNameAsync(string? name)
     {
+        if (isShowingName)
+        {
+            return;
+        }
+
         form!.Name = name;
-        if (form.Name != name)
+        if (form.HasNameOfHost)
         {
             // The field was emptied. When it had the name of Host before, its value stays the same, so it would stay empty.
+            isShowingName = true;
             await nameField.SetTextAsync(form.Name);
+            isShowingName = false;
         }
     }
 

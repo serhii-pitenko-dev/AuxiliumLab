@@ -45,6 +45,15 @@ internal static class PageParts
 
         public string? GetValue(string label) => page.GetInput(label).GetAttribute("value");
 
+        /// <summary>Opens the list of the field <i>Preset</i> and waits for its lines.</summary>
+        /// <param name="part">The part of the page with the field.</param>
+        public void OpenPresets<TPart>(IRenderedComponent<TPart> part)
+            where TPart : IComponent
+        {
+            part.GetInput("Preset").Click();
+            page.WaitForElement(".preset-lines button");
+        }
+
         public bool HasButton(string text) => page.FindAll("button").Any(button => button.TextContent.Trim() == text);
 
         /// <summary>Not the asynchronous Click: it waits for the end of the command.</summary>

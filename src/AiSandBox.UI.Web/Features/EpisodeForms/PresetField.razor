@@ -1,0 +1,106 @@
+@* The field Preset. Its list has two buttons per line, which an entry of a MudSelect cannot have. Built like the menu and the
+   picker of MudBlazor: a popover, an overlay that closes it, and a focus trap that keeps the keyboard in the list and gives the
+   focus back. *@
+@using MudBlazor.Services
+@implements IAsyncDisposable
+@inject IKeyInterceptorService Keys
+
+<CompactField Width="14rem" Title="@CompactField.GetTitle(Label, Chosen?.Name ?? OwnSettings, Presets.Hint)">
+    <div id="@fieldId" class="preset-field" @onclick="Open" @onkeydown="OpenWithKey">
+        <MudTextField T="string" Label="@Label" Placeholder="@OwnSettings" Value="@Chosen?.Name" ReadOnly="true"
+                      Margin="Margin.Dense" Disabled="IsLocked" HelperText="@Presets.Hint" Adornment="Adornment.End"
+                      AdornmentIcon="@Icons.Material.Filled.ArrowDropDown" aria-label="@Label" role="combobox"
+                      aria-haspopup="dialog" aria-expanded="@(isOpen ? "true" : "false")"
+                      aria-controls="@(isOpen ? listId : null)" />
+    </div>
+    <MudPopover Open="isOpen" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft"
+                RelativeWidth="DropdownWidth.Adaptive" MaxHeight="300">
+        <MudFocusTrap id="@listId" role="dialog" aria-label="Presets" @onkeydown="CloseWithKey">
+            <PresetLines Presets="Presets" Chosen="Chosen" Choose="ChooseAsync" PresetsChanged="PresetsChanged" />
+        </MudFocusTrap>
+    </MudPopover>
+    @* Modal: otherwise a click into the question before a deletion would close the list. *@
+    <MudOverlay Visible="isOpen" Modal="true" AutoClose="true" OnClosed="Close" />
+</CompactField>
+
+@code {
+    private const string Label = "Preset";
+    private const string OwnSettings = "Own settings";
+
+    private readonly string fieldId = $"preset-{Guid.NewGuid():N}";
+    private readonly string listId = $"presets-{Guid.NewGuid():N}";
+    private bool isOpen;
+
+    [Parameter, EditorRequired]
+    public PresetList Presets { get; set; } = null!;
+
+    /// <summary>The preset with the settings of the form, null when there is none.</summary>
+    [Parameter]
+    public PresetDto? Value { get; set; }
+
+    /// <summary>A preset was chosen in the list.</summary>
+    [Parameter]
+    public EventCallback<PresetDto> ValueChanged { get; set; }
+
+    /// <summary>A preset was deleted, or it is not known whether it was: read them again.</summary>
+    [Parameter]
+    public EventCallback PresetsChanged { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Not a preset that was deleted meanwhile, also from another form of the page.</summary>
+    private PresetDto? Chosen => Presets.Items.Contains(Value) ? Value : null;
+
+    private bool IsLocked => Disabled || !Presets.IsAvailable;
+
+    public ValueTask DisposeAsync() => new(Keys.UnsubscribeAsync(fieldId));
+
+    // A list that was closed by this does not open by itself later.
+    protected override void OnParametersSet() => isOpen &= !IsLocked;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Only so that these keys do not scroll the page, as in MudSelect.
+            await Keys.SubscribeAsync(
+                fieldId,
+                new KeyInterceptorOptions(
+                    "mud-input-slot",
+                    new KeyOptions(" ", preventDown: "key+none"),
+                    new KeyOptions("Enter", preventDown: "key+none"),
+                    new KeyOptions("NumpadEnter", preventDown: "key+none"),
+                    new KeyOptions("ArrowDown", preventDown: "key+none"),
+                    new KeyOptions("ArrowUp", preventDown: "key+none")),
+                KeyObserver.KeyDownIgnore(),
+                KeyObserver.KeyUpIgnore());
+        }
+    }
+
+    private void Open() => isOpen = !IsLocked;
+
+    private void Close() => isOpen = false;
+
+    private void OpenWithKey(KeyboardEventArgs args)
+    {
+        if (args.Key is " " or "Enter" or "NumpadEnter" or "ArrowDown" or "ArrowUp")
+        {
+            Open();
+        }
+    }
+
+    private void CloseWithKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            Close();
+        }
+    }
+
+    private Task ChooseAsync(PresetDto preset)
+    {
+        Close();
+        return ValueChanged.InvokeAsync(preset);
+    }
+}

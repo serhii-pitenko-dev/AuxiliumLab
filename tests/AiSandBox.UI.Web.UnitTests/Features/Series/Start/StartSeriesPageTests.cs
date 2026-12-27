@@ -304,7 +304,7 @@ public sealed class StartSeriesPageTests
         var page = context.RenderPage<StartSeriesPage>();
 
         Assert.Contains("Presets are not available", GetRow(page, 0).Markup);
-        Assert.IsTrue(GetPresets(page, 0).Instance.Disabled);
+        Assert.IsTrue(IsDisabled(GetRow(page, 0), "Preset"));
         Assert.AreEqual("10", GetValue(GetRow(page, 0), "Width"));
         Click(page, "Run");
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
@@ -596,7 +596,8 @@ public sealed class StartSeriesPageTests
         var page = context.RenderPage<StartSeriesPage>();
         await ChooseAsync(page, 0, Large);
 
-        ClickIn(GetRow(page, 0), "Delete preset");
+        page.OpenPresets(GetRow(page, 0));
+        page.Click("Delete preset Large");
         page.WaitForElement(".mud-dialog");
         ClickDialog(page, isConfirmed ? "Delete preset" : "Back");
 
@@ -685,11 +686,8 @@ public sealed class StartSeriesPageTests
     private static IRenderedComponent<BatchRowCard> GetRow(IRenderedComponent<MainLayout> page, int index) =>
         page.FindComponents<BatchRowCard>()[index];
 
-    private static IRenderedComponent<MudSelect<PresetDto>> GetPresets(IRenderedComponent<MainLayout> page, int row) =>
-        GetRow(page, row).FindComponent<MudSelect<PresetDto>>();
-
     private static Task ChooseAsync(IRenderedComponent<MainLayout> page, int row, PresetDto preset) =>
-        page.InvokeAsync(() => GetPresets(page, row).Instance.ValueChanged.InvokeAsync(preset));
+        page.InvokeAsync(() => GetRow(page, row).FindComponent<PresetField>().Instance.ValueChanged.InvokeAsync(preset));
 
     private static Task ChooseOutcomeAsync(IRenderedComponent<MainLayout> page, string outcome) =>
         page.InvokeAsync(() => page.FindComponent<BatchSettings>().FindComponent<MudSelect<string>>().Instance

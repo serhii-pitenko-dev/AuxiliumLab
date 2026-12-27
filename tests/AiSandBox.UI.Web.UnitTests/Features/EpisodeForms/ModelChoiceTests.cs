@@ -117,7 +117,7 @@ public sealed class ModelChoiceTests
             Assert.StartsWith(label, page.GetInput(label).Closest("[title]")!.GetAttribute("title"));
         }
 
-        foreach (var icon in new[] { "Save as preset", "Delete preset" })
+        foreach (var icon in new[] { "Save as preset" })
         {
             Assert.AreEqual(icon, page.GetButton(icon).Closest("[title]")!.GetAttribute("title"));
         }

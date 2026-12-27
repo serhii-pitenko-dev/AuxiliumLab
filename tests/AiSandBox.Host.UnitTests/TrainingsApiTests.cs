@@ -20,7 +20,7 @@ public sealed class TrainingsApiTests
         Name = "Mine",
         State = TrainingState.Failed,
         // As the database gives them back.
-        Settings = new TrainingSettings { ExitReward = 2.50m, Penalty = -1.00m },
+        Settings = new TrainingSettings { ExitReward = 2.50m, Penalty = -1.00m, ThresholdPercent = 80 },
         Seed = -5,
         Stages =
         [

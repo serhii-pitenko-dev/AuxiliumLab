@@ -94,6 +94,34 @@ h1:focus {
     margin-inline: -0.5rem;
 }
 
+/* It belongs to the field before it: the gap after it is wide. */
+.preset-save {
+    margin-inline-end: 1.125rem;
+}
+
+.preset-field, .preset-field input {
+    cursor: pointer;
+}
+
+.preset-lines {
+    list-style: none;
+    padding: 0.25rem 0;
+}
+
+.preset-lines > li {
+    align-items: center;
+    display: flex;
+    padding-inline-end: 0.5rem;
+}
+
+.preset-choice {
+    flex: 1;
+    font-weight: 400;
+    justify-content: flex-start;
+    text-align: start;
+    text-transform: none;
+}
+
 /* The player: the map on the left, the journal next to it, or under it when there is no room. */
 .player {
     display: flex;

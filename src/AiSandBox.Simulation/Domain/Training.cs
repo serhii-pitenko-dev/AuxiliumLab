@@ -258,9 +258,11 @@ internal sealed class Training
                 LearningMode.Enemies => "enemies ",
                 _ => "both ",
             }, $" e{settings.Enemies.Count}");
-        var radius = settings.GetVisionRadius(settings.Learns.GetSides()[0]);
+        // Of the hero when both sides learn.
+        var side = settings.Learns.GetSides()[0];
+        var (radius, speed) = (settings.GetVisionRadius(side), settings.GetSpeed(side));
         return FormattableString.Invariant(
-            $"PPO {learner}{largest.Width}x{largest.Height} b{settings.BlockSharePercent} r{radius}{enemies} #{id}");
+            $"PPO {learner}{largest.Width}x{largest.Height} b{settings.BlockSharePercent} r{radius} s{speed}{enemies} #{id}");
     }
 
     /// <summary>The largest stage: the one with the most cells, the first of several.</summary>

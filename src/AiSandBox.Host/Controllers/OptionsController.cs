@@ -86,6 +86,7 @@ public sealed class OptionsController : ControllerBase
             RewardDecimals = TrainingLimits.MaxRewardDecimals,
             ThresholdPercent = new LimitsDto(
                 TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent, defaults.ThresholdPercent),
+            ThresholdPercentWithoutEnemies = TrainingSettings.ThresholdPercentWithoutEnemies,
             Episodes = new LimitsDto(
                 TrainingLimits.MinEpisodes, TrainingLimits.MaxEpisodes, ProposedStages.DefaultEpisodes),
             MaxTurns = new LimitsDto(TrainingLimits.MinTurns, TrainingLimits.MaxTurns, Default: null),

@@ -41,5 +41,11 @@ public sealed class PresetList
     internal void Add(PresetDto preset) =>
         Items = [.. Items.Append(preset).OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)];
 
+    /// <summary>The id of the preset whose deletion is on its way, from any form of the page.</summary>
+    internal long? Deleting { get; set; }
+
+    /// <summary>One after another, and the last preset stays.</summary>
+    internal bool CanDelete => Deleting is null && Items.Count > 1;
+
     internal void Remove(PresetDto preset) => Items = [.. Items.Where(item => item.Id != preset.Id)];
 }
