@@ -10,9 +10,9 @@ approved:              # date, set by the architect only after the user's explic
 ## Problem
 Old trainings, series and recordings pile up, and today they can only be removed one by one (recordings: only all of a series). A few other places of the UI mislead or lack information: the name of a new training stops following the settings once the user has typed one, the preset buttons seem to belong to the brain, a running training does not say how long it will still take, and to repeat a training or run with one change, all its settings have to be typed again.
 
-Two things are missing in what the statistics and the settings say: how often actors walk into walls and into each other, and enemies that are as dense on a large map as on a small one.
+Two things are missing in what the statistics and the settings say: how often actors walk into walls and into each other, and a number of enemies that fits the size of the map.
 
-All of it is one spec by decision of the user (2026-12-27). It has four parts, built in this order; each can be built and tested alone: **A** lists and forms (requirements 1 to 8, 10; the name gets the share of enemies with B), **B** enemies as a share of the cells (20 to 31), **C** *Start similar* (11), after B because it copies the share, **D** blocked steps, collisions and time left (9, 12 to 19).
+All of it is one spec by decision of the user (2026-12-27). It has four parts, built in this order; each can be built and tested alone: **A** lists and forms (requirements 1 to 8, 10; the name gets the new number of enemies with B), **B** enemies that grow with the map (20 to 31), **C** *Start similar* (11), after B because it copies its setting, **D** blocked steps, collisions and time left (9, 12 to 19).
 
 ## Scope
 - In scope:
@@ -26,7 +26,7 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
   | W-5 | New training: the default threshold of found exits is 55% instead of 80% (user decision, 2026-12-27) | 10 |
   | W-6 | Start a new training or run from an existing one, with its parameters filled in and free to change (2026-12-27) | 11 |
   | W-7 | Statistics: how often the hero walks into a wall, the hero into an enemy, an enemy into an enemy (2026-12-27) | 12 to 19 |
-  | W-8 | Enemies as a percentage of the cells instead of a number (2026-12-27) | 20 to 31 |
+  | W-8 | Enemies: the user sets how many there are for 10x10, and the number grows with the map (2026-12-27, first as a percentage of the cells) | 20 to 31 |
 - Out of scope:
   - Undo, a recycle bin, or deletion by a filter ("all failed").
   - Stop or resume of several rows at once.
@@ -35,7 +35,7 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
   - A reward or penalty for a blocked step or a collision: not decided. A change of the rules of movement, of the placing and of the order of the random numbers.
   - Enemies that walk into blocks, the edge or the exit; other useless moves, for example walking in circles or *stay*.
   - Blocked steps of trainings, and collisions of trainings and series, from before this feature: the numbers were not saved.
-  - A share of enemies of its own for every stage; ready maps, whose enemies are on the map.
+  - A number of enemies of its own for every stage; ready maps, whose enemies are on the map.
 
 ## Requirements
 
@@ -62,7 +62,7 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
 6. **Existing buttons** stay: *Cancel* of a series and a training, *Delete all recordings*.
 
 ### New training
-7. **Name** (user decision, 2026-12-27; replaces requirement 11 of spec 0010). The automatic name is made as today (specs 0014, 0015) from who learns, the largest stage, the block share, the radius and the enemies, for example `PPO hero 30x30 b20 r5 e1%` (the share of requirement 20 instead of the number).
+7. **Name** (user decision, 2026-12-27; replaces requirement 11 of spec 0010). The automatic name is made as today (specs 0014, 0015) from who learns, the largest stage, the block share, the radius and the enemies, for example `PPO hero 30x30 b20 r5 e3` (`e3`: 3 enemies per 10x10, requirement 20).
    - By default the name follows the settings, also after the user has typed one: every change of a setting of the form sets the automatic name again. So a typed name counts only when typing it was the last change. A setting that is left without a change, and an error of the server, do not touch the name.
    - A small checkbox at the field, *Keep my name*, is off by default. While it is on, no setting changes the name. Switching it on keeps the text that is there; switching it off sets the automatic name at once.
    - The hint under the field says what holds now: the name follows the settings and gets the number of the training; or a typed name that the next change of a setting replaces; or a name that is kept.
@@ -135,33 +135,32 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
 18. **Behavior.** Counting changes nothing that happens in an episode, nor what a model gets or learns.
 19. **API and docs.** The figures of a series, the points and the stages of a training get the numbers; glossary (*blocked step*, *walked into an enemy*, *in each other's way*), `overview.md` where it lists the figures.
 
-### Enemies as a share of the cells
+### Enemies that grow with the map
 Today a training has one number of enemies for all its stages. Three enemies on 10x10 and three on 50x50 are very different situations, so a model learns on a crowded small map and then on a nearly empty large one.
 
-20. **Setting.** *Enemies, % of cells* replaces *Number of enemies* (user decision, 2026-12-27, for trainings; **(proposed)** also for Run, series and presets, so that a model can be tried under the conditions it learned with). 0 to 50 with at most 2 decimals; default 0, which means no enemies, as today. A mode of training that needs enemies starts with 1.
-21. **Number.** Enemies = width x height x share / 100, rounded to the nearest whole number, a half up, and at least 1 when the share is above 0. All cells of the map count, also blocks. It is calculated in decimal or whole numbers, so that no rounding error of a binary fraction changes it.
+20. **Setting.** *Enemies per 10x10* replaces *Number of enemies*: how many enemies a map of 10x10 has (user decision, 2026-12-27, for trainings; **(proposed)** also for Run, series and presets, so that a model can be tried under the conditions it learned with). 0 to 50 with at most 2 decimals; default 0, which means no enemies, as today. A mode of training that needs enemies starts with 1.
+21. **Number (proposed: by the side, not by the area).** Enemies = setting x √(width x height) / 10, rounded to the nearest whole number, a half up, and at least 1 when the setting is above 0. So a map with sides twice as long has twice as many, as in the example of the user: 3 on 10x10, 6 on 20x20. It is calculated without a rounding error of binary fractions: the number is the largest whole *n* with (20n - 10)² <= 4 x setting² x width x height.
 
-   | Share | 10x10 | 20x20 | 30x30 | 50x50 | 100x100 | 150x100 |
-   |---|---|---|---|---|---|---|
-   | 0.1% | 1 | 1 | 1 | 3 | 10 | 15 |
-   | 0.5% | 1 | 2 | 5 | 13 | 50 | 75, too many |
-   | 1% | 1 | 4 | 9 | 25 | 100, too many | 150, too many |
-   | 2% | 2 | 8 | 18 | 50 | 200, too many | 300, too many |
-   | 3% | 3 | 12 | 27 | 75, too many | 300, too many | 450, too many |
+   | Per 10x10 | 10x10 | 20x20 | 30x30 | 50x10 | 50x50 | 100x100 | 150x100 |
+   |---|---|---|---|---|---|---|---|
+   | 1 | 1 | 2 | 3 | 2 | 5 | 10 | 12 |
+   | 2 | 2 | 4 | 6 | 4 | 10 | 20 | 24 |
+   | 3 | 3 | 6 | 9 | 7 | 15 | 30 | 37 |
+   | 5 | 5 | 10 | 15 | 11 | 25 | 50 | 61, too many |
 
-22. **At most 50 enemies** on a map, as today **(proposed)**. A share that gives more is refused (400) and is an error at the field, which names the map or stage, the number and the largest share that is possible there. It is never lowered silently: then the large stages would again have fewer enemies per cell than the small ones. In a training it holds for every stage with enemies.
+22. **At most 50 enemies** on a map, as today **(proposed)**. A setting that gives more is refused (400) and is an error at the field, which names the map or stage, the number and the largest setting that is possible there. It is never lowered silently: then the large stages would again have too few enemies. In a training it holds for every stage with enemies.
 23. **Other limits** use the calculated number: the 100,000 steps of an episode (spec 0014, requirement 2), and in a training this for every stage with its own number. The proposal of the stages lowers the turns of a stage by its own number. Fewer places than enemies still gives fewer enemies and is no error.
-24. **Same maps.** A setup with a share gives exactly the map and episode that the same number gives today with the same seed.
-25. **Forms.** At the field stands what the share means: in Run and Start series the number for the size of the map, in New training a column *Enemies* in the table of the stages with the number of each, 0 for a stage without them. Both follow every change of share and size at once. The pages keep their layout (spec 0010, requirements 2 and 4).
-26. **Shown** is the share with the number: *1% (9 enemies)* for a series, a live run or a preset; for a training the share, and the number in the table of its stages. *Against 9 x Chaser* in the lists stays. The automatic name of a training has the share, `e1%` instead of `e2` (requirement 7); the names of existing trainings do not change.
-27. **Charts and comparison.** The charts of runs get the axis *Enemies, % of cells*; *Number of enemies* stays. For the warning about different series (spec 0019, requirement 21) an equal share on maps of different size is no difference; when the axis is *Number of enemies*, a different share is not named either. *Same conditions* compares size and number as today, so old and new series can be compared.
+24. **Same maps.** A setup gives exactly the map and episode that the same calculated number gives today with the same seed.
+25. **Forms.** At the field stands what the setting means: in Run and Start series the number for the size of the map, in New training a column *Enemies* in the table of the stages with the number of each, 0 for a stage without them. Both follow every change of setting and size at once. The pages keep their layout (spec 0010, requirements 2 and 4).
+26. **Shown** is the setting with the number: *3 per 10x10 (9 enemies)* for a series, a live run or a preset; for a training the setting, and the number in the table of its stages. *Against 9 x Chaser* in the lists stays. The automatic name of a training has the setting, `e3` (requirement 7); the names of existing trainings do not change.
+27. **Charts and comparison.** The charts of runs get the axis *Enemies per 10x10*; *Number of enemies* stays. For the warning about different series (spec 0019, requirement 21) an equal setting on maps of different size is no difference; when the axis is *Number of enemies*, a different setting is not named either. *Same conditions* compares size and number as today, so old and new series can be compared.
 28. **What exists already.**
-   - Trainings, series and live runs keep their fixed number, are played to their end with it, also when they wait in the queue or are resumed, and show it as today, without a share. On the axis *Enemies, % of cells* a series has the share calculated from its number, rounded to 2 decimals.
-   - Presets are changed by a migration to the share that is nearest to their number on their map. On maps up to 10,000 cells the number stays exactly the same; on larger ones it can differ by one. A number above 50% of the cells, possible only on very small maps, becomes 50%.
-   - *Start similar* (requirement 11) of a training with a fixed number fills in the share of its largest stage with enemies and says that smaller stages get fewer.
-29. **API.** Requests have `enemies.sharePercent` instead of `enemies.count`; a request with `count` is refused (400), not ignored. Answers have the number, and the share where there is one; the stages of a training each have their number. The query for the proposed stages takes the share and answers the number per stage.
-30. **Learning.** The input of a model and the messages to the trainer do not change. Existing models can play with any share.
-31. **Docs.** Glossary (*share of enemies*), `overview.md`, the rules that name the setting.
+   - Trainings, series and live runs keep their fixed number, are played to their end with it, also when they wait in the queue or are resumed, and show it as today, without the new setting. On the axis *Enemies per 10x10* a series has the value calculated from its number and size, rounded to 2 decimals.
+   - Presets are changed by a migration to the setting with the fewest decimals that gives their number on their map. Two decimals are enough for every size. Where more than 50 per 10x10 would be needed, possible only on very small maps, it becomes 50.
+   - *Start similar* (requirement 11) of a training with a fixed number fills in the setting that gives this number in its largest stage with enemies, and says that smaller stages get fewer.
+29. **API.** Requests have `enemies.per10x10` instead of `enemies.count`; a request with `count` is refused (400), not ignored. Answers have the number, and the setting where there is one; the stages of a training each have their number. The query for the proposed stages takes the setting and answers the number per stage.
+30. **Learning.** The input of a model and the messages to the trainer do not change. Existing models can play with any number.
+31. **Docs.** Glossary (*enemies per 10x10*), `overview.md`, the rules that name the setting.
 
 ## Acceptance criteria
 Whether a model learns well is never checked.
@@ -191,16 +190,16 @@ Whether a model learns well is never checked.
 - AC-24 [test]: Given a training whose points have the values and one without, when each value is chosen in the chart, then the first has the line calculated by hand and the second is named as not recorded.
 - AC-25 [test]: Given the stored reference episodes, then they are the same step by step as before.
 - AC-26 [manual]: Given a training and a series with enemies of the user, when the user opens table, charts and training page, then the three figures are clear and not mixed up.
-- AC-27 [test]: Given the shares and sizes of the table in requirement 21, then the numbers are those of the table; 0.01% on 10x10 gives 1, 0% gives 0, and 0.5% on 10x30 (1.5) gives 2.
-- AC-28 [test]: Given a share that gives exactly 50, then it is accepted; one that gives 51 is refused with 400, and field, stage, number and largest share are named, in Run, series, presets and for one stage of a training. A stage without enemies does not refuse it. A share with 3 decimals, below 0 or above 50, and a request with `count` are refused.
-- AC-29 [test]: Given a seed, when a map is made with a share and by the code of before with the number that follows, then map and episode are equal; the stored reference episodes are unchanged.
-- AC-30 [test]: Given a training with the stages 10x10, 20x20 and 30x30 and 1%, when it runs, then its episodes have at most 1, 4 and 9 enemies, exactly so many where there is room, and a marked stage without enemies has 0.
+- AC-27 [test]: Given the settings and sizes of the table in requirement 21, then the numbers are those of the table; 0.01 on 10x10 gives 1, 0 gives 0, 0.25 on 20x20 (0.5) gives 1 and 0.75 on 20x20 (1.5) gives 2.
+- AC-28 [test]: Given a setting that gives exactly 50, then it is accepted; one that gives 51 is refused with 400, and field, stage, number and largest setting are named, in Run, series, presets and for one stage of a training. A stage without enemies does not refuse it. A setting with 3 decimals, below 0 or above 50, and a request with `count` are refused.
+- AC-29 [test]: Given a seed, when a map is made with the setting and by the code of before with the number that follows, then map and episode are equal; the stored reference episodes are unchanged.
+- AC-30 [test]: Given a training with the stages 10x10, 20x20 and 30x30 and 3 per 10x10, when it runs, then its episodes have at most 3, 6 and 9 enemies, exactly so many where there is room, and a marked stage without enemies has 0.
 - AC-31 [test]: Given stages for which the number breaks the limit of steps only in the largest one, then the start is refused for this stage; the proposal gives turns that keep the limit in every stage.
-- AC-32 [test]: Given the forms (bUnit), when share, width, height or a stage is changed, then the shown numbers are those that Host uses.
-- AC-33 [test]: Given a database from before this feature with trainings (ended, queued), series (ended, stopped), live runs and presets with fixed numbers, when it is migrated, then trainings, series and live runs are unchanged, the queued training plays with its number in every stage and the stopped series goes on with its number; the presets give the same number on their map as before, on 150x100 one that differs by at most one.
-- AC-34 [test]: Given series with the same share on two sizes, an old series with a number, and one on a ready map, then groups, warnings and *same conditions* are those of requirement 27.
+- AC-32 [test]: Given the forms (bUnit), when setting, width, height or a stage is changed, then the shown numbers are those that Host uses.
+- AC-33 [test]: Given a database from before this feature with trainings (ended, queued), series (ended, stopped), live runs and presets with fixed numbers, when it is migrated, then trainings, series and live runs are unchanged, the queued training plays with its number in every stage and the stopped series goes on with its number; the presets give the same number on their map as before, also on 35x35 and 150x100.
+- AC-34 [test]: Given series with the same setting on two sizes, an old series with a number, and one on a ready map, then groups, warnings and *same conditions* are those of requirement 27.
 - AC-35 [one-off]: Given Run, Start series and New training in the browser, then the layout of spec 0010 holds and the calculated numbers can be seen without a tooltip.
-- AC-36 [manual]: Given a new training with enemies, when the user sets the share, then it is clear how many enemies each stage gets.
+- AC-36 [manual]: Given a new training with enemies, when the user sets the enemies, then it is clear how many enemies each stage gets.
 
 ## Constraints and assumptions
 - Constraints: deletion uses the existing commands and their rules (specs 0007, 0013, 0014); no new rule about what may be deleted. No change of the messages to the trainer: Host already knows everything that is counted. No new package. The limit of 100,000 steps per episode stays.
@@ -211,8 +210,8 @@ Whether a model learns well is never checked.
   - The ticks of Series figures are kept by the page itself, because the selection of MudTable forgets rows of other pages (comment in `SeriesFiguresPage.razor`).
   - The rules of the table about moves are in `World.CanEnter` and `Episode.Apply`; `EpisodeResult.BlockedSteps` exists for training episodes too, but `PointRecorder` and `StageOutcomes` do not use it; the results of episodes have `blocked_steps` since spec 0007. For collisions there is no number yet, so results, points and stages need new columns.
   - The number of enemies is one value of the training for all stages (`TrainingGames`, `TrainingSettings.GetStepsPerTurn`); placing takes the first *n* of shuffled cells, so only *n* changes (`MapGenerator`); the limit is `EpisodeLimits.MaxEnemies`.
-- An equal share is not an equally hard map: the way to the exit is longer on a large map, and the smallest distance at the start is a number of cells. The share makes the density equal, no more.
-- Calculated: with 3% a map of 50x50 would have 75 enemies. With speeds 3 and 2 this is 153 steps per turn, so at most 653 turns instead of the usual 1,000. On 150x100 it would be 450 enemies and at most 110 turns.
+- Side or area: with the side the density falls on larger maps (3 per 10x10: 3%, 1.5% on 20x20, 0.6% on 50x50), but the way to the exit gets longer in the same measure, so the number of enemies near the way stays about the same (reasoning, not measured). With the area the density would stay and the hero would meet more enemies on every larger map: 12 on 20x20 and 75 on 50x50.
+- Calculated, speeds 3 and 2: 15 enemies on 50x50 are 33 steps per turn, so the usual 1,000 turns fit into the limit; 37 on 150x100 are 77, so at most 1,298 turns.
 - Assumption to check in the plan: the points of spec 0019 are not enough for requirement 9, because one point can cover several learnings; Host then has to keep the latest learnings of the running stage.
 
 ## Open questions
@@ -220,7 +219,8 @@ The text follows the proposals below. They are choices of the architect; the use
 1. Automatic name of a training: shall it also have the speed? Proposed: yes.
 2. Recordings: single recordings too, or only trainings and series? In the draft: yes, because the wish says every list; not confirmed by the user, easy to drop.
 3. *Start similar*: is the seed copied, or left empty? Proposed: copied, as the wish says all the same parameters, and it can be emptied with one click.
-4. More than 50 enemies on a map? Proposed: no, a share that gives more is refused. A higher limit is possible, but the speed of trainings and of the player with so many enemies has to be measured first.
-5. Does the share also replace the number in Run, series and presets? Proposed: yes.
+4. More than 50 enemies on a map? Proposed: no, a setting that gives more is refused. With the side this happens only on large maps, for example from 5 per 10x10 on 150x100.
+5. Does the setting also replace the number in Run, series and presets? Proposed: yes.
 6. *Walked into an enemy*: is "the hero saw the enemy and stepped into its cell" the right meaning of the user's "deliberately"? Proposed: yes.
 7. Are blocked steps and collisions also wanted for every stage on the page of a training? Proposed: yes, with the latest episodes, like *Found exits*.
+8. Do the enemies grow with the side or with the area of the map? Proposed: with the side, as in the example of the user (3 on 10x10, 6 on 20x20); the area would give 12 there.

@@ -32,3 +32,4 @@ updated: 2026-12-27
 - 2026-12-27: rows in every state can be ticked and deleted in one batch (user decision)
 - 2026-12-27: rows in one batch, *Start similar*, threshold 55 added
 - 2026-12-27: the user wants all improvements in one spec: drafts 0022 (blocked steps) and 0023 (share of enemies) merged into this one and deleted; time left also for the whole training
+- 2026-12-27: enemies are set per 10x10 instead of as a percentage (user decision); growth with the side is proposed
