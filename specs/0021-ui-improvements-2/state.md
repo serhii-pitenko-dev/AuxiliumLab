@@ -1,7 +1,7 @@
 # State: 0021-ui-improvements-2
 
 stage: plan       # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-27
 
 ## Next step
-- Write `plan.md`, review it with the user. Build order: part T first.
+- Plan written, waits for the confirmation of the user. Then stage `implement`, tasks T-1 to T-4 first.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -43,3 +43,4 @@ updated: 2026-12-27
 - 2026-12-27: external review round 1: 27 findings (3 blockers, 21 major, 3 minor), 24 accepted, 3 accepted partly, none rejected; the spec is changed (`reports/spec-review.md`)
 - 2026-12-27: spec approved by the user
 - 2026-12-27: preflight passed (WARN only for ports and Playwright, both not configured)
+- 2026-12-27: plan written; feasibility: a copy of a migrated database takes about 45 ms, the runner 3.6 s; the points of 0019 are not enough for the time left
