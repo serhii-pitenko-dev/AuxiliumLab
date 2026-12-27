@@ -92,10 +92,10 @@ public sealed class StartSimilarTrainingTests
         page.WaitForAssertion(() => Assert.HasCount(3, page.GetRows(Stages)));
 
         // Copied: it does not follow the settings any more, and no proposal replaces the stages.
-        await page.SetAsync(EnemyAmounts.ValueLabel, "2");
+        await page.SetAsync("Enemies: the value", "2");
         page.WaitForAssertion(() => Assert.AreEqual("2", page.GetRows(Stages)[2][6]));
         Assert.AreEqual("80", page.GetValue("Threshold, % of found exits"));
-        await page.SetAsync(EnemyAmounts.ValueLabel, "0");
+        await page.SetAsync("Enemies: the value", "0");
         page.Click("Start");
 
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
@@ -171,7 +171,7 @@ public sealed class StartSimilarTrainingTests
 
         page.Click("Propose stages");
         page.WaitForAssertion(() => Assert.Contains("No stages for 40x40 were proposed: " + Reason, GetHint()));
-        await page.SetAsync(EnemyAmounts.ValueLabel, "1.5");
+        await page.SetAsync("Enemies: the value", "1.5");
         page.WaitForAssertion(() => Assert.DoesNotContain(Reason, GetHint()));
 
         page.Click("Propose stages");
@@ -179,7 +179,7 @@ public sealed class StartSimilarTrainingTests
         page.Click("Start");
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
 
-        string GetHint() => page.GetDescription(EnemyAmounts.ValueLabel).TextContent;
+        string GetHint() => page.GetDescription("Enemies: the value").TextContent;
     }
 
     private UiTestContext CreateContext()

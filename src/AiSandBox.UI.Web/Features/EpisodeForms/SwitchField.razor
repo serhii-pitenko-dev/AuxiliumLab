@@ -1,0 +1,22 @@
+@* A switch with the explanation of its setting. *@
+<SettingHelp Setting="Setting" Class="@Class">
+    <MudSwitch T="bool" Value="Value" ValueChanged="ValueChanged" Color="Color.Primary" Size="Size" Label="@Setting.Label"
+               aria-describedby="@context" />
+</SettingHelp>
+
+@code {
+    [Parameter, EditorRequired]
+    public SettingText Setting { get; set; } = null!;
+
+    [Parameter]
+    public bool Value { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> ValueChanged { get; set; }
+
+    [Parameter]
+    public Size Size { get; set; } = Size.Medium;
+
+    [Parameter]
+    public string Class { get; set; } = "compact-switch";
+}

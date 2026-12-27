@@ -1,6 +1,7 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Training.Details;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
@@ -169,7 +170,7 @@ public sealed class TrainingPageTests
         Assert.DoesNotContain("Threshold", page.Markup);
         foreach (var text in new[]
         {
-            mode, "Learnings of the hero", "1,234", "Learnings of the enemies", "-3.5",
+            NameTexts.GetMode(mode), "Learnings of the hero", "1,234", "Learnings of the enemies", "-3.5",
             "Reward of every enemy for a catch", haveEnemiesLearned ? "1,111" : "2 enemies",
         })
         {

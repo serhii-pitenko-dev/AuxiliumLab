@@ -101,7 +101,8 @@ else
     {
         <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
             <MudText Class="mb-2" Typo="Typo.h6" HtmlTag="h2">Learning parameters</MudText>
-            <LabeledValues Lines="TrainingTexts.GetReported(training.LearningParameters)" />
+            <LabeledValues Lines="TrainingTexts.GetReported(training.LearningParameters)"
+                           GetSetting="SettingTexts.FindLearningParameter" />
             <MudText Class="mt-4 mb-2" Typo="Typo.h6" HtmlTag="h2">Versions of the trainer</MudText>
             <LabeledValues Lines="TrainingTexts.GetReported(training.Versions)" />
         </MudPaper>

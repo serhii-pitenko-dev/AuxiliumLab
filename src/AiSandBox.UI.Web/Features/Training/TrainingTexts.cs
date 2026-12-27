@@ -170,7 +170,7 @@ internal static class TrainingTexts
     public static IReadOnlyList<(string Label, string Value)> GetSettings(TrainingDto training, TimeZoneInfo zone) =>
     [
         ("Id", training.Id.ToString(Format.Culture)),
-        ("Who learns", training.Learns),
+        (SettingTexts.Learns.Label, NameTexts.GetMode(training.Learns)),
         .. training.LearningsPerPhase is { } perPhase
             ? [("Learnings per phase", $"{Format.Count(perPhase)}, the hero begins")]
             : NoLines,
@@ -179,7 +179,7 @@ internal static class TrainingTexts
             side.Learnings is { } learnings ? Format.Count(learnings) : Format.None)),
         .. training.Sides.Any(side => side.SeesEnemies) ? NoLines : [("Model", ModelList.SeesNoEnemies)],
         ("Block share", $"{training.BlockSharePercent}%"),
-        ("Actor speed", $"{training.ActorSpeed} steps per turn"),
+        (SettingTexts.HeroSpeed.Label, $"{training.ActorSpeed} steps per turn"),
         ("Vision radius", SeriesTexts.GetVision(training.VisionRadius)),
         .. training.Brain is { } brain
             ? [("Brain of the hero", SeriesTexts.GetBrain(brain, training.ModelName, training.ModelDeleted))]

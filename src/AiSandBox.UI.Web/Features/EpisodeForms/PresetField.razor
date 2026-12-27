@@ -5,11 +5,12 @@
 @implements IAsyncDisposable
 @inject IKeyInterceptorService Keys
 
-<CompactField Width="9rem" MaxWidth="14rem" Title="@CompactField.GetTitle(Label, Chosen?.Name ?? OwnSettings, Presets.Hint)">
+<FieldPlace Setting="SettingTexts.Preset" Layout="FieldLayout.Compact" Width="9rem" MaxWidth="14rem"
+            Shown="@(Chosen?.Name ?? OwnSettings)" Hint="@Presets.Hint" IsHintPinned="true" IsLocked="IsLocked" IsListOpen="isOpen">
     <div id="@fieldId" class="preset-field" @onclick="Open" @onkeydown="OpenWithKey">
-        <MudTextField T="string" Label="@Label" Placeholder="@OwnSettings" Value="@Chosen?.Name" ReadOnly="true"
-                      Margin="Margin.Dense" Disabled="IsLocked" HelperText="@Presets.Hint" Adornment="Adornment.End"
-                      AdornmentIcon="@Icons.Material.Filled.ArrowDropDown" aria-label="@Label" role="combobox"
+        <MudTextField T="string" @attributes="context" Placeholder="@OwnSettings" Value="@Chosen?.Name" ReadOnly="true"
+                      Disabled="IsLocked" Adornment="Adornment.End"
+                      AdornmentIcon="@Icons.Material.Filled.ArrowDropDown" role="combobox"
                       aria-haspopup="dialog" aria-expanded="@(isOpen ? "true" : "false")"
                       aria-controls="@(isOpen ? listId : null)" />
     </div>
@@ -21,10 +22,9 @@
     </MudPopover>
     @* Modal: otherwise a click into the question before a deletion would close the list. *@
     <MudOverlay Visible="isOpen" Modal="true" AutoClose="true" OnClosed="Close" />
-</CompactField>
+</FieldPlace>
 
 @code {
-    private const string Label = "Preset";
     private const string OwnSettings = "Own settings";
 
     private readonly string fieldId = $"preset-{Guid.NewGuid():N}";

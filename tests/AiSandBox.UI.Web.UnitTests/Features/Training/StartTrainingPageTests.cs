@@ -99,7 +99,7 @@ public sealed class StartTrainingPageTests
         context.Api.ProposedStages = (_, _) => answer.Task;
         await page.SetAsync("Width", "50");
         await page.SetAsync("Height", "10");
-        await page.SetAsync("Actor speed, steps per turn", "4");
+        await page.SetAsync("Hero speed", "4");
         await page.SetAsync("Episodes per stage", "500");
         Assert.HasCount(3, page.GetRows(Stages));
         Assert.AreEqual("PPO 30x30 b20 r5 s4", page.GetValue("Name"));
@@ -159,7 +159,7 @@ public sealed class StartTrainingPageTests
 
         await page.SetAsync("Turns of stage 1", "1000");
         AssertCalculated(page, 0, "3,000", "-0.000333", "9,000", "1");
-        await page.SetAsync("Actor speed, steps per turn", "1");
+        await page.SetAsync("Hero speed", "1");
         AssertCalculated(page, 0, "1,000", "-0.001", "3,000", "5");
         await page.SetAsync("Minus: whole episode without the exit", "-2");
         AssertCalculated(page, 0, "1,000", "-0.002", "3,000", "5");
@@ -177,7 +177,7 @@ public sealed class StartTrainingPageTests
         await page.SetAsync("Turns of stage 1", "5000");
         Assert.DoesNotContain("Turns x speed must be", page.Markup);
 
-        await page.SetAsync("Actor speed, steps per turn", "5");
+        await page.SetAsync("Hero speed", "5");
 
         page.WaitForAssertion(() => Assert.Contains("Turns x speed must be at most 20,000.", page.Markup));
         page.Click("Start");
@@ -312,7 +312,7 @@ public sealed class StartTrainingPageTests
 
         await page.SetAsync("Vision radius", "8");
         await page.SetAsync("Width of stage 3", "50");
-        await page.SetAsync(EnemyAmounts.ValueLabel, "2");
+        await page.SetAsync("Enemies: the value", "2");
         Assert.AreEqual("Mine", page.GetValue("Name"));
 
         await page.SetAsync("Name", "");
@@ -327,8 +327,7 @@ public sealed class StartTrainingPageTests
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
         Assert.IsNull(sent.Single().Training.Name);
 
-        Task KeepAsync(bool isOn) => page.FindAll("label").Single(label => label.TextContent.Trim() == "Keep my name")
-            .QuerySelector("input")!.ChangeAsync(isOn);
+        Task KeepAsync(bool isOn) => page.GetInput("Keep my name").ChangeAsync(isOn);
     }
 
     [TestMethod]
@@ -397,7 +396,8 @@ public sealed class StartTrainingPageTests
         await page.SetAsync("Name", "Another");
         page.WaitForAssertion(() => Assert.DoesNotContain("Not this name.", GetNameField()));
 
-        string GetNameField() => page.FindComponents<MudTextField<string>>().Single(field => field.Instance.Label == "Name").Markup;
+        string GetNameField() => page.FindComponents<MudTextField<string>>()
+            .Single(field => field.FindAll("input[aria-label='Name']").Count == 1).Markup;
     }
 
     [TestMethod]
@@ -676,10 +676,10 @@ public sealed class StartTrainingPageTests
         await using var context = CreateContext();
         var page = context.RenderPage<StartTrainingPage>();
 
-        await page.SetAsync("Actor speed, steps per turn", "11");
+        await page.SetAsync("Hero speed", "11");
         page.WaitForAssertion(() => Assert.IsTrue(page.GetButton("Propose stages").IsDisabled()));
         Assert.IsFalse(page.GetButton("Add below stage 1").IsDisabled());
-        await page.SetAsync("Actor speed, steps per turn", "10");
+        await page.SetAsync("Hero speed", "10");
 
         page.WaitForAssertion(() => Assert.IsFalse(page.GetButton("Propose stages").IsDisabled()));
     }
@@ -696,7 +696,7 @@ public sealed class StartTrainingPageTests
 
         page.WaitForAssertion(() => Assert.Contains(
             ErrorTexts.Get(ErrorCodes.TrainingNameTaken),
-            page.FindComponents<MudTextField<string>>().Single(field => field.Instance.Label == "Name").Markup));
+            page.GetDescription("Name").TextContent));
     }
 
     private static UiTestContext CreateContext()

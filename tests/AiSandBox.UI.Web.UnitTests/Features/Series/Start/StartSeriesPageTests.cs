@@ -399,8 +399,10 @@ public sealed class StartSeriesPageTests
         var page = context.RenderPage<StartSeriesPage>();
         ClickIn(GetRow(page, 0), "Duplicate");
 
-        Assert.AreSequenceEqual(["Random", "GoRight"], UiTestContext.ChooseBrain(page, GetRow(page, 0), "GoRight"));
-        Assert.AreSequenceEqual(["Random", "GoRight"], UiTestContext.ChooseBrain(page, GetRow(page, 1), "GoRight"));
+        Assert.AreSequenceEqual(
+            [UiTestContext.RandomInList, UiTestContext.GoRightInList], UiTestContext.ChooseBrain(page, GetRow(page, 0), "GoRight"));
+        Assert.AreSequenceEqual(
+            [UiTestContext.RandomInList, UiTestContext.GoRightInList], UiTestContext.ChooseBrain(page, GetRow(page, 1), "GoRight"));
         UiTestContext.ChooseBrain(page, GetRow(page, 1), "Random");
         Click(page, "Run");
 
@@ -518,7 +520,7 @@ public sealed class StartSeriesPageTests
         await SwitchAsync(page, "Record episodes", isOn: true);
 
         Assert.AreEqual(label, GetInput(page, label).GetAttribute("aria-label"));
-        Assert.StartsWith(label, GetInput(page, label).Closest("[title]")!.GetAttribute("title"));
+        Assert.AreEqual(label, page.GetHelp(label).Setting.Label);
         if (hint is not null)
         {
             Assert.AreEqual(hint, page.GetDescription(label).TextContent.Trim());
@@ -561,7 +563,7 @@ public sealed class StartSeriesPageTests
         Click(page, "Run");
 
         page.WaitForAssertion(() => Assert.AreEqual("Not this.", page.GetDescription(label).TextContent.Trim()));
-        Assert.EndsWith("Not this.", GetInput(page, label).Closest("[title]")!.GetAttribute("title"));
+        Assert.AreEqual("Not this.", page.GetHelp(label).Note);
     }
 
     [TestMethod]

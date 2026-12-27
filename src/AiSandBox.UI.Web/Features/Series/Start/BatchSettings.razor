@@ -1,49 +1,49 @@
 @* What all rows of a batch have in common: the seed and the recording. *@
 <MudForm @ref="form" Disabled="Disabled" FieldChanged="ValidateAsync">
     <div class="compact-fields">
-        <MudSwitch T="bool" Class="compact-switch" @bind-Value="Batch.HasSameSeed"
-                   @bind-Value:after="SameSeedSwitched.InvokeAsync" Color="Color.Primary" Label="Same seed for all" />
+        <SwitchField Setting="SettingTexts.SameSeed" @bind-Value="Batch.HasSameSeed"
+                     @bind-Value:after="SameSeedSwitched.InvokeAsync" />
         @if (Batch.HasSameSeed)
         {
-            <SeedField Label="Seed of all series" IsCompact="true" @bind-Value="Batch.Seed"
+            <SeedField Setting="@(SettingTexts.Seed with { Label = "Seed of all series" })" @bind-Value="Batch.Seed"
                         WhenEmpty="drawn at the first Run" Remark="@SeedRemark" />
         }
-        <MudSwitch T="bool" Class="compact-switch" @bind-Value="Recording.IsOn" Color="Color.Primary"
-                   Label="Record episodes" />
+        <SwitchField Setting="SettingTexts.RecordEpisodes" @bind-Value="Recording.IsOn" />
     </div>
     @if (Recording.IsOn)
     {
         <div class="compact-fields">
-            <CompactField Width="11rem"
-                          Title="@CompactField.GetTitle(
-                              "Outcome", GetOutcome(Recording.Outcome), GetOutcomeError(Recording.Outcome))">
-                <MudSelect T="string" Label="Outcome" @bind-Value="Recording.Outcome" ToStringFunc="GetOutcome"
-                           Margin="Margin.Dense" Validation="@(new Func<string?, string?>(GetOutcomeError))">
+            <FieldPlace Setting="SettingTexts.RecordingOutcome" Layout="FieldLayout.Compact" Width="11rem"
+                        Shown="@GetOutcome(Recording.Outcome)" Error="@GetOutcomeError(Recording.Outcome)"
+                        IsListOpen="isOutcomeOpen">
+                <MudSelect T="string" @attributes="context" @bind-Value="Recording.Outcome" ToStringFunc="GetOutcome"
+                           OpenChanged="@(value => isOutcomeOpen = value)"
+                           Validation="@(new Func<string?, string?>(GetOutcomeError))">
                     <MudSelectItem T="string" Value="null" />
                     @foreach (var outcome in Options.Outcomes)
                     {
                         <MudSelectItem @key="outcome" T="string" Value="outcome" />
                     }
                 </MudSelect>
-            </CompactField>
-            <LimitedNumberField Label="Steps from" Width="8rem" Limits="Options.Steps" @bind-Value="Recording.StepsFrom"
+            </FieldPlace>
+            <LimitedNumberField Setting="SettingTexts.RecordingStepsFrom" Width="8rem" Limits="Options.Steps" @bind-Value="Recording.StepsFrom"
                                 Hint="@StepsHint"
                                 Check="@(value => Recording.GetStepsFromError(value)
                                     ?? Batch.GetRecordingRefusal("stepsFrom", sent => sent.StepsFrom, value))" />
-            <LimitedNumberField Label="Steps to" Width="8rem" Limits="Options.Steps" @bind-Value="Recording.StepsTo"
+            <LimitedNumberField Setting="SettingTexts.RecordingStepsTo" Width="8rem" Limits="Options.Steps" @bind-Value="Recording.StepsTo"
                                 Hint="@StepsHint"
                                 Check="@(value =>
                                     Batch.GetRecordingRefusal("stepsTo", sent => sent.StepsTo, value))" />
             @* A new field when it is switched, so that a text that is no number does not stay in a disabled one. *@
-            <PathField @key="@($"from {Recording.HasPath}")" Label="Path / shortest from" ShortLabel="Path from"
+            <PathField @key="@($"from {Recording.HasPath}")" Setting="SettingTexts.RecordingPathFrom"
                        @bind-Value="Recording.PathFrom" Hint="@Recording.PathHint" Reason="@Recording.PathReason"
                        Check="@(value => Recording.GetPathFromError(value)
                            ?? Batch.GetRecordingRefusal("pathFrom", sent => sent.PathFrom, value))" />
-            <PathField @key="@($"to {Recording.HasPath}")" Label="Path / shortest to" ShortLabel="Path to"
+            <PathField @key="@($"to {Recording.HasPath}")" Setting="SettingTexts.RecordingPathTo"
                        @bind-Value="Recording.PathTo" Hint="@Recording.PathHint" Reason="@Recording.PathReason"
                        Check="@(value => Recording.GetPathToError(value)
                            ?? Batch.GetRecordingRefusal("pathTo", sent => sent.PathTo, value))" />
-            <LimitedNumberField Label="Maximum recordings" Width="8.5rem" Limits="Options.Maximum"
+            <LimitedNumberField Setting="SettingTexts.RecordingMaximum" Width="8.5rem" Limits="Options.Maximum"
                                 @bind-Value="Recording.Maximum"
                                 Hint="@($"{LimitTexts.GetHint(Options.Maximum)}, empty: {Options.Maximum.Default}")"
                                 Check="@(value =>
@@ -54,6 +54,7 @@
 
 @code {
     private MudForm form = null!;
+    private bool isOutcomeOpen;
 
     [Parameter, EditorRequired]
     public SeriesBatch Batch { get; set; } = null!;

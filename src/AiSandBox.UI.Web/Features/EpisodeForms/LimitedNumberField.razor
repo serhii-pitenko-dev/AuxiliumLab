@@ -1,27 +1,22 @@
 @* A whole number with limits: they are its hint, and a value outside of them is an error. Min and Max of the field are not
    used, because they change the value silently. *@
-@if (Width is null)
-{
-    @Field
-}
-else
-{
-    <CompactField Width="@Width" Title="@CompactField.GetTitle(Label, GetError(Value) ?? ShownHint)">@Field</CompactField>
-}
+<FieldPlace Setting="Setting" Layout="Layout" Width="@Width" Hint="@(Reason ?? Hint ?? LimitTexts.GetHint(Limits))"
+            IsHintPinned="@(Reason is not null)" Error="@GetError(Value)" IsLocked="Disabled"
+            IsHoverable="@(Layout != FieldLayout.Wide)">
+    <MudNumericField T="int?" @attributes="context" Value="Value" ValueChanged="ValueChanged" Disabled="Disabled"
+                     Clearable="@(!Required)" OnBlur="Blurred" OnKeyUp="KeyReleased"
+                     Validation="@(new Func<int?, string?>(GetError))" @oninput="Typing" />
+</FieldPlace>
 
 @code {
-    /// <summary>The full label. In a compact field it is the tooltip and the name for screen readers.</summary>
     [Parameter, EditorRequired]
-    public string Label { get; set; } = "";
+    public SettingText Setting { get; set; } = null!;
 
-    /// <summary>What a compact field shows as its label, when the full one is too long.</summary>
+    /// <summary>A wide field is in a table: the head of its column has the tooltip for the mouse.</summary>
     [Parameter]
-    public string? ShortLabel { get; set; }
+    public FieldLayout Layout { get; set; } = FieldLayout.Compact;
 
-    /// <summary>
-    /// The field is compact and has this width, in CSS units: its hint is shown only with the focus. Null: a field as wide
-    /// as its place, with its hint always shown.
-    /// </summary>
+    /// <summary>In CSS units. Null for a wide field.</summary>
     [Parameter]
     public string? Width { get; set; }
 
@@ -60,16 +55,6 @@ else
     /// <summary>What else is wrong with a value within the limits, for example what the server said about it.</summary>
     [Parameter]
     public Func<int?, string?>? Check { get; set; }
-
-    private string ShownHint => Reason ?? Hint ?? LimitTexts.GetHint(Limits);
-
-    private RenderFragment Field =>
-        @<MudNumericField T="int?" Label="@(ShortLabel ?? Label)" aria-label="@(Width is null ? null : Label)" Value="Value"
-                          ValueChanged="ValueChanged" Disabled="Disabled" Clearable="@(!Required)"
-                          Margin="@(Width is null ? Margin.None : Margin.Dense)" OnBlur="Blurred" OnKeyUp="KeyReleased"
-                          Validation="@(new Func<int?, string?>(GetError))" HelperText="@ShownHint"
-                          HelperTextOnFocus="@(Width is not null && Reason is null)"
-                          @oninput="Typing" />;
 
     private EventCallback<FocusEventArgs> Blurred =>
         Left.HasDelegate ? EventCallback.Factory.Create<FocusEventArgs>(this, () => Left.InvokeAsync()) : default;

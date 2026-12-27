@@ -15,7 +15,8 @@ public sealed class ModelChoiceTests
     private static readonly ModelDto Failed = new(
         2, "Half", ActorSides.Hero, VisionRadius: 3, SeesEnemies: true, TrainingFailed: true);
 
-    private static readonly string[] Choices = ["Random", "GoRight", TestData.Model.Name, "Half (training failed)"];
+    private static readonly string[] Choices =
+        [UiTestContext.RandomInList, UiTestContext.GoRightInList, TestData.Model.Name, "Half (training failed)"];
 
     private readonly List<IEpisodeSettingsDto> sent = [];
     private readonly List<PresetDto> presets = [TestData.DefaultPreset];
@@ -46,7 +47,7 @@ public sealed class ModelChoiceTests
     {
         await using var context = CreateContext();
         var page = Render(context, isLiveRun);
-        await page.SetAsync(EnemyAmounts.ValueLabel, "2");
+        await page.SetAsync("Enemies: the value", "2");
 
         UiTestContext.ChooseBrain(page, page, TestData.Model.Name);
 
@@ -105,7 +106,7 @@ public sealed class ModelChoiceTests
 
         string[] labels =
         [
-            "Preset", "Brain", "Width", "Height", "Block share, %", "Maximum turns", "Actor speed, steps per turn",
+            "Preset", "Brain", "Width", "Height", "Block share, %", "Maximum turns", "Hero speed",
             "Vision radius", .. isLiveRun
                 ? new[] { "Seed", "Steps per second", "Pause between turns, s" }
                 : ["Seed of all series", "Episodes", "Threads"],
@@ -113,7 +114,8 @@ public sealed class ModelChoiceTests
         foreach (var label in labels)
         {
             Assert.AreEqual(label, page.GetInput(label).GetAttribute("aria-label"));
-            Assert.StartsWith(label, page.GetInput(label).Closest("[title]")!.GetAttribute("title"));
+            Assert.AreEqual(label, page.GetHelp(label).Setting.Label);
+            Assert.AreEqual(page.GetHelp(label).Setting.Explanation, page.GetExplanation(page.GetInput(label)));
         }
 
         foreach (var icon in new[] { "Save as preset" })
@@ -132,17 +134,17 @@ public sealed class ModelChoiceTests
         var old = Failed with { SeesEnemies = false };
         context.Api.Models = _ => Task.FromResult<IReadOnlyList<ModelDto>>([TestData.Model, old, TestData.EnemyModel]);
         var page = Render(context, isLiveRun);
-        await page.SetAsync(EnemyAmounts.ValueLabel, "2");
+        await page.SetAsync("Enemies: the value", "2");
 
         Assert.AreSequenceEqual(
-            ["Random", "Chaser", TestData.EnemyModel.Name],
+            [UiTestContext.RandomInList, UiTestContext.ChaserInList, TestData.EnemyModel.Name],
             UiTestContext.ChooseBrain(page, page, TestData.EnemyModel.Name, "Enemy brain"));
 
         page.WaitForAssertion(() => Assert.IsTrue(page.GetInput("Enemy vision radius").IsDisabled()));
         Assert.AreEqual("The one of the model", page.GetDescription("Enemy vision radius").TextContent.Trim());
         Assert.IsFalse(page.GetInput("Vision radius").IsDisabled());
         Assert.AreSequenceEqual(
-            ["Random", "GoRight", TestData.Model.Name, "Half (training failed, does not see enemies)"],
+            [UiTestContext.RandomInList, UiTestContext.GoRightInList, TestData.Model.Name, "Half (training failed, does not see enemies)"],
             UiTestContext.ChooseBrain(page, page, "GoRight"));
         page.Click("Run");
         page.WaitForAssertion(() => Assert.HasCount(1, sent));

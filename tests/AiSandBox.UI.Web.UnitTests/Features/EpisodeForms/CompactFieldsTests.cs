@@ -24,7 +24,7 @@ public sealed class CompactFieldsTests
     [DataRow(true, "Height", "2 to 100", "1", "Must be 2 to 100.")]
     [DataRow(true, "Block share, %", "0 to 90", "91", "Must be 0 to 90.")]
     [DataRow(true, "Maximum turns", "1 to 10,000", "", "Must be 1 to 10,000.")]
-    [DataRow(true, "Actor speed, steps per turn", "1 to 10", "11", "Must be 1 to 10.")]
+    [DataRow(true, "Hero speed", "1 to 10", "11", "Must be 1 to 10.")]
     [DataRow(true, "Vision radius", "-1 to 100, -1: the whole map", "-2", "Must be -1 to 100.")]
     [DataRow(true, "Seed", "Any whole number, up to 19 digits; empty: drawn by Host", "many", "Not a valid number")]
     [DataRow(true, Speed, "1 to 50", "51", "Must be 1 to 50.")]
@@ -34,7 +34,7 @@ public sealed class CompactFieldsTests
     [DataRow(false, "Height", "2 to 100", "1", "Must be 2 to 100.")]
     [DataRow(false, "Block share, %", "0 to 90", "91", "Must be 0 to 90.")]
     [DataRow(false, "Maximum turns", "1 to 10,000", "", "Must be 1 to 10,000.")]
-    [DataRow(false, "Actor speed, steps per turn", "1 to 10", "11", "Must be 1 to 10.")]
+    [DataRow(false, "Hero speed", "1 to 10", "11", "Must be 1 to 10.")]
     [DataRow(false, "Vision radius", "-1 to 100, -1: the whole map", "-2", "Must be -1 to 100.")]
     [DataRow(false, "Episodes", "1 to 1,000,000", "0", "Must be 1 to 1,000,000.")]
     [DataRow(false, "Threads", "1 to 24, empty: as in appsettings.json, now 12", "25", "Must be 1 to 24.")]
@@ -59,14 +59,14 @@ public sealed class CompactFieldsTests
     [DataRow(true, "height", "Height")]
     [DataRow(true, "blockSharePercent", "Block share, %")]
     [DataRow(true, "maxTurns", "Maximum turns")]
-    [DataRow(true, "actorSpeed", "Actor speed, steps per turn")]
+    [DataRow(true, "actorSpeed", "Hero speed")]
     [DataRow(true, "visionRadius", "Vision radius")]
     [DataRow(true, "brain", "Brain")]
     [DataRow(false, "width", "Width")]
     [DataRow(false, "height", "Height")]
     [DataRow(false, "blockSharePercent", "Block share, %")]
     [DataRow(false, "maxTurns", "Maximum turns")]
-    [DataRow(false, "actorSpeed", "Actor speed, steps per turn")]
+    [DataRow(false, "actorSpeed", "Hero speed")]
     [DataRow(false, "visionRadius", "Vision radius")]
     [DataRow(false, "brain", "Brain")]
     [DataRow(false, "episodes", "Episodes")]
@@ -82,7 +82,7 @@ public sealed class CompactFieldsTests
 
         page.WaitForAssertion(() => Assert.StartsWith("Not this.", page.GetDescription(label).TextContent.Trim()));
         AssertErrorIsShown(page, label);
-        Assert.Contains("Not this.", page.GetInput(label).Closest("[title]")!.GetAttribute("title")!);
+        Assert.Contains("Not this.", page.GetHelp(label).Note!);
     }
 
     [TestMethod]

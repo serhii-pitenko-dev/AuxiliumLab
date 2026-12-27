@@ -14,13 +14,14 @@ internal sealed class SideBrains(string side, IReadOnlyList<string> brains)
         .. models.Get(side).Select(model => BrainChoice.Of(model.Id)),
     ];
 
+    /// <summary>For the closed field and for errors.</summary>
     /// <param name="choice">Null: nothing is chosen.</param>
     /// <param name="models">Those that are known.</param>
     /// <param name="nameOfUnknown">The name of a model that is not in the list, null when it is not known.</param>
     public string? GetLabel(BrainChoice? choice, ModelList models, Func<long, string?>? nameOfUnknown = null) => choice switch
     {
         null => null,
-        { ModelId: null } => choice.Brain,
+        { ModelId: null } => choice.Brain is { } brain ? NameTexts.GetBrain(brain) : null,
         { ModelId: { } id } => models.Find(id, side) is { } model
             ? ModelList.GetLabel(model)
             : nameOfUnknown?.Invoke(id) ?? $"Model {id}",

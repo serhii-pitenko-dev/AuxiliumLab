@@ -119,6 +119,7 @@ internal static class TestData
             RewardDecimals = 2,
             ThresholdPercent = new LimitsDto(1, 100, 55),
             ThresholdPercentWithoutEnemies = 80,
+            LatestEpisodes = 1000,
             Episodes = new LimitsDto(100, 1_000_000, 10_000),
             MaxTurns = new LimitsDto(1, 10_000, null),
             MaxEpisodeSteps = 20_000,

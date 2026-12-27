@@ -15,6 +15,9 @@ internal static class SeriesTexts
     /// <summary>For a copied seed.</summary>
     public const string EqualSeed = "An equal seed with equal map settings gives equal maps";
 
+    /// <summary>The vision radius that has no limit.</summary>
+    public const int WholeMap = -1;
+
     /// <summary>Everything that was given at the start, except the number of episodes.</summary>
     public static IReadOnlyList<(string Label, string Value)> GetSettings(SeriesDto series) =>
     [
@@ -22,7 +25,7 @@ internal static class SeriesTexts
         ("Block share", series.BlockSharePercent is { } share ? $"{share}%" : Format.None),
         ("Map source", GetMapSource(series.MapSource)),
         ("Maximum turns", Format.Count(series.MaxTurns)),
-        ("Actor speed", $"{series.ActorSpeed} steps per turn"),
+        (SettingTexts.HeroSpeed.Label, $"{series.ActorSpeed} steps per turn"),
         ("Vision radius", GetVision(series.VisionRadius)),
         ("Brain", GetBrain(series)),
         ("Enemies", GetEnemies(series.Enemies)),
@@ -38,9 +41,9 @@ internal static class SeriesTexts
 
     /// <summary>A brain, or the name of a trained model: <c>PPO 30x30 b20 r5 #3 (deleted)</c></summary>
     public static string GetBrain(string brain, string? modelName, bool isModelDeleted) =>
-        isModelDeleted ? $"{modelName ?? brain} (deleted)" : modelName ?? brain;
+        isModelDeleted ? $"{modelName ?? NameTexts.GetBrain(brain)} (deleted)" : modelName ?? NameTexts.GetBrain(brain);
 
-    /// <summary>The brains of both sides: <c>GoRight against 3 x Chaser</c>, without enemies only that of the hero.</summary>
+    /// <summary>The brains of both sides: <c>Go right against 3 x Chaser</c>, without enemies only that of the hero.</summary>
     public static string GetBrains(SeriesDto series) => series.Enemies.Count > 0
         ? $"{GetBrain(series)} against {series.Enemies.Count} x {GetBrain(series.Enemies)}"
         : GetBrain(series);
@@ -69,11 +72,15 @@ internal static class SeriesTexts
     /// <summary>A vision radius: 5 cells, own cell only, whole map.</summary>
     public static string GetVision(int radius) => radius switch
     {
-        -1 => "whole map",
+        WholeMap => "whole map",
         0 => "own cell only",
         1 => "1 cell",
         _ => $"{Format.Count(radius)} cells",
     };
+
+    /// <summary>The limits of a vision radius: -1 to 100, -1: the whole map.</summary>
+    public static string GetHintOfVision(LimitsDto limits) =>
+        limits.Min <= WholeMap ? $"{LimitTexts.GetHint(limits)}, {WholeMap}: the whole map" : LimitTexts.GetHint(limits);
 
     public static string GetFailureReason(string reason) => reason switch
     {

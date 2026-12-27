@@ -10,10 +10,6 @@ namespace AiSandBox.UI.Web.Features.EpisodeForms;
 /// </summary>
 internal static class EnemyAmounts
 {
-    public const string WayLabel = "Enemies: the way";
-
-    public const string ValueLabel = "Enemies: the value";
-
     /// <param name="name">Of the API. Null: a fixed number.</param>
     public static EnemyWay GetWay(string? name) => name is null ? EnemyWay.FixedNumber : Enum.Parse<EnemyWay>(name, ignoreCase: true);
 
@@ -77,15 +73,6 @@ internal static class EnemyAmounts
             ? $"Gives {Format.Count(count)} enemies {map} with {width}x{height}, but at most {EnemyAmount.MaxCount} are possible. "
                 + $"The largest value there is {Show(amount.GetLargestValue(width, height))}."
             : null;
-
-    public static string GetName(EnemyWay way) => way switch
-    {
-        EnemyWay.FixedNumber => "Fixed number",
-        EnemyWay.PercentOfCells => "% of cells",
-        EnemyWay.Per10x10ByArea => "Per 10x10, by area",
-        EnemyWay.Per10x10BySide => "Per 10x10, by side",
-        _ => way.ToString(),
-    };
 
     /// <summary>
     /// <c>3 enemies</c>, <c>3% of cells</c>, <c>3 per 10x10 by area</c>, <c>3 per 10x10 by side</c>. The value 0 is the same in every

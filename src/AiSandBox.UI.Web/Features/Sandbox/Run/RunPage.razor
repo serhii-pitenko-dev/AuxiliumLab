@@ -31,7 +31,7 @@
                                        Models="Models" Disabled="isStarting">
                     <BeforeNumbers>
                         <MudForm @ref="seedForm" Class="compact-form" Disabled="isStarting">
-                            <SeedField Label="Seed" IsCompact="true" @bind-Value="seed"
+                            <SeedField @bind-Value="seed"
                                        Remark="@(Source is { IsCopy: true, Name: not null } ? SeriesTexts.EqualSeed : null)" />
                         </MudForm>
                         <div class="compact-break"></div>

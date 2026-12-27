@@ -89,6 +89,108 @@ h1:focus {
     margin-top: 1.125rem;
 }
 
+/*
+ * The same with the label to the left of its field, on the same line. Such a line is broken only between the fields. The hint or
+ * error has the width of the label and the field together.
+ */
+.row-fields {
+    align-items: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.row-fields, .row-group {
+    column-gap: 0.75rem;
+}
+
+.row-field, .row-check, .row-group {
+    align-items: baseline;
+    display: flex;
+    max-width: 100%;
+    position: relative;
+}
+
+.row-group {
+    flex: none;
+    padding-bottom: 2.125rem;
+}
+
+/* Its hint has the width of the group. */
+.row-group .row-field {
+    padding-bottom: 0;
+    position: static;
+}
+
+.row-field {
+    column-gap: 0.375rem;
+}
+
+.row-field .mud-input-control {
+    position: static;
+}
+
+.row-field .mud-input-control-helper-container {
+    top: calc(100% - 2.125rem);
+}
+
+.row-field input {
+    text-overflow: ellipsis;
+}
+
+.row-label, .row-text, .row-check {
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+.row-label, .row-check .mud-typography {
+    color: var(--mud-palette-text-secondary);
+}
+
+.row-check .mud-typography {
+    font-size: inherit;
+}
+
+/* The place of its tooltip is no part of the line. */
+.row-field > .mud-popover-cascading-value, .row-check > .mud-popover-cascading-value {
+    position: absolute;
+}
+
+.row-value {
+    min-width: 0;
+}
+
+.row-title {
+    line-height: 2.25rem;
+    min-width: 4rem;
+}
+
+/* One tooltip per setting. It never takes the mouse from what is under it. */
+.setting-tooltip {
+    font-weight: 400;
+    max-width: 26rem;
+    pointer-events: none;
+    text-align: start;
+}
+
+.setting-tooltip-title {
+    font-weight: 700;
+}
+
+/* The place of a locked setting for the keyboard, over its label and value. */
+.mud-tooltip-root:has(> .setting-locked) {
+    position: relative;
+}
+
+.setting-locked {
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
+}
+
+.compact-field > .setting-locked {
+    bottom: 2.125rem;
+}
+
 .compact-buttons {
     display: flex;
     margin-inline: -0.5rem;

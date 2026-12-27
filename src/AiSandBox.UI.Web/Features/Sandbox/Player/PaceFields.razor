@@ -2,26 +2,23 @@
    these fields shows the same PlayerPace. *@
 @implements IDisposable
 
-@if (IsCompact)
-{
-    <CompactField Width="8rem" Title="@CompactField.GetTitle(SpeedLabel, GetSpeedError(speed) ?? SpeedHint)">
-        @SpeedField
-    </CompactField>
-    <CompactField Width="10.5rem" Title="@CompactField.GetTitle(PauseLabel, GetPauseError(pause) ?? PauseHint)">
-        @PauseField
-    </CompactField>
-}
-else
-{
-    <div class="ms-4" style="width: 7rem">@SpeedField</div>
-    <div style="width: 10rem">@PauseField</div>
-}
-<MudSwitch T="bool" Class="@(IsCompact ? "compact-switch" : null)" Label="As fast as possible" Color="Color.Primary"
-           Size="Size.Small" Value="Pace.IsFastest" ValueChanged="@(value => Pace.IsFastest = value)" />
+<FieldPlace Setting="SettingTexts.StepsPerSecond" Layout="Layout" Width="@(IsCompact ? "8rem" : "7rem")"
+            Hint="@(IsCompact ? SpeedHint : null)" IsHintPinned="Pace.IsFastest" Error="@GetSpeedError(speed)"
+            IsLocked="Pace.IsFastest">
+    <MudNumericField T="int?" @attributes="context" Margin="Margin.Dense" Value="speed" ValueChanged="SetSpeed" Immediate="true"
+                     Disabled="Pace.IsFastest" Validation="@(new Func<int?, string?>(GetSpeedError))" />
+</FieldPlace>
+<FieldPlace Setting="SettingTexts.PauseBetweenTurns" Layout="Layout" Width="@(IsCompact ? "10.5rem" : "10rem")"
+            Hint="@(IsCompact ? PauseHint : null)" IsHintPinned="Pace.IsFastest" Error="@GetPauseError(pause)"
+            IsLocked="Pace.IsFastest">
+    <MudNumericField T="decimal?" @attributes="context" Margin="Margin.Dense" Value="pause" ValueChanged="SetPause" Step="0.5m"
+                     Immediate="true" Disabled="Pace.IsFastest" Culture="Format.PointOnly"
+                     Validation="@(new Func<decimal?, string?>(GetPauseError))" />
+</FieldPlace>
+<SwitchField Setting="SettingTexts.AsFastAsPossible" Class="@(IsCompact ? "compact-switch" : "")" Size="Size.Small"
+             Value="Pace.IsFastest" ValueChanged="@(value => Pace.IsFastest = value)" />
 
 @code {
-    private const string SpeedLabel = "Steps per second";
-    private const string PauseLabel = "Pause between turns, s";
     private const string LockedReason = "Not used: as fast as possible";
 
     private static readonly LimitsDto SpeedLimits = new(1, 50, null);
@@ -41,23 +38,12 @@ else
     [Parameter]
     public bool IsCompact { get; set; }
 
+    private FieldLayout Layout => IsCompact ? FieldLayout.Compact : FieldLayout.Wide;
+
     private string SpeedHint => Pace.IsFastest ? LockedReason : LimitTexts.GetHint(SpeedLimits);
 
     private string PauseHint =>
         Pace.IsFastest ? LockedReason : $"{LimitTexts.GetHint(PauseLimits)}, at most 1 decimal";
-
-    private RenderFragment SpeedField =>
-        @<MudNumericField T="int?" Label="@SpeedLabel" aria-label="@SpeedLabel" Value="speed" ValueChanged="SetSpeed"
-                          Immediate="true" Disabled="Pace.IsFastest" Margin="Margin.Dense"
-                          HelperText="@(IsCompact ? SpeedHint : null)" HelperTextOnFocus="@(!Pace.IsFastest)"
-                          Validation="@(new Func<int?, string?>(GetSpeedError))" />;
-
-    private RenderFragment PauseField =>
-        @<MudNumericField T="decimal?" Label="@PauseLabel" aria-label="@PauseLabel" Value="pause" ValueChanged="SetPause"
-                          Step="0.5m" Immediate="true" Disabled="Pace.IsFastest" Margin="Margin.Dense"
-                          Culture="Format.PointOnly" HelperText="@(IsCompact ? PauseHint : null)"
-                          HelperTextOnFocus="@(!Pace.IsFastest)"
-                          Validation="@(new Func<decimal?, string?>(GetPauseError))" />;
 
     public void Dispose() => Pace.Changed -= OnPaceChanged;
 

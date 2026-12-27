@@ -60,7 +60,7 @@ public sealed class OptionsApiTests
             "visionRadius":{"min":1,"max":10,"default":5},
             "exitReward":{"min":0.1,"max":100,"default":1},
             "penalty":{"min":-100,"max":0,"default":-1},"catchBonus":{"min":0,"max":100,"default":0.2},"rewardDecimals":2,
-            "thresholdPercent":{"min":1,"max":100,"default":55},"thresholdPercentWithoutEnemies":80,
+            "thresholdPercent":{"min":1,"max":100,"default":55},"thresholdPercentWithoutEnemies":80,"latestEpisodes":1000,
             "episodes":{"min":100,"max":1000000,"default":10000},
             "maxTurns":{"min":1,"max":10000,"default":null},"maxEpisodeSteps":20000,
             "rollout":{"episodesPerGame":3,"minStepsPerGame":2048,"steps":16384,"minGames":1,"maxGames":8,"gamesWithEnemies":8,"decisionsWithEnemies":8192},

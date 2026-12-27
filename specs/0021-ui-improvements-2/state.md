@@ -1,7 +1,7 @@
 # State: 0021-ui-improvements-2
 
 stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,9 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-27
 
 ## Next step
-- Last (T-17 to T-19), then test round 1, slice 2. The measurement OC-4 and the three passes of AC-48 only when the user says that the computer is free.
+- All tasks T-1 to T-19 are committed. STOP here (user, 2026-12-27): the weekly limit resets on 2026-12-31 16:00, the rest of it is for the questions of the user about the code.
+- Start no test run until the user says so (user, 2026-12-27). This is for the affected tests over parts A to Last and for the measurement OC-4 with the three passes of AC-48, which also needs a free computer.
+- After the reset: test round 1, slice 2 (parts A, B, C, D, Last), review, one full run.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -55,3 +57,4 @@ updated: 2026-12-27
 - 2026-12-27: T-11 done, part B complete (report implement-6). Decided: the value 0 is one group in the charts whatever the way (requirement 20). Left for T-12: a proposal that is not possible is also shown at the value field, without blocking the start (requirement 23)
 - 2026-12-27: T-12, T-13 done, part C complete, with the leftover of T-11 (report implement-7)
 - 2026-12-27: T-14, T-15, T-16 done, part D complete, migration Collisions, run only on test databases (report implement-8). For the tester: AC-25 second part, AC-12 with both sides, AC-17 and 18 in PointsBySpec have no independent check yet
+- 2026-12-27: T-17, T-18, T-19 done, all tasks implemented (report implement-9). Its 3 open questions about small UI details go into test round 1, slice 2

@@ -50,15 +50,15 @@
                                Models="Models" Disabled="IsLocked">
             <AfterNumbers>
                 <MudForm @ref="form" Class="compact-form" Disabled="IsLocked">
-                    <LimitedNumberField Label="Episodes" Width="6.5rem" Limits="Row.Form.Options.Episodes" Required="true"
+                    <LimitedNumberField Setting="SettingTexts.Episodes" Width="6.5rem" Limits="Row.Form.Options.Episodes" Required="true"
                                         @bind-Value="Row.Episodes"
                                         Check="@(value => Row.GetRefusal("episodes", sent => sent.Episodes, value))" />
-                    <LimitedNumberField Label="Threads" Width="6rem" Limits="Row.Form.Options.Threads"
+                    <LimitedNumberField Setting="SettingTexts.Threads" Width="6rem" Limits="Row.Form.Options.Threads"
                                         @bind-Value="Row.Threads" Hint="@ThreadsHint"
                                         Check="@(value => Row.GetRefusal("threads", sent => sent.Threads, value))" />
                     @if (!HasSameSeed)
                     {
-                        <SeedField Label="Seed" IsCompact="true" @bind-Value="Row.Seed" />
+                        <SeedField @bind-Value="Row.Seed" />
                     }
                 </MudForm>
             </AfterNumbers>

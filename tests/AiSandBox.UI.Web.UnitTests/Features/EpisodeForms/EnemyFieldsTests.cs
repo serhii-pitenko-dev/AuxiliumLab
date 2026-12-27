@@ -15,9 +15,9 @@ namespace AiSandBox.UI.Web.UnitTests.Features.EpisodeForms;
 [TestClass]
 public sealed class EnemyFieldsTests
 {
-    private const string Count = EnemyAmounts.ValueLabel;
-    private const string Distance = "Smallest distance of the enemies to the hero at the start";
-    private const string Speed = "Enemy speed, steps per turn";
+    private const string Count = "Enemies: the value";
+    private const string Distance = "Min distance to hero at start";
+    private const string Speed = "Enemy speed";
     private const string Radius = "Enemy vision radius";
     private const string Brain = "Enemy brain";
 
@@ -144,7 +144,7 @@ public sealed class EnemyFieldsTests
         };
         var page = Render(context, isRun: false);
         page.WaitForAssertion(() => Assert.AreEqual("4", page.GetValue(Count)));
-        Assert.AreEqual(("GoRight", "Random", "6"), (page.GetValue("Brain"), page.GetValue(Brain), page.GetValue(Distance)));
+        Assert.AreEqual(("Go right", "Random", "6"), (page.GetValue("Brain"), page.GetValue(Brain), page.GetValue(Distance)));
         Assert.AreEqual("Default", page.GetValue("Preset"));
 
         await page.SetAsync(Speed, "2");

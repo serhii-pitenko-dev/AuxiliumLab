@@ -1,4 +1,5 @@
 using AiSandBox.SharedKernel;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
 using Bunit;
@@ -28,9 +29,19 @@ internal static class PageParts
 
         public IElement GetInput(string label) => part.GetInputs(label).Single();
 
-        /// <summary>The hint or error that a screen reader reads with the field.</summary>
+        /// <summary>The hint or error that a screen reader reads with the field, after the explanation of the setting.</summary>
         public IElement GetDescription(string label) =>
-            part.Find($"[id='{part.GetInput(label).GetAttribute("aria-describedby")}']");
+            part.GetDescriptions(part.GetInput(label)).Single(item => !item.HasAttribute("hidden"));
+
+        /// <summary>What a screen reader reads about a setting: its explanation.</summary>
+        public string GetExplanation(IElement element) =>
+            part.GetDescriptions(element).Single(item => item.HasAttribute("hidden")).TextContent;
+
+        private IElement[] GetDescriptions(IElement element) =>
+        [
+            .. (element.GetAttribute("aria-describedby") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .SelectMany(id => part.FindAll($"[id='{id}']")),
+        ];
 
         /// <summary>The hint is there for screen readers, but seen only while the field has the focus.</summary>
         public bool IsHintOnlyWithFocus(string label) =>
@@ -43,6 +54,10 @@ internal static class PageParts
 
     extension(IRenderedComponent<MainLayout> page)
     {
+        /// <summary>What the tooltip of a setting is made of.</summary>
+        public SettingHelp GetHelp(string label) => page.FindComponents<SettingHelp>()
+            .Single(help => help.FindAll($"input[aria-label='{label}']").Count == 1).Instance;
+
         public Task SetAsync(string label, string value) => page.GetInput(label).ChangeAsync(value);
 
         public string? GetValue(string label) => page.GetInput(label).GetAttribute("value");

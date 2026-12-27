@@ -16,9 +16,9 @@ namespace AiSandBox.UI.Web.UnitTests.Features.Training;
 public sealed class TrainingWithEnemiesPageTests
 {
     private const string Stages = ".new-stages";
-    private const string Count = EnemyAmounts.ValueLabel;
-    private const string Distance = "Smallest distance of the enemies to the hero at the start";
-    private const string Speed = "Enemy speed, steps per turn";
+    private const string Count = "Enemies: the value";
+    private const string Distance = "Min distance to hero at start";
+    private const string Speed = "Enemy speed";
     private const string Radius = "Enemy vision radius";
     private const string PerStage = "Episodes per stage";
     private const string PerPhase = "Learnings per phase";
@@ -74,7 +74,7 @@ public sealed class TrainingWithEnemiesPageTests
         page.WaitForAssertion(() => Assert.IsTrue(page.GetInput(Radius).IsDisabled()));
         await SetAsync(
             page,
-            ("Block share, %", "11"), ("Actor speed, steps per turn", "4"), ("Vision radius", "6"), (Distance, "7"), (Speed, "5"),
+            ("Block share, %", "11"), ("Hero speed", "4"), ("Vision radius", "6"), (Distance, "7"), (Speed, "5"),
             (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.75"), ("Threshold, % of found exits", "41"),
             ("Seed", "8"), ("Turns of stage 2", "51"));
 
@@ -117,7 +117,7 @@ public sealed class TrainingWithEnemiesPageTests
         Assert.IsEmpty(page.FindAll("[aria-label='Stage 1 with enemies']"));
 
         Assert.AreSequenceEqual(
-            ["Random", "GoRight", TestData.Model.Name],
+            [UiTestContext.RandomInList, UiTestContext.GoRightInList, TestData.Model.Name],
             UiTestContext.ChooseBrain(page, page, TestData.Model.Name, "Brain of the hero"));
         page.WaitForAssertion(() => Assert.IsTrue(page.GetInput("Vision radius").IsDisabled()));
         await SetAsync(
@@ -168,7 +168,7 @@ public sealed class TrainingWithEnemiesPageTests
         {
             page.WaitForAssertion(() => AssertHidden(page, PerPhase));
             Assert.Contains("that of the enemies, both at the same time, in the same games.", page.Markup);
-            Assert.DoesNotContain("in turns", page.Markup);
+            Assert.DoesNotContain("that of the enemies, in turns", page.Markup);
             Assert.DoesNotContain("phase", page.Markup);
         }
         else
@@ -183,7 +183,7 @@ public sealed class TrainingWithEnemiesPageTests
 
         await SetAsync(
             page,
-            ("Actor speed, steps per turn", "4"), ("Vision radius", "6"), (Count, "4"), (Distance, "6"),
+            ("Hero speed", "4"), ("Vision radius", "6"), (Count, "4"), (Distance, "6"),
             (Speed, "2"), (Radius, "8"), (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.8"),
             (EnemyRewards[0], "1.5"), (EnemyRewards[1], "0.35"), (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.4"));
         Assert.AreEqual("PPO both 30x30 b20 r6 s4 e4", page.GetValue("Name"));
@@ -241,7 +241,7 @@ public sealed class TrainingWithEnemiesPageTests
         var page = await RenderWithFixedNumberAsync(context);
         await ChooseModeAsync(page, "BothInTurns");
         page.WaitForAssertion(() => Assert.HasCount(2, page.GetRows(Stages)));
-        await SetAsync(page, ("Actor speed, steps per turn", speedOfHero), (Speed, speedOfEnemies), ("Turns of stage 1", "5001"));
+        await SetAsync(page, ("Hero speed", speedOfHero), (Speed, speedOfEnemies), ("Turns of stage 1", "5001"));
 
         page.WaitForAssertion(() => Assert.Contains("Turns x speed must be at most 20,000.", page.Markup));
     }
@@ -253,7 +253,7 @@ public sealed class TrainingWithEnemiesPageTests
         await using var context = CreateContext();
         var page = await RenderWithFixedNumberAsync(context);
         AssertLast("propose 30x30 3");
-        await page.SetAsync("Actor speed, steps per turn", "4");
+        await page.SetAsync("Hero speed", "4");
         await page.SetAsync("Vision radius", "6");
         Assert.HasCount(1, GetProposals(context));
 
@@ -263,7 +263,7 @@ public sealed class TrainingWithEnemiesPageTests
         AssertLast("propose 30x30 4 Hero, 2 enemies, speed 3, distance 5");
         await page.SetAsync(Distance, "8");
         AssertLast("propose 30x30 4 Hero, 2 enemies, speed 3, distance 8");
-        await page.SetAsync("Actor speed, steps per turn", "2");
+        await page.SetAsync("Hero speed", "2");
         AssertLast("propose 30x30 2 Hero, 2 enemies, speed 3, distance 8");
         await ChooseModeAsync(page, "Enemies");
         AssertLast("propose 30x30 2 Enemies, 2 enemies, speed 3, distance 8");
@@ -462,7 +462,7 @@ public sealed class TrainingWithEnemiesPageTests
 
         void AssertNumbers(params string[] expected) => page.WaitForAssertion(() =>
         {
-            var column = page.FindAll($"{Stages} thead th").Select(cell => cell.TextContent.Trim()).ToList().IndexOf("Enemies");
+            var column = page.FindAll($"{Stages} thead th").Select(cell => (cell.QuerySelector("[tabindex]") ?? cell).TextContent.Trim()).ToList().IndexOf("Enemies");
             Assert.AreSequenceEqual(expected, page.GetRows(Stages).Select(row => row[column]));
         });
     }
@@ -509,7 +509,8 @@ public sealed class TrainingWithEnemiesPageTests
 
     private static Task ChooseModeAsync(IRenderedComponent<MainLayout> page, string mode)
     {
-        var field = page.FindComponents<MudSelect<string>>().Single(select => select.Instance.Label == "Who learns");
+        var field = page.FindComponents<MudSelect<string>>()
+            .Single(select => select.FindAll("input[aria-label='Who learns']").Count == 1);
         return page.InvokeAsync(() => field.Instance.SelectOption(mode));
     }
 
