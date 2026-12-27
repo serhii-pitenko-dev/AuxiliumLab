@@ -12,7 +12,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
 
 Two things are missing in what the statistics and the settings say: how often actors walk into walls and into each other, and a number of enemies that fits the size of the map.
 
-All of it is one spec by decision of the user (2026-12-27). It has four parts, built in this order; each can be built and tested alone: **A** lists and forms (requirements 1 to 8, 10; the name gets the way of setting the enemies with B), **B** ways to set the enemies (20 to 31), **C** *Start similar* and *Run* from a training (11, 32), after B because they copy its setting, **D** blocked steps, collisions and time left (9, 12 to 19), and last the tooltips (33, 34), because they cover the fields of all parts.
+All of it is one spec by decision of the user (2026-12-27). It has four parts, built in this order; each can be built and tested alone: **A** lists and forms (requirements 1 to 8, 10; the name gets the way of setting the enemies with B), **B** ways to set the enemies (20 to 31), **C** *Start similar* and *Run* from a training (11, 32), after B because they copy its setting, **D** blocked steps, collisions and time left (9, 12 to 19), and last the tooltips and names in lists (33 to 35), because they cover the fields of all parts.
 
 ## Scope
 - In scope:
@@ -29,6 +29,7 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
   | W-8 | Enemies: a dropdown with the ways to set them: fixed number, percentage of the cells, by area, by side (2026-12-27) | 20 to 31 |
   | W-9 | From a finished training open Run with the settings of the training and its model (2026-12-27) | 32 |
   | W-10 | Clear labels, and a tooltip that explains every setting (2026-12-27) | 33, 34 |
+  | W-11 | Lists: readable names with a very short explanation in brackets (2026-12-27) | 35 |
 - Out of scope:
   - Undo, a recycle bin, or deletion by a filter ("all failed").
   - Stop or resume of several rows at once.
@@ -218,7 +219,7 @@ Today a training has one number of enemies for all its stages. Three enemies on 
     | Maximum turns | After this many turns the episode ends as lost. Too few turns make a far exit impossible to reach; many turns make lost episodes long. |
     | Hero speed | How many steps the hero can make in one turn, before the enemies move. A larger value makes it easier to escape. |
     | Vision radius | How far the hero sees, in cells. Walls hide what is behind them. A larger value shows more of the map at once. -1: it sees the whole map, also behind walls. |
-    | Brain, Brain of the hero | Who decides the steps of the hero. Random: every step by chance. GoRight: looks for the exit on the right side and remembers what it has seen. A trained model: what it has learned. |
+    | Brain, Brain of the hero | Who decides the steps of the hero. Random: every step by chance. Go right: looks for the exit on the right side and remembers what it has seen. A trained model: what it has learned. |
     | Seed | The start number for everything random. The same seed with the same map settings gives the same maps. Empty: a new number is drawn. |
 
     *Enemies*
@@ -238,8 +239,8 @@ Today a training has one number of enemies for all its stages. Three enemies on 
     |---|---|
     | Name | The name of the training and of its model. It follows the settings until you type your own, and again after the next change of a setting. |
     | Keep my name | On: your name stays when you change settings. Off: every change of a setting sets the automatic name again. |
-    | Who learns | Hero: only the hero learns. Enemies: only the enemies learn, all with one common model. BothInTurns: one side learns while the other one stays as it is, then they change. BothAtOnce: both learn in the same games. |
-    | Learnings per phase | Only for BothInTurns: how often one side learns before the other one goes on. A small value changes sides often; a large one gives a side more time to adapt. |
+    | Who learns | Hero: only the hero learns. Enemies: only the enemies learn, all with one common model. Both in turns: one side learns while the other one stays as it is, then they change. Both at once: both learn in the same games. |
+    | Learnings per phase | Only for *Both in turns*: how often one side learns before the other one goes on. A small value changes sides often; a large one gives a side more time to adapt. |
     | Plus: reward for the exit | What the hero gets when it reaches the exit. Compared with the minus values it says how much the exit is worth. |
     | Minus: hero is caught | What the hero loses when it is caught. A stronger minus makes it more careful; too strong, it may only run away. |
     | Minus: whole episode without the exit | The cost of all steps of the longest episode together. Every step costs its part, so a quick exit is worth more than a slow one. A stronger minus gives more reason to hurry. |
@@ -296,6 +297,27 @@ Today a training has one number of enemies for all its stages. Three enemies on 
     | max_grad_norm | The largest size of one update; a larger one is cut. It prevents jumps. |
     | target_kl | A learning stops early when the model has changed more than this. None: never. |
 
+35. **Names in lists** (user decision, 2026-12-27, for *Who learns*; **(proposed)** for the others). The lists of the forms show words instead of the names of the code, with a very short explanation in brackets:
+
+    | List | Today | New |
+    |---|---|---|
+    | Who learns | Hero | Hero (only the hero learns) |
+    | | Enemies | Enemies (only the enemies learn) |
+    | | BothInTurns | Both in turns (one learns, the other waits) |
+    | | BothAtOnce | Both at once (both learn in the same games) |
+    | Brain of the hero, enemy brain | Random | Random (every step by chance) |
+    | | GoRight | Go right (looks for the exit on the right) |
+    | | Chaser | Chaser (goes to the hero when it sees it) |
+    | Enemies: the way (requirement 20) | - | Fixed number (the same on every map) |
+    | | - | % of cells (a share of the whole map) |
+    | | - | Per 10x10, by area (2 x the side: 4 x as many) |
+    | | - | Per 10x10, by side (2 x the side: 2 x as many) |
+
+    - The open list has the whole text. The closed field has it where there is room, and only the name in a compact field.
+    - Everywhere else the name stands without the brackets, for example *Both in turns* on the page of a training and *Go right* in tables, charts, texts and error messages.
+    - Trained models and presets keep the names that the user gave them. The outcomes of a recording and the axes of the charts have readable names already.
+    - Only the texts of the UI change. Saved values, the API and the log keep `BothInTurns`, `GoRight` and so on. A value that the UI does not know is shown as it is.
+
 ## Acceptance criteria
 Whether a model learns well is never checked.
 - AC-1 [test]: Given each list of requirement 1 (bUnit), when rows are ticked on two pages and the list is read again, then the ticks and their number stay; the box in the header changes only the shown page; *Select all N* ticks the rows of all pages, but not one that is added afterwards; a click on a box does not open the row; *Clear selection* removes all; a row that is gone is not counted.
@@ -341,6 +363,7 @@ Whether a model learns well is never checked.
 - AC-41 [one-off]: Given the forms in the browser, when the mouse rests on a field or it gets the focus by keyboard, then exactly one tooltip opens, also for a locked field; it does not cover the field or its open list and is gone afterwards. The layout of spec 0010 holds with the new labels.
 - AC-42 [test]: Given a training with all parameters of today and an unknown one, then those of requirement 34 have their text and the unknown one is shown without a tooltip.
 - AC-43 [manual]: Given the forms, when the user reads the tooltips, then every setting is clear, above all the distance at the start and the vision radius.
+- AC-44 [test]: Given the lists of requirement 35 (bUnit), then every entry has its new text, the chosen one is sent and saved with the name of today, and pages, tables and charts show the name without brackets, also for trainings, series and presets from before this feature. An unknown value is shown as it is.
 
 ## Constraints and assumptions
 - Constraints: deletion uses the existing commands and their rules (specs 0007, 0013, 0014); no new rule about what may be deleted. No change of the messages to the trainer: Host already knows everything that is counted. No new package. The limit of 100,000 steps per episode stays.
@@ -369,4 +392,4 @@ The text follows the proposals below. They are choices of the architect; the use
 7. Are blocked steps and collisions also wanted for every stage on the page of a training? Proposed: yes, with the latest episodes, like *Found exits*.
 8. *% of cells* and *by area* are the same calculation. Merge them into one choice, or keep both? In the draft: both; the user has been asked.
 9. *Start series* on the page of a training: filled in the same way as *Run*? Proposed: yes.
-10. The new labels, the texts of requirement 34 and tooltips for the learning parameters: as proposed there? The user can correct every text in the table.
+10. The new labels, the texts of requirement 34, tooltips for the learning parameters, and the names of the brains and ways in requirement 35: as proposed there? The user can correct every text in the table.

@@ -36,3 +36,4 @@ updated: 2026-12-27
 - 2026-12-27: *Run* from a training with its settings added (requirement 32)
 - 2026-12-27: requirement 32: last finished stage, a *Run* per stage and the empty seed agreed by the user with a thumbs-up in the project chat (reported by the coordinator)
 - 2026-12-27: labels and tooltips for every setting added (requirements 33 and 34, wish of the user)
+- 2026-12-27: readable names in the lists added (requirement 35, wish of the user)
