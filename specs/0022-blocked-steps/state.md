@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-27
 
 ## Next step
-- Agree the open question of `spec.md` with the user, after those of 0021; then add the feature to `specs/queue.md`.
+- Agree the open questions of `spec.md` with the user, after those of 0021; then add the feature to `specs/queue.md`.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -28,3 +28,4 @@ updated: 2026-12-27
 
 ## Log
 - 2026-12-27: created
+- 2026-12-27: extended by collisions with enemies (wish of the user)
