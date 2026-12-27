@@ -39,8 +39,8 @@ Old trainings, series and recordings pile up, and today they can only be removed
    | Series figures | the same series; the ticks that exist there for *Compare selected* are used |
    | Recordings of a series **(proposed)** | the recordings of the ticked episodes; the series and its figures stay |
 
-2. **Ticking.** A click on the box does not open the row. The box in the header ticks or unticks all rows of the shown page. Ticks stay when the list is read again and on another page; the two lists of Executions have their own. The page says how many rows are ticked and has *Clear selection*. A row that no longer exists loses its tick. Leaving the page forgets the ticks. *Delete selected* is disabled without a tick.
-3. **Unfinished rows (proposed).** Queued, running, stopped and interrupted rows can be ticked too, because *Cancel* already deletes them in every state. The dialog of requirement 4 names them separately. A running one is ended first. For recordings the existing rule stays: not while their series is running.
+2. **Ticking.** A click on the box does not open the row. The box in the header ticks or unticks all rows of the shown page. When the list has more pages, *Select all N* then ticks the rows of all of them, as they are at this moment; a row that is added later is not ticked. Ticks stay when the list is read again and on another page; the two lists of Executions have their own. The page says how many rows are ticked and has *Clear selection*. A row that no longer exists loses its tick. Leaving the page forgets the ticks. *Delete selected* is disabled without a tick.
+3. **Unfinished rows** (user decision, 2026-12-27). All rows can be ticked and are deleted in one batch: queued, running, stopped and interrupted ones too, as *Cancel* already deletes them in every state. The dialog of requirement 4 names them separately. A running one is ended first. For recordings the existing rule stays: not while their series is running.
 4. **Confirmation.** One dialog for all: how many are deleted, what goes with them, which of them are not finished, and that it cannot be undone. Up to 10 are listed by name or id, then *and N more*. The button is red.
 5. **Result.** The rows are deleted one after another, each completely or not at all; one refusal does not stop the others.
    - Newer trainings go before older ones, so that a waiting training that plays against the model of another ticked training does not block it.
@@ -95,7 +95,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
     - A reload of the page fills the form again from the same one.
 
 ## Acceptance criteria
-- AC-1 [test]: Given each list of requirement 1 (bUnit), when rows are ticked on two pages and the list is read again, then the ticks and their number stay; the box in the header changes only the shown page; a click on a box does not open the row; *Clear selection* removes all; a row that is gone is not counted.
+- AC-1 [test]: Given each list of requirement 1 (bUnit), when rows are ticked on two pages and the list is read again, then the ticks and their number stay; the box in the header changes only the shown page; *Select all N* ticks the rows of all pages, but not one that is added afterwards; a click on a box does not open the row; *Clear selection* removes all; a row that is gone is not counted.
 - AC-2 [test]: Given Executions, when rows are ticked in *Series runs* and the user switches to *Live runs*, then none of them is ticked or deleted there.
 - AC-3 [test]: Given 12 ticked rows, 2 of them not finished, when *Delete selected* is pressed, then the dialog has the number, 10 names, *and 2 more* and the unfinished ones; after *no* nothing is sent.
 - AC-4 [test]: Given 3 ticked trainings, the second one with a model in use by a preset, when they are deleted, then two are gone, the second stays ticked, and the message names it and the preset.
@@ -123,6 +123,5 @@ Old trainings, series and recordings pile up, and today they can only be removed
 
 ## Open questions
 1. Automatic name of a training: shall it also have the speed? Proposed: yes.
-2. Unfinished rows: may they be ticked and deleted together with the others? Proposed: yes, named separately in the dialog.
-3. Recordings: single recordings too, or only trainings and series? Proposed: yes, because the wish says every list.
-4. *Start similar*: is the seed copied, or left empty? Proposed: copied, as the wish says all the same parameters, and it can be emptied with one click.
+2. Recordings: single recordings too, or only trainings and series? Proposed: yes, because the wish says every list.
+3. *Start similar*: is the seed copied, or left empty? Proposed: copied, as the wish says all the same parameters, and it can be emptied with one click.

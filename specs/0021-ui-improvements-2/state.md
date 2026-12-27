@@ -29,3 +29,4 @@ updated: 2026-12-27
 ## Log
 - 2026-12-27: created
 - 2026-12-27: name of a training decided by the user (requirement 7)
+- 2026-12-27: rows in every state can be ticked and deleted in one batch (user decision)
