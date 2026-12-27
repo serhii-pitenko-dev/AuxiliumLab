@@ -19,6 +19,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
   | W-2 | New training: the name changes when the conditions change (2026-12-27) | 7 |
   | W-3 | Preset: save and delete stand where they belong (2026-12-26, confirmed) | 8 |
   | W-4 | Running training: about how much time is left (2026-12-26, confirmed) | 9 |
+  | W-5 | New training: the default threshold of found exits is 55% instead of 80% (user decision, 2026-12-27) | 10 |
 - Out of scope:
   - Undo, a recycle bin, or deletion by a filter ("all failed").
   - Stop or resume of several rows at once.
@@ -64,6 +65,12 @@ Old trainings, series and recordings pile up, and today they can only be removed
    - While the window is not full, *not known yet* is shown. When the number of episodes is reached and the last rollout still plays, *finishing* is shown. Without a running stage nothing is shown.
    - It is rounded so that it does not pretend to be exact: to minutes from 2 minutes on, to 5 minutes from 1 hour on.
 
+### Default threshold
+10. **Threshold, % of found exits.** The default for a new training without enemies is 55 instead of 80, in the form and for a request without a threshold. This changes spec 0013, requirement 2 and spec 0014, requirement 19 only in this number.
+   - Existing trainings, also waiting ones, keep the threshold they were started with. A value typed by the user stays.
+   - The default of a training with enemies stays 30.
+   - **(proposed)** The fixed 80% that marks a stage without enemies in a training with enemies stays: it is not a setting, does not decide about the early end, and is calculated when a training is read, so another number would also change the marks of old trainings.
+
 ## Acceptance criteria
 - AC-1 [test]: Given each list of requirement 1 (bUnit), when rows are ticked on two pages and the list is read again, then the ticks and their number stay; the box in the header changes only the shown page; a click on a box does not open the row; *Clear selection* removes all; a row that is gone is not counted.
 - AC-2 [test]: Given Executions, when rows are ticked in *Series runs* and the user switches to *Live runs*, then none of them is ticked or deleted there.
@@ -77,6 +84,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
 - AC-10 [test]: Given the list of presets, when *Delete* at a preset that is not chosen is confirmed, then this one is deleted and the choice stays; the last one cannot be deleted.
 - AC-11 [one-off]: Given Run and Start series in the browser with 1700 x 950 pixels, then *Save as preset* is at the field *Preset* with a clear gap before *Brain*, and the limits of lines and rows of spec 0010 hold.
 - AC-12 [test]: Given calculated learnings with known times and episodes, then the time left is the one calculated by hand: with 30 episodes in one learning (3 learnings are used), with 3 learnings of 5 episodes (more are used), after the start of a new stage (*not known yet*), and in the last rollout (*finishing*).
+- AC-14 [test]: Given the options, the form and a request without a threshold, then a new training without enemies has 55 and one with enemies 30. A training saved before with 80 is still judged and shown by 80; so is a stage without enemies in a training with enemies.
 - AC-13 [manual]: Given the lists, the forms and a running training, when the user works with them, then selection, preset buttons and time left are clear.
 
 ## Constraints and assumptions
