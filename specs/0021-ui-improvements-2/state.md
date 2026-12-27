@@ -13,7 +13,7 @@ baseline:              # unit tests before the feature, e.g. "128 passed, all gr
 updated: 2026-12-27
 
 ## Next step
-- Discuss the open questions of `spec.md` with the user, one at a time; then add the feature to `specs/queue.md`.
+- The user reads the whole text with its proposals; then add the feature to `specs/queue.md` and send it to the external review.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -30,3 +30,5 @@ updated: 2026-12-27
 - 2026-12-27: created
 - 2026-12-27: name of a training decided by the user (requirement 7)
 - 2026-12-27: rows in every state can be ticked and deleted in one batch (user decision)
+- 2026-12-27: rows in one batch, *Start similar*, threshold 55 added
+- 2026-12-27: the user wants all improvements in one spec: drafts 0022 (blocked steps) and 0023 (share of enemies) merged into this one and deleted; time left also for the whole training

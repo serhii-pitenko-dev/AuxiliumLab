@@ -3,12 +3,16 @@ id: 0021-ui-improvements-2    # <feature>: folder name; dependencies live only i
 status: draft          # draft | approved
 approved:              # date, set by the architect only after the user's explicit approval
 ---
-# Small improvements of the UI, part 2
+# Improvements of the UI, the statistics and the enemies
 
 > Points marked **(proposed)** are not decided by the user yet.
 
 ## Problem
 Old trainings, series and recordings pile up, and today they can only be removed one by one (recordings: only all of a series). A few other places of the UI mislead or lack information: the name of a new training stops following the settings once the user has typed one, the preset buttons seem to belong to the brain, a running training does not say how long it will still take, and to repeat a training or run with one change, all its settings have to be typed again.
+
+Two things are missing in what the statistics and the settings say: how often actors walk into walls and into each other, and enemies that are as dense on a large map as on a small one.
+
+All of it is one spec by decision of the user (2026-12-27). It has four parts, built in this order; each can be built and tested alone: **A** lists and forms (requirements 1 to 8, 10; the name gets the share of enemies with B), **B** enemies as a share of the cells (20 to 31), **C** *Start similar* (11), after B because it copies the share, **D** blocked steps, collisions and time left (9, 12 to 19).
 
 ## Scope
 - In scope:
@@ -18,14 +22,20 @@ Old trainings, series and recordings pile up, and today they can only be removed
   | W-1 | Select several rows in every list and delete them together (2026-12-27) | 1 to 6 |
   | W-2 | New training: the name changes when the conditions change (2026-12-27) | 7 |
   | W-3 | Preset: save and delete stand where they belong (2026-12-26, confirmed) | 8 |
-  | W-4 | Running training: about how much time is left (2026-12-26, confirmed) | 9 |
+  | W-4 | Running training: about how much time is left, for the stage (2026-12-26, confirmed) and for the whole training (2026-12-27) | 9 |
   | W-5 | New training: the default threshold of found exits is 55% instead of 80% (user decision, 2026-12-27) | 10 |
   | W-6 | Start a new training or run from an existing one, with its parameters filled in and free to change (2026-12-27) | 11 |
+  | W-7 | Statistics: how often the hero walks into a wall, the hero into an enemy, an enemy into an enemy (2026-12-27) | 12 to 19 |
+  | W-8 | Enemies as a percentage of the cells instead of a number (2026-12-27) | 20 to 31 |
 - Out of scope:
   - Undo, a recycle bin, or deletion by a filter ("all failed").
   - Stop or resume of several rows at once.
   - Changes of the page Charts. Its lists and those of its dialogs choose what is drawn; nothing is deleted there.
   - Other names: existing trainings keep theirs, series have none.
+  - A reward or penalty for a blocked step or a collision: not decided. A change of the rules of movement, of the placing and of the order of the random numbers.
+  - Enemies that walk into blocks, the edge or the exit; other useless moves, for example walking in circles or *stay*.
+  - Blocked steps of trainings, and collisions of trainings and series, from before this feature: the numbers were not saved.
+  - A share of enemies of its own for every stage; ready maps, whose enemies are on the map.
 
 ## Requirements
 
@@ -52,7 +62,7 @@ Old trainings, series and recordings pile up, and today they can only be removed
 6. **Existing buttons** stay: *Cancel* of a series and a training, *Delete all recordings*.
 
 ### New training
-7. **Name** (user decision, 2026-12-27; replaces requirement 11 of spec 0010). The automatic name is made as today (specs 0014, 0015) from who learns, the largest stage, the block share, the radius and the number of enemies, for example `PPO hero 30x30 b20 r5 e2`.
+7. **Name** (user decision, 2026-12-27; replaces requirement 11 of spec 0010). The automatic name is made as today (specs 0014, 0015) from who learns, the largest stage, the block share, the radius and the enemies, for example `PPO hero 30x30 b20 r5 e1%` (the share of requirement 20 instead of the number).
    - By default the name follows the settings, also after the user has typed one: every change of a setting of the form sets the automatic name again. So a typed name counts only when typing it was the last change. A setting that is left without a change, and an error of the server, do not touch the name.
    - A small checkbox at the field, *Keep my name*, is off by default. While it is on, no setting changes the name. Switching it on keeps the text that is there; switching it off sets the automatic name at once.
    - The hint under the field says what holds now: the name follows the settings and gets the number of the training; or a typed name that the next change of a setting replaces; or a name that is kept.
@@ -65,11 +75,12 @@ Old trainings, series and recordings pile up, and today they can only be removed
 8. **Buttons** (Run, Start series). *Delete* is inside the open list of presets, at each name; it asks first, does not choose the preset, and is disabled for the last one. *Save as preset* stands directly at the field *Preset*, and a clear gap separates both from *Brain*. Both can be reached by keyboard and have a label for screen readers. The limits of lines and rows of spec 0010 (requirements 2 and 4) still hold.
 
 ### Page of a running training
-9. **Time left.** The current stage shows about how much time it still needs.
-   - It is the episodes that are missing in this stage, multiplied by the time per episode in the *window*: the latest whole learnings of this stage, with the playing before each and the pauses for learning, as few as contain at least 3 learnings and at least 30 ended episodes. Thirty episodes alone can lie inside one rollout and would miss the pauses.
-   - A tooltip says from how many episodes and learnings it is calculated, that it is for the current stage only because later stages have other maps, and that the last rollout is played to its end.
-   - While the window is not full, *not known yet* is shown. When the number of episodes is reached and the last rollout still plays, *finishing* is shown. Without a running stage nothing is shown.
-   - It is rounded so that it does not pretend to be exact: to minutes from 2 minutes on, to 5 minutes from 1 hour on.
+9. **Time left.** The page shows about how much time the current stage still needs, and a rough estimate for the whole training.
+   - *Stage*: the episodes that are missing in it, multiplied by the time per episode in the *window*: the latest whole learnings of this stage, with the playing before each and the pauses for learning, as few as contain at least 3 learnings and at least 30 ended episodes. Thirty episodes alone can lie inside one rollout and would miss the pauses.
+   - *Whole training*, marked with *roughly*: the time of the stage and the episodes of all waiting stages, multiplied by the same time per episode, as if they were played at the speed of now. It gets better with every stage. With the last stage only one number is shown.
+   - A tooltip says from how many episodes and learnings both are calculated, that the last rollout is played to its end, and that the rough number is usually too low while larger maps are still to come and too high when the training ends early below its threshold.
+   - While the window is not full, also at the start of every stage, *not known yet* is shown for both. When the number of episodes is reached and the last rollout still plays, the stage shows *finishing*, and the whole training has the time of the waiting stages. Without a running stage nothing is shown.
+   - Both are rounded so that they do not pretend to be exact: to minutes from 2 minutes on, to 5 minutes from 1 hour on.
 
 ### Default threshold
 10. **Threshold, % of found exits.** The default for a new training without enemies is 55 instead of 80, in the form and for a request without a threshold. This changes spec 0013, requirement 2 and spec 0014, requirement 19 only in this number.
@@ -94,7 +105,66 @@ Old trainings, series and recordings pile up, and today they can only be removed
     - When the existing one was deleted in the meantime, the form says so and has its defaults.
     - A reload of the page fills the form again from the same one.
 
+### Blocked steps and collisions
+*Share of blocked steps* of a series exists since spec 0008, but only in the opened panel of *Series figures* and in the comparison. A training counts the blocked steps of the hero and then drops them. What the rules do today (spec 0014, requirements 5 and 6; they do not change):
+
+| Move | Result today | Counted today |
+|---|---|---|
+| Hero into a block or over the edge | *blocked*, the episode goes on | in *blocked steps* |
+| Hero into an enemy | a normal move; the episode ends as *caught* | as *caught*, not who walked into whom |
+| Enemy into the hero | the same | the same |
+| Enemy into another enemy | *blocked*, the episode goes on | no |
+| Enemy into a block, over the edge, into the exit | *blocked*, the episode goes on | no |
+
+12. **Figures.** Always calculated from sums, never as a mean of shares, so models with long and short episodes can be compared; over the won and lost episodes.
+
+   | Figure | Definition |
+   |---|---|
+   | *Blocked steps* | blocked steps of the hero / all steps of the hero, as in spec 0008. Only blocks and the edge can block the hero, so an enemy is never in it. |
+   | *Walked into an enemy* **(proposed)** | episodes that ended because the hero entered the cell of an enemy that was in its view at that decision / all *caught* episodes |
+   | *Enemies in each other's way* **(proposed)** | steps of enemies that were blocked by another enemy / all steps of enemies |
+
+   - *In its view* means: the cell was visible by the vision radius and the blocks in the observation for this step. The program cannot know whether a brain did it on purpose. A model that was trained without enemies does not get them as input, so it cannot avoid them; the tooltip says so.
+   - An episode has at most one *walked into an enemy*, because it ends then. The other *caught* episodes are those in which an enemy entered the cell of the hero, or the hero entered one that it did not see.
+   - Without anything to divide by (no step, no *caught* episode, no enemies) there is no value, which is not 0.
+13. **Series figures.** The table gets the column *Blocked steps*. The panel and the comparison get the two other figures.
+14. **Charts, runs.** All three are values of the vertical axis (spec 0019, requirement 20). *Blocked steps* works for all completed series, also old ones.
+15. **Charts, trainings.** All three are values of the vertical axis (spec 0019, requirement 13), one line for the training. Every point saves the sums that they need. The axis has the fixed range of a share, 0 to 100%.
+16. **Page of a training (proposed).** The table of the stages gets the column *Blocked steps*, and with enemies also the two others: over the latest episodes of the stage, the same up to 1,000 as *Found exits*.
+17. **Old data.** What was not saved has no value: *—* in a table, no line or bar in the chart, with the reason in words. A migration adds the columns and changes no existing value. A series that is resumed after the update has episodes with and without the new numbers; the two new figures are calculated from those that have them. A training that was queued before the update and runs after it has all values.
+18. **Behavior.** Counting changes nothing that happens in an episode, nor what a model gets or learns.
+19. **API and docs.** The figures of a series, the points and the stages of a training get the numbers; glossary (*blocked step*, *walked into an enemy*, *in each other's way*), `overview.md` where it lists the figures.
+
+### Enemies as a share of the cells
+Today a training has one number of enemies for all its stages. Three enemies on 10x10 and three on 50x50 are very different situations, so a model learns on a crowded small map and then on a nearly empty large one.
+
+20. **Setting.** *Enemies, % of cells* replaces *Number of enemies* (user decision, 2026-12-27, for trainings; **(proposed)** also for Run, series and presets, so that a model can be tried under the conditions it learned with). 0 to 50 with at most 2 decimals; default 0, which means no enemies, as today. A mode of training that needs enemies starts with 1.
+21. **Number.** Enemies = width x height x share / 100, rounded to the nearest whole number, a half up, and at least 1 when the share is above 0. All cells of the map count, also blocks. It is calculated in decimal or whole numbers, so that no rounding error of a binary fraction changes it.
+
+   | Share | 10x10 | 20x20 | 30x30 | 50x50 | 100x100 | 150x100 |
+   |---|---|---|---|---|---|---|
+   | 0.1% | 1 | 1 | 1 | 3 | 10 | 15 |
+   | 0.5% | 1 | 2 | 5 | 13 | 50 | 75, too many |
+   | 1% | 1 | 4 | 9 | 25 | 100, too many | 150, too many |
+   | 2% | 2 | 8 | 18 | 50 | 200, too many | 300, too many |
+   | 3% | 3 | 12 | 27 | 75, too many | 300, too many | 450, too many |
+
+22. **At most 50 enemies** on a map, as today **(proposed)**. A share that gives more is refused (400) and is an error at the field, which names the map or stage, the number and the largest share that is possible there. It is never lowered silently: then the large stages would again have fewer enemies per cell than the small ones. In a training it holds for every stage with enemies.
+23. **Other limits** use the calculated number: the 100,000 steps of an episode (spec 0014, requirement 2), and in a training this for every stage with its own number. The proposal of the stages lowers the turns of a stage by its own number. Fewer places than enemies still gives fewer enemies and is no error.
+24. **Same maps.** A setup with a share gives exactly the map and episode that the same number gives today with the same seed.
+25. **Forms.** At the field stands what the share means: in Run and Start series the number for the size of the map, in New training a column *Enemies* in the table of the stages with the number of each, 0 for a stage without them. Both follow every change of share and size at once. The pages keep their layout (spec 0010, requirements 2 and 4).
+26. **Shown** is the share with the number: *1% (9 enemies)* for a series, a live run or a preset; for a training the share, and the number in the table of its stages. *Against 9 x Chaser* in the lists stays. The automatic name of a training has the share, `e1%` instead of `e2` (requirement 7); the names of existing trainings do not change.
+27. **Charts and comparison.** The charts of runs get the axis *Enemies, % of cells*; *Number of enemies* stays. For the warning about different series (spec 0019, requirement 21) an equal share on maps of different size is no difference; when the axis is *Number of enemies*, a different share is not named either. *Same conditions* compares size and number as today, so old and new series can be compared.
+28. **What exists already.**
+   - Trainings, series and live runs keep their fixed number, are played to their end with it, also when they wait in the queue or are resumed, and show it as today, without a share. On the axis *Enemies, % of cells* a series has the share calculated from its number, rounded to 2 decimals.
+   - Presets are changed by a migration to the share that is nearest to their number on their map. On maps up to 10,000 cells the number stays exactly the same; on larger ones it can differ by one. A number above 50% of the cells, possible only on very small maps, becomes 50%.
+   - *Start similar* (requirement 11) of a training with a fixed number fills in the share of its largest stage with enemies and says that smaller stages get fewer.
+29. **API.** Requests have `enemies.sharePercent` instead of `enemies.count`; a request with `count` is refused (400), not ignored. Answers have the number, and the share where there is one; the stages of a training each have their number. The query for the proposed stages takes the share and answers the number per stage.
+30. **Learning.** The input of a model and the messages to the trainer do not change. Existing models can play with any share.
+31. **Docs.** Glossary (*share of enemies*), `overview.md`, the rules that name the setting.
+
 ## Acceptance criteria
+Whether a model learns well is never checked.
 - AC-1 [test]: Given each list of requirement 1 (bUnit), when rows are ticked on two pages and the list is read again, then the ticks and their number stay; the box in the header changes only the shown page; *Select all N* ticks the rows of all pages, but not one that is added afterwards; a click on a box does not open the row; *Clear selection* removes all; a row that is gone is not counted.
 - AC-2 [test]: Given Executions, when rows are ticked in *Series runs* and the user switches to *Live runs*, then none of them is ticked or deleted there.
 - AC-3 [test]: Given 12 ticked rows, 2 of them not finished, when *Delete selected* is pressed, then the dialog has the number, 10 names, *and 2 more* and the unfinished ones; after *no* nothing is sent.
@@ -106,22 +176,51 @@ Old trainings, series and recordings pile up, and today they can only be removed
 - AC-9 [test]: Given the form of a training with *Keep my name* off, when any setting is changed, also after a name was typed, then the name is the automatic one for the new settings and equals the name of Host without the number. A name typed last is sent as typed. Given it on, then no setting changes the name; switched off, the automatic name is there at once. An emptied field gets the automatic name, or the error with *Keep my name*. A refused start changes no name. With the largest values the automatic name has at most 50 characters.
 - AC-10 [test]: Given the list of presets, when *Delete* at a preset that is not chosen is confirmed, then this one is deleted and the choice stays; the last one cannot be deleted.
 - AC-11 [one-off]: Given Run and Start series in the browser with 1700 x 950 pixels, then *Save as preset* is at the field *Preset* with a clear gap before *Brain*, and the limits of lines and rows of spec 0010 hold.
-- AC-12 [test]: Given calculated learnings with known times and episodes, then the time left is the one calculated by hand: with 30 episodes in one learning (3 learnings are used), with 3 learnings of 5 episodes (more are used), after the start of a new stage (*not known yet*), and in the last rollout (*finishing*).
+- AC-12 [test]: Given calculated learnings with known times and episodes, then the time left of the stage is the one calculated by hand: with 30 episodes in one learning (3 learnings are used), with 3 learnings of 5 episodes (more are used), after the start of a new stage (*not known yet*), and in the last rollout (*finishing*). The whole training has in addition the episodes of the waiting stages at the same time per episode; in the last stage only one number is shown.
 - AC-14 [test]: Given the options, the form and a request without a threshold, then a new training without enemies has 55 and one with enemies 30. A training saved before with 80 is still judged and shown by 80; so is a stage without enemies in a training with enemies.
 - AC-15 [test]: Given a training whose every setting differs from the default, with a changed table of stages, when *Start similar* is pressed, then the form has all its values, the name is the default one for them, and an unchanged start sends the same settings and seed. The same for a series with recording and a trained model, and for a saved live run. Nothing is sent before the start, and the existing one is unchanged.
 - AC-16 [test]: Given a training or series whose used model is deleted, then the brain is marked and the start is not possible before another one is chosen. Given a value outside the limits of today, then it is shown with its error. Given a series on a ready map, then the button is disabled with the reason. Given an id that does not exist, then the form says so and has the defaults.
 - AC-13 [manual]: Given the lists, the forms and a running training, when the user works with them, then selection, preset buttons and time left are clear.
+- AC-17 [test]: Given scripted training episodes with 10 steps of which 5 are blocked and 90 steps of which 0 are blocked, in one point, then its share is 5%, not 25%; the sums of all points are those of the episodes.
+- AC-18 [test]: Given a stage with more than 1,000 episodes, then its shares are those of the latest 1,000, calculated independently, and an episode that leaves them no longer counts.
+- AC-19 [test]: Given a hero that steps into a block, over the edge and stays, then *blocked steps* is 2 of 3. Blocked steps of enemies do not change it.
+- AC-20 [test]: Given scripted episodes in which the hero enters the cell of a visible enemy, that of an enemy it does not see (radius 0), and in which an enemy enters the cell of the hero, then all three end as *caught*, and only the first counts as *walked into an enemy*: 1 of 3.
+- AC-21 [test]: Given scripted enemies that step into another enemy, a block, the edge, the exit and a free cell, and one that stays, then only the first counts as *in each other's way*: 1 of 6.
+- AC-22 [test]: Given completed series with known results, then table, panel, comparison and chart show the same shares; without enemies the two figures of enemies have *—*, and with enemies but without a *caught* episode *walked into an enemy* has *—*.
+- AC-23 [test]: Given a database from before this feature with ended series, a stopped series, and ended and queued trainings, when it is migrated, then they are unchanged; what was not saved shows *—*, not 0; the stopped series, when resumed, has the new figures of its new episodes; the queued training has all values when it runs.
+- AC-24 [test]: Given a training whose points have the values and one without, when each value is chosen in the chart, then the first has the line calculated by hand and the second is named as not recorded.
+- AC-25 [test]: Given the stored reference episodes, then they are the same step by step as before.
+- AC-26 [manual]: Given a training and a series with enemies of the user, when the user opens table, charts and training page, then the three figures are clear and not mixed up.
+- AC-27 [test]: Given the shares and sizes of the table in requirement 21, then the numbers are those of the table; 0.01% on 10x10 gives 1, 0% gives 0, and 0.5% on 10x30 (1.5) gives 2.
+- AC-28 [test]: Given a share that gives exactly 50, then it is accepted; one that gives 51 is refused with 400, and field, stage, number and largest share are named, in Run, series, presets and for one stage of a training. A stage without enemies does not refuse it. A share with 3 decimals, below 0 or above 50, and a request with `count` are refused.
+- AC-29 [test]: Given a seed, when a map is made with a share and by the code of before with the number that follows, then map and episode are equal; the stored reference episodes are unchanged.
+- AC-30 [test]: Given a training with the stages 10x10, 20x20 and 30x30 and 1%, when it runs, then its episodes have at most 1, 4 and 9 enemies, exactly so many where there is room, and a marked stage without enemies has 0.
+- AC-31 [test]: Given stages for which the number breaks the limit of steps only in the largest one, then the start is refused for this stage; the proposal gives turns that keep the limit in every stage.
+- AC-32 [test]: Given the forms (bUnit), when share, width, height or a stage is changed, then the shown numbers are those that Host uses.
+- AC-33 [test]: Given a database from before this feature with trainings (ended, queued), series (ended, stopped), live runs and presets with fixed numbers, when it is migrated, then trainings, series and live runs are unchanged, the queued training plays with its number in every stage and the stopped series goes on with its number; the presets give the same number on their map as before, on 150x100 one that differs by at most one.
+- AC-34 [test]: Given series with the same share on two sizes, an old series with a number, and one on a ready map, then groups, warnings and *same conditions* are those of requirement 27.
+- AC-35 [one-off]: Given Run, Start series and New training in the browser, then the layout of spec 0010 holds and the calculated numbers can be seen without a tooltip.
+- AC-36 [manual]: Given a new training with enemies, when the user sets the share, then it is clear how many enemies each stage gets.
 
 ## Constraints and assumptions
-- Constraints: deletion uses the existing commands and their rules (specs 0007, 0013, 0014); no new rule about what may be deleted.
+- Constraints: deletion uses the existing commands and their rules (specs 0007, 0013, 0014); no new rule about what may be deleted. No change of the messages to the trainer: Host already knows everything that is counted. No new package. The limit of 100,000 steps per episode stays.
 - Trial build: not needed, the architecture does not change.
 - Found in the code on 2026-12-27 (read, not run):
   - Trainings and series each have a command that deletes one; the UI can send them one after another. Whether that or a common command is used is decided in the plan.
   - Recordings can only be deleted all at once, so deleting single ones needs a new command and API.
   - The ticks of Series figures are kept by the page itself, because the selection of MudTable forgets rows of other pages (comment in `SeriesFiguresPage.razor`).
+  - The rules of the table about moves are in `World.CanEnter` and `Episode.Apply`; `EpisodeResult.BlockedSteps` exists for training episodes too, but `PointRecorder` and `StageOutcomes` do not use it; the results of episodes have `blocked_steps` since spec 0007. For collisions there is no number yet, so results, points and stages need new columns.
+  - The number of enemies is one value of the training for all stages (`TrainingGames`, `TrainingSettings.GetStepsPerTurn`); placing takes the first *n* of shuffled cells, so only *n* changes (`MapGenerator`); the limit is `EpisodeLimits.MaxEnemies`.
+- An equal share is not an equally hard map: the way to the exit is longer on a large map, and the smallest distance at the start is a number of cells. The share makes the density equal, no more.
+- Calculated: with 3% a map of 50x50 would have 75 enemies. With speeds 3 and 2 this is 153 steps per turn, so at most 653 turns instead of the usual 1,000. On 150x100 it would be 450 enemies and at most 110 turns.
 - Assumption to check in the plan: the points of spec 0019 are not enough for requirement 9, because one point can cover several learnings; Host then has to keep the latest learnings of the running stage.
 
 ## Open questions
+The text follows the proposals below. They are choices of the architect; the user judges them with the whole text.
 1. Automatic name of a training: shall it also have the speed? Proposed: yes.
 2. Recordings: single recordings too, or only trainings and series? In the draft: yes, because the wish says every list; not confirmed by the user, easy to drop.
 3. *Start similar*: is the seed copied, or left empty? Proposed: copied, as the wish says all the same parameters, and it can be emptied with one click.
+4. More than 50 enemies on a map? Proposed: no, a share that gives more is refused. A higher limit is possible, but the speed of trainings and of the player with so many enemies has to be measured first.
+5. Does the share also replace the number in Run, series and presets? Proposed: yes.
+6. *Walked into an enemy*: is "the hero saw the enemy and stepped into its cell" the right meaning of the user's "deliberately"? Proposed: yes.
+7. Are blocked steps and collisions also wanted for every stage on the page of a training? Proposed: yes, with the latest episodes, like *Found exits*.
