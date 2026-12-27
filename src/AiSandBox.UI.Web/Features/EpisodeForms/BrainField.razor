@@ -19,6 +19,9 @@ else
     [Parameter, EditorRequired]
     public BrainChoice? Value { get; set; }
 
+    /// <summary>A choice without a brain is an empty field.</summary>
+    private BrainChoice? Shown => Value is { Brain: null } ? null : Value;
+
     /// <summary>Another brain was chosen.</summary>
     [Parameter, EditorRequired]
     public EventCallback<BrainChoice> ValueChanged { get; set; }
@@ -36,7 +39,7 @@ else
     public string? Hint { get; set; }
 
     private RenderFragment Field =>
-        @<MudSelect T="BrainChoice" Label="@Label" Value="Value" ValueChanged="ChooseAsync"
+        @<MudSelect T="BrainChoice" Label="@Label" Value="Shown" ValueChanged="ChooseAsync"
                     Margin="@(IsCompact ? Margin.Dense : Margin.None)" RelativeWidth="DropdownWidth.Adaptive"
                     ToStringFunc="GetText" HelperText="@Hint" Validation="GetError">
             @foreach (var brain in Choices)

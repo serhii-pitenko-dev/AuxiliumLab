@@ -35,6 +35,7 @@ internal static class TestResults
             Recordings = 0,
             Seed = 5,
             Threads = 1,
+            RequestedThreads = null,
             Won = 0,
             Lost = 0,
             Failed = 0,

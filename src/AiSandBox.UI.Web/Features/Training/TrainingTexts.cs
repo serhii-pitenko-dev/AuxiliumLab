@@ -74,6 +74,21 @@ internal static class TrainingTexts
         _ => stage.State,
     };
 
+    /// <summary>The stage was played to its end, whatever its success.</summary>
+    public static bool IsFinished(TrainingStageDto stage) =>
+        stage.State is TrainingStageStates.Reached or TrainingStageStates.NotReached or TrainingStageStates.Finished;
+
+    /// <summary>The last finished stage in their order, when at least one side has a model to play it. Null: nothing to run.</summary>
+    public static TrainingStageDto? GetStageToRun(TrainingDto training) =>
+        training.Sides.Any(side => side.HasUsableModel) ? training.Stages.LastOrDefault(IsFinished) : null;
+
+    /// <summary>Why an ended training with a finished stage has no model to run. Null: it has one, or its state says enough.</summary>
+    public static string? GetReasonNotToRun(TrainingDto training) =>
+        training.State is TrainingStates.Completed or TrainingStates.Failed
+            && training.Stages.Any(IsFinished) && !training.Sides.Any(side => side.HasUsableModel)
+            ? "It cannot be run: its stages ended without any learning, so it has no model."
+            : null;
+
     /// <summary>The stage that is played now, null when nothing learns.</summary>
     public static TrainingStageDto? GetCurrentStage(TrainingDto training) =>
         training.State == TrainingStates.Running

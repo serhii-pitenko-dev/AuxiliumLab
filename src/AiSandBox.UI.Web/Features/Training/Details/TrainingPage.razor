@@ -10,17 +10,17 @@
     {
         <BusyButton Text="Rename" Disabled="IsCancelling" OnClick="RenameAsync" />
         <BusyButton Text="Cancel" Color="Color.Error" Busy="IsCancelling" OnClick="CancelAsync" />
-        @foreach (var side in training.Sides.Where(side => side.HasUsableModel).Select(side => side.Side))
+        @if (TrainingTexts.GetStageToRun(training) is { } stage)
         {
-            <MudButton @key="@($"run {side}")" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                       Href="@Routes.GetRun(Id, side)">
-                Run@(GetModelText(side))
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Href="@Routes.GetRun(Id, stage.Number)">
+                Run
             </MudButton>
-            <MudButton @key="@($"series {side}")" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                       Href="@Routes.GetStartSeries(Id, side)">
-                Start series@(GetModelText(side))
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       Href="@Routes.GetStartSeries(Id, stage.Number)">
+                Start series
             </MudButton>
         }
+        <ReasonButton Text="Start similar" Href="@Routes.GetStartTrainingLike(Id)" />
         <ShowChartButton Reason="@TrainingChoice.GetReason(training.Points, training.State)" Href="@Routes.GetTrainingCharts(Id)" />
     }
     <MudLink Href="@Routes.Trainings">Trainings</MudLink>
@@ -39,6 +39,10 @@ else
     <div class="mb-4">
         <MudText Class="training-summary" Typo="Typo.h6" HtmlTag="p">@TrainingTexts.GetSummary(training)</MudText>
         <QueuePlace Place="training.Queue" />
+        @if (TrainingTexts.GetReasonNotToRun(training) is { } reason)
+        {
+            <MudText Typo="Typo.body2">@reason</MudText>
+        }
     </div>
     <TrainingFailure Training="training" />
     <StageProgress Training="training" />
@@ -117,10 +121,6 @@ else
     public long Id { get; set; }
 
     private bool IsCancelling => cancelling == Id;
-
-    /// <summary>For the buttons of a training that makes two models.</summary>
-    private string GetModelText(string side) => training!.Sides.Count == 1 ? ""
-        : side == ActorSides.Hero ? " with the hero" : " with the enemies";
 
     protected override void OnInitialized()
     {

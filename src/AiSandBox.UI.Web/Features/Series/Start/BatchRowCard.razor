@@ -123,10 +123,13 @@
         return areSettingsValid && form.IsValid;
     }
 
-    /// <summary>The errors of a refusal appear under their fields, and go with it.</summary>
+    /// <summary>
+    /// The errors of a refusal appear under their fields, and go with it. A new row can have values of an existing series that are
+    /// outside the limits of today.
+    /// </summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!ReferenceEquals(shown, Row.Form.Refusal))
+        if (firstRender || !ReferenceEquals(shown, Row.Form.Refusal))
         {
             shown = Row.Form.Refusal;
             await form.ValidateAsync();

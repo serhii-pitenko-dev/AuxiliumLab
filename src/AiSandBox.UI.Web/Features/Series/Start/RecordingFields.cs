@@ -40,6 +40,16 @@ public sealed class RecordingFields
     /// <summary>Why the fields of the path are locked, null when they are not.</summary>
     internal string? PathReason => HasPath ? null : "Only when the exit is reached";
 
+    /// <summary>With what a series has. Null: it does not record.</summary>
+    internal void FillWith(RecordingSettingsDto? recording)
+    {
+        IsOn = recording is not null;
+        Outcome = recording?.Outcome;
+        (StepsFrom, StepsTo) = (recording?.StepsFrom, recording?.StepsTo);
+        (PathFrom, PathTo) = (recording?.PathFrom, recording?.PathTo);
+        Maximum = recording?.Maximum ?? options.Maximum.Default;
+    }
+
     /// <summary>Null when nothing is recorded.</summary>
     internal RecordingSettingsDto? ToDto() => !IsOn ? null : new RecordingSettingsDto
     {

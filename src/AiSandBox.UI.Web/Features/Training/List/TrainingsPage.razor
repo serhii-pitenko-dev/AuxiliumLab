@@ -24,6 +24,7 @@
         <MudTh Style="text-align: right">Success</MudTh>
         <MudTh>Created</MudTh>
         <MudTh Style="text-align: right">Running time</MudTh>
+        <MudTh></MudTh>
     </HeaderContent>
     <RowTemplate>
         <MudTd>
@@ -48,6 +49,12 @@
         </MudTd>
         <MudTd>@Format.LocalTime(context.Training.Created, Time.LocalTimeZone)</MudTd>
         <MudTd Style="text-align: right">@Format.Duration(context.Training.RunningSeconds)</MudTd>
+        <MudTd>
+            @* A click on the button does not open the training. *@
+            <div @onclick:stopPropagation="true">
+                <ReasonButton Text="Start similar" Href="@Routes.GetStartTrainingLike(context.Training.Id)" />
+            </div>
+        </MudTd>
     </RowTemplate>
     <NoRecordsContent>
         <MudText>There are no trainings yet. <MudLink Href="@Routes.StartTraining">Start one</MudLink></MudText>

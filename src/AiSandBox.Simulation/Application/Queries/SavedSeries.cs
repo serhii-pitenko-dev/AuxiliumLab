@@ -78,6 +78,7 @@ internal sealed record SavedSeries
             Recordings = Recordings,
             Seed = Seed,
             Threads = UsedThreads ?? RequestedThreads,
+            RequestedThreads = RequestedThreads,
             Won = Won,
             Lost = Lost,
             Failed = Failed,

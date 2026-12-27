@@ -52,6 +52,11 @@ public sealed record SeriesDto
     /// <summary>The number in use, or the requested one before the start. Null when none was requested.</summary>
     public required int? Threads { get; init; }
 
+    /// <summary>
+    /// What was requested last, at the start or when the series was resumed. Null when it was left to the configuration of Host.
+    /// </summary>
+    public required int? RequestedThreads { get; init; }
+
     /// <summary>Won, lost and failed episodes.</summary>
     public required int Done { get; init; }
 

@@ -26,7 +26,12 @@ else
     [Parameter]
     public string WhenEmpty { get; set; } = "drawn by Host";
 
-    private string Hint => $"Any whole number, up to 19 digits; empty: {WhenEmpty}";
+    /// <summary>More about the seed that stands in the field.</summary>
+    [Parameter]
+    public string? Remark { get; set; }
+
+    private string Hint =>
+        $"Any whole number, up to 19 digits; empty: {WhenEmpty}{(Remark is null ? "" : $". {Remark}")}";
 
     private RenderFragment Field =>
         @<MudNumericField T="long?" Label="@Label" aria-label="@(IsCompact ? Label : null)" Value="Value"

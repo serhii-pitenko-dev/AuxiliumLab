@@ -61,7 +61,7 @@ public sealed record EpisodeSettings
         EnemyBrain = options.Enemies.DefaultBrain,
     };
 
-    internal static EpisodeSettings From(PresetDto preset) => new()
+    internal static EpisodeSettings From(PresetDto preset) => new EpisodeSettings
     {
         Width = preset.Width,
         Height = preset.Height,
@@ -71,13 +71,30 @@ public sealed record EpisodeSettings
         VisionRadius = preset.VisionRadius,
         Brain = preset.Brain,
         ModelId = preset.ModelId,
-        EnemyWay = EnemyAmounts.GetWay(preset.Enemies.Way),
-        EnemyValue = preset.Enemies.Value ?? preset.Enemies.Count,
-        EnemyDistance = preset.Enemies.Distance,
-        EnemySpeed = preset.Enemies.Speed,
-        EnemyVisionRadius = preset.Enemies.VisionRadius,
-        EnemyBrain = preset.Enemies.Brain,
-        EnemyModelId = preset.Enemies.ModelId,
+    }.WithEnemies(preset.Enemies);
+
+    internal static EpisodeSettings From(SeriesDto series) => new EpisodeSettings
+    {
+        Width = series.Width,
+        Height = series.Height,
+        BlockSharePercent = series.BlockSharePercent,
+        MaxTurns = series.MaxTurns,
+        ActorSpeed = series.ActorSpeed,
+        VisionRadius = series.VisionRadius,
+        Brain = series.Brain,
+        ModelId = series.ModelId,
+    }.WithEnemies(series.Enemies);
+
+    /// <summary>With those of an answer of Host.</summary>
+    internal EpisodeSettings WithEnemies(EnemiesDto enemies) => this with
+    {
+        EnemyWay = EnemyAmounts.GetWay(enemies.Way),
+        EnemyValue = enemies.Value ?? enemies.Count,
+        EnemyDistance = enemies.Distance,
+        EnemySpeed = enemies.Speed,
+        EnemyVisionRadius = enemies.VisionRadius,
+        EnemyBrain = enemies.Brain,
+        EnemyModelId = enemies.ModelId,
     };
 
     /// <summary>

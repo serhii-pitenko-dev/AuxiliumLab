@@ -155,6 +155,7 @@ internal static class TestData
         Enemies = NoEnemies,
         Seed = long.MinValue,
         Threads = null,
+        RequestedThreads = null,
         Done = 250,
         Left = 750,
         Won = 200,

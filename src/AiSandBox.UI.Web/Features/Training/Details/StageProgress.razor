@@ -15,6 +15,10 @@
             </th>
             <th scope="col" style="text-align: right">Running time</th>
             <th scope="col">State</th>
+            @if (CanRun)
+            {
+                <th scope="col">Play its map</th>
+            }
         </tr>
     </thead>
     <tbody>
@@ -58,6 +62,20 @@
                         }
                     </span>
                 </td>
+                @if (CanRun)
+                {
+                    <td style="white-space: nowrap">
+                        @if (TrainingTexts.IsFinished(stage))
+                        {
+                            <MudButton Size="Size.Small" Color="Color.Primary" title="@ModelText"
+                                       aria-label="@($"Run stage {stage.Number}")"
+                                       Href="@Routes.GetRun(Training.Id, stage.Number)">Run</MudButton>
+                            <MudButton Size="Size.Small" Color="Color.Primary" title="@ModelText"
+                                       aria-label="@($"Start series with stage {stage.Number}")"
+                                       Href="@Routes.GetStartSeries(Training.Id, stage.Number)">Start series</MudButton>
+                        }
+                    </td>
+                }
             </tr>
         }
     </tbody>
@@ -67,10 +85,15 @@
 </MudText>
 
 @code {
+    private const string ModelText =
+        "Plays with the model that the training has now, not with the one from the end of this stage: only the latest is kept.";
+
     [Parameter, EditorRequired]
     public TrainingDto Training { get; set; } = null!;
 
     private TrainingStageDto? Current => TrainingTexts.GetCurrentStage(Training);
+
+    private bool CanRun => TrainingTexts.GetStageToRun(Training) is not null;
 
     private bool HasEnemies => Training.Stages.Any(stage => stage.WithEnemies);
 

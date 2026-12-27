@@ -51,8 +51,8 @@ public sealed class SeriesRequestTests
                 (dto.Episodes, dto.Width ?? 10, dto.Height ?? 10, (int?)(dto.BlockSharePercent ?? 20), dto.MaxTurns ?? 200),
                 (saved.Episodes, saved.Width, saved.Height, saved.BlockSharePercent, saved.MaxTurns));
             Assert.AreEqual(
-                (dto.ActorSpeed ?? 3, "Random", dto.Seed ?? started.Seed, dto.Threads, "Queued"),
-                (saved.ActorSpeed, saved.Brain, saved.Seed, saved.Threads, saved.State));
+                (dto.ActorSpeed ?? 3, "Random", dto.Seed ?? started.Seed, dto.Threads, dto.Threads, "Queued"),
+                (saved.ActorSpeed, saved.Brain, saved.Seed, saved.Threads, saved.RequestedThreads, saved.State));
         }
 
         var count = await CountSeriesAsync(scenario);

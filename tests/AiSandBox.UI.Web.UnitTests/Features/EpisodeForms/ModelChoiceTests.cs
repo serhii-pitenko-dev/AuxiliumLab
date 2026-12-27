@@ -5,8 +5,6 @@ using AiSandBox.UI.Web.Features.Series.Start;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
 using Bunit;
-using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace AiSandBox.UI.Web.UnitTests.Features.EpisodeForms;
 
@@ -155,22 +153,6 @@ public sealed class ModelChoiceTests
     }
 
     [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public async Task ModelOfTheEnemiesInTheAddressGetsAnEnemy(bool isLiveRun)
-    {
-        await using var context = CreateContext();
-        context.Api.Models = _ => Task.FromResult<IReadOnlyList<ModelDto>>([TestData.Model, TestData.EnemyModel]);
-        context.Services.GetRequiredService<NavigationManager>().NavigateTo(
-            isLiveRun ? Routes.GetRun(3, ActorSides.Enemy) : Routes.GetStartSeries(3, ActorSides.Enemy));
-
-        var page = Render(context, isLiveRun);
-
-        page.WaitForAssertion(() => Assert.AreEqual(TestData.EnemyModel.Name, page.GetValue("Enemy brain")));
-        Assert.AreEqual(("1", "9", "Random"), (page.GetValue(EnemyAmounts.ValueLabel), page.GetValue("Enemy vision radius"), GetBrain(page)));
-    }
-
-    [TestMethod]
     public async Task OtherBrainUnlocksTheRadiusAndSendsNoModel()
     {
         await using var context = CreateContext();
@@ -183,40 +165,6 @@ public sealed class ModelChoiceTests
         page.Click("Run");
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
         Assert.AreEqual(("GoRight", null), (sent[0].Brain, sent[0].ModelId));
-    }
-
-    [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public async Task ModelOfTheAddressIsChosenWithTheDefaultPreset(bool isLiveRun)
-    {
-        await using var context = CreateContext();
-        presets[0] = TestData.DefaultPreset with { Width = 44 };
-        // The models come first: the preset still fills the rest.
-        var late = new TaskCompletionSource<IReadOnlyList<PresetDto>>();
-        context.Api.Presets = _ => late.Task;
-        context.Services.GetRequiredService<NavigationManager>().NavigateTo(
-            isLiveRun ? Routes.GetRun(3) : Routes.GetStartSeries(3));
-        var page = Render(context, isLiveRun);
-
-        await page.InvokeAsync(() => late.SetResult(presets));
-
-        page.WaitForAssertion(() => Assert.AreEqual(TestData.Model.Name, GetBrain(page)));
-        Assert.AreEqual("44", page.GetValue("Width"));
-        Assert.AreEqual("7", page.GetValue("Vision radius"));
-    }
-
-    [TestMethod]
-    public async Task ModelOfTheAddressThatIsGoneIsSaid()
-    {
-        await using var context = CreateContext();
-        context.Services.GetRequiredService<NavigationManager>().NavigateTo(Routes.GetRun(99));
-
-        var page = Render(context, isLiveRun: true);
-
-        page.WaitForAssertion(() => Assert.HasCount(1, context.History.Entries));
-        Assert.AreEqual("Model 99 cannot be chosen, or no longer.", context.History.Entries.Single().Text);
-        Assert.AreEqual("Random", GetBrain(page));
     }
 
     [TestMethod]

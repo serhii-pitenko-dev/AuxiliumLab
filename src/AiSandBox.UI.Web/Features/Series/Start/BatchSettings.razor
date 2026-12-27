@@ -6,7 +6,7 @@
         @if (Batch.HasSameSeed)
         {
             <SeedField Label="Seed of all series" IsCompact="true" @bind-Value="Batch.Seed"
-                        WhenEmpty="drawn at the first Run" />
+                        WhenEmpty="drawn at the first Run" Remark="@SeedRemark" />
         }
         <MudSwitch T="bool" Class="compact-switch" @bind-Value="Recording.IsOn" Color="Color.Primary"
                    Label="Record episodes" />
@@ -68,6 +68,10 @@
     [Parameter, EditorRequired]
     public EventCallback SameSeedSwitched { get; set; }
 
+    /// <summary>For a seed that was not typed here.</summary>
+    [Parameter]
+    public string? SeedRemark { get; set; }
+
     private RecordingFields Recording => Batch.Recording;
 
     /// <summary>The steps of enemies do not count.</summary>
@@ -81,6 +85,15 @@
     {
         await form.ValidateAsync();
         return form.IsValid;
+    }
+
+    /// <summary>The recording of an existing series can be outside the limits of today.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await ValidateAsync();
+        }
     }
 
     private string? GetOutcomeError(string? outcome) =>

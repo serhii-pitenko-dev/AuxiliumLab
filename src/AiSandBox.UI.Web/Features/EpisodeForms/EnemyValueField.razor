@@ -38,7 +38,11 @@ else
     [Parameter, EditorRequired]
     public Func<decimal?, string?> GetError { get; set; } = null!;
 
-    private string Hint => EnemyAmounts.GetHint(Options, Way, NeedsEnemies);
+    /// <summary>Something about the value that is no error, so it does not hinder the start. Shown with the hint.</summary>
+    [Parameter]
+    public string? Remark { get; set; }
+
+    private string Hint => $"{EnemyAmounts.GetHint(Options, Way, NeedsEnemies)}{(Remark is null ? "" : $". {Remark}")}";
 
     private string? ShownCount => Count is { } count ? $"{EnemyAmounts.GetText(count)} on the map" : null;
 

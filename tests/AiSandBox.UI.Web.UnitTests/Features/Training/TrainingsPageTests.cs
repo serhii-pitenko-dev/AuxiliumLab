@@ -76,6 +76,19 @@ public sealed class TrainingsPageTests
         page.WaitForAssertion(() => Assert.AreEqual(expected, page.GetRows(".mud-table")[0][3]));
     }
 
+    /// <summary>Spec 0021, requirement 11: the click does not open the training as well.</summary>
+    [TestMethod]
+    public async Task StartSimilarOpensTheFormOfANewTraining()
+    {
+        await using var context = CreateContext();
+        list = [Create(3, TrainingStates.Running)];
+        var page = context.RenderPage<TrainingsPage>();
+
+        page.Click("Start similar");
+
+        Assert.EndsWith("/trainings/start?like=3", context.Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
     [TestMethod]
     public async Task EmptyListSaysHowToFillIt()
     {

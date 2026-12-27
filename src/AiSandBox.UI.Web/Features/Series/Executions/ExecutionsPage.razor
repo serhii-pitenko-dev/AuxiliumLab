@@ -75,6 +75,10 @@
                                 Color="@(command == SeriesCommand.Cancel ? Color.Error : Color.Primary)"
                                 OnClick="@(() => StartAsync(context, command))" />
                 }
+                <ReasonButton Text="Start similar" Reason="@SeriesTexts.GetReasonNotToRepeat(context.Series)"
+                              Href="@(table == liveRuns
+                                  ? Routes.GetRunLike(context.Series.Id)
+                                  : Routes.GetStartSeriesLike(context.Series.Id))" />
             </div>
         </MudTd>
     </RowTemplate>

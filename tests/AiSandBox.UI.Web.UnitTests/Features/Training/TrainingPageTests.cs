@@ -74,7 +74,8 @@ public sealed class TrainingPageTests
         var page = Render(context);
 
         Assert.AreSequenceEqual(
-            ["2. 20x20", "10,000 / 10,000", "20.0%", "70.0%", "10.0%", "12.3", "1 min 0 s", "not reached"], page.GetRows(Stages)[1]);
+            ["2. 20x20", "10,000 / 10,000", "20.0%", "70.0%", "10.0%", "12.3", "1 min 0 s", "not reached", "Run Start series"],
+            page.GetRows(Stages)[1]);
         Assert.StartsWith("1. 10x10", page.GetRows(Stages)[0][0]);
         Assert.EndsWith("without enemies", page.GetRows(Stages)[0][0]);
         Assert.HasCount(1, page.FindAll("[aria-label='Below the threshold of 41%']"));
@@ -122,8 +123,7 @@ public sealed class TrainingPageTests
             Assert.Contains(text, page.Markup, text);
         }
 
-        Assert.IsNotNull(page.Find("a[href='/run?model=3&side=Enemy']"));
-        Assert.IsNotNull(page.Find("a[href='/series/start?model=3&side=Enemy']"));
+        AssertStagesToRun(page, last: 1, finished: 1);
     }
 
     /// <summary>Spec 0014, requirements 19 and 20. Only a side that has learned has a model.</summary>
@@ -160,7 +160,8 @@ public sealed class TrainingPageTests
 
         Assert.AreEqual("Completed: all stages are done.", GetSummary(page));
         Assert.AreSequenceEqual(
-            ["1. 10x10", "10,003 / 10,000", "59.0%", "31.0%", "10.0%", "12.3", "1 min 0 s", "finished"], page.GetRows(Stages)[0]);
+            ["1. 10x10", "10,003 / 10,000", "59.0%", "31.0%", "10.0%", "12.3", "1 min 0 s", "finished", "Run Start series"],
+            page.GetRows(Stages)[0]);
         Assert.IsEmpty(page.FindAll("[aria-label^='Below the threshold']"));
         Assert.DoesNotContain("Threshold", page.Markup);
         foreach (var text in new[]
@@ -174,12 +175,8 @@ public sealed class TrainingPageTests
 
         Assert.AreEqual(learningsPerPhase is not null, page.Markup.Contains("7, the hero begins", StringComparison.Ordinal));
         Assert.AreEqual(learningsPerPhase is not null, page.Markup.Contains("per phase", StringComparison.Ordinal));
-        Assert.AreSequenceEqual(
-            haveEnemiesLearned
-                ? ["Run with the hero", "Start series with the hero", "Run with the enemies", "Start series with the enemies"]
-                : ["Run with the hero", "Start series with the hero"],
-            page.FindAll("a[href*='model=3']").Select(link => link.TextContent.Trim()));
-        Assert.AreEqual(haveEnemiesLearned ? 1 : 0, page.FindAll("a[href='/run?model=3&side=Enemy']").Count);
+        // One button with both models, also when one of them is missing.
+        AssertStagesToRun(page, last: 1, finished: 1);
     }
 
     [TestMethod]
@@ -232,11 +229,10 @@ public sealed class TrainingPageTests
 
         Assert.StartsWith(expected, GetSummary(page));
         Assert.HasCount(2, page.FindAll("[aria-label='Below the threshold of 80%']"));
-        Assert.AreEqual("not reached", page.GetRows(Stages)[0][^1]);
+        Assert.AreEqual("not reached", page.GetRows(Stages)[0][^2]);
         Assert.IsEmpty(page.FindAll("[aria-current=step]"));
         AssertButtons(page, hasModel: true);
-        Assert.IsNotNull(page.Find("a[href='/run?model=3']"));
-        Assert.IsNotNull(page.Find("a[href='/series/start?model=3']"));
+        AssertStagesToRun(page, last: 2, finished: 2);
         await context.AdvanceAsync(page, 30);
         Assert.AreEqual(1, CountReads(context));
     }
@@ -260,7 +256,7 @@ public sealed class TrainingPageTests
         var page = Render(context);
 
         Assert.AreEqual("Failed.", GetSummary(page));
-        Assert.AreEqual("failed", page.GetRows(Stages)[1][^1]);
+        Assert.AreEqual("failed", page.GetRows(Stages)[1][^2]);
         Assert.Contains("The trainer reported an error", page.Markup);
         Assert.Contains("2. 20x20", page.Markup);
         Assert.Contains("0af7651916cd43dd8448eb211c80319c", page.Markup);
@@ -490,6 +486,41 @@ public sealed class TrainingPageTests
         page.WaitForAssertion(() => Assert.IsFalse(page.GetButton("Cancel").IsDisabled()));
     }
 
+    /// <summary>AC-38 of spec 0021. A stage that failed or still waits is no finished one.</summary>
+    [TestMethod]
+    [DataRow(TrainingStageStates.Reached, true, 1)]
+    [DataRow(TrainingStageStates.Reached, false, 0)]
+    [DataRow(TrainingStageStates.Running, false, 0)]
+    public async Task FailedTrainingRunsItsLastFinishedStageOrSaysWhyNot(string first, bool hasModel, int finished)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3, TrainingStates.Failed, TestData.CreateStage(1, first, 10_000, 0.9), TestData.CreateStage(2, TrainingStageStates.Running)) with
+            {
+                Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: hasModel ? 3 : 0, hasModel, SeesEnemies: false)],
+            });
+
+        var page = Render(context);
+
+        AssertStagesToRun(page, last: 1, finished);
+        Assert.AreEqual(
+            !hasModel && first == TrainingStageStates.Reached,
+            page.Markup.Contains("ended without any learning", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [DataRow(TrainingStates.Queued)]
+    [DataRow(TrainingStates.Completed)]
+    public async Task StartSimilarOpensTheFormAndSendsNothing(string state)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, state));
+        var page = Render(context);
+
+        page.Click("Start similar");
+
+        Assert.EndsWith("/trainings/start?like=3", context.Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.AreSequenceEqual(["training 3"], context.Api.Calls);
+    }
+
     [TestMethod]
     public async Task TrainingThatDoesNotExistIsSaidOnceAndNotReadAgain()
     {
@@ -525,6 +556,18 @@ public sealed class TrainingPageTests
     {
         Assert.IsTrue(page.HasButton("Rename"));
         Assert.IsTrue(page.HasButton("Cancel"));
-        Assert.HasCount(hasModel ? 2 : 0, page.FindAll("a[href*='?model=']"));
+        Assert.AreEqual(hasModel, page.FindAll("a[href^='/run?']").Count > 0);
+        Assert.AreEqual(hasModel, page.FindAll("a[href^='/series/start?']").Count > 0);
+    }
+
+    /// <summary>Both buttons for the last finished stage, and both in the row of every finished one.</summary>
+    private static void AssertStagesToRun(IRenderedComponent<MainLayout> page, int last, int finished)
+    {
+        foreach (var form in new[] { "/run", "/series/start" })
+        {
+            string[] expected = finished == 0 ? [] :
+                [$"{form}?training=3&stage={last}", .. Enumerable.Range(1, finished).Select(stage => $"{form}?training=3&stage={stage}")];
+            Assert.AreSequenceEqual(expected, page.FindAll($"a[href^='{form}?']").Select(link => link.GetAttribute("href")));
+        }
     }
 }

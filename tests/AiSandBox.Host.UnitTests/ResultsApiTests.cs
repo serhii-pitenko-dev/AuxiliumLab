@@ -25,6 +25,7 @@ public sealed class ResultsApiTests
         Recordings = 0,
         Seed = 5,
         Threads = 1,
+        RequestedThreads = null,
         Won = 2,
         Lost = 1,
         Failed = 1,

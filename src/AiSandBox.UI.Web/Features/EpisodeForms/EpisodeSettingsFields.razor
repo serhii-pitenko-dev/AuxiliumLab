@@ -89,7 +89,7 @@
     /// <summary>Only while there are enemies.</summary>
     private MudForm? enemies;
 
-    private (EpisodeSettings? Settings, Refusal? Refusal) validated;
+    private (EpisodeSettings? Settings, Refusal? Refusal, bool AreModelsKnown) validated;
 
     [Parameter, EditorRequired]
     public EpisodeForm Form { get; set; } = null!;
@@ -135,13 +135,15 @@
     private Task CheckSumAsync() => numbers.ValidateAsync();
 
     /// <summary>
-    /// A preset can be outside the limits, and the server can refuse a value: the fields say so without being touched.
+    /// A preset can be outside the limits or have a model that is deleted, and the server can refuse a value: the fields say so
+    /// without being touched.
     /// </summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!ReferenceEquals(validated.Settings, Form.Settings) || !ReferenceEquals(validated.Refusal, Form.Refusal))
+        if (!ReferenceEquals(validated.Settings, Form.Settings) || !ReferenceEquals(validated.Refusal, Form.Refusal)
+            || validated.AreModelsKnown != Models.IsAvailable)
         {
-            validated = (Form.Settings, Form.Refusal);
+            validated = (Form.Settings, Form.Refusal, Models.IsAvailable);
             await ValidateAsync();
         }
     }

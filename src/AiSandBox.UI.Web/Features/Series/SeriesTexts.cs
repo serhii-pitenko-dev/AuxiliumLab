@@ -12,6 +12,9 @@ internal static class SeriesTexts
     /// <summary>For figures of series with enemies.</summary>
     public const string OnlyHeroCounts = "All steps and turns are those of the hero, not those of the enemies.";
 
+    /// <summary>For a copied seed.</summary>
+    public const string EqualSeed = "An equal seed with equal map settings gives equal maps";
+
     /// <summary>Everything that was given at the start, except the number of episodes.</summary>
     public static IReadOnlyList<(string Label, string Value)> GetSettings(SeriesDto series) =>
     [
@@ -100,6 +103,11 @@ internal static class SeriesTexts
         MapSourceDto.Json => "Given as JSON",
         _ => source.Kind,
     };
+
+    /// <summary>Why no new series can be started like this one. Null: it can.</summary>
+    public static string? GetReasonNotToRepeat(SeriesDto series) => series.MapSource.Kind == MapSourceDto.Generated
+        ? null
+        : "A series on a ready map cannot be started here yet.";
 
     /// <summary>All conditions in one line.</summary>
     public static string GetRecording(RecordingSettingsDto? recording, bool hasEnemies = false)

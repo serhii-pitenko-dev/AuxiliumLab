@@ -327,6 +327,16 @@ public sealed class TrainingForm
     /// <summary>Why the last proposal failed.</summary>
     internal ApiException? ProposalFailure { get; private set; }
 
+    /// <summary>
+    /// Why no stages could be proposed for this number of enemies. It is no error of the value: the stages that are there can be right
+    /// with it. Null as soon as a setting has changed that the proposal depends on.
+    /// </summary>
+    internal string? ProposalRemark =>
+        ProposalFailure is { } failure && GetQuery(asked.Width, asked.Height) == asked
+            && (failure.GetFieldError("enemyCount") ?? failure.GetFieldError("enemyValue")) is { } reason
+            ? $"No stages for {TrainingTexts.GetSize(asked.Width, asked.Height)} were proposed: {reason}"
+            : null;
+
     /// <summary>Nothing can be sent, and no row changed.</summary>
     internal bool IsLocked => HasOpenStart || IsProposing;
 
@@ -454,6 +464,64 @@ public sealed class TrainingForm
     internal decimal? GetPenaltyOfSteps(string side) => side == ActorSides.Hero
         ? GetPenaltyError(Penalty) is null ? Penalty : null
         : GetEnemyPenaltyError(EnemyPenalty) is null ? EnemyPenalty : null;
+
+    /// <summary>
+    /// Fills a new form with the settings of a training, as it was started. Its name is not taken: names are unique.
+    /// </summary>
+    /// <returns>What could not be taken over.</returns>
+    internal IReadOnlyList<string> FillWith(TrainingDto training)
+    {
+        List<string> remarks = [];
+        Mode = Options.Modes.Single(mode => mode.Learns == training.Learns);
+        LearningsPerPhase = training.LearningsPerPhase ?? LearningsPerPhase;
+        BlockSharePercent = training.BlockSharePercent;
+        ActorSpeed = training.ActorSpeed;
+        Seed = training.Seed;
+
+        // What the training does not have keeps its default, for when the mode is changed.
+        if (training.Brain is not null)
+        {
+            Brain = training.ModelDeleted ? new BrainChoice(Brain: null) : new BrainChoice(training.Brain, training.ModelId);
+        }
+
+        if (training.ModelDeleted)
+        {
+            remarks.Add(EpisodeValues.GetRemarkOfDeleted(ActorSides.Hero, training.ModelName));
+        }
+
+        if (IsVisionRadiusFixed)
+        {
+            modelVisionRadius = training.VisionRadius;
+        }
+        else
+        {
+            ownVisionRadius = training.VisionRadius;
+        }
+
+        FillWith(training.Enemies, remarks);
+        ExitReward = training.ExitReward ?? ExitReward;
+        CaughtPenalty = training.CaughtPenalty ?? CaughtPenalty;
+        Penalty = training.Penalty ?? Penalty;
+        CatchReward = training.EnemyRewards?.CatchReward ?? CatchReward;
+        CatchBonus = training.EnemyRewards?.CatchBonus ?? CatchBonus;
+        ExitPenalty = training.EnemyRewards?.ExitPenalty ?? ExitPenalty;
+        EnemyPenalty = training.EnemyRewards?.Penalty ?? EnemyPenalty;
+        if (training.ThresholdPercent is { } threshold)
+        {
+            ThresholdPercent = threshold;
+        }
+
+        // They count as changed by the user, so no proposal replaces them by itself.
+        proposed = [];
+        stages.Clear();
+        stages.AddRange(training.Stages.Select(stage => new TrainingStageFields(
+            this, stage.Width, stage.Height, stage.EpisodesToPlay, stage.MaxTurns, stage.WithEnemies || !HasEnemies)));
+        EpisodesPerStage = appliedEpisodes = Mode.Episodes;
+        var largest = training.Stages.MaxBy(stage => stage.Width * stage.Height);
+        (ProposalWidth, ProposalHeight) = (largest?.Width, largest?.Height);
+        asked = GetQuery(ProposalWidth, ProposalHeight);
+        return remarks;
+    }
 
     /// <summary>Sends the fields as a new start.</summary>
     /// <returns>Null when it failed, see <see cref="Failure"/>.</returns>
@@ -648,6 +716,32 @@ public sealed class TrainingForm
     /// <inheritdoc cref="Refusal.GetError"/>
     internal string? GetRefusal<T>(string field, Func<StartTrainingDto, T> getSent, T value) =>
         Failure is null ? null : new Refusal(start!.Training, Failure).GetError(field, getSent, value);
+
+    private void FillWith(EnemiesDto enemies, List<string> remarks)
+    {
+        EnemyWay = EnemyAmounts.GetWay(enemies.Way);
+        EnemyValue = enemies.Value ?? enemies.Count;
+        EnemyDistance = enemies.Distance;
+        EnemySpeed = enemies.Speed;
+        if (enemies.Brain is not null)
+        {
+            EnemyBrain = enemies.ModelDeleted ? new BrainChoice(Brain: null) : new BrainChoice(enemies.Brain, enemies.ModelId);
+        }
+
+        if (enemies.ModelDeleted)
+        {
+            remarks.Add(EpisodeValues.GetRemarkOfDeleted(ActorSides.Enemy, enemies.ModelName));
+        }
+
+        if (IsEnemyVisionRadiusFixed)
+        {
+            enemyModelVisionRadius = enemies.VisionRadius;
+        }
+        else
+        {
+            ownEnemyVisionRadius = enemies.VisionRadius;
+        }
+    }
 
     /// <summary>The user changes a setting.</summary>
     private void Set<T>(ref T field, T value)

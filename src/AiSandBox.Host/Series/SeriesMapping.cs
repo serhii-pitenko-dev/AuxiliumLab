@@ -56,6 +56,7 @@ internal static class SeriesMapping
             progress.Settings.EnemyAmount, progress.Settings.Map, progress.EnemyModel, progress.ReadyMap),
         Seed = progress.Seed,
         Threads = progress.Threads,
+        RequestedThreads = progress.RequestedThreads,
         Done = progress.Done,
         Left = progress.Left,
         Won = progress.Won,

@@ -10,6 +10,9 @@ public sealed class EpisodeForm
 {
     private PresetDto? chosen;
 
+    /// <summary>What the form was filled with, see <see cref="FillWith"/>.</summary>
+    private EpisodeValues? filled;
+
     internal EpisodeForm(OptionsDto options)
     {
         Options = options;
@@ -59,10 +62,18 @@ public sealed class EpisodeForm
         Settings = EpisodeSettings.From(preset);
     }
 
-    /// <summary>Fills the form unless the user has already chosen a preset or changed a field.</summary>
+    /// <summary>With the values of something that exists. No default preset replaces them, also when they are the defaults.</summary>
+    internal void FillWith(EpisodeValues values)
+    {
+        chosen = null;
+        filled = values;
+        Settings = values.Settings with { };
+    }
+
+    /// <summary>Fills the form unless it has got other values, or the user has already chosen a preset or changed a field.</summary>
     internal void StartWith(PresetDto preset)
     {
-        if (chosen is null && Settings == EpisodeSettings.From(Options))
+        if (chosen is null && filled is null && Settings == EpisodeSettings.From(Options))
         {
             Fill(preset);
         }
@@ -90,28 +101,21 @@ public sealed class EpisodeForm
         }
     }
 
-    /// <summary>For a page that is opened with a model. A model of the enemies needs at least one of them.</summary>
-    internal void Choose(BrainChoice choice, string side, ModelList models)
-    {
-        if (side == ActorSides.Hero)
-        {
-            Choose(choice, models);
-            return;
-        }
-
-        Settings.EnemyValue = Settings.HasEnemies ? Settings.EnemyValue : 1;
-        ChooseForEnemies(choice, models);
-    }
-
-    /// <summary>A preset has the name of its model, so that it is there without the list of the models.</summary>
-    internal string? GetBrainLabel(BrainChoice? choice, ModelList models) =>
-        HeroBrains.GetLabel(choice, models, id => chosen?.ModelId == id ? chosen.ModelName : null);
+    /// <summary>What has filled the form has the name of its model, so that it is there without the list of the models.</summary>
+    internal string? GetBrainLabel(BrainChoice? choice, ModelList models) => HeroBrains.GetLabel(
+        choice,
+        models,
+        id => chosen?.ModelId == id ? chosen.ModelName : filled?.Settings.ModelId == id ? filled.ModelName : null);
 
     /// <inheritdoc cref="GetBrainLabel"/>
-    internal string? GetEnemyBrainLabel(BrainChoice? choice, ModelList models) =>
-        EnemyBrains.GetLabel(choice, models, id => chosen?.Enemies.ModelId == id ? chosen.Enemies.ModelName : null);
+    internal string? GetEnemyBrainLabel(BrainChoice? choice, ModelList models) => EnemyBrains.GetLabel(
+        choice,
+        models,
+        id => chosen?.Enemies.ModelId == id ? chosen.Enemies.ModelName
+            : filled?.Settings.EnemyModelId == id ? filled.EnemyModelName
+            : null);
 
-    internal EpisodeForm Copy() => new(Options) { chosen = chosen, Settings = Settings with { } };
+    internal EpisodeForm Copy() => new(Options) { chosen = chosen, filled = filled, Settings = Settings with { } };
 
     internal SavePresetDto ToPreset(string? name) => new()
     {

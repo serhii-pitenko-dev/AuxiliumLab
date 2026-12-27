@@ -1,0 +1,54 @@
+@* Says from what a form was filled, or why it was not. Nothing for a form without a source. *@
+@if (Source is not null)
+{
+    <div class="form-source mb-2">
+        @if (Source.Problem is { } problem)
+        {
+            <MudAlert Dense="true" Severity="Severity.Warning">@problem The form has its defaults.</MudAlert>
+        }
+        else if (Source.Name is { } name)
+        {
+            <MudText Typo="Typo.body2">
+                Filled from
+                @if (Source.Href is { } href)
+                {
+                    <MudLink Href="@href">@name</MudLink>
+                }
+                else
+                {
+                    @name
+                }
+            </MudText>
+            @foreach (var remark in Source.Remarks)
+            {
+                <MudAlert @key="remark" Class="mt-1" Dense="true" Severity="Severity.Warning">@remark</MudAlert>
+            }
+            @if (!Models.IsAvailable)
+            {
+                <MudText Typo="Typo.body2">The start is possible as soon as the trained models have been read.</MudText>
+            }
+        }
+        else if (Source.HasFailed)
+        {
+            <MudAlert Dense="true" Severity="Severity.Warning">
+                @Source.Title cannot be read now, so the form is not filled yet.
+                <BusyButton Text="Try again" OnClick="TryAgain" />
+            </MudAlert>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2">Reading what the form is filled from...</MudText>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public FormSource? Source { get; set; }
+
+    [Parameter, EditorRequired]
+    public ModelList Models { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public EventCallback TryAgain { get; set; }
+}

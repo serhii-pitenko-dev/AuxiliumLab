@@ -33,8 +33,25 @@ public sealed class SavedSeriesTests
         }
     }
 
+    /// <summary>Spec 0021, requirement 11: the number that was used is not one that was requested.</summary>
+    [TestMethod]
+    [DataRow(null, null, null)]
+    [DataRow(null, 12, 12)]
+    [DataRow(5, null, 5)]
+    [DataRow(30, 24, 24)]
+    public void RequestedThreadsAreKeptNextToTheUsedOnes(int? requested, int? used, int? shown)
+    {
+        var progress = (Saved(SeriesState.Completed, 100, 40, 10, 5) with { RequestedThreads = requested, UsedThreads = used })
+            .ToProgress();
+
+        Assert.AreEqual((requested, shown), (progress.RequestedThreads, progress.Threads));
+    }
+
     private static SeriesProgress Progress(SeriesState state, int episodes, int before, int inTheRun, double seconds) =>
-        new SavedSeries
+        Saved(state, episodes, before, inTheRun, seconds).ToProgress();
+
+    private static SavedSeries Saved(SeriesState state, int episodes, int before, int inTheRun, double seconds) =>
+        new()
         {
             Id = 1,
             State = state,
@@ -61,5 +78,5 @@ public sealed class SavedSeriesTests
             FailureReason = null,
             LastErrorCode = null,
             Queue = null,
-        }.ToProgress();
+        };
 }

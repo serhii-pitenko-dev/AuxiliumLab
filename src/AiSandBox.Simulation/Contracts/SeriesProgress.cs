@@ -33,6 +33,9 @@ public sealed record SeriesProgress
     /// </summary>
     public required int? Threads { get; init; }
 
+    /// <summary>What was requested last, at the start or when the series was resumed. Null: the number of the configuration.</summary>
+    public required int? RequestedThreads { get; init; }
+
     /// <summary>Episodes that ended with <see cref="EpisodeOutcome.ExitReached"/>.</summary>
     public required int Won { get; init; }
 
