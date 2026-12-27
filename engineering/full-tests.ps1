@@ -1,12 +1,15 @@
 # The full test run and what may follow from it. Requires PowerShell 7 (pwsh).
 #   full-tests.ps1 run               runs every test project on the committed HEAD and records the verdict (needs Docker)
+#   full-tests.ps1 affected [<base>] during work: runs only the tests that the changes since <base> can affect, uncommitted
+#                                    ones included (default: where the branch left main); records nothing, so it never
+#                                    allows a merge. <base> has to be a commit on which all tests passed.
 #   full-tests.ps1 check [<ref>]     is there a passed run for this commit (default HEAD)?
 #   full-tests.ps1 merge <branch>    check, then merges the branch into main with --no-ff; does not push
 # Read the exit code, never the text: 0 passed or done, 1 failed or refused (the reason is printed).
 # The tests of ml/ run in the container and are not part of it.
 
 param(
-    [Parameter(Mandatory)][ValidateSet('run', 'check', 'merge')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('run', 'affected', 'check', 'merge')][string]$Action,
     [string]$Ref
 )
 
@@ -17,6 +20,11 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 
 # Changes only here cannot change a result of the .NET tests.
 $untested = '^(specs|docs|engineering|\.claude)/|^[^/]+\.md$'
+
+# Changes only here cannot change a result of the integration tests (15 of 17 minutes): Host only serves the files of the
+# client, and only Host.UnitTests (ClientRoutingTests) looks at them.
+$uiOnly = '^(src/AiSandBox\.UI\.Web|tests/AiSandBox\.UI\.Web\.UnitTests)/'
+$uiTests = 'tests/AiSandBox.UI.Web.UnitTests', 'tests/AiSandBox.Host.UnitTests'
 
 function Stop-Gate([string]$reason) { Write-Host "full-tests: REFUSED: $reason"; exit 1 }
 
@@ -80,6 +88,33 @@ if ($Action -eq 'run') {
     Write-Host "full-tests: log: $log"
     if ($count.skipped) { Write-Host "full-tests: $($count.skipped) skipped" }
     Assert-Passed $commit
+    exit 0
+}
+
+if ($Action -eq 'affected') {
+    $base = $Ref ? (Invoke-Git rev-parse --verify "$Ref^{commit}") : (Invoke-Git merge-base main HEAD)
+    # Against the working copy; new files are not in the diff. safecrlf: a warning about line ends would count as a file.
+    $changes = @(
+        Invoke-Git -c core.quotepath=off -c core.safecrlf=false diff --name-only --no-renames $base
+        Invoke-Git -c core.quotepath=off ls-files --others --exclude-standard
+    ) | Where-Object { $_ -notmatch $untested }
+    if (-not $changes) { Write-Host "full-tests: nothing to test since $base"; exit 0 }
+
+    $other = @(@($changes) -notmatch $uiOnly)
+    if ($other) {
+        Write-Host "full-tests: all tests, because of $($other[0]) (files outside the UI: $($other.Count))"
+        dotnet test --solution AiSandBox.slnx | Out-Host
+        $failed = @(if ($LASTEXITCODE -ne 0) { 'AiSandBox.slnx' })
+    }
+    else {
+        Write-Host "full-tests: only the UI changed since ${base}: $($uiTests -join ', ')"
+        $failed = @(foreach ($project in $uiTests) {
+            dotnet test --project $project | Out-Host
+            if ($LASTEXITCODE -ne 0) { $project }
+        })
+    }
+    if ($failed) { Write-Host "full-tests: FAILED: $($failed -join ', ')"; exit 1 }
+    Write-Host 'full-tests: the affected tests passed; a merge into main still needs a passed: full-tests.ps1 run'
     exit 0
 }
 
