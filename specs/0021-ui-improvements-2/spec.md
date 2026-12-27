@@ -111,15 +111,15 @@ All of it is one spec by decision of the user (2026-12-27). It has four parts, b
 
     | Field of Run | From |
     |---|---|
-    | Width, height, maximum turns | the stage: the last one that has finished **(proposed)** |
+    | Width, height, maximum turns | the stage: the last one that has finished |
     | Block share, speed of the hero | the training |
     | Brain and vision radius of the hero | its new model; when only the enemies have learned, the brain or model that played the hero |
     | Enemies: way, value, distance, speed | the training; the value 0 when the stage was without enemies |
     | Brain and vision radius of the enemies | their new model; when only the hero has learned, the brain or model that played them |
-    | Seed | empty, so that a new map is played **(proposed)** |
+    | Seed | empty, so that a new map is played |
 
     - The user can change everything before the start, and nothing starts by itself. The form says from which training and stage it was filled. A reload fills it again.
-    - **(proposed)** Every finished stage in the table of the stages has a *Run* of its own, for its map, turns and enemies. It plays with the model that the training has now, not with the one from the end of that stage, because only the latest is kept; the tooltip says so.
+    - Every finished stage in the table of the stages has a *Run* of its own, for its map, turns and enemies. It plays with the model that the training has now, not with the one from the end of that stage, because only the latest is kept; the tooltip says so.
     - A joint training has one *Run* with both models instead of a button for each side. When only one side has a model, the other field is marked and the user chooses a brain.
     - **(proposed)** *Start series* on the same page fills its row in the same way; the number of episodes is the default.
     - As today the buttons are there when the training has a model that can be chosen: *Completed*, or *Failed* with at least one finished stage. A deleted model of the opponent and values that are no longer allowed are treated as in requirement 11.
@@ -255,4 +255,4 @@ The text follows the proposals below. They are choices of the architect; the use
 6. *Walked into an enemy*: is "the hero saw the enemy and stepped into its cell" the right meaning of the user's "deliberately"? Proposed: yes.
 7. Are blocked steps and collisions also wanted for every stage on the page of a training? Proposed: yes, with the latest episodes, like *Found exits*.
 8. *% of cells* and *by area* are the same calculation. Merge them into one choice, or keep both? In the draft: both; the user has been asked.
-9. *Run* from a training: the map of the last finished stage, a *Run* for every finished stage, an empty seed, and the same for *Start series*? Proposed: yes.
+9. *Start series* on the page of a training: filled in the same way as *Run*? Proposed: yes.

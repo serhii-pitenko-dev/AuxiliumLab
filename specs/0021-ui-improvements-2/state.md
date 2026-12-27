@@ -34,3 +34,4 @@ updated: 2026-12-27
 - 2026-12-27: the user wants all improvements in one spec: drafts 0022 (blocked steps) and 0023 (share of enemies) merged into this one and deleted; time left also for the whole training
 - 2026-12-27: a dropdown for the enemies: fixed number, % of cells, by area, by side (user decision)
 - 2026-12-27: *Run* from a training with its settings added (requirement 32)
+- 2026-12-27: requirement 32: last finished stage, a *Run* per stage and the empty seed agreed by the user with a thumbs-up in the project chat (reported by the coordinator)
