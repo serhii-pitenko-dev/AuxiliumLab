@@ -40,6 +40,7 @@ public sealed class TrainingsApiTests
                 EnemiesInEachOthersWay = null,
                 AverageWonSteps = 12.5,
                 RunningSeconds = 61,
+                SecondsPerEpisode = 0.5125,
             },
         ],
         Trainer = new TrainerStarted(
@@ -48,7 +49,8 @@ public sealed class TrainingsApiTests
         Started = Time,
         Ended = Time,
         RunningSeconds = 61,
-        TimeLeft = new TimeLeft(TimeLeftState.Finishing, null, 90.5, 34, 3),
+        SecondsPerEpisode = 0.75,
+        TimeLeft = new TimeLeft(TimeLeftState.Finishing, null, 90.5, 34, 3, 0.25),
         Points = 7,
         ThresholdNotReached = false,
         Failure = new TrainingFailure(
@@ -77,10 +79,10 @@ public sealed class TrainingsApiTests
             "games":8,"stepsPerGame":2048,"state":"Running",
             "episodes":120,"foundExitRate":0.25,"caughtRate":0,"turnLimitRate":0.75,
             "blockedSteps":{"count":1,"of":4,"value":0.25},"walkedIntoEnemy":{"count":0,"of":0,"value":null},"enemiesInEachOthersWay":null,
-            "averageWonSteps":12.5,"runningSeconds":61}],
+            "averageWonSteps":12.5,"runningSeconds":61,"secondsPerEpisode":0.5125}],
             "learningParameters":{"batch_size":"256"},"versions":{"torch":"2.16.0"},
             "created":"2026-12-22T10:00:00+00:00","started":"2026-12-22T10:00:00+00:00","ended":"2026-12-22T10:00:00+00:00",
-            "runningSeconds":61,"timeLeft":{"state":"Finishing","stageSeconds":null,"trainingSeconds":90.5,"episodes":34,"learnings":3},"points":7,"thresholdNotReached":false,
+            "runningSeconds":61,"secondsPerEpisode":0.75,"timeLeft":{"state":"Finishing","stageSeconds":null,"trainingSeconds":90.5,"episodes":34,"learnings":3,"secondsPerEpisode":0.25},"points":7,"thresholdNotReached":false,
             "failure":{"code":"TrainerFailed","time":"2026-12-22T10:00:00+00:00","stage":1,"episodes":120,
             "traceId":"0123456789abcdef0123456789abcdef","trainerText":"<b>text</b>"},
             "hasUsableModel":false,"queue":null}

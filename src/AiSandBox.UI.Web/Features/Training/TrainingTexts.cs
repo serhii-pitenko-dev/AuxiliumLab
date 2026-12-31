@@ -200,6 +200,7 @@ internal static class TrainingTexts
         ("Started", GetTime(training.Started, zone)),
         ("Ended", GetTime(training.Ended, zone)),
         ("Running time", Format.Duration(training.RunningSeconds)),
+        (EpisodeTimeTexts.Average.Label, EpisodeTimeTexts.Get(training.SecondsPerEpisode)),
     ];
 
     /// <summary>What the trainer has reported, by name. Empty before the first stage.</summary>

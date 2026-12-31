@@ -12,16 +12,18 @@
         @ChildContent(Id)
     </ChildContent>
     <TooltipContent>
-        <div class="setting-tooltip-title">@Setting.Label</div>
-        <div>@Setting.Explanation</div>
-        @if (!string.IsNullOrEmpty(Value))
-        {
-            <div>Now: @Value</div>
-        }
-        @if (!string.IsNullOrEmpty(Note))
-        {
-            <div>@Note</div>
-        }
+        <div class="setting-tooltip-content">
+            <div class="setting-tooltip-title">@Setting.Label</div>
+            <div>@Setting.Explanation</div>
+            @if (!string.IsNullOrEmpty(Value))
+            {
+                <div>Now: @Value</div>
+            }
+            @if (!string.IsNullOrEmpty(Note))
+            {
+                <div>@Note</div>
+            }
+        </div>
     </TooltipContent>
 </MudTooltip>
 

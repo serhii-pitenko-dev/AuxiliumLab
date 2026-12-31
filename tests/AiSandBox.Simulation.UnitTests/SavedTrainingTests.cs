@@ -1,0 +1,69 @@
+using AiSandBox.Simulation.Application.Queries;
+using AiSandBox.Simulation.Contracts;
+
+namespace AiSandBox.Simulation.UnitTests;
+
+/// <summary>Spec 0021, requirement 43: the average time per episode of a saved training and its stages.</summary>
+[TestClass]
+public sealed class SavedTrainingTests
+{
+    /// <summary>The average of the training is not the one of its stages: a stage with more episodes counts more.</summary>
+    [TestMethod]
+    public void TimePerEpisodeIsExact()
+    {
+        var training = Create(Stage(1, 300, 0.75), Stage(2, 100, 1.25), Stage(3, 0, 0)).ToProgress(timeLeft: null);
+
+        Assert.AreSequenceEqual(new double?[] { 0.0025, 0.0125, null }, training.Stages.Select(stage => stage.SecondsPerEpisode));
+        Assert.AreEqual(0.005, training.SecondsPerEpisode);
+        Assert.AreEqual(2, training.RunningSeconds);
+    }
+
+    [TestMethod]
+    public void WithoutAnEndedEpisodeThereIsNone()
+    {
+        var training = Create(Stage(1, 0, 12.5)).ToProgress(timeLeft: null);
+
+        Assert.IsNull(training.SecondsPerEpisode);
+        Assert.IsNull(training.Stages[0].SecondsPerEpisode);
+    }
+
+    private static SavedStage Stage(int number, long episodes, double seconds) => new()
+    {
+        Number = number,
+        Settings = new TrainingStageSettings(10, 10, 100, 200),
+        Games = 8,
+        StepsPerGame = 2048,
+        State = TrainingStageState.Running,
+        Episodes = episodes,
+        LatestEpisodes = 0,
+        LatestWon = 0,
+        LatestWonSteps = 0,
+        LatestCaught = 0,
+        LatestSteps = null,
+        LatestCollisions = null,
+        RunningTime = TimeSpan.FromSeconds(seconds),
+    };
+
+    private static SavedTraining Create(params SavedStage[] stages) => new()
+    {
+        Id = 1,
+        Name = "Mine",
+        State = TrainingState.Running,
+        Settings = new TrainingSettings(),
+        Seed = 1,
+        Stages = stages,
+        Trainer = null,
+        Created = default,
+        Started = null,
+        Ended = null,
+        ThresholdNotReached = false,
+        Failure = null,
+        HeroLearnings = null,
+        EnemyLearnings = null,
+        HeroModelStage = null,
+        EnemyModelStage = null,
+        OpponentName = null,
+        DeletedOpponentName = null,
+        Points = 0,
+    };
+}

@@ -81,9 +81,15 @@ internal static class TrainingMapping
             Started = training.Started,
             Ended = training.Ended,
             RunningSeconds = training.RunningSeconds,
+            SecondsPerEpisode = training.SecondsPerEpisode,
             TimeLeft = training.TimeLeft is { } left
                 ? new TimeLeftDto(
-                    left.State.ToString(), left.StageSeconds, left.TrainingSeconds, left.Episodes, left.Learnings)
+                    left.State.ToString(),
+                    left.StageSeconds,
+                    left.TrainingSeconds,
+                    left.Episodes,
+                    left.Learnings,
+                    left.SecondsPerEpisode)
                 : null,
             Points = training.Points,
             ThresholdNotReached = training.ThresholdNotReached,
@@ -273,5 +279,6 @@ internal static class TrainingMapping
         EnemiesInEachOthersWay = stage.EnemiesInEachOthersWay?.ToDto(),
         AverageWonSteps = stage.AverageWonSteps,
         RunningSeconds = stage.RunningSeconds,
+        SecondsPerEpisode = stage.SecondsPerEpisode,
     };
 }

@@ -60,6 +60,26 @@ public sealed class SeriesFiguresPageTests
         Assert.IsEmpty(page.FindComponents<FiguresPanel>());
     }
 
+    /// <summary>Spec 0021, requirement 43.</summary>
+    [TestMethod]
+    [DataRow(0.012345, 12, "0.0123 s with 12 threads")]
+    [DataRow(75.0, 1, "1 min 15 s with 1 thread")]
+    [DataRow(0.012345, null, "0.0123 s")]
+    [DataRow(null, 12, "—")]
+    public async Task AverageTimePerEpisodeHasItsThreads(double? seconds, int? threads, string expected)
+    {
+        await using var context = CreateContext(16);
+        list[0] = list[0] with { SecondsPerEpisode = seconds, UsedThreads = threads };
+        var page = context.RenderPage<SeriesFiguresPage>();
+
+        await GetRow(page, 16).ClickAsync();
+
+        var panel = page.FindComponent<FiguresPanel>();
+        var label = panel.FindAll("[tabindex='0']").Single(item => item.TextContent == "Average time per episode");
+        Assert.Contains("up to about n times", panel.GetExplanation(label));
+        Assert.AreEqual(expected, label.Closest(".mud-grid-item")!.LastElementChild!.TextContent);
+    }
+
     /// <summary>Spec 0013, requirement 11.</summary>
     [TestMethod]
     public async Task DeletedModelIsNamedInTheListAndInTheComparison()

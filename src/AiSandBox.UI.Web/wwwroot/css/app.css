@@ -167,9 +167,14 @@ h1:focus {
 /* One tooltip per setting. It never takes the mouse from what is under it. */
 .setting-tooltip {
     font-weight: 400;
-    max-width: 26rem;
     pointer-events: none;
     text-align: start;
+}
+
+/* Not at the tooltip itself: MudBlazor sets its max-width to none when it places it. */
+.setting-tooltip-content {
+    max-width: 26rem;
+    overflow-wrap: anywhere;
 }
 
 .setting-tooltip-title {

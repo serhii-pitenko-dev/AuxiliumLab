@@ -11,5 +11,11 @@ namespace AiSandBox.Api.Dtos;
 /// </param>
 /// <param name="Episodes">The ended ones that the speed is calculated from. 0 when it is not known.</param>
 /// <param name="Learnings">In the same time.</param>
+/// <param name="SecondsPerEpisode">The speed itself, not rounded. Null when it is not known.</param>
 public sealed record TimeLeftDto(
-    string State, double? StageSeconds, double? TrainingSeconds, long Episodes, int Learnings);
+    string State,
+    double? StageSeconds,
+    double? TrainingSeconds,
+    long Episodes,
+    int Learnings,
+    double? SecondsPerEpisode);

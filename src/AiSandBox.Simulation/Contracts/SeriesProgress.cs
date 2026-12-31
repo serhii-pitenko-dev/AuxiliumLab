@@ -36,6 +36,11 @@ public sealed record SeriesProgress
     /// <summary>What was requested last, at the start or when the series was resumed. Null: the number of the configuration.</summary>
     public required int? RequestedThreads { get; init; }
 
+    /// <summary>
+    /// Those of the latest run. Null when the series has not run since it was queued: what an earlier run used is not kept.
+    /// </summary>
+    public required int? UsedThreads { get; init; }
+
     /// <summary>Episodes that ended with <see cref="EpisodeOutcome.ExitReached"/>.</summary>
     public required int Won { get; init; }
 
@@ -52,6 +57,9 @@ public sealed record SeriesProgress
 
     /// <summary>Whole seconds over all runs, without the time in which the series did not run.</summary>
     public required long RunningSeconds { get; init; }
+
+    /// <summary>The exact running time / <see cref="Done"/>, not rounded. Null when none has ended.</summary>
+    public required double? SecondsPerEpisode { get; init; }
 
     /// <summary>In the latest run. Null when no episode has ended in it.</summary>
     public required double? EpisodesPerSecond { get; init; }

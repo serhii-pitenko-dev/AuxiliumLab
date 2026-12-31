@@ -1,6 +1,6 @@
 @* The figures of a series that are not in the table, and blocked steps next to the collisions. *@
 <div class="pa-4">
-    <LabeledValues Lines="Lines" />
+    <LabeledValues Lines="Lines" GetSetting="EpisodeTimeTexts.Find" />
     <MudSimpleTable Class="mt-4" Style="max-width: 48rem" Dense="true" Elevation="0" Outlined="true">
         <thead>
             <tr>
@@ -52,6 +52,7 @@
         ("Failed", Format.Count(Figures.Series.Failed)),
         .. Figures.Losses.Select(loss =>
             ($"Lost: {SeriesTexts.GetOutcome(loss.Outcome)}", Format.Count(loss.Episodes))),
+        (EpisodeTimeTexts.Average.Label, EpisodeTimeTexts.Get(Figures.Series)),
     ];
 
     private IReadOnlyList<(string Name, FigureText Figure)> Collisions =>

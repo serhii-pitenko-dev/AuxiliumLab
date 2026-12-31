@@ -48,4 +48,7 @@ public sealed record TrainingStageProgress
     public required double? AverageWonSteps { get; init; }
 
     public required long RunningSeconds { get; init; }
+
+    /// <summary>The exact running time / <see cref="Episodes"/>, not rounded. Null when none has ended.</summary>
+    public required double? SecondsPerEpisode { get; init; }
 }

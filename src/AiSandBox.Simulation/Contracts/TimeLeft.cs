@@ -12,10 +12,16 @@ namespace AiSandBox.Simulation.Contracts;
 /// </param>
 /// <param name="Episodes">The ended ones that the speed is calculated from. 0 when it is not known.</param>
 /// <param name="Learnings">In the same time.</param>
+/// <param name="SecondsPerEpisode">The speed itself, for the waiting stages one by one. Null when it is not known.</param>
 public sealed record TimeLeft(
-    TimeLeftState State, double? StageSeconds, double? TrainingSeconds, long Episodes, int Learnings)
+    TimeLeftState State,
+    double? StageSeconds,
+    double? TrainingSeconds,
+    long Episodes,
+    int Learnings,
+    double? SecondsPerEpisode)
 {
-    public static TimeLeft NotKnown { get; } = new(TimeLeftState.NotKnown, null, null, 0, 0);
+    public static TimeLeft NotKnown { get; } = new(TimeLeftState.NotKnown, null, null, 0, 0, null);
 }
 
 public enum TimeLeftState

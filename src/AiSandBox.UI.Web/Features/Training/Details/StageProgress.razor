@@ -19,6 +19,8 @@
                 @(HasEnemies ? "Average steps to the exit" : "Average steps of won episodes")
             </th>
             <th scope="col" style="text-align: right">Running time</th>
+            <th scope="col" style="text-align: right"><SettingName Setting="EpisodeTimeTexts.OfStage" /></th>
+            <th scope="col" style="text-align: right"><SettingName Setting="TimeLeftText.GetHelp(Training)" /></th>
             <th scope="col">State</th>
             @if (CanRun)
             {
@@ -61,6 +63,8 @@
                     @(stage.AverageWonSteps is { } steps ? Format.OneDecimal(steps) : Format.None)
                 </td>
                 <td style="text-align: right">@Format.Duration(stage.RunningSeconds)</td>
+                <td style="text-align: right; white-space: nowrap">@EpisodeTimeTexts.Get(stage.SecondsPerEpisode)</td>
+                <td style="text-align: right; white-space: nowrap">@TimeLeftText.GetStage(Training, stage)</td>
                 <td>
                     <span class="d-inline-flex align-center gap-1">
                         @TrainingTexts.GetStageState(Training, stage)

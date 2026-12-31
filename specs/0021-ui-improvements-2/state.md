@@ -1,19 +1,19 @@
 # State: 0021-ui-improvements-2
 
-stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 24bf1a29c5c641ec168029fb0345239010716a44
-test round: 1          # max 6
+test round: 2          # max 6
 review round: 0        # max 6
 baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- T-20 to T-22 (with TD-4) in one implementer session, then TT-10, a look at the pages in the browser, review of the whole feature (the spec was reopened), one full run.
+- T-20 to T-22 are done. Test round 2: TT-10 and TD-4, then a look at the pages in the browser, review of the whole feature (the spec was reopened), one full run.
 - OC-4 with the three passes of AC-48 needs a free computer: ask the user for a time.
 - The folder holds uncommitted files of 0023 and of the Codex instructions: commit only named paths.
 
@@ -23,7 +23,7 @@ updated: 2026-12-31
 | TD-1 | 1a | minor | `affected`: a changed integration test that is not named is not run, and nothing says so | fixed |
 | TD-2 | 1b | minor | test RequestDuringThePauseEndsTheRun did not wait for the end of the episodes | fixed |
 | TD-3 | 1b | minor | test LeavingAsksWhileTheStartIsNotConfirmed checked a dialog that bUnit can leave in the markup | fixed |
-| TD-4 | 1c | minor | a tooltip with a long text is as wide as the window: the inline max-width of MudBlazor beats app.css | open |
+| TD-4 | 1c | minor | a tooltip with a long text is as wide as the window: the inline max-width of MudBlazor beats app.css | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -66,3 +66,4 @@ updated: 2026-12-31
 - 2026-12-31: test round 1, slice 3 (part D, Last) passed without a finding, affected run on 0fb5935 with exit code 0, 2744 tests (report test-1c). affected passed: the commit of this entry. The table of the stages keeps its ranges under the fields (requirement 42 before AC-53)
 - 2026-12-31: OC-6 passed in the browser with TD-4 (report test-1c)
 - 2026-12-31: the user reopened the spec and approved it again in the same answer ("Да, делай" to the question with both points): W-14, requirement 9 *Place*, requirement 43, AC-55, AC-56. The status was set to draft with a shell command, because the hook also blocks that line for the edit tools; the approval is the commit of this entry
+- 2026-12-31: T-20, T-21, T-22 (TD-4) done (report implement-10). Known limit of requirement 43: *Resume* plays failed episodes again and keeps their time but not their number, so the average of such a series is a bit too high; exact would need a new saved value, which the requirement excludes. To be told to the user

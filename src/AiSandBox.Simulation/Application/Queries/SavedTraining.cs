@@ -65,6 +65,7 @@ internal sealed record SavedTraining
         Started = Started,
         Ended = Ended,
         RunningSeconds = GetRunningSeconds(),
+        SecondsPerEpisode = EpisodeTime.GetSeconds(GetRunningTime(), Stages.Sum(stage => stage.Episodes)),
         Points = Points,
         ThresholdNotReached = ThresholdNotReached,
         Failure = Failure,
@@ -97,7 +98,9 @@ internal sealed record SavedTraining
             side, learnings, State is TrainingState.Completed or TrainingState.Failed && modelStage is not null);
     }
 
-    private long GetRunningSeconds() => Stages.Sum(stage => stage.RunningTime.Ticks) / TimeSpan.TicksPerSecond;
+    private long GetRunningSeconds() => GetRunningTime().Ticks / TimeSpan.TicksPerSecond;
+
+    private TimeSpan GetRunningTime() => new(Stages.Sum(stage => stage.RunningTime.Ticks));
 }
 
 internal sealed record SavedStage
@@ -144,6 +147,7 @@ internal sealed record SavedStage
         EnemiesInEachOthersWay = Share(sums => sums.EnemyStepsBlockedByEnemy, LatestCollisions?.EnemySteps ?? 0),
         AverageWonSteps = LatestWon == 0 ? null : (double)LatestWonSteps / LatestWon,
         RunningSeconds = RunningTime.Ticks / TimeSpan.TicksPerSecond,
+        SecondsPerEpisode = EpisodeTime.GetSeconds(RunningTime, Episodes),
     };
 
     private CountedShare? Share(Func<CollisionSums, long> count, long of) =>

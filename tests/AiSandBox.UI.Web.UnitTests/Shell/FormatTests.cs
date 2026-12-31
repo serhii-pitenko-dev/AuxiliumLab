@@ -59,6 +59,24 @@ public sealed class FormatTests
         Assert.AreEqual(expected, Format.Duration(seconds));
 
     [TestMethod]
+    [DataRow(0, "less than 0.001 s")]
+    [DataRow(0.00099999, "less than 0.001 s")]
+    [DataRow(0.001, "0.00100 s")]
+    [DataRow(0.012345, "0.0123 s")]
+    [DataRow(0.03125, "0.0313 s")]
+    [DataRow(0.099951, "0.100 s")]
+    [DataRow(0.9996, "1.00 s")]
+    [DataRow(1.5, "1.50 s")]
+    [DataRow(9.996, "10.0 s")]
+    [DataRow(59.94, "59.9 s")]
+    [DataRow(59.95, "1 min 0 s")]
+    [DataRow(60, "1 min 0 s")]
+    [DataRow(119.9, "1 min 59 s")]
+    [DataRow(7500, "2 h 5 min")]
+    public void ShortDurationHasThreeDigits(double seconds, string expected) =>
+        Assert.AreEqual(expected, Format.ShortDuration(seconds));
+
+    [TestMethod]
     [DataRow(null, null)]
     [DataRow(1, null)]
     [DataRow(24, null)]

@@ -1,5 +1,6 @@
 @attribute [Route(Routes.Training)]
 @using AiSandBox.SharedKernel
+@using AiSandBox.UI.Web.Features.Statistics
 @using AiSandBox.UI.Web.Features.Statistics.Charts.Trainings
 @inherits PollingComponent
 @inject IDialogService Dialogs
@@ -37,13 +38,17 @@ else if (training is null)
 else
 {
     <div class="mb-4">
-        <MudText Class="training-summary" Typo="Typo.h6" HtmlTag="p">@TrainingTexts.GetSummary(training)</MudText>
-        @if (TimeLeftText.Create(training) is { } left)
-        {
-            <MudTooltip Text="@left.Explanation">
-                <MudText Class="training-time-left" Typo="Typo.body2" aria-description="@left.Explanation">@left.Text</MudText>
-            </MudTooltip>
-        }
+        @* Not a paragraph: the tooltip is made of divs. *@
+        <MudText Class="training-summary" Typo="Typo.h6" HtmlTag="div">
+            @TrainingTexts.GetSummary(training)
+            @if (TimeLeftText.GetTraining(training) is { } timeLeft)
+            {
+                @(" ")
+                <SettingHelp Setting="TimeLeftText.GetHelp(training)" IsInline="true">
+                    <span tabindex="0" aria-describedby="@context">@timeLeft</span>
+                </SettingHelp>
+            }
+        </MudText>
         <QueuePlace Place="training.Queue" />
         @if (TrainingTexts.GetReasonNotToRun(training) is { } reason)
         {
@@ -55,7 +60,7 @@ else
 
     <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
         <MudText Class="mb-2" Typo="Typo.h6" HtmlTag="h2">Settings</MudText>
-        <LabeledValues Lines="TrainingTexts.GetSettings(training, Time.LocalTimeZone)" />
+        <LabeledValues Lines="TrainingTexts.GetSettings(training, Time.LocalTimeZone)" GetSetting="EpisodeTimeTexts.Find" />
         <MudSimpleTable Class="mt-4" Dense="true" Elevation="0">
             <thead>
                 <tr>

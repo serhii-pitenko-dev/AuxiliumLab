@@ -21,8 +21,8 @@ public sealed class LearningPaceTests
         Learn(ended: 90, second: 45);
 
         // 45 s for 90 episodes. What was played since the last learning is not missing any more.
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 455, 1455, 90, 3), pace.GetTimeLeft(90));
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 450, 1450, 90, 3), pace.GetTimeLeft(100));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 455, 1455, 90, 3, 0.5), pace.GetTimeLeft(90));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 450, 1450, 90, 3, 0.5), pace.GetTimeLeft(100));
     }
 
     [TestMethod]
@@ -37,7 +37,7 @@ public sealed class LearningPaceTests
         Assert.AreEqual(TimeLeft.NotKnown, pace.GetTimeLeft(25));
         Learn(ended: 30, second: 60);
 
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 140, null, 30, 6), pace.GetTimeLeft(30));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 140, null, 30, 6, 2), pace.GetTimeLeft(30));
     }
 
     /// <summary>A slow one at the beginning leaves the window; the time of a learning without an ended episode counts.</summary>
@@ -49,12 +49,12 @@ public sealed class LearningPaceTests
         Learn(ended: 20, second: 1010);
         Learn(ended: 20, second: 1025);
         Learn(ended: 30, second: 1050);
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 5950, null, 30, 4), pace.GetTimeLeft(30));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 5950, null, 30, 4, 35), pace.GetTimeLeft(30));
 
         Learn(ended: 40, second: 1060);
 
         // The last four have 30 episodes in 60 s; the last three would have only 20.
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 320, null, 30, 4), pace.GetTimeLeft(40));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 320, null, 30, 4, 2), pace.GetTimeLeft(40));
     }
 
     [TestMethod]
@@ -62,10 +62,10 @@ public sealed class LearningPaceTests
     {
         Start(episodes: 90, waiting: 300);
         Learn(ended: 90, second: 30);
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, null, 0, 0), pace.GetTimeLeft(90));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, null, 0, 0, null), pace.GetTimeLeft(90));
         Learn(ended: 90, second: 40);
         Learn(ended: 95, second: 95);
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, 300, 95, 3), pace.GetTimeLeft(95));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, 300, 95, 3, 1), pace.GetTimeLeft(95));
 
         Start(episodes: 300, waiting: 0, second: 200);
 
@@ -73,7 +73,7 @@ public sealed class LearningPaceTests
         Learn(ended: 10, second: 210);
         Learn(ended: 20, second: 220);
         Learn(ended: 30, second: 230);
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 270, null, 30, 3), pace.GetTimeLeft(30));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 270, null, 30, 3, 1), pace.GetTimeLeft(30));
     }
 
     private void Start(long episodes, long waiting, int second = 0) =>

@@ -29,6 +29,9 @@ public sealed record TrainingProgress
     /// <summary>Whole seconds over all stages.</summary>
     public required long RunningSeconds { get; init; }
 
+    /// <summary>The exact running time / the ended episodes, both over all stages, not rounded. Null when none has ended.</summary>
+    public required double? SecondsPerEpisode { get; init; }
+
     /// <summary>Only while the training is running.</summary>
     public required TimeLeft? TimeLeft { get; init; }
 

@@ -57,6 +57,11 @@ public sealed record SeriesDto
     /// </summary>
     public required int? RequestedThreads { get; init; }
 
+    /// <summary>
+    /// Those of the latest run. Null when the series has not run since it was queued: what an earlier run used is not kept.
+    /// </summary>
+    public required int? UsedThreads { get; init; }
+
     /// <summary>Won, lost and failed episodes.</summary>
     public required int Done { get; init; }
 
@@ -73,6 +78,9 @@ public sealed record SeriesDto
 
     /// <summary>Over all runs, without waiting.</summary>
     public required long RunningSeconds { get; init; }
+
+    /// <summary>The exact running time / <see cref="Done"/>, not rounded. Null when none has ended.</summary>
+    public required double? SecondsPerEpisode { get; init; }
 
     /// <summary>In the latest run. Null when no episode has ended in it.</summary>
     public required double? EpisodesPerSecond { get; init; }

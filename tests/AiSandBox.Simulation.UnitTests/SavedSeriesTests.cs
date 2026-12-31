@@ -47,6 +47,19 @@ public sealed class SavedSeriesTests
         Assert.AreEqual((requested, shown), (progress.RequestedThreads, progress.Threads));
     }
 
+    /// <summary>Spec 0021, requirement 43: from the exact time, with the failed episodes.</summary>
+    [TestMethod]
+    [DataRow(2, 1, 1, 0.5, 0.125)]
+    [DataRow(0, 0, 3, 7.5, 2.5)]
+    [DataRow(0, 0, 0, 7.5, null)]
+    public void TimePerEpisodeIsExact(int won, int lost, int failed, double seconds, double? expected)
+    {
+        var progress = (Saved(SeriesState.Stopped, 100, 0, 0, seconds) with { Won = won, Lost = lost, Failed = failed }).ToProgress();
+
+        Assert.AreEqual(expected, progress.SecondsPerEpisode);
+        Assert.AreEqual(1, progress.UsedThreads);
+    }
+
     private static SeriesProgress Progress(SeriesState state, int episodes, int before, int inTheRun, double seconds) =>
         Saved(state, episodes, before, inTheRun, seconds).ToProgress();
 

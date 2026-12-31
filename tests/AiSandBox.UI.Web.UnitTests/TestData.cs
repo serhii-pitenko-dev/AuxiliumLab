@@ -157,12 +157,14 @@ internal static class TestData
         Seed = long.MinValue,
         Threads = null,
         RequestedThreads = null,
+        UsedThreads = null,
         Done = 250,
         Left = 750,
         Won = 200,
         Lost = 49,
         Failed = 1,
         RunningSeconds = 125,
+        SecondsPerEpisode = 0.5,
         EpisodesPerSecond = 1234.56,
         SecondsLeft = null,
         Created = Now,
@@ -240,6 +242,7 @@ internal static class TestData
         Started = null,
         Ended = null,
         RunningSeconds = 125,
+        SecondsPerEpisode = 0.25,
         TimeLeft = null,
         Points = 0,
         ThresholdNotReached = false,
@@ -272,6 +275,7 @@ internal static class TestData
         EnemiesInEachOthersWay = found is null ? null : new CountedShareDto(0, 0),
         AverageWonSteps = found is null ? null : 12.34,
         RunningSeconds = 60,
+        SecondsPerEpisode = episodes == 0 ? null : 0.0125,
     };
 
     /// <summary>What the client throws when a series does not exist.</summary>

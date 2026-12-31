@@ -1,48 +1,57 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.Training.Details;
 
 /// <summary>About how long a running training will still take, in words.</summary>
-/// <param name="Text">For the stage and, while others are waiting, roughly for the whole training.</param>
-/// <param name="Explanation">Where the numbers come from, for the tooltip.</param>
-internal sealed record TimeLeftText(string Text, string Explanation)
+internal static class TimeLeftText
 {
     private const string NotKnown = "not known yet";
 
-    /// <summary>Null when the training is not running.</summary>
-    public static TimeLeftText? Create(TrainingDto training)
+    /// <summary>
+    /// Of the running stage <c>about 12 min</c>, of a waiting one <c>roughly 1 h 25 min</c>. A dash for all others, and for all when
+    /// the training is not running: the stage in which it has failed stays Running.
+    /// </summary>
+    public static string GetStage(TrainingDto training, TrainingStageDto stage) => (Find(training), stage.State) switch
     {
-        if (training.TimeLeft is not { } left)
+        ({ } left, TrainingStageStates.Running) => GetRunningStage(left),
+        ({ } left, TrainingStageStates.Waiting) => GetRoughly(stage.EpisodesToPlay * left.SecondsPerEpisode),
+        _ => Format.None,
+    };
+
+    /// <summary>
+    /// Of the whole training; in the last stage that is the time of the stage, so that there is only one number. Null when the
+    /// training is not running.
+    /// </summary>
+    public static string? GetTraining(TrainingDto training) => Find(training) is { } left
+        ? "Time left for the whole training: "
+            + $"{(HasWaiting(training) ? GetRoughly(left.TrainingSeconds) : GetRunningStage(left))}."
+        : null;
+
+    /// <summary>Where the numbers come from, for the tooltips.</summary>
+    public static SettingText GetHelp(TrainingDto training)
+    {
+        const string label = "Time left";
+        if (Find(training) is not { } left)
         {
-            return null;
+            return new SettingText(label, "Shown only while the training is running.");
         }
 
-        var stage = left switch
-        {
-            { State: TimeLeftStates.Finishing } => "finishing",
-            { StageSeconds: { } seconds } => seconds < 60 ? Round(seconds) : $"about {Round(seconds)}",
-            _ => NotKnown,
-        };
-        var whole = left.TrainingSeconds is { } all ? $"roughly {Round(all)}" : NotKnown;
-        var hasWaiting = training.Stages.Any(item => item.State == TrainingStageStates.Waiting);
-        var text = hasWaiting
-            ? $"Time left: this stage {stage}, the whole training {whole}."
-            : $"Time left: {stage}.";
         var source = left.Episodes > 0
             ? $"Calculated from the latest {Format.Count(left.Episodes)} episodes and {Format.Count(left.Learnings)} learnings "
-                + "of this stage."
-            : "Known after at least 3 learnings and 30 ended episodes of this stage.";
-        return new TimeLeftText(
-            text,
+                + "of the running stage."
+            : "Known after at least 3 learnings and 30 ended episodes of the running stage.";
+        return new SettingText(
+            label,
             source
             + (training.Stages.Any(item => item.WithEnemies)
                 ? ""
                 : " The last rollout of a stage is played to its end, so it can take a bit longer.")
-            + (hasWaiting
-                ? " The time of the whole training is rough: usually too low while larger maps are still to come, and too high when "
-                    + "the training ends early below its threshold."
+            + (HasWaiting(training)
+                ? " The times of the waiting stages and of the whole training are rough: usually too low while larger maps are still "
+                    + "to come, and too high when the training ends early below its threshold."
                 : ""));
     }
 
@@ -67,4 +76,19 @@ internal sealed record TimeLeftText(string Text, string Explanation)
         ];
         return string.Join(' ', parts.OfType<string>());
     }
+
+    private static TimeLeftDto? Find(TrainingDto training) =>
+        training.State == TrainingStates.Running ? training.TimeLeft : null;
+
+    private static bool HasWaiting(TrainingDto training) =>
+        training.Stages.Any(stage => stage.State == TrainingStageStates.Waiting);
+
+    private static string GetRunningStage(TimeLeftDto left) => left switch
+    {
+        { State: TimeLeftStates.Finishing } => "finishing",
+        { StageSeconds: { } seconds } => seconds < 60 ? Round(seconds) : $"about {Round(seconds)}",
+        _ => NotKnown,
+    };
+
+    private static string GetRoughly(double? seconds) => seconds is { } value ? $"roughly {Round(value)}" : NotKnown;
 }

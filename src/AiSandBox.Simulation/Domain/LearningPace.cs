@@ -72,6 +72,7 @@ internal sealed class LearningPace
             isFinishing ? null : missing * secondsPerEpisode,
             waitingEpisodes == 0 ? null : (missing + waitingEpisodes) * secondsPerEpisode,
             windowEpisodes,
-            window.Count);
+            window.Count,
+            secondsPerEpisode);
     }
 }

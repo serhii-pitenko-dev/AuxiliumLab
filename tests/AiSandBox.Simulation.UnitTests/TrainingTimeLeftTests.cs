@@ -43,10 +43,10 @@ public sealed class TrainingTimeLeftTests
         Assert.AreEqual((Episodes + Episodes - 768) * 7144 / 768.0, slow.TrainingSeconds!.Value, 1e-6);
 
         // 8 s for each episode without the slow one. 1,024 have ended.
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 276 * 8, (276 + Episodes) * 8, 768, 3), await GetAsync(1, 8193));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 276 * 8, (276 + Episodes) * 8, 768, 3, 8), await GetAsync(1, 8193));
 
         // 1,304 episodes, but the rollout is played to its end.
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, Episodes * 8, 768, 3), await GetAsync(1, 10_432));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, Episodes * 8, 768, 3, 8), await GetAsync(1, 10_432));
 
         Assert.AreEqual(TimeLeft.NotKnown, await GetAsync(2, 1), "Every stage begins again.");
 
@@ -92,13 +92,13 @@ public sealed class TrainingTimeLeftTests
 
         // 384 episodes in 6,144 s.
         Assert.AreEqual(
-            new TimeLeft(TimeLeftState.Known, 116 * 16, (116 + 500) * 16, 384, 3), await stops.GetAsync(id, 1, 6145));
+            new TimeLeft(TimeLeftState.Known, 116 * 16, (116 + 500) * 16, 384, 3, 16), await stops.GetAsync(id, 1, 6145));
         Assert.AreSequenceEqual(
             Enumerable.Range(1, 3).SelectMany(number => new[] { (ActorSide.Hero, number, 8192), (ActorSide.Enemy, number, 8192) }),
             learnings);
 
         // 504 episodes; the trainer has not answered yet.
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, 500 * 16, 384, 3), await stops.GetAsync(id, 1, 8064));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, 500 * 16, 384, 3, 16), await stops.GetAsync(id, 1, 8064));
         Assert.AreEqual(TimeLeft.NotKnown, await stops.GetAsync(id, 2, 1));
         await host.Store.UntilTrainingStateAsync(id, TrainingState.Completed);
         Assert.IsNull((await host.GetTrainingAsync(id)).TimeLeft);
@@ -119,11 +119,11 @@ public sealed class TrainingTimeLeftTests
         Assert.AreEqual(TimeLeft.NotKnown, await stops.GetAsync(id, 1, 2049));
         Assert.IsNull((await host.GetTrainingAsync(queued)).TimeLeft, "It has not started.");
         Assert.AreEqual(
-            new TimeLeft(TimeLeftState.Known, 116 * 8, (116 + 1000) * 8, 384, 3), await stops.GetAsync(id, 1, 3073));
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, 1000 * 8, 384, 3), await stops.GetAsync(id, 1, 4032));
+            new TimeLeft(TimeLeftState.Known, 116 * 8, (116 + 1000) * 8, 384, 3, 8), await stops.GetAsync(id, 1, 3073));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, 1000 * 8, 384, 3, 8), await stops.GetAsync(id, 1, 4032));
         Assert.AreEqual(
-            new TimeLeft(TimeLeftState.Known, 116 * 8, (116 + 500) * 8, 384, 3), await stops.GetAsync(id, 2, 3073));
-        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, 500 * 8, 384, 3), await stops.GetAsync(id, 2, 4032));
+            new TimeLeft(TimeLeftState.Known, 116 * 8, (116 + 500) * 8, 384, 3, 8), await stops.GetAsync(id, 2, 3073));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, 500 * 8, 384, 3, 8), await stops.GetAsync(id, 2, 4032));
 
         await host.Store.UntilTrainingStateAsync(id, TrainingState.Completed);
         var ended = await host.GetTrainingAsync(id);
