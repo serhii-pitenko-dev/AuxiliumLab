@@ -1,7 +1,7 @@
 # State: 0021-ui-improvements-2
 
 stage: review             # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress      # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- Now running: `full-tests.ps1 run` 3 times on the fixed commit (AC-48, times again for AC-49; the pass on 636a7ca is void because test code changes). Then fill TODO-MEASURE in .claude/agents/implementer.md, the manual checks with the user, one at a time, and propose the merge.
+- Everything automatic has passed: full run on b375426, exit code 0, 3757 tests; AC-48 and AC-49 pass (report test-4). Left: the manual checks with the user, one at a time, then *Done* and the proposal to merge.
 - The older draft of 0023 and the changed instructions for the Codex review are on the local branch process/codex-review-and-0023-draft (removed from the folder with the yes of the user).
 
 ## Findings
@@ -89,3 +89,4 @@ updated: 2026-12-31
 - 2026-12-31: TD-5 fixed (report implement-12), affected run with the five classes that use a fixed port: exit code 0, 2761 tests; the change is only test setup, so it goes to the review without a tester round of its own, the three full runs test it
 - 2026-12-31: review round 3: approve (report review-3). RV-4 fixed at once by the Architect as the reviewer proposed, because a later change of test code would void the three full runs; review round 4 looks only at this fix
 - 2026-12-31: review round 4: approve (report review-4); affected run on 452ba12 with exit code 0
+- 2026-12-31: three full runs in a row on b375426 passed (3757 tests, 436, 419, 416 s), AC-48 and AC-49 pass, TODO-MEASURE filled in; report test-4
