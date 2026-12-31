@@ -330,6 +330,31 @@ public sealed class StartTrainingPageTests
         Task KeepAsync(bool isOn) => page.GetInput("Keep my name").ChangeAsync(isOn);
     }
 
+    /// <summary>AC-9 of spec 0021: a typed name that is the automatic one belongs to the user only with "Keep my name".</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task TypedNameThatIsTheAutomaticOneIsKeptOnlyOnRequest(bool isKept)
+    {
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartTrainingPage>();
+        page.WaitForAssertion(() => Assert.StartsWith("PPO 30x30 ", page.GetValue("Name")!));
+        var name = page.GetValue("Name")!;
+        await page.SetAsync("Name", name);
+        if (isKept)
+        {
+            await page.GetInput("Keep my name").ChangeAsync(true);
+        }
+
+        await page.SetAsync("Vision radius", "8");
+
+        page.WaitForAssertion(() => Assert.AreEqual(isKept, page.GetValue("Name") == name));
+        page.Click("Start");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(isKept ? name : null, sent.Single().Training.Name);
+    }
+
     [TestMethod]
     [DataRow("99")]
     [DataRow("1000001")]
@@ -499,8 +524,13 @@ public sealed class StartTrainingPageTests
         page.WaitForElement(".mud-dialog");
         page.ClickDialog(isConfirmed ? "Leave" : "Back");
 
-        page.WaitForAssertion(() => Assert.IsEmpty(page.FindAll(".mud-dialog")));
-        // Not LocationChanged: the test double raises it on another thread, where a component of MudBlazor throws.
+        if (!isConfirmed)
+        {
+            page.WaitForAssertion(() => Assert.IsEmpty(page.FindAll(".mud-dialog")));
+        }
+
+        // Neither LocationChanged nor, after leaving, the closed dialog: the test double can raise the event on another thread.
+        // There the provider of the dialogs of MudBlazor throws, and sometimes loses the drawing that takes the dialog away.
         var history = GetNavigation(context).History;
         Assert.IsTrue(SpinWait.SpinUntil(() => history.Count == 1, TimeSpan.FromSeconds(30)));
         Assert.AreEqual(isConfirmed ? NavigationState.Succeeded : NavigationState.Prevented, history.Single().State);

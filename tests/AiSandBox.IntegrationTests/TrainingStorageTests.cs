@@ -161,6 +161,102 @@ public sealed class TrainingStorageTests
                 "SELECT concat_ws(' ', enemy_way, enemy_value, coalesce(enemy_count::text, '-')) FROM simulation.trainings ORDER BY id"));
     }
 
+    /// <summary>Spec 0021, AC-14: the defaults of a request, and a training that was saved with the 80 of before.</summary>
+    [TestMethod]
+    public async Task ThresholdIsThatOfTheTraining()
+    {
+        var trainer = new Trainer();
+        await using var scenario = await StartAsync(trainer);
+        await PostAsync(scenario, new StartTrainingDto { Seed = 1 });
+        await trainer.UntilHeldAsync();
+        var enemies = new EnemySettingsDto { Count = 1 };
+        StartTrainingStageDto[] stages =
+        [
+            new() { Width = 10, Height = 10, Episodes = 100, MaxTurns = 5, WithEnemies = false },
+            new() { Width = 10, Height = 10, Episodes = 100, MaxTurns = 5, WithEnemies = true },
+        ];
+        var with = await PostAsync(scenario, new StartTrainingDto { Seed = 1, Enemies = enemies, Stages = stages });
+        var joint = await PostAsync(scenario, new StartTrainingDto { Seed = 1, Learns = "BothAtOnce", Enemies = enemies });
+        var typed = await PostAsync(scenario, new StartTrainingDto { Seed = 1, Enemies = enemies, ThresholdPercent = 55, Stages = stages });
+        var old = await PostAsync(scenario, new StartTrainingDto { Seed = 1, Stages = [stages[0], stages[0]] });
+        await scenario.ExecuteAsync($"UPDATE simulation.trainings SET threshold_percent = 80 WHERE id = {old}");
+
+        await AssertThresholdsAsync(1, 55, 55, 55, 55);
+        await AssertThresholdsAsync(with, 30, 80, 30);
+        await AssertThresholdsAsync(typed, 55, 80, 55);
+        await AssertThresholdsAsync(old, 80, 80, 80);
+        var both = await scenario.ReadAsync<TrainingDto>($"/trainings/{joint}");
+        Assert.IsNull(both.ThresholdPercent);
+        Assert.IsTrue(both.Stages.All(stage => stage.ThresholdPercent is null));
+
+        await scenario.StopHostAsync();
+        trainer.Release();
+        await scenario.RestartAsync();
+        await AssertThresholdsAsync(old, 80, 80, 80);
+
+        async Task AssertThresholdsAsync(long id, int common, params int[] ofStages)
+        {
+            var training = await scenario.ReadAsync<TrainingDto>($"/trainings/{id}");
+            Assert.AreEqual(common, training.ThresholdPercent);
+            Assert.AreSequenceEqual(ofStages.Take(training.Stages.Count), training.Stages.Select(stage => stage.ThresholdPercent!.Value));
+        }
+    }
+
+    /// <summary>
+    /// Spec 0021, AC-31: the proposal, a start without stages (on 30x30) and one with stages without turns are the same in the
+    /// database. 5.44% are 49 enemies there, so their steps lower the turns of the last stage.
+    /// </summary>
+    [TestMethod]
+    [DataRow("Enemies", "PercentOfCells", "5.44", 202)]
+    [DataRow("Hero", "Per10x10ByArea", "5.44", 202)]
+    [DataRow("BothAtOnce", "Per10x10BySide", "3", 600)]
+    public async Task StagesWithoutTurnsGetThoseOfTheProposal(string learns, string way, string value, int lastTurns)
+    {
+        var trainer = new Trainer();
+        await using var scenario = await StartAsync(trainer);
+        var speed = lastTurns == 202 ? 10 : 2;
+        var proposed = await scenario.ReadAsync<ProposedStageDto[]>(
+            $"/trainings/proposed-stages?width=30&height=30&actorSpeed=3&learns={learns}&enemyWay={way}&enemyValue={value}&enemySpeed={speed}");
+        var start = new StartTrainingDto
+        {
+            Learns = learns,
+            Seed = 1,
+            ActorSpeed = 3,
+            Enemies = new EnemySettingsDto
+            {
+                Way = way, Value = decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture), Speed = speed,
+            },
+        };
+
+        var without = await PostAsync(scenario, start);
+        var withoutTurns = await PostAsync(scenario, start with
+        {
+            Stages =
+            [
+                .. proposed.Select(stage => new StartTrainingStageDto
+                {
+                    Width = stage.Width, Height = stage.Height, WithEnemies = stage.WithEnemies, Episodes = stage.Episodes,
+                }),
+            ],
+        });
+
+        Assert.AreEqual(lastTurns, proposed[^1].MaxTurns);
+        foreach (var id in new[] { without, withoutTurns })
+        {
+            Assert.AreSequenceEqual(
+                proposed,
+                (await scenario.ReadAsync<TrainingDto>($"/trainings/{id}")).Stages.Select(stage => new ProposedStageDto(
+                    stage.Width, stage.Height, stage.EpisodesToPlay, stage.MaxTurns, stage.WithEnemies, stage.EnemyCount)));
+        }
+    }
+
+    private static async Task<long> PostAsync(SeriesScenario scenario, StartTrainingDto training)
+    {
+        var (status, text, _) = await scenario.PostAsync("/trainings", training);
+        Assert.AreEqual(System.Net.HttpStatusCode.Created, status, text);
+        return System.Text.Json.JsonElement.Parse(text).GetProperty("id").GetInt64();
+    }
+
     private static T Get<T>(SeriesScenario scenario)
         where T : notnull => scenario.Host.Services.GetRequiredService<T>();
 

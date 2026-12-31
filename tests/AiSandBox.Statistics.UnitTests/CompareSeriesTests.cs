@@ -196,6 +196,12 @@ public sealed class CompareSeriesTests
         await AssertSameAsync(true, bySide, With(EnemyAmount.Fixed(9), 9));
         await AssertSameAsync(false, bySide, With(new EnemyAmount(EnemyWay.Per10x10BySide, 3), 8));
 
+        // Nine in two ways, but another seed, distance or size.
+        var other = With(EnemyAmount.Fixed(9), 9);
+        await AssertSameAsync(false, bySide, other with { Progress = other.Progress with { Seed = other.Progress.Seed + 1 } });
+        await AssertSameAsync(false, bySide, WithSettings(other, settings => settings with { Map = settings.Map! with { EnemyDistance = 7 } }));
+        await AssertSameAsync(false, bySide, WithSettings(other, settings => settings with { Map = settings.Map! with { Width = 30 } }));
+
         static SeriesResults With(EnemyAmount amount, int count) => WithSettings(
             Generated(), settings => settings with { EnemyAmount = amount, Map = settings.Map! with { EnemyCount = count } });
     }
