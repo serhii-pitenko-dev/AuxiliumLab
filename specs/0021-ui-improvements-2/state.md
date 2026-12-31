@@ -15,7 +15,7 @@ updated: 2026-12-31
 ## Next step
 - Review has approved, RV-2 and RV-3 are fixed. Waiting for the user: a free computer for OC-4 and the full run, and his yes to put the uncommitted files of 0023 and of the Codex instructions on a branch of their own, because the full run refuses changed files.
 - OC-4 with the three passes of AC-48 needs a free computer: ask the user for a time.
-- The folder holds uncommitted files of 0023 and of the Codex instructions: commit only named paths.
+- The folder still holds the uncommitted files of 0023 (older draft) and of the Codex instructions: commit only named paths. They are also saved on the local branch process/codex-review-and-0023-draft. Remove them from the folder only after the yes of the user, before the full run.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
