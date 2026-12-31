@@ -179,7 +179,7 @@ internal sealed class PostgresServer : IAsyncDisposable
     }
 
     // Docker binds the port also in its Linux machine, whose outgoing connections use 32768 to 60999; Windows does not see
-    // those. Random, because several test processes choose at the same time.
+    // those. Random, because runs in several clones can choose at the same time.
     private static int GetFreePort()
     {
         const int attempts = 100;
@@ -188,7 +188,9 @@ internal sealed class PostgresServer : IAsyncDisposable
             var port = Random.Shared.Next(20000, 32000);
             try
             {
-                using var listener = new TcpListener(IPAddress.Any, port);
+                // Exclusive and for both protocols: otherwise a program that listens only on localhost is not seen.
+                using var listener = TcpListener.Create(port);
+                listener.ExclusiveAddressUse = true;
                 listener.Start();
                 return port;
             }

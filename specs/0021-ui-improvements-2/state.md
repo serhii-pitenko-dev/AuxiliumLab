@@ -5,15 +5,15 @@ status: in progress      # in progress | waiting for user | waiting for external
 mode: interactive      # interactive | batch
 branch: feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
-reviewed commit: f880d687f4c17b5c477b66449dc85bebcbf20c46 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: d14bc42d8db19b44c85dee735a527c8ad71be017 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 24bf1a29c5c641ec168029fb0345239010716a44
-test round: 4          # max 6
-review round: 3        # max 6
+test round: 5          # max 6
+review round: 4        # max 6
 baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- Fix TD-5 (implementer), affected tests, review of the fix, then `full-tests.ps1 run` 3 times on the fixed commit (AC-48, times again for AC-49; the pass on 636a7ca is void because test code changes). Then fill TODO-MEASURE in .claude/agents/implementer.md, the manual checks with the user, one at a time, and propose the merge.
+- Affected tests and review round 4 of the fix RV-4, then `full-tests.ps1 run` 3 times on the fixed commit (AC-48, times again for AC-49; the pass on 636a7ca is void because test code changes). Then fill TODO-MEASURE in .claude/agents/implementer.md, the manual checks with the user, one at a time, and propose the merge.
 - The older draft of 0023 and the changed instructions for the Codex review are on the local branch process/codex-review-and-0023-draft (removed from the folder with the yes of the user).
 
 ## Findings
@@ -27,6 +27,7 @@ updated: 2026-12-31
 | RV-2 | R2 | minor | tests of the deletion dialog do not check the names nor a ticked row that disappears | fixed |
 | RV-3 | R2 | minor | an assertion about the turns of the first stage can never fail | fixed |
 | TD-5 | 4 | major | the fixed port of a test server can be taken inside Docker, then a whole test class fails (2 of 3 full runs of AC-48) | fixed |
+| RV-4 | R3 | minor | the check of the port does not see a program that listens only on localhost | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -86,3 +87,4 @@ updated: 2026-12-31
 - 2026-12-31: full run on 636a7ca passed, exit code 0, 3757 tests in 7:06 minutes (heavy 6:45, integration 5:48)
 - 2026-12-31: OC-4 done (report test-4): AC-49 passes with 387 s against 900 s, AC-48 fails, 2 of 3 runs, TD-5
 - 2026-12-31: TD-5 fixed (report implement-12), affected run with the five classes that use a fixed port: exit code 0, 2761 tests; the change is only test setup, so it goes to the review without a tester round of its own, the three full runs test it
+- 2026-12-31: review round 3: approve (report review-3). RV-4 fixed at once by the Architect as the reviewer proposed, because a later change of test code would void the three full runs; review round 4 looks only at this fix
