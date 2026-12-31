@@ -1,19 +1,19 @@
 # State: 0021-ui-improvements-2
 
-stage: review          # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
+stage: implement          # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress      # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit: f880d687f4c17b5c477b66449dc85bebcbf20c46 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 24bf1a29c5c641ec168029fb0345239010716a44
-test round: 3          # max 6
+test round: 4          # max 6
 review round: 2        # max 6
 baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- The full run has passed. OC-4 (AC-48, AC-49) runs now in clones, started with the yes of the user; then fill TODO-MEASURE in .claude/agents/implementer.md, then the manual checks with the user, one at a time, then propose the merge.
+- Fix TD-5 (implementer), affected tests, review of the fix, then `full-tests.ps1 run` 3 times on the fixed commit (AC-48, times again for AC-49; the pass on 636a7ca is void because test code changes). Then fill TODO-MEASURE in .claude/agents/implementer.md, the manual checks with the user, one at a time, and propose the merge.
 - The older draft of 0023 and the changed instructions for the Codex review are on the local branch process/codex-review-and-0023-draft (removed from the folder with the yes of the user).
 
 ## Findings
@@ -26,6 +26,7 @@ updated: 2026-12-31
 | RV-1 | R1 | minor | overview.md line 67 names only ErrorCodes of the shared kernel for Web | fixed |
 | RV-2 | R2 | minor | tests of the deletion dialog do not check the names nor a ticked row that disappears | fixed |
 | RV-3 | R2 | minor | an assertion about the turns of the first stage can never fail | fixed |
+| TD-5 | 4 | major | the fixed port of a test server can be taken inside Docker, then a whole test class fails (2 of 3 full runs of AC-48) | open |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -83,3 +84,4 @@ updated: 2026-12-31
 - 2026-12-31: review round 2: approve, two minor findings about tests (RV-2, RV-3), report review-2
 - 2026-12-31: RV-2, RV-3 fixed, each new test notices a planted error (report test-3); affected run on 89cb4bb with these tests exit code 0, 2729 tests. affected passed: the commit of this entry
 - 2026-12-31: full run on 636a7ca passed, exit code 0, 3757 tests in 7:06 minutes (heavy 6:45, integration 5:48)
+- 2026-12-31: OC-4 done (report test-4): AC-49 passes with 387 s against 900 s, AC-48 fails, 2 of 3 runs, TD-5
