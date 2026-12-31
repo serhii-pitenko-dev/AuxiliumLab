@@ -178,11 +178,28 @@ internal sealed class PostgresServer : IAsyncDisposable
         return name;
     }
 
+    // Docker binds the port also in its Linux machine, whose outgoing connections use 32768 to 60999; Windows does not see
+    // those. Random, because several test processes choose at the same time.
     private static int GetFreePort()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
+        const int attempts = 100;
+        for (var attempt = 0; attempt < attempts; attempt++)
+        {
+            var port = Random.Shared.Next(20000, 32000);
+            try
+            {
+                using var listener = new TcpListener(IPAddress.Any, port);
+                listener.Start();
+                return port;
+            }
+            catch (SocketException exception) when (
+                exception.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied)
+            {
+                // Taken, or excluded by Windows.
+            }
+        }
+
+        throw new InvalidOperationException($"No free port between 20000 and 31999 in {attempts} attempts.");
     }
 
     /// <summary>Returns which of the contexts' schemas exist, in alphabetical order.</summary>

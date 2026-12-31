@@ -1,6 +1,6 @@
 # State: 0021-ui-improvements-2
 
-stage: implement          # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review             # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress      # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0021-ui-improvements-2
@@ -8,7 +8,7 @@ from: main             # main (plus merged dependency branches) | batch/<yyyy-MM
 reviewed commit: f880d687f4c17b5c477b66449dc85bebcbf20c46 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 24bf1a29c5c641ec168029fb0345239010716a44
 test round: 4          # max 6
-review round: 2        # max 6
+review round: 3        # max 6
 baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
@@ -26,7 +26,7 @@ updated: 2026-12-31
 | RV-1 | R1 | minor | overview.md line 67 names only ErrorCodes of the shared kernel for Web | fixed |
 | RV-2 | R2 | minor | tests of the deletion dialog do not check the names nor a ticked row that disappears | fixed |
 | RV-3 | R2 | minor | an assertion about the turns of the first stage can never fail | fixed |
-| TD-5 | 4 | major | the fixed port of a test server can be taken inside Docker, then a whole test class fails (2 of 3 full runs of AC-48) | open |
+| TD-5 | 4 | major | the fixed port of a test server can be taken inside Docker, then a whole test class fails (2 of 3 full runs of AC-48) | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -85,3 +85,4 @@ updated: 2026-12-31
 - 2026-12-31: RV-2, RV-3 fixed, each new test notices a planted error (report test-3); affected run on 89cb4bb with these tests exit code 0, 2729 tests. affected passed: the commit of this entry
 - 2026-12-31: full run on 636a7ca passed, exit code 0, 3757 tests in 7:06 minutes (heavy 6:45, integration 5:48)
 - 2026-12-31: OC-4 done (report test-4): AC-49 passes with 387 s against 900 s, AC-48 fails, 2 of 3 runs, TD-5
+- 2026-12-31: TD-5 fixed (report implement-12), affected run with the five classes that use a fixed port: exit code 0, 2761 tests; the change is only test setup, so it goes to the review without a tester round of its own, the three full runs test it
