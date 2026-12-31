@@ -13,7 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- T-20 to T-22 are done. Test round 2: TT-10 and TD-4, then a look at the pages in the browser, review of the whole feature (the spec was reopened), one full run.
+- Test round 2 has passed. Now a look at the pages in the browser, review of the whole feature (the spec was reopened), one full run.
 - OC-4 with the three passes of AC-48 needs a free computer: ask the user for a time.
 - The folder holds uncommitted files of 0023 and of the Codex instructions: commit only named paths.
 
@@ -67,3 +67,4 @@ updated: 2026-12-31
 - 2026-12-31: OC-6 passed in the browser with TD-4 (report test-1c)
 - 2026-12-31: the user reopened the spec and approved it again in the same answer ("Да, делай" to the question with both points): W-14, requirement 9 *Place*, requirement 43, AC-55, AC-56. The status was set to draft with a shell command, because the hook also blocks that line for the edit tools; the approval is the commit of this entry
 - 2026-12-31: T-20, T-21, T-22 (TD-4) done (report implement-10). Known limit of requirement 43: *Resume* plays failed episodes again and keeps their time but not their number, so the average of such a series is a bit too high; exact would need a new saved value, which the requirement excludes. To be told to the user
+- 2026-12-31: test round 2 passed without a finding, affected run on ca93901 with exit code 0, 3517 tests (report test-2). affected passed: the commit of this entry. The tester planted errors in this working copy by mistake and restored `src`; checked: no difference to ca93901

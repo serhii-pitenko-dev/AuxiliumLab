@@ -27,6 +27,22 @@ public sealed class SavedTrainingTests
         Assert.IsNull(training.Stages[0].SecondsPerEpisode);
     }
 
+    /// <summary>
+    /// 1,234,567 ticks for 7 episodes and 9,999,999 for 3. Each stage shows 0 s, both together 1 s, and the average of the training is
+    /// neither that of the shown seconds nor that of the two averages.
+    /// </summary>
+    [TestMethod]
+    public void TimePerEpisodeUsesEveryTickOfEveryStage()
+    {
+        var training = Create(Stage(1, 7, 0.1234567), Stage(2, 3, 0.9999999)).ToProgress(timeLeft: null);
+
+        Assert.AreSequenceEqual([0L, 0L], training.Stages.Select(stage => stage.RunningSeconds));
+        Assert.AreEqual(1, training.RunningSeconds);
+        Assert.AreEqual(0.0176366714, training.Stages[0].SecondsPerEpisode!.Value, 1e-9);
+        Assert.AreEqual(0.3333333, training.Stages[1].SecondsPerEpisode!.Value, 1e-9);
+        Assert.AreEqual(0.11234566, training.SecondsPerEpisode!.Value, 1e-9);
+    }
+
     private static SavedStage Stage(int number, long episodes, double seconds) => new()
     {
         Number = number,

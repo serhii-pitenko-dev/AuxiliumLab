@@ -159,6 +159,24 @@ public sealed class ChartsChoiceTests : ChartsPageTestBase
         ];
     }
 
+    /// <summary>Spec 0021, requirement 43: the average time per episode is in no chart, on no axis. Nor is the time left.</summary>
+    [TestMethod]
+    public void NoChartOffersTheTimePerEpisode()
+    {
+        string[] offered =
+        [
+            .. TrainingAxis.All.Select(axis => axis.Name), .. TrainingValue.All.Select(value => value.Name),
+            .. RunAxis.All.Select(axis => axis.Name), .. RunValue.All.Select(value => value.Name),
+        ];
+
+        Assert.Contains("Training time", offered);
+        Assert.Contains("Average steps of won episodes", offered);
+        Assert.IsEmpty(offered.Where(name => name != "Training time"
+            && (name.Contains("time", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("per episode", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("second", StringComparison.OrdinalIgnoreCase))));
+    }
+
     /// <summary>The place of a point is another one on every axis.</summary>
     [TestMethod]
     public async Task ChartsFollowTheAxisAndTheTrainingsAndLinesKeepTheirColours()

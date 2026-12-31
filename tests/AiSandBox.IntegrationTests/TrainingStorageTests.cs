@@ -125,6 +125,35 @@ public sealed class TrainingStorageTests
             (await ListModelsAsync(scenario)).Select(model => (model.Id, model.TrainingFailed)));
     }
 
+    /// <summary>
+    /// Spec 0021, AC-55 and AC-56, through the API: a training that has failed in its second stage, which stays Running, with saved
+    /// times below a second. No time is left.
+    /// </summary>
+    [TestMethod]
+    public async Task TimePerEpisodeIsThatOfTheSavedTimes()
+    {
+        var trainer = new Trainer { FailsStage = 2 };
+        await using var scenario = await StartAsync(trainer);
+        var started = await StartAsync(scenario, Short);
+        trainer.Release();
+        await UntilAsync(scenario, started.Id, TrainingState.Failed);
+        await scenario.ExecuteAsync(
+            "UPDATE simulation.training_stages SET running_time = '0.123456 s', episodes = 7 WHERE number = 1; "
+            + "UPDATE simulation.training_stages SET running_time = '0.9 s', episodes = 3 WHERE number = 2");
+
+        var training = await scenario.ReadAsync<TrainingDto>($"/trainings/{started.Id}");
+
+        Assert.AreEqual(("Failed", "Running", null), (training.State, training.Stages[1].State, training.TimeLeft));
+        Assert.AreEqual(0.123456 / 7, training.Stages[0].SecondsPerEpisode!.Value, 1e-12);
+        Assert.AreEqual(0.3, training.Stages[1].SecondsPerEpisode!.Value, 1e-12);
+        Assert.AreEqual(0.1023456, training.SecondsPerEpisode!.Value, 1e-12);
+
+        await scenario.ExecuteAsync("UPDATE simulation.training_stages SET episodes = 0");
+        training = await scenario.ReadAsync<TrainingDto>($"/trainings/{started.Id}");
+        Assert.IsNull(training.SecondsPerEpisode);
+        Assert.IsTrue(training.Stages.All(stage => stage.SecondsPerEpisode is null));
+    }
+
     /// <summary>Spec 0021, requirement 28: also with the value 0, and after a restart of Host. Only a fixed number has its column.</summary>
     [TestMethod]
     public async Task WayAndValueOfTheEnemiesAreKept()

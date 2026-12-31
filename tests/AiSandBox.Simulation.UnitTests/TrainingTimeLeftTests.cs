@@ -131,6 +131,47 @@ public sealed class TrainingTimeLeftTests
         Assert.IsNull(ended.TimeLeft);
     }
 
+    /// <summary>
+    /// Spec 0021, AC-55: stages of different length. The second one reaches its episodes after two learnings, so it finishes without a
+    /// full window.
+    /// </summary>
+    [TestMethod]
+    public async Task WaitingStagesOfDifferentLengthCountWithTheirOwnEpisodes()
+    {
+        await using var host = await StartHostAsync();
+        var stops = new Stops(host, (1, 8193), (1, 10_432), (2, 4097), (2, 4800));
+        var command = TrainingRunTests.Create(maxTurns: 64, stages: 3);
+        int[] episodes = [1300, 600, 1900];
+        var id = await host.StartTrainingAsync(
+            command with { Stages = [.. command.Stages!.Zip(episodes, (stage, count) => stage with { Episodes = count })] });
+
+        // 1,024 have ended, 8 s for each.
+        Assert.AreEqual(
+            new TimeLeft(TimeLeftState.Known, 276 * 8, (276 + 600 + 1900) * 8, 768, 3, 8), await stops.GetAsync(id, 1, 8193));
+        Assert.AreEqual(
+            new TimeLeft(TimeLeftState.Finishing, null, (600 + 1900) * 8, 768, 3, 8), await stops.GetAsync(id, 1, 10_432));
+        Assert.AreEqual(TimeLeft.NotKnown, await stops.GetAsync(id, 2, 4097), "Only two learnings.");
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, null, 0, 0, null), await stops.GetAsync(id, 2, 4800));
+    }
+
+    /// <summary>The same with enemies: the last stage has no time for the whole training, also while it finishes.</summary>
+    [TestMethod]
+    public async Task LastStageOfAnotherLengthHasOnlyItsOwnTime()
+    {
+        await using var host = await StartHostAsync();
+        var stops = new Stops(host, (1, 3073), (2, 3073), (2, 5632));
+        var command = CreateWithEnemy(LearningMode.Enemies, stages: 2);
+        var id = await host.StartTrainingAsync(
+            command with { Stages = [command.Stages![0], command.Stages[1] with { Episodes = 700 }] });
+
+        Assert.AreEqual(
+            new TimeLeft(TimeLeftState.Known, 116 * 8, (116 + 700) * 8, 384, 3, 8), await stops.GetAsync(id, 1, 3073));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Known, 316 * 8, null, 384, 3, 8), await stops.GetAsync(id, 2, 3073));
+
+        // 704 episodes.
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, null, 384, 3, 8), await stops.GetAsync(id, 2, 5632));
+    }
+
     private static StartTrainingCommand CreateWithEnemy(LearningMode mode, int stages)
     {
         var settings = TrainingDefaults.Get(mode, 1);

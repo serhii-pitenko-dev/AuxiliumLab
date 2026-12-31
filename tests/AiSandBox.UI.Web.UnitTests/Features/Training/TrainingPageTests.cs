@@ -277,6 +277,44 @@ public sealed class TrainingPageTests
         AssertButtons(page, hasModel: true);
     }
 
+    /// <summary>
+    /// Spec 0021, AC-55 with enemies, whose table has more columns: both times are under their heads. When the training has failed, the
+    /// stage that is still Running has a dash too, and nothing on the page is a time left.
+    /// </summary>
+    [TestMethod]
+    [DataRow(TrainingStates.Running, "about 12 min", "roughly 3 min", "Time left for the whole training: roughly 15 min.")]
+    [DataRow(TrainingStates.Failed, "—", "—", null)]
+    public async Task TimesAreUnderTheirHeadsWithEnemies(string state, string running, string waiting, string? heading)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            state,
+            TestData.CreateStage(1, TrainingStageStates.Running, 4_100, 0.71) with { WithEnemies = true },
+            TestData.CreateStage(2) with { WithEnemies = true, EpisodesToPlay = 300 }) with
+            {
+                TimeLeft = state == TrainingStates.Running ? new TimeLeftDto("Known", 720, 870, 34, 3, 0.5) : null,
+            });
+
+        var page = Render(context);
+
+        var heads = page.FindAll($"{Stages} thead th").Select(GetVisible).ToList();
+        var first = heads.IndexOf("Running time");
+        Assert.AreSequenceEqual(["Running time", "Time per episode", "Time left"], heads.Skip(first).Take(3));
+        var rows = page.GetRows(Stages);
+        Assert.AreSequenceEqual(["1 min 0 s", "0.0125 s", running], rows[0].Skip(first).Take(3));
+        Assert.AreSequenceEqual(["1 min 0 s", "—", waiting], rows[1].Skip(first).Take(3));
+        Assert.AreEqual(heading is not null, GetSummary(page).EndsWith(heading ?? "Time left", StringComparison.Ordinal));
+        Assert.AreEqual(heading is null ? 0 : 1, page.FindAll("*").Count(
+            item => item.Children.Length == 0 && item.TextContent.StartsWith("Time left for", StringComparison.Ordinal)));
+        Assert.DoesNotContain("played to its end", page.Markup);
+
+        var labels = page.FindAll(".mud-typography-caption").Select(GetVisible).ToList();
+        Assert.AreEqual("Average time per episode", labels[labels.IndexOf("Running time") + 1]);
+
+        // Without the explanation for screen readers.
+        static string GetVisible(IElement item) => (item.QuerySelector("[tabindex='0']") ?? item).TextContent.Trim();
+    }
+
     /// <summary>AC-10 of spec 0015: the number tells two stages of one size apart.</summary>
     [TestMethod]
     [DataRow(1, "1. 20x20")]

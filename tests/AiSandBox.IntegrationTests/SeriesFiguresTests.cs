@@ -110,6 +110,54 @@ public sealed class SeriesFiguresTests
             (new CountedShareDto(1, 2), new CountedShareDto(1, 4)), (figures.WalkedIntoEnemy, figures.EnemiesInEachOthersWay));
     }
 
+    /// <summary>
+    /// Spec 0021, AC-56: 7 episodes in 123,456 microseconds, one lost and two failed, in every answer with a series. Then a stopped
+    /// one of 3 episodes that is resumed: the time and the episodes of both runs, and the threads of the second.
+    /// </summary>
+    [TestMethod]
+    public async Task TimePerEpisodeIsThatOfTheSavedTimeAndAllEpisodes()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        ResultRow won = new(true, 1, 2, 0, 1);
+        var id = await SavedRows.InsertSeriesAsync(scenario, [won, won, won, won, new(false, 1, 2, 0, 1)], failed: 2);
+        await scenario.ExecuteAsync(
+            $"UPDATE simulation.series SET running_time = '0.123456 s', used_threads = 12, requested_threads = 30 WHERE id = {id}");
+
+        foreach (var series in new[]
+        {
+            await scenario.GetAsync(id),
+            (await GetFiguresAsync(scenario, id)).Series,
+            (await scenario.ReadAsync<PagedListDto<SeriesFiguresDto>>("/statistics/series")).Items.Single().Series,
+        })
+        {
+            Assert.AreEqual((0L, 12, 7), (series.RunningSeconds, series.UsedThreads, series.Done));
+            Assert.AreEqual(0.123456 / 7, series.SecondsPerEpisode!.Value, Tolerance);
+        }
+
+        const long seed = 4711;
+        scenario.Brain.Know(seed, 5);
+        var stopped = await SavedRows.InsertSeriesAsync(scenario, [won, won, won], state: 3, left: 2, seed: seed);
+        await scenario.ExecuteAsync(
+            $"UPDATE simulation.series SET running_time = '100.000001 s', used_threads = 7 WHERE id = {stopped}");
+        Assert.AreEqual(100.000001 / 3, (await scenario.GetAsync(stopped)).SecondsPerEpisode!.Value, Tolerance);
+
+        using var body = System.Net.Http.Json.JsonContent.Create(new { threads = 2 });
+        Assert.AreEqual(
+            (HttpStatusCode.NoContent, null), await scenario.SendForCodeAsync(HttpMethod.Post, $"/{stopped}/resume", body));
+        var resumed = await scenario.WaitForStateAsync(stopped, "Completed");
+
+        var microseconds = long.Parse(
+            (await scenario.QueryAsync(
+                $"SELECT (extract(epoch FROM running_time) * 1000000)::bigint::text FROM simulation.series WHERE id = {stopped}")).Single(),
+            System.Globalization.CultureInfo.InvariantCulture);
+        Assert.IsGreaterThan(100_000_001, microseconds);
+        Assert.AreEqual((2, 5), (resumed.UsedThreads, resumed.Done));
+        Assert.AreEqual(microseconds / 5e6, resumed.SecondsPerEpisode!.Value, Tolerance);
+
+        var none = await SavedRows.InsertSeriesAsync(scenario, [], state: 3, left: 5);
+        Assert.IsNull((await scenario.GetAsync(none)).SecondsPerEpisode);
+    }
+
     /// <summary>The largest values of one episode, often enough for sums above 32 bits.</summary>
     [TestMethod]
     public async Task SumsAbove32BitsAreExact()

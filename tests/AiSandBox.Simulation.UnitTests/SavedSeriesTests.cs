@@ -60,6 +60,19 @@ public sealed class SavedSeriesTests
         Assert.AreEqual(1, progress.UsedThreads);
     }
 
+    /// <summary>Spec 0021, AC-56: 7 episodes, one of them failed, in 1,234,567 ticks. Milliseconds would give another number.</summary>
+    [TestMethod]
+    public void TimePerEpisodeUsesEveryTick()
+    {
+        var progress = (Saved(SeriesState.Completed, 7, 0, 0, 0) with
+        {
+            Won = 4, Lost = 2, Failed = 1, RunningTime = TimeSpan.FromTicks(1_234_567),
+        }).ToProgress();
+
+        Assert.AreEqual(0, progress.RunningSeconds);
+        Assert.AreEqual(0.1234567 / 7, progress.SecondsPerEpisode!.Value, 1e-12);
+    }
+
     private static SeriesProgress Progress(SeriesState state, int episodes, int before, int inTheRun, double seconds) =>
         Saved(state, episodes, before, inTheRun, seconds).ToProgress();
 
