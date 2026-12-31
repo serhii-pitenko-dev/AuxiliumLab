@@ -13,9 +13,8 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- Review has approved, RV-2 and RV-3 are fixed. Waiting for the user: a free computer for OC-4 and the full run, and his yes to put the uncommitted files of 0023 and of the Codex instructions on a branch of their own, because the full run refuses changed files.
-- OC-4 with the three passes of AC-48 needs a free computer: ask the user for a time.
-- The folder still holds the uncommitted files of 0023 (older draft) and of the Codex instructions: commit only named paths. They are also saved on the local branch process/codex-review-and-0023-draft. Remove them from the folder only after the yes of the user, before the full run.
+- The full run has passed. OC-4 (AC-48, AC-49) runs now in clones, started with the yes of the user; then fill TODO-MEASURE in .claude/agents/implementer.md, then the manual checks with the user, one at a time, then propose the merge.
+- The older draft of 0023 and the changed instructions for the Codex review are on the local branch process/codex-review-and-0023-draft (removed from the folder with the yes of the user).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -83,3 +82,4 @@ updated: 2026-12-31
 - 2026-12-31: test round 3 passed without a finding, affected run on 570a42c with exit code 0, 1676 tests, no integration project (report test-3). affected passed: 570a42c. Review round 2 started
 - 2026-12-31: review round 2: approve, two minor findings about tests (RV-2, RV-3), report review-2
 - 2026-12-31: RV-2, RV-3 fixed, each new test notices a planted error (report test-3); affected run on 89cb4bb with these tests exit code 0, 2729 tests. affected passed: the commit of this entry
+- 2026-12-31: full run on 636a7ca passed, exit code 0, 3757 tests in 7:06 minutes (heavy 6:45, integration 5:48)
