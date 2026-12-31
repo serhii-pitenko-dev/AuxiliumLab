@@ -5,7 +5,7 @@ status: in progress      # in progress | waiting for user | waiting for external
 mode: interactive      # interactive | batch
 branch: feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
-reviewed commit: d14bc42d8db19b44c85dee735a527c8ad71be017 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: 452ba12c2f12507f5d81badeb8eac052565b89b0 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 24bf1a29c5c641ec168029fb0345239010716a44
 test round: 5          # max 6
 review round: 4        # max 6
@@ -13,7 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- Affected tests and review round 4 of the fix RV-4, then `full-tests.ps1 run` 3 times on the fixed commit (AC-48, times again for AC-49; the pass on 636a7ca is void because test code changes). Then fill TODO-MEASURE in .claude/agents/implementer.md, the manual checks with the user, one at a time, and propose the merge.
+- Now running: `full-tests.ps1 run` 3 times on the fixed commit (AC-48, times again for AC-49; the pass on 636a7ca is void because test code changes). Then fill TODO-MEASURE in .claude/agents/implementer.md, the manual checks with the user, one at a time, and propose the merge.
 - The older draft of 0023 and the changed instructions for the Codex review are on the local branch process/codex-review-and-0023-draft (removed from the folder with the yes of the user).
 
 ## Findings
@@ -88,3 +88,4 @@ updated: 2026-12-31
 - 2026-12-31: OC-4 done (report test-4): AC-49 passes with 387 s against 900 s, AC-48 fails, 2 of 3 runs, TD-5
 - 2026-12-31: TD-5 fixed (report implement-12), affected run with the five classes that use a fixed port: exit code 0, 2761 tests; the change is only test setup, so it goes to the review without a tester round of its own, the three full runs test it
 - 2026-12-31: review round 3: approve (report review-3). RV-4 fixed at once by the Architect as the reviewer proposed, because a later change of test code would void the three full runs; review round 4 looks only at this fix
+- 2026-12-31: review round 4: approve (report review-4); affected run on 452ba12 with exit code 0
