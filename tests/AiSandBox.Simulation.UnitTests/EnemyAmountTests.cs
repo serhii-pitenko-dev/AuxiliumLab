@@ -135,7 +135,11 @@ public sealed class EnemyAmountTests
         Create(settings, [stages[0], stages[1] with { WithEnemies = false }, stages[2]]);
     }
 
-    /// <summary>49 enemies with the speed 10 on the last stage: 493 steps in a turn, so 202 turns. The first ones keep more.</summary>
+    /// <summary>
+    /// AC-31. The stages are 10x10 without enemies, 10x10, 20x20 and 30x30 with 5, 22 and 49 enemies: 3, 53, 223 and 493 steps in
+    /// a turn. Without a limit they have 20 turns for each cell of the side: 200, 200, 400 and 600. Only the last one is above
+    /// 100,000 steps with them, so it gets 100,000 / 493 = 202.
+    /// </summary>
     [TestMethod]
     public void ProposalLowersTheTurnsOfAStageByItsOwnNumber()
     {
@@ -144,8 +148,7 @@ public sealed class EnemyAmountTests
 
         var stages = ProposedStages.Create(30, 30, settings);
 
-        Assert.AreEqual(202, stages[^1].MaxTurns);
-        Assert.IsGreaterThan(202, stages[0].WithEnemies ? stages[0].MaxTurns : int.MaxValue);
+        Assert.AreSequenceEqual([200, 200, 400, 202], stages.Select(stage => stage.MaxTurns));
         Assert.AreSequenceEqual(stages, Create(settings, null).Stages.Select(stage => stage.Settings));
     }
 

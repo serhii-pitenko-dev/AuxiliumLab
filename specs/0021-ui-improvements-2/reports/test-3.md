@@ -54,3 +54,51 @@ None.
 
 ## Manual checks for the user
 None. The new texts were not looked at in a browser in this round.
+
+# Addition: stronger tests for RV-2 and RV-3
+
+Findings of `review-2.md`. HEAD `89cb4bb`, two changed test files, not committed. No production code changed.
+
+**Result: both findings are fixed. The stronger tests pass with the present code, so they found no defect.**
+
+| Finding | Criterion | Test | What it checks now | Result |
+|---|---|---|---|---|
+| RV-2 | AC-3 | `DeleteSelectedTests.DialogNamesTenAndEveryUnfinishedOne` | the whole list in the dialog, in order: Training 12 to Training 3, then *and 2 more*; both unfinished rows by name and state: Training 7 (among the ten) and Training 1 (not among them) | fixed, pass |
+| RV-2 | AC-3 | `DeleteSelectedTests.ConfirmedRowsAreSentOnceNewestFirst` | while the dialog is open, Training 2 disappears and Training 4 is added; the page has read the list again (2 selected); still 3, 2 and 1 are sent, once each | fixed, pass |
+| RV-3 | AC-31 | `EnemyAmountTests.ProposalLowersTheTurnsOfAStageByItsOwnNumber` | the turns of all four stages; the comment is corrected | fixed, pass |
+
+## Turns calculated by hand
+From the specs (0013 to 0015 and 0021, requirement 23), before the test ran. Map 30x30, 5.44% of the cells, speed of the hero 3, of the enemies 10. Turns: 20 x side, at most 20,000 / 3 = 6,666, at most 100,000 / steps in a turn.
+
+| Stage | Enemies | Steps in a turn | 20 x side | 100,000 / steps | Turns |
+|---|---|---|---|---|---|
+| 10x10, without enemies | 0 | 3 | 200 | 33,333 | 200 |
+| 10x10 | 5 | 53 | 200 | 1,886 | 200 |
+| 20x20 | 22 | 223 | 400 | 448 | 400 |
+| 30x30 | 49 | 493 | 600 | 202 | 202 |
+
+The same as the numbers of the reviewer.
+
+## Planted errors
+Only in a new clone in the scratchpad (`rv23-clone`), one at a time, each with the old and the new version of the test. Without an error both versions pass.
+
+| Planted error | Old test | New test |
+|---|---|---|
+| Dialog lists the ten oldest names instead of the newest | passes | fails: list of names |
+| Unfinished rows are named only when they are not among the ten | passes | fails: Training 7 is missing |
+| Rows are read again from the ticks after the dialog | passes | fails: not 3 deleted |
+| Turns of every stage are limited with the number of the largest map | passes | fails: 200, 200, 202, 202 |
+| Stage without enemies gets 40 turns for each cell | passes | fails: 400, 200, 400, 202 |
+
+## Run of the affected tests
+- Base `570a42c`, HEAD `89cb4bb` with the two changed files `DeleteSelectedTests.cs` and `EnemyAmountTests.cs`.
+- `pwsh -NoProfile -File engineering/full-tests.ps1 affected 570a42c`
+- **Exit code 0**, of the script and of both projects. No integration project started.
+
+| Project | Passed | Failed | Skipped |
+|---|---|---|---|
+| Simulation.UnitTests | 1,606 | 0 | 0 |
+| UI.Web.UnitTests | 1,123 | 0 | 0 |
+| **Together** | **2,729** | **0** | **0** |
+
+New defects: none. Environment problems: none. Manual checks: none.

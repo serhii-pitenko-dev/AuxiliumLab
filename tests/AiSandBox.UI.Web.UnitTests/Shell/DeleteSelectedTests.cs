@@ -66,10 +66,12 @@ public sealed class DeleteSelectedTests
         AssertSelected(page, 25);
     }
 
+    /// <summary>Training 7 is one of the ten that are listed, Training 1 is not.</summary>
     [TestMethod]
     public async Task DialogNamesTenAndEveryUnfinishedOne()
     {
         await using var context = CreateContext(12);
+        trainings[5] = trainings[5] with { State = TrainingStates.Running };
         trainings[^1] = trainings[^1] with { State = TrainingStates.Queued };
         var page = context.RenderPage<TrainingsPage>();
         page.GetInput(WholePage).Change(true);
@@ -78,15 +80,19 @@ public sealed class DeleteSelectedTests
 
         var text = page.WaitForElement(".mud-dialog").TextContent;
         Assert.Contains("Delete 12 trainings?", text);
-        Assert.Contains("and 2 more", text);
-        Assert.Contains("Not finished: Training 1 (Queued).", text);
+        Assert.AreSequenceEqual(
+            [.. Enumerable.Range(3, 10).Reverse().Select(id => $"Training {id}"), "and 2 more"],
+            page.FindAll(".mud-dialog li").Select(item => item.TextContent));
+        Assert.Contains("Not finished: Training 7 (Running), Training 1 (Queued).", text);
         page.ClickDialog("Back");
         page.WaitForAssertion(() => Assert.IsEmpty(page.FindAll(".mud-dialog")));
         Assert.IsEmpty(GetDeletions(context));
         AssertSelected(page, 12);
     }
 
-    /// <summary>Both clicks come before the page is drawn again, and the list changes behind the open dialog.</summary>
+    /// <summary>
+    /// Both clicks come before the page is drawn again. Behind the open dialog a row is added and a ticked one disappears.
+    /// </summary>
     [TestMethod]
     public async Task ConfirmedRowsAreSentOnceNewestFirst()
     {
@@ -103,8 +109,10 @@ public sealed class DeleteSelectedTests
         });
         page.WaitForElement(".mud-dialog");
         Assert.HasCount(1, page.FindAll(".mud-dialog"));
+        trainings.RemoveAll(training => training.Id == 2);
         trainings.Insert(0, Create(4));
         await context.AdvanceAsync(page, 5);
+        page.WaitForAssertion(() => AssertSelected(page, 2));
         page.ClickDialog("Delete");
 
         page.WaitForAssertion(() => Assert.Contains("3 trainings are deleted.", page.Markup));
