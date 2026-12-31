@@ -5,7 +5,7 @@ status: in progress # in progress | waiting for user | waiting for external revi
 mode: interactive      # interactive | batch
 branch: feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
-reviewed commit: 0a72dccc7b1094be550fc123a247ef8d92260e68 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: f880d687f4c17b5c477b66449dc85bebcbf20c46 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 24bf1a29c5c641ec168029fb0345239010716a44
 test round: 3          # max 6
 review round: 2        # max 6
@@ -13,7 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- Test round 3 has passed. Now review round 2 (whole feature, because the spec was reopened: at least this change and what it affects), one full run.
+- Review round 2: approve. RV-2 and RV-3 (tests only) by the tester, then the full run, after OC-4. The full run refuses changed files: the files of 0023 and of the Codex instructions have to be settled first.
 - OC-4 with the three passes of AC-48 needs a free computer: ask the user for a time.
 - The folder holds uncommitted files of 0023 and of the Codex instructions: commit only named paths.
 
@@ -25,6 +25,8 @@ updated: 2026-12-31
 | TD-3 | 1b | minor | test LeavingAsksWhileTheStartIsNotConfirmed checked a dialog that bUnit can leave in the markup | fixed |
 | TD-4 | 1c | minor | a tooltip with a long text is as wide as the window: the inline max-width of MudBlazor beats app.css | fixed |
 | RV-1 | R1 | minor | overview.md line 67 names only ErrorCodes of the shared kernel for Web | fixed |
+| RV-2 | R2 | minor | tests of the deletion dialog do not check the names nor a ticked row that disappears | open |
+| RV-3 | R2 | minor | an assertion about the turns of the first stage can never fail | open |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -73,3 +75,4 @@ updated: 2026-12-31
 - 2026-12-31: review round 1: approve, one minor finding (RV-1, fixed at once in overview.md). The user reopened the spec for one rule of requirement 43 and approved it again in the same answer ("Да, поменяй на миллисекунды."): milliseconds below 1 second. The approval is the commit of this entry; the draft status was set with a shell command as before
 - 2026-12-31: T-23 done (report implement-11), test round 3 started
 - 2026-12-31: test round 3 passed without a finding, affected run on 570a42c with exit code 0, 1676 tests, no integration project (report test-3). affected passed: 570a42c. Review round 2 started
+- 2026-12-31: review round 2: approve, two minor findings about tests (RV-2, RV-3), report review-2
