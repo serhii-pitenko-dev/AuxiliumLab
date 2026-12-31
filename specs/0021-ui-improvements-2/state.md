@@ -1,11 +1,11 @@
 # State: 0021-ui-improvements-2
 
-stage: review          # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
-reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: 0a72dccc7b1094be550fc123a247ef8d92260e68 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 24bf1a29c5c641ec168029fb0345239010716a44
 test round: 2          # max 6
 review round: 1        # max 6
@@ -13,7 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- Test round 2 and the look at the pages have passed. Now review round 1 of the whole feature (the spec was reopened), one full run.
+- T-23 (milliseconds), then test round 3 and review round 2 (whole feature, because the spec was reopened: at least this change and what it affects), one full run.
 - OC-4 with the three passes of AC-48 needs a free computer: ask the user for a time.
 - The folder holds uncommitted files of 0023 and of the Codex instructions: commit only named paths.
 
@@ -24,6 +24,7 @@ updated: 2026-12-31
 | TD-2 | 1b | minor | test RequestDuringThePauseEndsTheRun did not wait for the end of the episodes | fixed |
 | TD-3 | 1b | minor | test LeavingAsksWhileTheStartIsNotConfirmed checked a dialog that bUnit can leave in the markup | fixed |
 | TD-4 | 1c | minor | a tooltip with a long text is as wide as the window: the inline max-width of MudBlazor beats app.css | fixed |
+| RV-1 | R1 | minor | overview.md line 67 names only ErrorCodes of the shared kernel for Web | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -69,3 +70,4 @@ updated: 2026-12-31
 - 2026-12-31: T-20, T-21, T-22 (TD-4) done (report implement-10). Known limit of requirement 43: *Resume* plays failed episodes again and keeps their time but not their number, so the average of such a series is a bit too high; exact would need a new saved value, which the requirement excludes. To be told to the user
 - 2026-12-31: test round 2 passed without a finding, affected run on ca93901 with exit code 0, 3517 tests (report test-2). affected passed: the commit of this entry. The tester planted errors in this working copy by mistake and restored `src`; checked: no difference to ca93901
 - 2026-12-31: new columns, heading and tooltips seen in the browser (test-2), TD-4 confirmed. Review round 1 started. Question to the user: milliseconds instead of *less than 0.001 s* (requirement 43)
+- 2026-12-31: review round 1: approve, one minor finding (RV-1, fixed at once in overview.md). The user reopened the spec for one rule of requirement 43 and approved it again in the same answer ("Да, поменяй на миллисекунды."): milliseconds below 1 second. The approval is the commit of this entry; the draft status was set with a shell command as before

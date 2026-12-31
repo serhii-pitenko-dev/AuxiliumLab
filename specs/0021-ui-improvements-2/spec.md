@@ -364,10 +364,10 @@ Today a training has one number of enemies for all its stages. Three enemies on 
 43. **Average time per episode** (user decision, 2026-12-31): the running time divided by the ended episodes. It is a value of its own and in no chart.
    - *Stages*: the table on the page of a training has the column *Time per episode* after *Running time*, for every stage with at least one ended episode, also the running one; otherwise a dash. The pauses for learning are in it, because the running time contains them.
    - *Training*: the settings on its page have *Average time per episode* after *Running time*: the running time of all stages divided by all their ended episodes.
-   - *Series*: the details of a series in *Series figures* have *Average time per episode*, with the number of threads in the same value, for example *0.0123 s with 12 threads*. The episodes are the won, lost and failed ones. A resumed series counts the time and the episodes of all its runs; the threads are those of the last one.
+   - *Series*: the details of a series in *Series figures* have *Average time per episode*, with the number of threads in the same value, for example *12.3 ms with 12 threads*. The episodes are the won, lost and failed ones. A resumed series counts the time and the episodes of all its runs; the threads are those of the last one.
    - A tooltip says that several episodes are played at the same time, so that one episode alone takes longer than this average: with *n* threads, or games at the same time, up to about *n* times.
    - Host calculates it from the exact running time, not from the whole seconds that are shown, so short series do not get 0. The values are there for old trainings and series too; nothing new is saved.
-   - Shown with three significant digits in seconds below 1 minute, *less than 0.001 s* below that, and like the running time from 1 minute on.
+   - Shown with three significant digits: in milliseconds below 1 second, for example *0.416 ms* (user decision, 2026-12-31, so that quick series can be compared), in seconds below 1 minute, and like the running time from 1 minute on. Below 0.001 ms it is *less than 0.001 ms*.
 
 ### Faster tests
 Where the time goes, from the log of the last passed full run (2026-12-26, 253 integration tests, 15:10; times to 1 to 3 s) and a measurement of 2026-12-25 with 156 tests:

@@ -79,6 +79,7 @@ Order: part T, A, B, C, D, then *Last*. One implementer session per task group (
 | T-20 | Simulation, Statistics, Host, UI | Average time per episode: stage, training, series | `SavedTraining.cs`, `SavedSeries.cs`, `SeriesFigures.cs`, `TrainingStageDto.cs`, `TrainingDto.cs`, `SeriesDto.cs`, `StageProgress.razor`, `TrainingTexts.cs`, `FiguresPanel.razor`, `Format.cs` | `SeriesCardLines.cs`, `FigureTexts.cs` | AC-56 | T-16 |
 | T-21 | Simulation, Host, UI | Column *Time left* per stage, time of the training in the heading, no line above the table | `TimeLeft.cs`, `TimeLeftText.cs`, `StageProgress.razor`, `TrainingPage.razor` | requirement 9, *Place* | AC-55, 12 | T-20 |
 | T-22 | UI | TD-4: tooltips at most 26rem wide | `app.css`, `SettingHelp.razor` | finding TD-4 | AC-41 | - |
+| T-23 | UI | Time per episode below 1 second in milliseconds | `Format.cs` | - | AC-56 | T-20 |
 
 Before every hand-over the implementer runs `full-tests.ps1 affected -Classes ...` with the classes of the test tasks below; until T-3 is done, the changed classes directly.
 
