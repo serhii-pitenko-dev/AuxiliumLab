@@ -73,3 +73,17 @@ TD-4 and the look of the pages in the browser: tooltips at most 26rem wide, colu
 
 ## Manual checks for the user
 None in this part.
+
+## Browser check of the Architect (2026-12-31)
+Host of commit 3f394fa on a scratch copy of the backup of the local database, 1700 x 950 px. The states of a running training were put into the answer of the API in the browser, because no training could run.
+
+| What | Observed | Result |
+|---|---|---|
+| Finished training (real data) | 236 s / 5,000 episodes shown as `0.0472 s`, 317 s / 5,000 as `0.0636 s`, whole training `0.0554 s`; dashes in *Time left* | pass |
+| Running, two waiting stages | `about 2 min` (127 s), `roughly 21 min` (1,272 s), `roughly 1 h 5 min` (3,816 s), heading `roughly 1 h 25 min` (5,215 s); nothing cut, no line above the table | pass |
+| Not known, failed with a stage *Running* | *not known yet* in the running and waiting stages and in the heading; failed: only dashes, no time in the heading | pass |
+| Last stage | not seen: the page still showed the state before; covered by the unit tests and by the browser check in implement-10 | - |
+| TD-4 | *Min distance to hero at start* (mouse) and the tooltips of the new column and the heading wrap, about 430 px wide, not over their field | fixed |
+| Series figures | 100 episodes, 41.6 ms in total: `less than 0.001 s with 12 threads` as the spec says | pass, see below |
+
+Remark: a quick brain needs less than 0.001 s per episode (here 0.42 ms), so the value of such a series says nothing and two of them cannot be compared. The spec wants this text; the user is asked whether milliseconds shall be shown.
