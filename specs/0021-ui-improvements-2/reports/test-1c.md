@@ -91,3 +91,17 @@ None. The tests used only their own containers.
 | AC-26 | *Series figures*, charts of runs and trainings, page of a training with enemies | the three figures are clear |
 | AC-43 | read the tooltips in New training, Run, Start series | every setting is clear, above all the distance at the start and the vision radius |
 | AC-54 | set up a training with and without enemies | the form is compact and clear |
+
+## OC-6, browser check of the Architect (2026-12-31)
+Host of commit 4fede78 on a scratch database (container removed afterwards), Chromium, 1700 x 950 and 1000 x 950 px.
+
+| AC | Observed | Result |
+|---|---|---|
+| AC-11 | *Save as preset* is at *Preset*, a clear gap before *Brain*; the list of presets has choose and delete per line; Escape gives the focus back to *Preset*. Run: two lines, and one for the enemies. Start series: a row is one line, and one for the enemies, also with its own seed and *Record episodes*. Four rows were shown only with enemies, which needs scrolling (1,226 px); that four rows without enemies fit is calculated from the height of one row, not seen | pass |
+| AC-35 | layout as above; the number is in the value field (`= 3`) in Run and Start series, in the column *Enemies* of the stages in New training | pass |
+| AC-41 | with the keyboard exactly one tooltip in 18 places of Run, 40 of New training, 24 of Start series (first row), none over its field or outside the window, none left open; the two locked pace fields also with Tab. With the mouse tried in three places, one of them locked. An open list has no tooltip. No tooltip of the browser on a setting | pass, with TD-4 |
+| AC-52 | New training, four modes with enemies: every row on one line, no overlap; cut is only the seed of 19 digits, whole in the tooltip. *Hero* without enemies seen with the default values. 1000 px (*Both at once*): rows wrap, every label stays with its field. The longest possible name (39 characters) was not tried here, see `implement-9.md` | pass |
+
+**TD-4, minor:** a tooltip with a long text is as wide as the window (seen: *Min distance to hero at start*, New training, 1700 px) and hides the whole row above. `app.css` wants 26rem for `.setting-tooltip`, but MudBlazor writes `max-width: none` as an inline style, which wins.
+
+Remark: with the focus on one field and the mouse on another two tooltips are open and can overlap. The spec asks for both.

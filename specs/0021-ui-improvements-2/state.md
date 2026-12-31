@@ -13,7 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- OC-6 in the browser (Architect), then the change below with its tests, review, one full run. The review waits for the change: a reopened spec needs a review of the whole feature.
+- TD-4 and the change below in one implementer session, then its tests, review, one full run. The review waits for the change: a reopened spec needs a review of the whole feature.
 - Waiting for the user: may the approved spec be reopened for two wishes of 2026-12-27 (columns Time per episode and Time left in the table of stages, the grey line goes away; average time per episode in the reports of series and trainings with the number of threads)? Asked 2026-12-31. No spec change before the yes.
 - OC-4 with the three passes of AC-48 needs a free computer: ask the user for a time.
 - The folder holds uncommitted files of 0023 and of the Codex instructions: commit only named paths.
@@ -24,6 +24,7 @@ updated: 2026-12-31
 | TD-1 | 1a | minor | `affected`: a changed integration test that is not named is not run, and nothing says so | fixed |
 | TD-2 | 1b | minor | test RequestDuringThePauseEndsTheRun did not wait for the end of the episodes | fixed |
 | TD-3 | 1b | minor | test LeavingAsksWhileTheStartIsNotConfirmed checked a dialog that bUnit can leave in the markup | fixed |
+| TD-4 | 1c | minor | a tooltip with a long text is as wide as the window: the inline max-width of MudBlazor beats app.css | open |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -64,3 +65,4 @@ updated: 2026-12-31
 - 2026-12-27: local database migrated with the yes of the user (EnemyWays, Collisions; 4 trainings and 1 preset kept), backup D:/Backups/AuxiliumLab/aisandbox-before-0021-2026-12-27.dump. Host started and the main pages opened with the real data, then stopped. From now on the user works with the program: ask before any change in this folder
 - 2026-12-31: the user lets the waiting work go on, tests may run again. Test round 1, slice 2 (parts A, B, C) passed, affected run on 9881be0 with exit code 0, 3538 tests (report test-1b). affected passed: 0fb5935
 - 2026-12-31: test round 1, slice 3 (part D, Last) passed without a finding, affected run on 0fb5935 with exit code 0, 2744 tests (report test-1c). affected passed: the commit of this entry. The table of the stages keeps its ranges under the fields (requirement 42 before AC-53)
+- 2026-12-31: OC-6 passed in the browser with TD-4 (report test-1c)
