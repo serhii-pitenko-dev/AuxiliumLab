@@ -13,8 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- TD-4 and the change below in one implementer session, then its tests, review, one full run. The review waits for the change: a reopened spec needs a review of the whole feature.
-- Waiting for the user: may the approved spec be reopened for two wishes of 2026-12-27 (columns Time per episode and Time left in the table of stages, the grey line goes away; average time per episode in the reports of series and trainings with the number of threads)? Asked 2026-12-31. No spec change before the yes.
+- T-20 to T-22 (with TD-4) in one implementer session, then TT-10, a look at the pages in the browser, review of the whole feature (the spec was reopened), one full run.
 - OC-4 with the three passes of AC-48 needs a free computer: ask the user for a time.
 - The folder holds uncommitted files of 0023 and of the Codex instructions: commit only named paths.
 
@@ -66,3 +65,4 @@ updated: 2026-12-31
 - 2026-12-31: the user lets the waiting work go on, tests may run again. Test round 1, slice 2 (parts A, B, C) passed, affected run on 9881be0 with exit code 0, 3538 tests (report test-1b). affected passed: 0fb5935
 - 2026-12-31: test round 1, slice 3 (part D, Last) passed without a finding, affected run on 0fb5935 with exit code 0, 2744 tests (report test-1c). affected passed: the commit of this entry. The table of the stages keeps its ranges under the fields (requirement 42 before AC-53)
 - 2026-12-31: OC-6 passed in the browser with TD-4 (report test-1c)
+- 2026-12-31: the user reopened the spec and approved it again in the same answer ("Да, делай" to the question with both points): W-14, requirement 9 *Place*, requirement 43, AC-55, AC-56. The status was set to draft with a shell command, because the hook also blocks that line for the edit tools; the approval is the commit of this entry

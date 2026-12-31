@@ -29,6 +29,7 @@ Order: part T, A, B, C, D, then *Last*. One implementer session per task group (
 - **Who blocked**: `World.TryMove` returns the reason (block or edge, exit, enemy). Whether the hero sees the enemy it walks into is asked only for a hero step into the cell of an enemy, before the move, so at most once per episode; `VisibleCells` decides it.
 - **Sums**: results of episodes, points and the latest episodes of a stage save *blocked steps* (points and stages; results have them), *walked into a visible enemy*, *enemy steps blocked by an enemy*, and *steps of enemies* where it cannot be derived. Null: not recorded. Shares are calculated when read, from sums of the rows that have the number.
 - **Time left**: the points are not enough (feasibility check 4). `LearningPace` (Domain, given times) keeps the window; the run of the training publishes an immutable snapshot in a singleton, which the query `GetTraining` reads, like the live episode of ADR 0004. Nothing of it is saved. `TrainingDto.TimeLeft` has state (`NotKnown`, `Finishing`, `Known`), seconds of stage and training, episodes and learnings; the UI rounds.
+- **Time per episode** (requirement 43): calculated in the queries of `Simulation` from the ticks of the running time (`SavedStage`, `SavedTraining`, `SavedSeries`), as nullable seconds (`double`): null without an ended episode. DTOs carry it, the UI only formats. `TimeLeft` gets the seconds per episode of its window, so the UI can give every waiting stage its time without a second source.
 
 ### Last
 - `SettingTexts` has all texts of requirement 34, `NameTexts` the names of requirement 35. `SettingHelp` (around `MudTooltip`) replaces the `title` of `CompactField`. `RowField` puts the label left of a field in New training.
@@ -75,6 +76,9 @@ Order: part T, A, B, C, D, then *Last*. One implementer session per task group (
 | T-17 | UI | `SettingTexts`, `NameTexts`, `SettingHelp`, new labels, all forms and lists | `EpisodeForms/`, `Training/`, `Series/Start/`, `Sandbox/`, `Statistics/` | requirements 33 to 35 | AC-40 to 42, 44 | T-13, T-15, T-16 |
 | T-18 | UI | New training in one row | `StartTrainingPage.razor`, `RewardField.razor`, `app.css` | requirement 42 and the drawing in *Constraints* | AC-52, 53 | T-17 |
 | T-19 | docs | `glossary.md`, `overview.md`, rules that name the setting | - | requirements 19, 31 | - | T-18 |
+| T-20 | Simulation, Statistics, Host, UI | Average time per episode: stage, training, series | `SavedTraining.cs`, `SavedSeries.cs`, `SeriesFigures.cs`, `TrainingStageDto.cs`, `TrainingDto.cs`, `SeriesDto.cs`, `StageProgress.razor`, `TrainingTexts.cs`, `FiguresPanel.razor`, `Format.cs` | `SeriesCardLines.cs`, `FigureTexts.cs` | AC-56 | T-16 |
+| T-21 | Simulation, Host, UI | Column *Time left* per stage, time of the training in the heading, no line above the table | `TimeLeft.cs`, `TimeLeftText.cs`, `StageProgress.razor`, `TrainingPage.razor` | requirement 9, *Place* | AC-55, 12 | T-20 |
+| T-22 | UI | TD-4: tooltips at most 26rem wide | `app.css`, `SettingHelp.razor` | finding TD-4 | AC-41 | - |
 
 Before every hand-over the implementer runs `full-tests.ps1 affected -Classes ...` with the classes of the test tasks below; until T-3 is done, the changed classes directly.
 
@@ -92,6 +96,7 @@ Integration classes that exist and belong to a part are named, so `affected` can
 | TT-7 | unit | AC-12, 17 to 22, 24, 25 | fake clock for the time left; reference episodes unchanged |
 | TT-8 | integration | AC-18, 22, 23 | new `CollisionsMigrationTests`, `SeriesFiguresTests`, `TrainingPointsStorageTests` |
 | TT-9 | unit (UI) | AC-40, 42, 44, 53 | a list of all fields per page, so that a new field without a text fails |
+| TT-10 | unit (and the API tests of trainings and series that exist) | AC-55, 56, 12 | known ticks, a resumed and a failed series, below 1 second, no ended episode; states of a failed training |
 
 ## One-off checks
 Scratch copies are local clones in the scratch folder of the session, never this working copy and no worktree.
@@ -132,6 +137,7 @@ One at a time, after the full run. The local database gets the two migrations fi
 - Null (not recorded) never becomes 0; fractions use the same rows above and below the line.
 - `EnemyAmount`: no `double`, no overflow. `Contracts/` boundaries (ADR 0003), commands and queries (ADR 0004).
 - Migrations change no existing value.
+- Time per episode comes from ticks, never from the whole seconds; null never becomes 0; no new column in the database.
 
 ## Risks
 - Two integration projects at once raise the load; a test can reach its limit of time. A longer limit needs the user.
