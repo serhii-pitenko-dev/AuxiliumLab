@@ -42,11 +42,11 @@ public sealed class TrainingPageTests
         Assert.AreSequenceEqual(["Time per episode", "Time left"], heads.Select(head => head.TextContent));
         Assert.Contains("up to about n times", page.GetExplanation(heads[0]));
         Assert.StartsWith("Calculated from the latest 34 episodes", page.GetExplanation(heads[1]));
-        Assert.Contains("0.250 s", page.Markup);
+        Assert.Contains("250 ms", page.Markup);
         Assert.Contains("The number of episodes is a minimum: the last rollout is played to its end.", page.Markup);
         var rows = page.GetRows(Stages);
-        Assert.AreSequenceEqual(["1. 10x10", "10,412 / 10,000", "99.8%", "12.5%", "12.3", "1 min 0 s", "0.0125 s", "—", "reached"], rows[0]);
-        Assert.AreSequenceEqual(["2. 20x20", "4,100 / 10,000", "71.0%", "12.5%", "12.3", "1 min 0 s", "0.0125 s", "about 12 min", "running"], rows[1]);
+        Assert.AreSequenceEqual(["1. 10x10", "10,412 / 10,000", "99.8%", "12.5%", "12.3", "1 min 0 s", "12.5 ms", "—", "reached"], rows[0]);
+        Assert.AreSequenceEqual(["2. 20x20", "4,100 / 10,000", "71.0%", "12.5%", "12.3", "1 min 0 s", "12.5 ms", "about 12 min", "running"], rows[1]);
         Assert.AreSequenceEqual(["3. 30x30", "0 / 10,000", "—", "—", "—", "1 min 0 s", "—", "roughly 1 h 15 min", "waiting"], rows[2]);
         Assert.AreSequenceEqual(
             ["100", "41", "0"], page.FindAll("[role=progressbar]").Select(bar => bar.GetAttribute("aria-valuenow")));
@@ -83,7 +83,7 @@ public sealed class TrainingPageTests
         var page = Render(context);
 
         Assert.AreSequenceEqual(
-            ["2. 20x20", "10,000 / 10,000", "20.0%", "70.0%", "10.0%", "12.5%", "—", "—", "12.3", "1 min 0 s", "0.0125 s", "—", "not reached", "Run Start series"],
+            ["2. 20x20", "10,000 / 10,000", "20.0%", "70.0%", "10.0%", "12.5%", "—", "—", "12.3", "1 min 0 s", "12.5 ms", "—", "not reached", "Run Start series"],
             page.GetRows(Stages)[1]);
         Assert.StartsWith("1. 10x10", page.GetRows(Stages)[0][0]);
         Assert.EndsWith("without enemies", page.GetRows(Stages)[0][0]);
@@ -169,7 +169,7 @@ public sealed class TrainingPageTests
 
         Assert.AreEqual("Completed: all stages are done.", GetSummary(page));
         Assert.AreSequenceEqual(
-            ["1. 10x10", "10,003 / 10,000", "59.0%", "31.0%", "10.0%", "12.5%", "—", "—", "12.3", "1 min 0 s", "0.0125 s", "—", "finished", "Run Start series"],
+            ["1. 10x10", "10,003 / 10,000", "59.0%", "31.0%", "10.0%", "12.5%", "—", "—", "12.3", "1 min 0 s", "12.5 ms", "—", "finished", "Run Start series"],
             page.GetRows(Stages)[0]);
         Assert.IsEmpty(page.FindAll("[aria-label^='Below the threshold']"));
         Assert.DoesNotContain("Threshold", page.Markup);
@@ -301,7 +301,7 @@ public sealed class TrainingPageTests
         var first = heads.IndexOf("Running time");
         Assert.AreSequenceEqual(["Running time", "Time per episode", "Time left"], heads.Skip(first).Take(3));
         var rows = page.GetRows(Stages);
-        Assert.AreSequenceEqual(["1 min 0 s", "0.0125 s", running], rows[0].Skip(first).Take(3));
+        Assert.AreSequenceEqual(["1 min 0 s", "12.5 ms", running], rows[0].Skip(first).Take(3));
         Assert.AreSequenceEqual(["1 min 0 s", "—", waiting], rows[1].Skip(first).Take(3));
         Assert.AreEqual(heading is not null, GetSummary(page).EndsWith(heading ?? "Time left", StringComparison.Ordinal));
         Assert.AreEqual(heading is null ? 0 : 1, page.FindAll("*").Count(

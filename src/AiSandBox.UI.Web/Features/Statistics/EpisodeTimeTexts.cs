@@ -21,7 +21,7 @@ internal static class EpisodeTimeTexts
     /// <summary>A dash when no episode has ended.</summary>
     public static string Get(double? seconds) => seconds is { } value ? Format.ShortDuration(value) : Format.None;
 
-    /// <summary><c>0.0123 s with 12 threads</c>. The time alone when the threads are not known.</summary>
+    /// <summary><c>12.3 ms with 12 threads</c>. The time alone when the threads are not known.</summary>
     public static string Get(SeriesDto series) => (series.SecondsPerEpisode, series.UsedThreads) switch
     {
         ({ } seconds, { } threads) =>

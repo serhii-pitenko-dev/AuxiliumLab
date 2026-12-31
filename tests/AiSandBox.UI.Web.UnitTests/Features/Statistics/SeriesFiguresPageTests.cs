@@ -62,9 +62,9 @@ public sealed class SeriesFiguresPageTests
 
     /// <summary>Spec 0021, requirement 43.</summary>
     [TestMethod]
-    [DataRow(0.012345, 12, "0.0123 s with 12 threads")]
+    [DataRow(0.012345, 12, "12.3 ms with 12 threads")]
     [DataRow(75.0, 1, "1 min 15 s with 1 thread")]
-    [DataRow(0.012345, null, "0.0123 s")]
+    [DataRow(0.012345, null, "12.3 ms")]
     [DataRow(null, 12, "—")]
     public async Task AverageTimePerEpisodeHasItsThreads(double? seconds, int? threads, string expected)
     {

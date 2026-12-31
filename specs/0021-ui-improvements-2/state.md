@@ -1,19 +1,19 @@
 # State: 0021-ui-improvements-2
 
-stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress # in progress | waiting for user | waiting for external review | parked | complete (only with stage done)
 mode: interactive      # interactive | batch
 branch: feature/0021-ui-improvements-2
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit: 0a72dccc7b1094be550fc123a247ef8d92260e68 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 24bf1a29c5c641ec168029fb0345239010716a44
-test round: 2          # max 6
+test round: 3          # max 6
 review round: 1        # max 6
 baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- T-23 (milliseconds), then test round 3 and review round 2 (whole feature, because the spec was reopened: at least this change and what it affects), one full run.
+- T-23 is done. Test round 3, then review round 2 (whole feature, because the spec was reopened: at least this change and what it affects), one full run.
 - OC-4 with the three passes of AC-48 needs a free computer: ask the user for a time.
 - The folder holds uncommitted files of 0023 and of the Codex instructions: commit only named paths.
 
@@ -71,3 +71,4 @@ updated: 2026-12-31
 - 2026-12-31: test round 2 passed without a finding, affected run on ca93901 with exit code 0, 3517 tests (report test-2). affected passed: the commit of this entry. The tester planted errors in this working copy by mistake and restored `src`; checked: no difference to ca93901
 - 2026-12-31: new columns, heading and tooltips seen in the browser (test-2), TD-4 confirmed. Review round 1 started. Question to the user: milliseconds instead of *less than 0.001 s* (requirement 43)
 - 2026-12-31: review round 1: approve, one minor finding (RV-1, fixed at once in overview.md). The user reopened the spec for one rule of requirement 43 and approved it again in the same answer ("Да, поменяй на миллисекунды."): milliseconds below 1 second. The approval is the commit of this entry; the draft status was set with a shell command as before
+- 2026-12-31: T-23 done (report implement-11), test round 3 started
