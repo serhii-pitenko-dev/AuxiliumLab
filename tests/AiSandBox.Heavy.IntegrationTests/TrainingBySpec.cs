@@ -1,3 +1,4 @@
+using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.UnitTests;
@@ -23,8 +24,24 @@ internal sealed record LearnerBySpec(int Radius, RewardsBySpec Rewards);
 /// <param name="Enemies">How many were placed.</param>
 /// <param name="HeroReward">Everything that it has earned, when it learns. 0 when it has never decided.</param>
 /// <param name="EnemyRewards">Of all enemies together.</param>
+/// <param name="Collisions">Spec 0021, requirement 12. The episode is one that the hero has ended itself: 1, otherwise 0.</param>
+/// <param name="WalkedIntoUnseen">The hero has ended it by a step to an enemy that it did not see.</param>
 internal readonly record struct EpisodeBySpec(
-    EpisodeOutcome Outcome, int HeroSteps, int Enemies, double HeroReward, double EnemyRewards);
+    EpisodeOutcome Outcome,
+    int HeroSteps,
+    int Enemies,
+    double HeroReward,
+    double EnemyRewards,
+    CollisionSumsDto Collisions,
+    bool WalkedIntoUnseen);
+
+/// <summary>What has happened to a step.</summary>
+internal enum MoveBySpec
+{
+    Free,
+    Blocked,
+    BlockedByEnemy,
+}
 
 /// <summary>
 /// The games of one stage of a training with enemies in which one side learns or both, a second time and from the text of spec 0014
@@ -32,12 +49,14 @@ internal readonly record struct EpisodeBySpec(
 /// </summary>
 /// <param name="getMap">From the number of an episode to its map.</param>
 /// <param name="getOpponent">From the number of an episode to what the opponent has decided in it, in this order.</param>
+/// <param name="heroRadius">How far the hero sees, whoever plays it. -1: the whole map.</param>
 /// <param name="hero">Null when it is the opponent.</param>
 /// <param name="enemies">Null when they are the opponents.</param>
 /// <param name="seesEnemies">Whether the input has version 2.</param>
 internal sealed class TrainingBySpec(
     Func<int, WorldState> getMap,
     Func<int, IReadOnlyList<OpponentDecision>> getOpponent,
+    int heroRadius,
     LearnerBySpec? hero,
     LearnerBySpec? enemies,
     bool seesEnemies,
@@ -113,6 +132,8 @@ internal sealed class TrainingBySpec(
             var blocked = new HashSet<int>();
             EpisodeOutcome? outcome = null;
             var (heroSteps, caughtBy) = (0, 0);
+            var (blockedSteps, enemySteps, stepsBlockedByEnemy) = (0, 0, 0);
+            var (walkedIntoSeen, walkedIntoUnseen) = (false, false);
             for (var turn = 1; turn <= maxTurns && outcome is null; turn++)
             {
                 foreach (var actor in world.Actors)
@@ -150,19 +171,24 @@ internal sealed class TrainingBySpec(
                         }
 
                         heroSteps += isHero ? 1 : 0;
+                        enemySteps += isHero ? 0 : 1;
                         if (action == ActorAction.Stay)
                         {
                             blocked.Remove(actor);
                             break;
                         }
 
-                        if (world.Move(actor, action))
+                        var before = world.Cells[actor];
+                        var result = world.Move(actor, action);
+                        if (result == MoveBySpec.Free)
                         {
                             blocked.Remove(actor);
                         }
                         else
                         {
                             blocked.Add(actor);
+                            blockedSteps += isHero ? 1 : 0;
+                            stepsBlockedByEnemy += result == MoveBySpec.BlockedByEnemy ? 1 : 0;
                         }
 
                         if (world.HeroIsAtExit)
@@ -172,6 +198,8 @@ internal sealed class TrainingBySpec(
                         else if (world.FindCatcher() is { } catcher)
                         {
                             (outcome, caughtBy) = (EpisodeOutcome.Caught, catcher);
+                            var saw = isHero && CanSee(world, before, world.Cells[catcher], heroRadius);
+                            (walkedIntoSeen, walkedIntoUnseen) = (saw, isHero && !saw);
                         }
                     }
                 }
@@ -198,7 +226,9 @@ internal sealed class TrainingBySpec(
                 heroSteps,
                 world.Actors.Length - 1,
                 earned.GetValueOrDefault(world.Hero),
-                earned.Where(item => item.Key != world.Hero).Sum(item => item.Value)));
+                earned.Where(item => item.Key != world.Hero).Sum(item => item.Value),
+                new CollisionSumsDto(blockedSteps, walkedIntoSeen ? 1 : 0, enemySteps, stepsBlockedByEnemy),
+                walkedIntoUnseen));
             HasEarned[game] = false;
             if (memories.Count == 0)
             {
@@ -263,6 +293,10 @@ internal sealed class TrainingBySpec(
             .Max();
     }
 
+    private static bool CanSee(World world, Position own, Position cell, int radius) =>
+        world.Lines.FindVisible(own).Contains(cell)
+        && (radius == -1 || Square(cell.X - own.X) + Square(cell.Y - own.Y) <= Square(radius));
+
     private static int Square(int value) => value * value;
 
     private static float ToNumber(bool value) => value ? 1 : 0;
@@ -318,8 +352,7 @@ internal sealed class TrainingBySpec(
         public int? FindCatcher() =>
             Actors.Where(actor => actor != Hero && Cells[actor] == Cells[Hero]).Select(actor => (int?)actor).SingleOrDefault();
 
-        /// <summary>False when the step is blocked.</summary>
-        public bool Move(int actor, ActorAction action)
+        public MoveBySpec Move(int actor, ActorAction action)
         {
             var (x, y) = action switch
             {
@@ -334,19 +367,18 @@ internal sealed class TrainingBySpec(
                 _ => throw new ArgumentOutOfRangeException(nameof(action), action, "No move."),
             };
             var target = new Position(Cells[actor].X + x, Cells[actor].Y + y);
-            if (IsOutside(target) || Blocks.Contains(target))
+            if (IsOutside(target) || Blocks.Contains(target) || (actor != Hero && target == Exit))
             {
-                return false;
+                return MoveBySpec.Blocked;
             }
 
-            if (actor != Hero
-                && (target == Exit || Actors.Any(other => other != Hero && other != actor && Cells[other] == target)))
+            if (actor != Hero && Actors.Any(other => other != Hero && other != actor && Cells[other] == target))
             {
-                return false;
+                return MoveBySpec.BlockedByEnemy;
             }
 
             Cells[actor] = target;
-            return true;
+            return MoveBySpec.Free;
         }
     }
 }

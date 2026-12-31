@@ -539,6 +539,34 @@ public sealed class TrainingPageTests
         Assert.IsFalse(page.HasButton("Cancel"));
     }
 
+    /// <summary>Spec 0021, AC-42: the parameters as the trainer reports them today, and one of a later version.</summary>
+    [TestMethod]
+    public async Task LearningParametersHaveTheirTextsAndAnUnknownOneHasNone()
+    {
+        string[] known =
+        [
+            "algorithm", "policy", "net_arch", "activation_fn", "optimizer", "learning_rate", "batch_size", "n_epochs", "gamma",
+            "gae_lambda", "clip_range", "clip_range_vf", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "target_kl",
+        ];
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Running) with
+        {
+            LearningParameters = known.Append("new_parameter").ToDictionary(name => name, name => $"value of {name}"),
+        });
+
+        var page = Render(context);
+
+        var tooltips = page.FindComponents<SettingHelp>().Select(help => help.Instance.Setting).ToDictionary(setting => setting.Label);
+        Assert.AreSequenceEqual(known.Order(StringComparer.Ordinal), tooltips.Keys.Order(StringComparer.Ordinal));
+        Assert.Contains("counts about 37%", tooltips["gamma"].Explanation);
+        Assert.AreEqual(tooltips["policy"].Explanation, tooltips["net_arch"].Explanation);
+        foreach (var name in known.Append("new_parameter"))
+        {
+            Assert.Contains($"value of {name}", page.Markup);
+        }
+
+        Assert.Contains("new_parameter", page.FindAll("span, p").Select(item => item.TextContent.Trim()));
+    }
+
     private UiTestContext CreateContext(TrainingDto? shown)
     {
         training = shown;

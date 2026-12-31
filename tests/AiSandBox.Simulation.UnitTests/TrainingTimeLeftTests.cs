@@ -69,4 +69,123 @@ public sealed class TrainingTimeLeftTests
             return left;
         }
     }
+
+    /// <summary>
+    /// AC-12 with enemies. The hero and the enemy decide one after the other, so an episode has 128 messages, and at message 2,048,
+    /// with which episodes end, both have their 8,192 decisions: they learn in the same answer, after 128 episodes in 2,048 s.
+    /// </summary>
+    [TestMethod]
+    public async Task BothSidesLearningInOneAnswerCountOnce()
+    {
+        var learnings = new List<(ActorSide Side, int Number, int Decisions)>();
+        await using var host = await StartHostAsync();
+        host.Trainer.GetFigures = (side, number, decisions) =>
+        {
+            learnings.Add((side, number, decisions));
+            return new LearningFigures(decisions, null, null);
+        };
+        var stops = new Stops(host, (1, 4097), (1, 6145), (1, 8064), (2, 1));
+        var id = await host.StartTrainingAsync(CreateWithEnemy(LearningMode.BothAtOnce, stages: 2));
+
+        // Four learnings of a side, but only two answers.
+        Assert.AreEqual(TimeLeft.NotKnown, await stops.GetAsync(id, 1, 4097));
+
+        // 384 episodes in 6,144 s.
+        Assert.AreEqual(
+            new TimeLeft(TimeLeftState.Known, 116 * 16, (116 + 500) * 16, 384, 3), await stops.GetAsync(id, 1, 6145));
+        Assert.AreSequenceEqual(
+            Enumerable.Range(1, 3).SelectMany(number => new[] { (ActorSide.Hero, number, 8192), (ActorSide.Enemy, number, 8192) }),
+            learnings);
+
+        // 504 episodes; the trainer has not answered yet.
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, 500 * 16, 384, 3), await stops.GetAsync(id, 1, 8064));
+        Assert.AreEqual(TimeLeft.NotKnown, await stops.GetAsync(id, 2, 1));
+        await host.Store.UntilTrainingStateAsync(id, TrainingState.Completed);
+        Assert.IsNull((await host.GetTrainingAsync(id)).TimeLeft);
+    }
+
+    /// <summary>
+    /// Only the enemy decides, so everything goes twice as fast. It catches nobody: the training ends after its second stage, below
+    /// the threshold, and the third one waits for ever.
+    /// </summary>
+    [TestMethod]
+    public async Task EnemiesThatLearnAloneAndAnEarlyEnd()
+    {
+        await using var host = await StartHostAsync();
+        var stops = new Stops(host, (1, 2049), (1, 3073), (1, 4032), (2, 3073), (2, 4032));
+        var id = await host.StartTrainingAsync(CreateWithEnemy(LearningMode.Enemies, stages: 3));
+        var queued = await host.StartTrainingAsync(CreateWithEnemy(LearningMode.Enemies, stages: 1));
+
+        Assert.AreEqual(TimeLeft.NotKnown, await stops.GetAsync(id, 1, 2049));
+        Assert.IsNull((await host.GetTrainingAsync(queued)).TimeLeft, "It has not started.");
+        Assert.AreEqual(
+            new TimeLeft(TimeLeftState.Known, 116 * 8, (116 + 1000) * 8, 384, 3), await stops.GetAsync(id, 1, 3073));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, 1000 * 8, 384, 3), await stops.GetAsync(id, 1, 4032));
+        Assert.AreEqual(
+            new TimeLeft(TimeLeftState.Known, 116 * 8, (116 + 500) * 8, 384, 3), await stops.GetAsync(id, 2, 3073));
+        Assert.AreEqual(new TimeLeft(TimeLeftState.Finishing, null, 500 * 8, 384, 3), await stops.GetAsync(id, 2, 4032));
+
+        await host.Store.UntilTrainingStateAsync(id, TrainingState.Completed);
+        var ended = await host.GetTrainingAsync(id);
+        Assert.AreEqual((true, TrainingStageState.Waiting), (ended.ThresholdNotReached, ended.Stages[2].State));
+        Assert.IsNull(ended.TimeLeft);
+    }
+
+    private static StartTrainingCommand CreateWithEnemy(LearningMode mode, int stages)
+    {
+        var settings = TrainingDefaults.Get(mode, 1);
+        return new(
+            settings with { BlockSharePercent = 0, ActorSpeed = 1, Enemies = settings.Enemies with { Speed = 1 } },
+            Seed: 5,
+            [.. Enumerable.Repeat(new TrainingStageSettings(10, 10, 500, 64, WithEnemies: true), stages)]);
+    }
+
+    /// <summary>Everybody only stays.</summary>
+    private static async Task<SeriesTestHost> StartHostAsync()
+    {
+        var host = new SeriesTestHost(decisions: new Staying());
+        host.Trainer.Choose = _ => ActorAction.Stay;
+        await host.StartReadyWorkerAsync();
+        return host;
+    }
+
+    /// <summary>Every message takes a second, and the trainer waits before its answer to some of them.</summary>
+    private sealed class Stops
+    {
+        private readonly SeriesTestHost host;
+        private readonly Dictionary<(int Stage, int Number), HeldAccess> held;
+
+        public Stops(SeriesTestHost host, params (int Stage, int Number)[] messages)
+        {
+            this.host = host;
+            held = messages.ToDictionary(message => message, _ => new HeldAccess());
+            host.Trainer.OnMessage = async message =>
+            {
+                host.Clock.Advance(TimeSpan.FromSeconds(1));
+                if (host.Trainer.Sessions.Count == 1 && held.TryGetValue((message.Stage, message.Number), out var access))
+                {
+                    await access.WaitAsync().WaitAsync(message.CancellationToken);
+                }
+            };
+        }
+
+        /// <summary>What is shown at this message. Then the training goes on.</summary>
+        public async Task<TimeLeft?> GetAsync(long id, int stage, int number)
+        {
+            await held[(stage, number)].Reached;
+            var left = (await host.GetTrainingAsync(id)).TimeLeft;
+            held[(stage, number)].Release();
+            return left;
+        }
+    }
+
+    private sealed class Staying : IDecisionService, IEpisodeDecisions
+    {
+        public IEpisodeDecisions StartEpisode(DecisionSetup setup) => this;
+
+        public ValueTask<IReadOnlyList<ActorDecision>> DecideAsync(
+            IReadOnlyList<Observation> observations, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<IReadOnlyList<ActorDecision>>(
+                [new ActorDecision(observations.Single().ActorId, ActorAction.Stay)]);
+    }
 }

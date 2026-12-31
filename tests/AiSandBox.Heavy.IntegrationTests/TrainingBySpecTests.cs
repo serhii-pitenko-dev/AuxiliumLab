@@ -16,6 +16,8 @@ namespace AiSandBox.Heavy.IntegrationTests;
 /// Spec 0019, AC-1 to AC-3 and AC-5: the points of these trainings, as the API reads them, are compared with those of
 /// <see cref="PointsBySpec"/>. A side that learns alone does it often and at any message here, so that many learnings come too early
 /// for a point; two sides learn as the real trainer does.
+/// Spec 0021, AC-17 and AC-18: the collisions of these points and of the latest episodes of each stage. AC-25: Host sends exactly
+/// what it sent before collisions were counted; the hashes come from commit 24bf1a2 with the same actions.
 /// </summary>
 [TestClass]
 [DoNotParallelize]
@@ -44,9 +46,10 @@ public sealed class TrainingBySpecTests
 
     /// <summary>The second stage has its episodes above 1,000, so that the first ones do not count for its result.</summary>
     [TestMethod]
-    [DataRow("Chaser", 2, DisplayName = "Hero against 3 Chasers")]
-    [DataRow("Random", -1, DisplayName = "Hero against 3 that play at random and see the whole map")]
-    public Task HeroLearns(string brain, int enemyRadius) => CheckAsync(
+    [DataRow("Chaser", 2, "eca768894d5ae6f3b53d019fd735b4ce", DisplayName = "Hero against 3 Chasers")]
+    [DataRow("Random", -1, "7bc35b79dfbfc65bdc05310f7ef2c203", DisplayName = "Hero against 3 that play at random and see the whole map")]
+    public Task HeroLearns(string brain, int enemyRadius, string hash) => CheckAsync(
+        hash,
         $$$"""
         {"learns":"Hero","blockSharePercent":15,"actorSpeed":2,"visionRadius":3,"seed":77,
          "enemies":{"count":3,"distance":4,"speed":1,"visionRadius":{{{enemyRadius}}},"brain":"{{{brain}}}"},
@@ -59,9 +62,11 @@ public sealed class TrainingBySpecTests
         new EnemiesDto { Way = "FixedNumber", Value = null, Count = 3, Distance = 4, Speed = 1, VisionRadius = enemyRadius, Brain = brain });
 
     [TestMethod]
-    [DataRow("GoRight", 5, 3, DisplayName = "3 enemies against GoRight")]
-    [DataRow("Random", -1, 1, DisplayName = "1 enemy against a hero that plays at random")]
-    public Task EnemiesLearn(string brain, int heroRadius, int count) => CheckAsync(
+    [DataRow("GoRight", 5, 3, "51401d32ea0acbe2cea63a24adf55033", DisplayName = "3 enemies against GoRight")]
+    [DataRow("Random", -1, 1, "b43755cb4a7b57fe001e0aa4b4a21cf9", DisplayName = "1 enemy against a hero that plays at random")]
+    [DataRow("Random", 1, 3, "4abe142f5385f3297a9be7a5b8587d4e", DisplayName = "3 enemies against a hero that plays at random and does not see a diagonal cell")]
+    public Task EnemiesLearn(string brain, int heroRadius, int count, string hash) => CheckAsync(
+        hash,
         $$$"""
         {"learns":"Enemies","blockSharePercent":12,"actorSpeed":3,"visionRadius":{{{heroRadius}}},"brain":"{{{brain}}}","seed":77,
          "enemies":{"count":{{{count}}},"distance":2,"speed":2,"visionRadius":3},
@@ -78,6 +83,7 @@ public sealed class TrainingBySpecTests
     /// </summary>
     [TestMethod]
     public Task EnemiesThatFindNoPlaceAreNotInTheAverage() => CheckAsync(
+        "b76eae0fa9b46dbce455a5c8bbd954c8",
         """
         {"learns":"Enemies","blockSharePercent":40,"actorSpeed":2,"visionRadius":5,"brain":"Random","seed":77,
          "enemies":{"count":3,"distance":9,"speed":4,"visionRadius":3},
@@ -95,6 +101,7 @@ public sealed class TrainingBySpecTests
     /// </summary>
     [TestMethod]
     public Task BothLearnInTurns() => CheckAsync(
+        "858531ff49344c7c39adb2547a778312",
         """
         {"learns":"BothInTurns","learningsPerPhase":2,"blockSharePercent":13,"actorSpeed":2,"visionRadius":3,"seed":77,
          "enemies":{"count":2,"distance":3,"speed":3,"visionRadius":2},"exitReward":2.5,"caughtPenalty":-3.25,"penalty":-0.75,
@@ -113,6 +120,7 @@ public sealed class TrainingBySpecTests
     /// </summary>
     [TestMethod]
     public Task BothLearnAtOnce() => CheckAsync(
+        "c058d429ce51891d4046024bb603a657",
         """
         {"learns":"BothAtOnce","blockSharePercent":11,"actorSpeed":2,"visionRadius":2,"seed":77,
          "enemies":{"count":3,"distance":4,"speed":1,"visionRadius":3},"exitReward":1.75,"caughtPenalty":-2.5,"penalty":-0.65,
@@ -124,9 +132,11 @@ public sealed class TrainingBySpecTests
         learnerOfEnemies: new(Radius, new(HeroAtExit: -3.5, HeroCaught: 2.25, Bonus: 0.4, Steps: -0.85)),
         new EnemiesDto { Way = "FixedNumber", Value = null, Count = 3, Distance = 4, Speed = 1, VisionRadius = Radius, Brain = null });
 
+    /// <param name="hash">Of all messages to the trainer.</param>
     /// <param name="learningsPerPhase">0: one side learns, or both at the same time.</param>
     /// <param name="placed">The numbers of enemies that have to occur in an episode in which one of them has caught, and 0.</param>
     private async Task CheckAsync(
+        string hash,
         string request,
         LearnerBySpec? hero,
         LearnerBySpec? learnerOfEnemies,
@@ -216,6 +226,7 @@ public sealed class TrainingBySpecTests
         var points = new PointsBySpec(hero is not null, learnerOfEnemies is not null);
         var learningsOfSide = new Dictionary<bool, int> { [true] = 0, [false] = 0 };
         var isPhaseCutInAnEpisode = false;
+        var isWithoutDecision = false;
         var all = new List<EpisodeBySpec>();
         foreach (var stage in training.Stages)
         {
@@ -226,6 +237,7 @@ public sealed class TrainingBySpecTests
                 number => played.TryGetValue(GetSeed(number), out var episode)
                     ? [.. episode.Decisions.Select(decision => new OpponentDecision(decision.ActorId.Value, decision.Action))]
                     : [],
+                training.VisionRadius,
                 hero,
                 learnerOfEnemies,
                 seesEnemies: true,
@@ -270,15 +282,19 @@ public sealed class TrainingBySpecTests
             AssertResult(expected, stage, training.ThresholdPercent);
             Assert.AreEqual(isJoint, stage.State == "Finished", stage.State);
             AssertOpponent(training, stage, lastEpisode, expected.LastEpisode, played);
+            isWithoutDecision |= expected.Outcomes.TakeLast(1000).Any(episode => episode is { Enemies: 0, HeroSteps: > 0 });
             lastEpisode = expected.LastEpisode;
             all.AddRange(expected.Outcomes);
         }
 
         Assert.HasCount(next, messages);
+        Assert.AreEqual(hash, MessagesHash.Calculate(messages));
+        Assert.AreEqual(training.VisionRadius == 1, all.Exists(episode => episode.WalkedIntoUnseen));
         await AssertPointsAsync(scenario, training, points);
         Assert.AreEqual(learningsPerPhase > 0, isPhaseCutInAnEpisode, "An episode goes on over a point at which the sides change.");
         if (placed is not null)
         {
+            Assert.IsTrue(isWithoutDecision, "AC-18: an episode in which nobody who learns has decided is among the latest.");
             Assert.AreSequenceEqual(placed, all.Select(episode => episode.Enemies).Distinct().Order());
             Assert.AreSequenceEqual(
                 placed.Where(count => count > 0),
@@ -491,6 +507,14 @@ public sealed class TrainingBySpecTests
                 Assert.IsGreaterThan(0, latest.Count(episode => episode.Outcome == outcome), $"{outcome}");
             }
         }
+
+        // Spec 0021, AC-18.
+        var sums = PointsBySpec.Sum(latest);
+        Assert.AreEqual(expected.Outcomes.Count <= 1000, sums == PointsBySpec.Sum(expected.Outcomes), "The first ones had collisions too.");
+        var caught = latest.Count(episode => episode.Outcome == EpisodeOutcome.Caught);
+        Assert.AreEqual(new CountedShareDto(sums.BlockedSteps, latest.Sum(episode => episode.HeroSteps)), stage.BlockedSteps);
+        Assert.AreEqual(new CountedShareDto(sums.WalkedIntoEnemy, caught), stage.WalkedIntoEnemy);
+        Assert.AreEqual(new CountedShareDto(sums.EnemyStepsBlockedByEnemy, sums.EnemySteps), stage.EnemiesInEachOthersWay);
 
         double GetRate(EpisodeOutcome outcome) => latest.Count(episode => episode.Outcome == outcome) / (double)latest.Count;
     }

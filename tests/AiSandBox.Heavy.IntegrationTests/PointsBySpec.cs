@@ -7,7 +7,7 @@ namespace AiSandBox.Heavy.IntegrationTests;
 internal sealed record LearningBySpec(bool IsHero, int Decisions, double? Randomness, double? Prediction);
 
 /// <summary>
-/// The points of a training a second time, from the text of spec 0019 (requirements 1 to 4). It keeps every episode and every
+/// The points of a training a second time, from the text of spec 0019 (requirements 1 to 4) and spec 0021 (requirement 12). It keeps every episode and every
 /// learning since the last cut and calculates all values of a point from these lists.
 /// </summary>
 internal sealed class PointsBySpec(bool heroLearns, bool enemiesLearn)
@@ -55,7 +55,7 @@ internal sealed class PointsBySpec(bool heroLearns, bool enemiesLearn)
             Catches = episodes.Count(episode => episode.Outcome == EpisodeOutcome.Caught),
             TurnLimits = episodes.Count(episode => episode.Outcome == EpisodeOutcome.TurnLimitReached),
             Steps = episodes.Sum(episode => episode.HeroSteps),
-            Collisions = null,
+            Collisions = Sum(episodes),
             Sides =
             [
                 .. heroLearns ? [CreateSide(ActorSides.Hero, true, [.. episodes.Select(episode => episode.HeroReward)])] : Array.Empty<TrainingPointSideDto>(),
@@ -71,6 +71,14 @@ internal sealed class PointsBySpec(bool heroLearns, bool enemiesLearn)
         learnings.Clear();
         return true;
     }
+
+    public static CollisionSumsDto Sum(IEnumerable<EpisodeBySpec> episodes) => episodes
+        .Select(episode => episode.Collisions)
+        .Aggregate(new CollisionSumsDto(0, 0, 0, 0), (sum, next) => new CollisionSumsDto(
+            sum.BlockedSteps + next.BlockedSteps,
+            sum.WalkedIntoEnemy + next.WalkedIntoEnemy,
+            sum.EnemySteps + next.EnemySteps,
+            sum.EnemyStepsBlockedByEnemy + next.EnemyStepsBlockedByEnemy));
 
     public static void AssertEqual(IReadOnlyList<TrainingPointDto> expected, IReadOnlyList<TrainingPointDto> actual)
     {
@@ -114,11 +122,11 @@ internal sealed class PointsBySpec(bool heroLearns, bool enemiesLearn)
         }
     }
 
-    /// <summary>A record compares its lists by reference. The collisions are not calculated here.</summary>
+    /// <summary>A record compares its lists by reference.</summary>
     private sealed class WithoutSides : IEqualityComparer<TrainingPointDto>
     {
         public bool Equals(TrainingPointDto? x, TrainingPointDto? y) =>
-            x is not null && y is not null && x with { Sides = y.Sides, Collisions = y.Collisions } == y;
+            x is not null && y is not null && x with { Sides = y.Sides } == y;
 
         public int GetHashCode(TrainingPointDto obj) => obj.Number;
     }

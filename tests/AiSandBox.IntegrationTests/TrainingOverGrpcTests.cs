@@ -93,13 +93,23 @@ public sealed class TrainingOverGrpcTests
     public async Task ModelPlaysTheSameEpisodesAgainAndAgainWithoutTheTrainer()
     {
         long id;
+        var messages = new List<HostMessage>();
         SeriesScenario scenario;
-        await using (var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(Model, ChooseMove)))
+        await using (var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(Model, ChooseMove, message =>
+        {
+            messages.Add(message);
+            return Task.FromResult(false);
+        })))
         {
             scenario = await StartAsync(trainer.Address);
             id = (await StartTrainingAsync(scenario, Create(stages: 2) with { ThresholdPercent = 100 })).Id;
             var training = await WaitForEndAsync(scenario, id);
             Assert.AreEqual(("Completed", true), (training.State, training.ThresholdNotReached));
+
+            // Spec 0021, AC-25: what commit 24bf1a2 has sent, before collisions were counted. AC-22: no enemies, so no share.
+            Assert.AreEqual("c0639d0e6eb90e20b7e0a20bd88c73b3", MessagesHash.Calculate(messages));
+            Assert.IsTrue(training.Stages.All(stage =>
+                (stage.WalkedIntoEnemy, stage.EnemiesInEachOthersWay) == (new CountedShareDto(0, 0), new CountedShareDto(0, 0))));
             Assert.IsTrue(training.Stages.All(stage => stage.State == "NotReached"));
             Assert.AreEqual(ScriptedCallEnd.ClosedByHost, await (await trainer.WaitForCallAsync(Token)).Ended.WaitAsync(Token));
         }
