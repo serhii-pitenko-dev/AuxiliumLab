@@ -49,3 +49,4 @@ updated: 2027-01-01
 - 2027-01-01: T-14 done (`reports/implement-7.md`), implementation complete; 1415 UI unit tests green, affected tests green (implementer). The rules `simulation.md` (order of the locks) and `host-api.md` (`TrainerNotAvailable`) follow the code now
 - 2027-01-01: test round 1: no defects; all `test` criteria and OC-1 pass (`reports/test-1.md`). affected passed: 64bb13b15c60b12d3f7feb127c7ab450532c6a07. OC-2 still open
 - 2027-01-01: OC-2 done in the browser (`reports/test-1.md`, section OC-2): passes except TD-1; 10 real trainings through the UI
+- 2027-01-01: test round 2 (`reports/test-2.md`): TD-1 to TD-3 fixed, TD-4 (minor) new. affected passed: fd4755ff09a34dbeab92e21620a07fb462773072
