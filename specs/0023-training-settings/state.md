@@ -5,7 +5,7 @@ status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0023-training-settings
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
-reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: a1aff062fe2ab8e07e5fa4b571e792c7266a6799 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 61cff9ba86ca3a7b0d70699b95e0db0bbfe1b915
 test round: 2          # max 6
 review round: 1        # max 6
@@ -13,7 +13,7 @@ baseline: 3469 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- Review round 1 of the whole feature, then the full run.
+- Full run, then the manual check AC-32 with the user.
 - In the summary for the user: recordings with probabilities take 2.25 times the bytes in the database (4.2 to 9.4 MB for 100 episodes), 8% more memory; the UI has no dark theme.
 
 ## Findings
@@ -21,6 +21,7 @@ updated: 2027-01-01
 |---|---|---|---|---|
 | TD-1 | 1 | major | Player: the wrapper of the dropdown grows in `.player-side`, the journal loses about half of its height | fixed |
 | TD-2 | 1 | minor | New training, number of a stage: after the reset (button, or emptying and Tab) the focus is lost and a field stays painted as focused | fixed |
+| RV-1 | 1 | minor | `StageEnemiesField.razor`: the comment and a test name say that text that is no number stays; only its error stays | minor-left |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -48,3 +49,4 @@ updated: 2027-01-01
 - 2027-01-01: test round 1: tester without defects, 4,024 tests passed (all projects completely), Python 44; OC-1, OC-3 passed; OC-2 found TD-1, TD-2.
 - 2027-01-01: affected passed: 01b50982e48bbcdf68a9280d15ab5bf1ace1515c
 - 2027-01-01: test round 2: TD-1, TD-2 confirmed, OC-2 complete; affected passed: ec37e595a5e46671b91463eb0195247064451ec7
+- 2027-01-01: review round 1: approve, RV-1 minor.
