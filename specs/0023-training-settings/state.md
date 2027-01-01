@@ -1,7 +1,7 @@
 # State: 0023-training-settings
 
-stage: plan            # spec | spec-review | preflight | plan | implement | test | review | done
-status: waiting for user
+stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
+status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0023-training-settings
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline: 3469 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- The user confirms `plan.md`, then stage `implement`, tasks T-1 to T-3.
+- Implement T-1 to T-3, then the next groups in the order of `plan.md`, a commit after each.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -34,3 +34,4 @@ updated: 2027-01-01
 - 2026-12-31: approved by the user ("Да, утверждаю"). Reviewed by gpt-6.3-astra, effort high.
 - 2027-01-01: the user started 0023 before 0024. Preflight without FAIL (the container of the database was off; the tests start their own). Unit tests: 3469 tests in 6 projects, all green.
 - 2027-01-01: plan written. Two of the three assumptions of the spec are confirmed (2x1 with the real trainer, the real number of enemies); the size of the JSON is measured in OC-3. See Feasibility checks in `plan.md`.
+- 2027-01-01: plan confirmed by the user ("Да, я все подтверждаю. Начинай работу."), with all stages up to the checks without further questions. Not covered: merge into `main`, push, migrations on the local database.
