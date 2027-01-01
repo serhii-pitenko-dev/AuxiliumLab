@@ -119,12 +119,22 @@ else
                                         Hint="@SeriesTexts.GetHintOfVision(form.VisionRadiusLimits)" @bind-Value="form.VisionRadius"
                                         Check="@(value => form.GetRefusal("visionRadius", sent => sent.VisionRadius, value))" />
                 </CommonField>
-                <SeedField Setting="@(form.Variants.IsOn ? SettingTexts.SeedOfVariants : SettingTexts.Seed)" Layout="FieldLayout.Row"
-                           @bind-Value="form.Seed"
-                           Remark="@(Source is { Name: not null } ? EqualSeed : null)" />
+                @{
+                    RenderFragment seed =
+                        @<SeedField Setting="@(form.Variants.IsOn ? SettingTexts.SeedOfVariants : SettingTexts.Seed)"
+                                    Layout="FieldLayout.Row" @bind-Value="form.Seed"
+                                    Remark="@(Source is { Name: not null } ? EqualSeed : null)" />;
+                }
                 @if (form.Variants.IsOn)
                 {
-                    <MudText Class="row-text one-seed" Typo="Typo.body2">One start seed for all variants</MudText>
+                    <div class="row-group">
+                        @seed
+                        <MudText Class="row-text one-seed" Typo="Typo.body2">One start seed for all variants</MudText>
+                    </div>
+                }
+                else
+                {
+                    @seed
                 }
                 <div class="row-group">
                     <EnemyWayField Layout="FieldLayout.Row" Options="form.EnemyOptions" Value="form.EnemyWay"

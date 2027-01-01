@@ -1,26 +1,26 @@
 # State: 0022-experiments
 
-stage: implement
+stage: test
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0022-experiments
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 4e9eab5b9b16a85c4fc12c99db505371aaceb264   # HEAD after the dependency merges; the reviewer diffs against it
-test round: 1          # max 6
+test round: 2          # max 6
 review round: 0        # max 6
 baseline: 3702 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- TD-1 to TD-3 (implementer), then test round 2 with these three steps of OC-2 repeated, then review round 1.
+- Test round 2: TD-1 to TD-3 in the browser (Architect), affected tests (tester); then review round 1.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
-| TD-1 | test 1 | major | AC-26: with Shift+Tab the focused cell of the table is hidden under the fixed first column (form, and headers and links of the experiment page) | open |
-| TD-2 | test 1 | minor | Requirement 7: the text *One start seed for all variants* wraps away from the seed field | open |
-| TD-3 | test 1 | minor | Looks: state and time left run together, 1 px trace left of the fixed column, *Add setting* lower than its neighbour | open |
+| TD-1 | test 1 | major | AC-26: with Shift+Tab the focused cell of the table is hidden under the fixed first column (form, and headers and links of the experiment page) | fixed (to verify) |
+| TD-2 | test 1 | minor | Requirement 7: the text *One start seed for all variants* wraps away from the seed field | fixed (to verify) |
+| TD-3 | test 1 | minor | Looks: state and time left run together, 1 px trace left of the fixed column, *Add setting* lower than its neighbour | fixed (to verify) |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |

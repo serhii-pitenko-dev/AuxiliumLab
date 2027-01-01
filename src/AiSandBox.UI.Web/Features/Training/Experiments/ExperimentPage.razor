@@ -42,7 +42,7 @@ else
             @ExperimentTexts.GetStatus(experiment.Status)
             @if (TimeLeftText.GetExperiment(experiment.TimeLeft) is { } timeLeft)
             {
-                @(" ")
+                @(". ")
                 <SettingHelp Setting="TimeLeftText.HelpOfExperiment" IsInline="true">
                     <span class="experiment-time-left" tabindex="0" aria-describedby="@context">@timeLeft</span>
                 </SettingHelp>

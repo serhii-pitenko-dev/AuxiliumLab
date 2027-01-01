@@ -170,11 +170,23 @@ h1:focus {
  */
 .variant-table th:first-child, .experiment-table th:first-child {
     background: var(--mud-palette-surface);
-    left: 0;
+    /* Not 0: at a zoom that is not whole, the cells under it would be seen in the pixel left of it. */
+    left: -1px;
     max-width: 16rem;
     min-width: 12rem;
     position: sticky;
     z-index: 2;
+}
+
+/* What gets the focus is scrolled to beside the first column, not under it: its largest width, and room for the outline. */
+.variant-table .mud-table-container, .experiment-table .mud-table-container {
+    scroll-padding-inline-start: 17rem;
+}
+
+/* On the line of the number beside it. */
+.variant-add {
+    align-self: flex-start;
+    margin-top: 0.1875rem;
 }
 
 /* The cells inherit it. */

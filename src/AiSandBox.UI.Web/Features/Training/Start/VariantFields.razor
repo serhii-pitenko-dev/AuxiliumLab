@@ -9,9 +9,9 @@
                                 Limits="Form.Options.Variants" Required="true" Value="Variants.TypedCount"
                                 ValueChanged="@((int? count) => Form.SetVariantCount(count))"
                                 Check="@(value => Form.GetCountRefusal(value))" />
-            <MudMenu Label="Add setting" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Dense="true"
-                     StartIcon="@Icons.Material.Filled.Add" EndIcon="@Icons.Material.Filled.ArrowDropDown" MaxHeight="400"
-                     Disabled="@(Form.AreSettingsLocked || !Form.AvailableSettings.Any())">
+            <MudMenu Class="variant-add" Label="Add setting" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                     Dense="true" StartIcon="@Icons.Material.Filled.Add" EndIcon="@Icons.Material.Filled.ArrowDropDown"
+                     MaxHeight="400" Disabled="@(Form.AreSettingsLocked || !Form.AvailableSettings.Any())">
                 @foreach (var setting in Form.AvailableSettings)
                 {
                     <MudMenuItem @key="setting" Label="@GetText(setting).Label" OnClick="@(() => AddAsync(setting))" />
