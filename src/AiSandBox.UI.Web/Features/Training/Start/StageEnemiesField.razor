@@ -3,12 +3,15 @@
 @using AiSandBox.UI.Web.Features.EpisodeForms
 <FieldPlace Setting="@(SettingTexts.StageEnemies with { Label = $"Enemies of stage {Number}" })" Layout="FieldLayout.Wide"
             Hint="@Hint" Error="@GetError(Shown)" IsHoverable="false">
-    <MudNumericField @ref="field" T="decimal?" @attributes="context" Value="Shown" ValueChanged="SetAsync" Culture="Format.PointOnly"
-                     HideSpinButtons="true" Adornment="@(IsTyped ? Adornment.End : Adornment.None)"
-                     AdornmentIcon="@Icons.Material.Filled.Undo" OnAdornmentClick="ResetAsync"
-                     AdornmentAriaLabel="@($"Calculate the enemies of stage {Number} again")"
-                     AdornmentTooltip="Typed. Click to get the calculated number again"
-                     Validation="@(new Func<decimal?, string?>(GetError))" @oninput="KeepAsync" />
+    <div @onfocusin="KeepFocusAsync">
+        <MudNumericField @ref="field" T="decimal?" @attributes="context" Value="Shown" ValueChanged="SetAsync"
+                         Culture="Format.PointOnly" HideSpinButtons="true"
+                         Adornment="@(IsTyped || isEmptied ? Adornment.End : Adornment.None)"
+                         AdornmentIcon="@Icons.Material.Filled.Undo" OnAdornmentClick="ResetAsync"
+                         AdornmentAriaLabel="@($"Calculate the enemies of stage {Number} again")"
+                         AdornmentTooltip="Typed. Click to get the calculated number again"
+                         Validation="@(new Func<decimal?, string?>(GetError))" @oninput="KeepAsync" />
+    </div>
 </FieldPlace>
 
 @code {
@@ -17,7 +20,7 @@
     /// <summary>The text is no number. It stays there with its error.</summary>
     private bool isUnreadable;
 
-    /// <summary>The user has just emptied the field.</summary>
+    /// <summary>The user has just emptied the field. The button is still there, because Tab may be moving the focus to it.</summary>
     private bool isEmptied;
 
     [Parameter, EditorRequired]
@@ -53,6 +56,18 @@
         }
     }
 
+    /// <summary>
+    /// Tab in the emptied field leads to the button, which is about to go and would take the focus with it. So the field gets it back,
+    /// and the next Tab goes on. When the field has the focus already, nothing happens.
+    /// </summary>
+    private async Task KeepFocusAsync()
+    {
+        if (!IsTyped)
+        {
+            await field.FocusAsync();
+        }
+    }
+
     private async Task SetAsync(decimal? value)
     {
         isUnreadable = value is null && field.ConversionError;
@@ -75,6 +90,9 @@
 
     private async Task ResetAsync()
     {
+        // Before the button goes, and the focus with it.
+        await field.FocusAsync();
+
         if (isUnreadable)
         {
             // Its text goes even when there is no calculated number to replace it.

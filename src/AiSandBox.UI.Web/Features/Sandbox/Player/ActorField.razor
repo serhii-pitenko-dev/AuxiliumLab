@@ -3,7 +3,7 @@
 
 @if (Player.Map is { HasEnemies: true })
 {
-    <MudSelect T="ActorChoice" Label="Actor" Dense="true" Margin="Margin.Dense" Class="flex-grow-0"
+    <MudSelect T="ActorChoice" Label="Actor" Dense="true" Margin="Margin.Dense" OuterClass="flex-grow-0"
                Value="View.ChosenActor" ValueChanged="ActorChosen">
         @foreach (var actor in ActorChoice.GetList(Player.Actors))
         {

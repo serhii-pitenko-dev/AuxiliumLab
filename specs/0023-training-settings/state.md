@@ -1,13 +1,13 @@
 # State: 0023-training-settings
 
-stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0023-training-settings
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 61cff9ba86ca3a7b0d70699b95e0db0bbfe1b915
-test round: 1          # max 6
+test round: 2          # max 6
 review round: 0        # max 6
 baseline: 3469 tests in 6 projects, all green
 updated: 2027-01-01
@@ -19,8 +19,8 @@ updated: 2027-01-01
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
-| TD-1 | 1 | major | Player: the wrapper of the dropdown grows in `.player-side`, the journal loses about half of its height | open |
-| TD-2 | 1 | minor | New training, number of a stage: after the reset (button, or emptying and Tab) the focus is lost and a field stays painted as focused | open |
+| TD-1 | 1 | major | Player: the wrapper of the dropdown grows in `.player-side`, the journal loses about half of its height | fixed |
+| TD-2 | 1 | minor | New training, number of a stage: after the reset (button, or emptying and Tab) the focus is lost and a field stays painted as focused | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |

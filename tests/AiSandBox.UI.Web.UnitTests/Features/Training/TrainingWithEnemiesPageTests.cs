@@ -6,6 +6,7 @@ using AiSandBox.UI.Web.Features.Training.Start;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 
@@ -529,6 +530,49 @@ public sealed class TrainingWithEnemiesPageTests
         await page.SetAsync(field, "");
         page.WaitForAssertion(() => Assert.AreEqual("12", page.GetValue(field)));
         Assert.IsNull(Start(page).Stages![2]!.EnemyCount);
+    }
+
+    /// <summary>Spec 0023, TD-2: the button goes, so the field gets the focus that the button has or is just getting.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task FieldHasTheFocusAfterItsNumberIsSetBack(bool isEmptied)
+    {
+        const string field = "Enemies of stage 3";
+        const string button = "Calculate the enemies of stage 3 again";
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync(Count, "3");
+        page.WaitForAssertion(() => Assert.AreEqual("9", page.GetValue(field)));
+        // Read now: bUnit writes it only the first time that an element is drawn.
+        var target = page.GetInput(field).GetAttribute("blazor:elementreference");
+        Assert.IsFalse(string.IsNullOrEmpty(target));
+        await page.SetAsync(field, "7");
+
+        // While the number is typed, the button can have the focus.
+        await page.GetButton(button).FocusInAsync(new());
+        Assert.IsEmpty(GetFocused());
+
+        if (isEmptied)
+        {
+            await page.SetAsync(field, "");
+            await page.GetInput(field).FocusInAsync(new());
+        }
+        else
+        {
+            page.Click(button);
+        }
+
+        page.WaitForAssertion(() => Assert.AreSequenceEqual([target], GetFocused()));
+        page.WaitForAssertion(() => Assert.AreEqual("9", page.GetValue(field)));
+        Assert.IsEmpty(page.FindAll($"button[aria-label='{button}']"));
+
+        string[] GetFocused() =>
+        [
+            .. context.JSInterop.Invocations
+                .Where(call => call.Identifier.EndsWith("domWrapper.focus", StringComparison.Ordinal))
+                .Select(call => ((ElementReference)call.Arguments[0]!).Id),
+        ];
     }
 
     [TestMethod]
