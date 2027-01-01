@@ -26,7 +26,7 @@ Rules:
 | 0021 | Improvements of the UI, the statistics and the enemies, and faster tests, collected in one spec | 0010, 0014, 0015, 0019 |
 | 0024 | Wider use of Codex as a reviewer: where it reviews more than specs, with which triggers and budget; changes the workflow, not the program (spec not written) | |
 | 0023 | Training settings: enemies by hand for every stage, smaller maps, enemies must fit, a penalty for a hit into a wall; one chosen actor with the probabilities of its moves in the player | 0021 |
-| 0022 | Experiments: a set of trainings in which only the chosen settings vary, compared in the statistics (spec under discussion) | 0019, 0021 |
+| 0022 | Experiments: 2 to 10 trainings in which only the chosen settings differ, started together and compared in one table | 0019, 0021, 0023 |
 | 0017 | A new ability of the actors with stamina (running) | 0014 |
 | 0018 | The other algorithms of Stable-Baselines3 for discrete actions, chosen for the hero and for the enemies in runs, series and the viewer | 0014, 0017 |
 | 0020 | Saving charts that the user has set up in the statistics (optional, for later; how they are saved is open) | 0019 |

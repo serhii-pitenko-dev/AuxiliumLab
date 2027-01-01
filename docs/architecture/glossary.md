@@ -53,6 +53,8 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Stage | A row in the list of a training: one map size with its own number of episodes and turn limit. Sizes can repeat. The model goes on from stage to stage. | |
 | Largest stage | The stage with the most cells, the first of several; it gives a training its default name. | The last stage |
 | Joint training | A training in which the hero and the enemies both learn, in turns or at once; it makes two models. | |
+| Experiment | 2 to 10 trainings, started together under one name, that differ only in the settings chosen to vary. Each is an ordinary training; they are compared in one table. | Series; *same conditions* |
+| Variant | One training of an experiment, with its number from 1 and its own values of the settings that vary. The number stays when the training is renamed or another variant is deleted. | Stage |
 | Phase | In a joint training in turns: the time in which one side learns and the other only plays. | Stage |
 | Rollout | The decisions of one side that the trainer has collected since its last learning. The model learns from it once, then it is dropped. | Journal; recording |
 | Point | What has happened in a training since the point before: ended episodes by outcome, rewards, figures of the algorithm. Made after a learning and at the end of a stage, at most about 100 per stage; the charts are drawn from them. | A step; a rollout |
