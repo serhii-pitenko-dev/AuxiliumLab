@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101140913_MoveProbabilities";
+    public override string LastMigrationId => "20270101174125_Experiments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,6 +28,58 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.Experiment", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("Created")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(46)
+                    .HasColumnType("character varying(46)")
+                    .HasColumnName("name");
+
+                b.Property<string>("NormalizedName")
+                    .IsRequired()
+                    .HasMaxLength(46)
+                    .HasColumnType("character varying(46)")
+                    .HasColumnName("normalized_name");
+
+                b.Property<string>("RequestKey")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("request_key");
+
+                b.Property<int>("VariantCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("variant_count");
+
+                b.PrimitiveCollection<string[]>("VaryingSettings")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("varying_settings");
+
+                b.HasKey("Id");
+
+                b.HasIndex("NormalizedName")
+                    .IsUnique()
+                    .HasDatabaseName("IX_experiments_normalized_name");
+
+                b.HasIndex("RequestKey")
+                    .IsUnique()
+                    .HasDatabaseName("IX_experiments_request_key");
+
+                b.ToTable("experiments", "simulation");
+            });
 
         modelBuilder.Entity("AiSandBox.Simulation.Domain.SavedModel", b =>
             {
@@ -554,6 +606,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("enemy_model_stage");
 
+                b.Property<long?>("ExperimentId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("experiment_id");
+
                 b.Property<int?>("HeroLearnings")
                     .HasColumnType("integer")
                     .HasColumnName("hero_learnings");
@@ -607,6 +663,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Trainer")
                     .HasColumnType("jsonb")
                     .HasColumnName("trainer");
+
+                b.Property<int?>("Variant")
+                    .HasColumnType("integer")
+                    .HasColumnName("variant");
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Failure", "AiSandBox.Simulation.Domain.Training.Failure#TrainingFailure", b1 =>
                     {
@@ -774,6 +834,9 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("RequestKey")
                     .IsUnique()
                     .HasDatabaseName("IX_trainings_request_key");
+
+                b.HasIndex("ExperimentId", "Variant")
+                    .IsUnique();
 
                 b.HasIndex("State", "QueuePosition");
 
@@ -1031,6 +1094,14 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("SeriesId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("AiSandBox.Simulation.Domain.Training", b =>
+            {
+                b.HasOne("AiSandBox.Simulation.Domain.Experiment", null)
+                    .WithMany()
+                    .HasForeignKey("ExperimentId")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("AiSandBox.Simulation.Domain.TrainingPoint", b =>

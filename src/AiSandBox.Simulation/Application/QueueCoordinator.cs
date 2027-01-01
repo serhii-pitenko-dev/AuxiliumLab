@@ -28,7 +28,9 @@ internal sealed class QueueCoordinator(
 
     // Used only by the holder of the lock.
     private IQueueRun? currentRun;
-    private bool commandEndedRun;
+
+    /// <summary>The command has ended a run or saved something, so a loss afterwards never means that nothing was changed.</summary>
+    private bool commandHasChanged;
     private bool runningWithoutRun;
 
     /// <summary>Protects the fields below. Held only for a moment.</summary>
@@ -58,7 +60,7 @@ internal sealed class QueueCoordinator(
     public async Task<T> ExecuteAsync<T>(Func<Task<T>> command, CancellationToken requestAborted)
     {
         await EnterForCommandAsync(requestAborted);
-        commandEndedRun = false;
+        commandHasChanged = false;
         runningWithoutRun = false;
         try
         {
@@ -68,7 +70,7 @@ internal sealed class QueueCoordinator(
         {
             NoticeLoss(lost.Reason);
             currentRun?.LoseDatabase(lost.Reason);
-            if (lost.NothingSaved && !commandEndedRun)
+            if (lost.NothingSaved && !commandHasChanged)
             {
                 throw new DatabaseNotReadyException();
             }
@@ -125,6 +127,12 @@ internal sealed class QueueCoordinator(
             await EndRunAsync(run, run.Cancel);
         }
     }
+
+    /// <summary>
+    /// A command with more than one transaction has saved the first one. From now on a loss of the database is reported as unknown,
+    /// also when nothing of the next one was saved. For commands only.
+    /// </summary>
+    public void NoticeChange() => commandHasChanged = true;
 
     /// <summary>
     /// Changes a training that goes on when it runs: not at the same time as a save of its run. For commands only.
@@ -351,7 +359,7 @@ internal sealed class QueueCoordinator(
     /// <summary>For commands only.</summary>
     private async Task<QueueRunEnd> EndRunAsync(IQueueRun run, Action request)
     {
-        commandEndedRun = true;
+        commandHasChanged = true;
         request();
         var end = await run.Completion;
 

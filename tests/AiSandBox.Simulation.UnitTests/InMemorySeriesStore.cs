@@ -686,6 +686,7 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
                     throw new RequestKeyTakenException();
                 }
 
+                CheckExperiments(save);
                 CheckTrainings(save);
                 if (addedPresets.Any(preset => store.presets.Any(other => other.NormalizedName == preset.NormalizedName)))
                 {
@@ -746,6 +747,7 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
                     }
                 }
 
+                CommitExperiments();
                 CommitTrainings(save);
                 store.saves.Add(save with
                 {

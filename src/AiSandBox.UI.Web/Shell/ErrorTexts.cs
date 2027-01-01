@@ -58,6 +58,13 @@ internal static class ErrorTexts
         ErrorCodes.TrainerFailed => "The trainer has failed.",
         ErrorCodes.TrainingNotFound => "The training does not exist, or no longer.",
         ErrorCodes.TrainingNameTaken => "Another training has this name already.",
+        ErrorCodes.ExperimentNotFound => "The experiment does not exist, or no longer.",
+        ErrorCodes.ExperimentNameTaken =>
+            "Another experiment has this name already, or a training has the name of one of the variants.",
+        ErrorCodes.ExperimentInUse =>
+            "Models of the experiment are still used by a preset, or by a series or training that has not ended. Nothing was deleted.",
+        ErrorCodes.ExperimentPartlyDeleted =>
+            "One variant is left: it ended by itself, and its model was taken into use before it could be deleted.",
         ErrorCodes.ModelInUse => "The model is still used by a preset, or by a series or training that has not ended.",
         ErrorCodes.ModelDeleted => "The model of the live run is deleted, so it cannot be saved any more.",
         ErrorCodes.ModelUnreadable => "The model is damaged or does not fit.",

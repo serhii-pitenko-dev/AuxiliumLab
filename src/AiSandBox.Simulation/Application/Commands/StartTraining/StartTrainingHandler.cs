@@ -100,15 +100,8 @@ internal sealed class StartTrainingHandler(
         StartTrainingCommand command, ISeriesUnitOfWork unitOfWork, CancellationToken cancellationToken)
     {
         var settings = TrainingSettingsValidator.ToSaved(command.Settings);
-        var enemies = settings.Enemies;
-        var used = await ModelsToUse.FindAsync(unitOfWork, settings.ModelId, enemies.ModelId, cancellationToken);
-        return settings with
-        {
-            VisionRadius = used.GetRadiusOfHero(settings.ModelId, settings.VisionRadius, command.UseRadiusOfModel),
-            Enemies = enemies with
-            {
-                VisionRadius = used.GetRadiusOfEnemies(enemies.ModelId, enemies.VisionRadius, command.UseRadiusOfModel),
-            },
-        };
+        var used = await ModelsToUse.FindAsync(
+            unitOfWork, settings.ModelId, settings.Enemies.ModelId, cancellationToken);
+        return used.AddRadiusTo(settings, command.UseRadiusOfModel);
     }
 }

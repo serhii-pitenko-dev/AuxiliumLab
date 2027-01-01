@@ -33,6 +33,7 @@ internal static class DatabaseErrors
     /// the meantime. For the values that a user can repeat this is an answer and not a loss.
     /// </summary>
     /// <exception cref="RequestKeyTakenException">Nothing was saved.</exception>
+    /// <exception cref="ExperimentNameRefusedException">Nothing was saved.</exception>
     /// <exception cref="PresetNameTakenException">Nothing was saved.</exception>
     /// <exception cref="TrainingNameTakenException">Nothing was saved.</exception>
     /// <exception cref="DatabaseLostException">The database failed.</exception>
@@ -79,7 +80,9 @@ internal static class DatabaseErrors
         refused.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } violation
             ? violation.ConstraintName switch
             {
-                SeriesMapping.RequestKeyIndex or TrainingMapping.RequestKeyIndex => new RequestKeyTakenException(),
+                SeriesMapping.RequestKeyIndex or TrainingMapping.RequestKeyIndex or ExperimentMapping.RequestKeyIndex =>
+                    new RequestKeyTakenException(),
+                ExperimentMapping.NameIndex => new ExperimentNameRefusedException(),
                 TrainingMapping.NameIndex => new TrainingNameTakenException(),
                 SavedPresetMapping.NameIndex => new PresetNameTakenException(),
                 _ => null,

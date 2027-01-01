@@ -30,6 +30,12 @@ internal sealed class Training
     /// <summary>Unique. Null when the start had none.</summary>
     public string? RequestKey { get; private set; }
 
+    /// <summary>Set only when the training is created. Null when it was started alone.</summary>
+    public long? ExperimentId { get; private set; }
+
+    /// <summary>The number in the experiment, from 1. It never changes. Null exactly when <see cref="ExperimentId"/> is.</summary>
+    public int? Variant { get; private set; }
+
     public string Name { get; private set; } = null!;
 
     /// <summary>Unique. Equal for names that differ only in case.</summary>
@@ -117,7 +123,7 @@ internal sealed class Training
             HeroLearnings = settings.Learns.Learns(ActorSide.Hero) ? 0 : null,
             EnemyLearnings = settings.Learns.Learns(ActorSide.Enemy) ? 0 : null,
         };
-        training.SetName(command.Name ?? CreateDefaultName(settings, stageSettings, id));
+        training.SetName(command.Name ?? TrainingName.Create(settings, stageSettings, id));
         training.stages.AddRange(stageSettings.Select((stage, index) => new TrainingStage(
             id,
             index + 1,
@@ -125,6 +131,36 @@ internal sealed class Training
             settings.HasEnemies
                 ? RolloutSize.WithEnemies
                 : RolloutSize.Calculate(stage.MaxTurns * settings.ActorSpeed))));
+        return training;
+    }
+
+    /// <summary>The training of a variant of an experiment, queued. Otherwise it is as every other one.</summary>
+    /// <param name="id">Of the training.</param>
+    /// <param name="experiment">Saved together with it.</param>
+    /// <param name="variant">From 1.</param>
+    /// <param name="settings">Of the variant, with the vision radius of its model.</param>
+    /// <param name="stages">Of all variants.</param>
+    /// <param name="seed">Of all variants.</param>
+    /// <param name="queuePosition">Behind the variant before, and behind everything else.</param>
+    /// <param name="now">The time of the start.</param>
+    /// <exception cref="InvalidEpisodeSetupException">A setting or a stage is not valid.</exception>
+    public static Training CreateVariant(
+        long id,
+        Experiment experiment,
+        int variant,
+        TrainingSettings settings,
+        IReadOnlyList<TrainingStageSettings> stages,
+        long seed,
+        long queuePosition,
+        DateTimeOffset now)
+    {
+        var training = Create(
+            id,
+            new StartTrainingCommand(settings, seed, stages, experiment.GetNameOfVariant(variant)),
+            queuePosition,
+            now);
+        training.ExperimentId = experiment.Id;
+        training.Variant = variant;
         return training;
     }
 
@@ -238,29 +274,6 @@ internal sealed class Training
         DeletedOpponentName = name;
         Revision++;
     }
-
-    private static string CreateDefaultName(
-        TrainingSettings settings, IReadOnlyList<TrainingStageSettings> stages, long id)
-    {
-        var largest = GetLargest(stages);
-        var (learner, enemies) = !settings.HasEnemies
-            ? ("", "")
-            : (settings.Learns switch
-            {
-                LearningMode.Hero => "hero ",
-                LearningMode.Enemies => "enemies ",
-                _ => "both ",
-            }, $" e{settings.Enemies.Amount.ToShortText()}{(stages.Any(stage => stage.EnemyCount is not null) ? "m" : "")}");
-        // Of the hero when both sides learn.
-        var side = settings.Learns.GetSides()[0];
-        var (radius, speed) = (settings.GetVisionRadius(side), settings.GetSpeed(side));
-        return FormattableString.Invariant(
-            $"PPO {learner}{largest.Width}x{largest.Height} b{settings.BlockSharePercent} r{radius} s{speed}{enemies} #{id}");
-    }
-
-    /// <summary>The largest stage: the one with the most cells, the first of several.</summary>
-    private static TrainingStageSettings GetLargest(IReadOnlyList<TrainingStageSettings> stages) =>
-        stages.OrderByDescending(stage => stage.Width * stage.Height).First();
 
     /// <summary>The end of the text says what has happened. PostgreSQL has no text with the character 0.</summary>
     private static string GetEnd(string text)

@@ -26,6 +26,15 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
         SELECT nextval(pg_get_serial_sequence('{SimulationDbContext.Schema}.{TrainingMapping.Table}', '{TrainingMapping.IdColumn}'))
         """;
 
+    private const string NextExperimentId =
+        $"""
+        SELECT nextval(pg_get_serial_sequence('{SimulationDbContext.Schema}.{ExperimentMapping.Table}', '{ExperimentMapping.IdColumn}'))
+        """;
+
+    private const string LockExperiment =
+        $"SELECT 1 FROM {SimulationDbContext.Schema}.{ExperimentMapping.Table} WHERE {ExperimentMapping.IdColumn} = {{0}} "
+        + "FOR UPDATE";
+
     private const string SelectTraining =
         $"SELECT 1 FROM {SimulationDbContext.Schema}.{TrainingMapping.Table} WHERE {TrainingMapping.IdColumn} = {{0}}";
 
@@ -160,8 +169,55 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
             other => other.NormalizedName == training.NormalizedName && other.Id != training.Id, cancellationToken));
 
     public Task<long> GetNextTrainingIdAsync(CancellationToken cancellationToken) =>
+        GetNextIdAsync(NextTrainingId, cancellationToken);
+
+    public Task<StartedExperiment?> FindStartedExperimentAsync(string requestKey, CancellationToken cancellationToken) =>
         DatabaseErrors.GuardAsync(
-            async () => (await context.Database.SqlQueryRaw<long>(NextTrainingId).ToListAsync(cancellationToken))[0]);
+            () => ExperimentReader.SelectStarted(context, requestKey).FirstOrDefaultAsync(cancellationToken));
+
+    public Task<bool> IsNameTakenAsync(Experiment experiment, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(() => context.Experiments.AnyAsync(
+            other => other.NormalizedName == experiment.NormalizedName && other.Id != experiment.Id, cancellationToken));
+
+    public Task<string?> FindNameOfTrainingAsync(IReadOnlyList<string> names, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(async () =>
+        {
+            string[] normalized = [.. names.Select(UserGivenName.Normalize)];
+            var taken = await context.Trainings
+                .Where(training => normalized.Contains(training.NormalizedName))
+                .Select(training => training.NormalizedName)
+                .ToListAsync(cancellationToken);
+            return names.FirstOrDefault(name => taken.Contains(UserGivenName.Normalize(name)));
+        });
+
+    public Task<long> GetNextExperimentIdAsync(CancellationToken cancellationToken) =>
+        GetNextIdAsync(NextExperimentId, cancellationToken);
+
+    public Task<long?> FindExperimentIdAsync(long trainingId, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(() => context.Trainings
+            .Where(training => training.Id == trainingId)
+            .Select(training => training.ExperimentId)
+            .SingleOrDefaultAsync(cancellationToken));
+
+    public Task<Experiment?> LockExperimentAsync(long id, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(async () =>
+        {
+            transaction ??= await context.Database.BeginTransactionAsync(cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(LockExperiment, [id], cancellationToken);
+            return await context.Experiments.SingleOrDefaultAsync(experiment => experiment.Id == id, cancellationToken);
+        });
+
+    public Task<IReadOnlyList<VariantState>> GetVariantsAsync(long experimentId, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync<IReadOnlyList<VariantState>>(
+            async () => await context.Trainings
+                .Where(training => training.ExperimentId == experimentId)
+                .OrderBy(training => training.Id)
+                .Select(training => new VariantState(training.Id, training.State))
+                .ToListAsync(cancellationToken));
+
+    public void Add(Experiment experiment) => context.Experiments.Add(experiment);
+
+    public void Remove(Experiment experiment) => context.Experiments.Remove(experiment);
 
     public Task<IReadOnlyList<Series>> GetByModelAsync(long modelId, CancellationToken cancellationToken) =>
         DatabaseErrors.GuardAsync<IReadOnlyList<Series>>(
@@ -219,6 +275,10 @@ internal sealed class SeriesUnitOfWork(SimulationDbContext context) : ISeriesUni
             await context.Database.ExecuteSqlRawAsync(lockStatement, [id], cancellationToken);
             return await FindTrainingAsync(id, cancellationToken);
         });
+
+    private Task<long> GetNextIdAsync(string statement, CancellationToken cancellationToken) =>
+        DatabaseErrors.GuardAsync(
+            async () => (await context.Database.SqlQueryRaw<long>(statement).ToListAsync(cancellationToken))[0]);
 
     /// <summary>
     /// A deletion needs only the key, so the other values are not read. Not ExecuteDelete: it would delete at once, outside of

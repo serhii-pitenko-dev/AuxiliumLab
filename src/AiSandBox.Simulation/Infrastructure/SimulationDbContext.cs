@@ -18,6 +18,8 @@ internal sealed class SimulationDbContext(DbContextOptions<SimulationDbContext> 
 
     public DbSet<SavedPreset> Presets => Set<SavedPreset>();
 
+    public DbSet<Experiment> Experiments => Set<Experiment>();
+
     public DbSet<Training> Trainings => Set<Training>();
 
     public DbSet<SavedModel> Models => Set<SavedModel>();
@@ -32,6 +34,7 @@ internal sealed class SimulationDbContext(DbContextOptions<SimulationDbContext> 
         modelBuilder.ApplyConfiguration(new SavedReadyMapMapping());
         modelBuilder.ApplyConfiguration(new SavedRecordingMapping());
         modelBuilder.ApplyConfiguration(new SavedPresetMapping());
+        modelBuilder.ApplyConfiguration(new ExperimentMapping());
         modelBuilder.ApplyConfiguration(new TrainingMapping());
         modelBuilder.ApplyConfiguration(new TrainingStageMapping());
         modelBuilder.ApplyConfiguration(new SavedModelMapping());

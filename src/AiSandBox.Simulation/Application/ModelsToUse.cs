@@ -10,18 +10,39 @@ internal sealed record ModelsToUse(Training? OfHero, Training? OfEnemies)
 {
     /// <summary>Locks them in the order of their ids, so that two units never wait for each other.</summary>
     public static async Task<ModelsToUse> FindAsync(
-        ISeriesUnitOfWork unitOfWork, long? idOfHero, long? idOfEnemies, CancellationToken cancellationToken)
+        ISeriesUnitOfWork unitOfWork, long? idOfHero, long? idOfEnemies, CancellationToken cancellationToken) =>
+        (await FindAsync(unitOfWork, [(idOfHero, idOfEnemies)], cancellationToken))[0];
+
+    /// <summary>
+    /// The same for several that are added in one unit. Called once for all of them: with a call for each, the locks would not be
+    /// in one order.
+    /// </summary>
+    public static async Task<IReadOnlyList<ModelsToUse>> FindAsync(
+        ISeriesUnitOfWork unitOfWork,
+        IReadOnlyList<(long? OfHero, long? OfEnemies)> ids,
+        CancellationToken cancellationToken)
     {
         var found = new Dictionary<long, Training?>();
-        foreach (var id in new[] { idOfHero, idOfEnemies }.OfType<long>().Distinct().Order())
+        foreach (var id in ids.SelectMany(item => new[] { item.OfHero, item.OfEnemies }).OfType<long>().Distinct().Order())
         {
             found[id] = await unitOfWork.FindModelToUseAsync(id, cancellationToken);
         }
 
-        return new ModelsToUse(Get(idOfHero), Get(idOfEnemies));
+        return [.. ids.Select(item => new ModelsToUse(Get(item.OfHero), Get(item.OfEnemies)))];
 
         Training? Get(long? id) => id is { } given ? found[given] : null;
     }
+
+    /// <summary>The settings of a training with the radius of the model that the opponent plays with, when there is one.</summary>
+    /// <exception cref="InvalidEpisodeSetupException">The model cannot be chosen, or it has another radius.</exception>
+    public TrainingSettings AddRadiusTo(TrainingSettings settings, bool useThatOfModel) => settings with
+    {
+        VisionRadius = GetRadiusOfHero(settings.ModelId, settings.VisionRadius, useThatOfModel),
+        Enemies = settings.Enemies with
+        {
+            VisionRadius = GetRadiusOfEnemies(settings.Enemies.ModelId, settings.Enemies.VisionRadius, useThatOfModel),
+        },
+    };
 
     /// <summary>The vision radius of the hero.</summary>
     /// <param name="modelId">Null when it plays without a model.</param>

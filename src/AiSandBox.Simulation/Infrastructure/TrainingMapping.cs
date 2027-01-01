@@ -30,6 +30,13 @@ internal sealed class TrainingMapping : IEntityTypeConfiguration<Training>
             .WithOne()
             .HasForeignKey(stage => stage.TrainingId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Of the experiment only its last training is deleted with it, and that in the program.
+        builder.HasOne<Experiment>()
+            .WithMany()
+            .HasForeignKey(training => training.ExperimentId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(training => new { training.ExperimentId, training.Variant }).IsUnique();
         builder.Ignore(training => training.RunningStage);
         builder.Ignore(training => training.HasEnded);
 
@@ -37,6 +44,8 @@ internal sealed class TrainingMapping : IEntityTypeConfiguration<Training>
         builder.Property(training => training.Revision).HasColumnName("revision").IsConcurrencyToken();
         builder.Property(training => training.RequestKey)
             .HasColumnName("request_key").HasMaxLength(TrainingLimits.MaxRequestKeyLength);
+        builder.Property(training => training.ExperimentId).HasColumnName("experiment_id");
+        builder.Property(training => training.Variant).HasColumnName("variant");
         builder.Property(training => training.Name).HasColumnName("name").HasMaxLength(TrainingLimits.MaxNameLength);
         builder.Property(training => training.NormalizedName)
             .HasColumnName("normalized_name").HasMaxLength(TrainingLimits.MaxNameLength);

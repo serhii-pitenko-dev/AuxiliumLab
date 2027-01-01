@@ -1,4 +1,5 @@
 using AiSandBox.Simulation.Application;
+using AiSandBox.Simulation.Application.Commands.StartExperiment;
 using AiSandBox.Simulation.Application.Commands.StartLiveRun;
 using AiSandBox.Simulation.Application.Commands.StartTraining;
 using AiSandBox.Simulation.Application.LiveRuns;
@@ -80,6 +81,7 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             .AddSingleton<IListModelsReader>(Store)
             .AddSingleton<IStartedTrainingReader>(Store)
             .AddSingleton<IModelToPlayReader>(Store)
+            .AddSingleton<IStartedExperimentReader>(Store)
             .AddSingleton(provider =>
             {
                 IEpisodeRunner real = ActivatorUtilities.CreateInstance<EpisodeRunner>(provider);
@@ -149,6 +151,13 @@ internal sealed class SeriesTestHost : IAsyncDisposable
         Limit(Get<IRenameTraining>().ExecuteAsync(id, name, CancellationToken.None));
 
     public Task CancelTrainingAsync(long id) => Limit(Get<ICancelTraining>().ExecuteAsync(id, CancellationToken.None));
+
+    public Task<StartedExperiment> StartExperimentAsync(StartExperimentCommand command) =>
+        Limit(Get<IStartExperiment>().ExecuteAsync(command, CancellationToken.None));
+
+    public Task StopExperimentAsync(long id) => Limit(Get<IStopExperiment>().ExecuteAsync(id, CancellationToken.None));
+
+    public Task DeleteExperimentAsync(long id) => Limit(Get<IDeleteExperiment>().ExecuteAsync(id, CancellationToken.None));
 
     public Task<TrainingProgress> GetTrainingAsync(long id) =>
         Limit(Get<IGetTraining>().ExecuteAsync(id, CancellationToken.None));

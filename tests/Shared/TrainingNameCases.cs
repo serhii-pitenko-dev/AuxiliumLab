@@ -61,3 +61,55 @@ internal sealed record TrainingNameCase(
 
     public override string ToString() => $"{Learns}, {Way}: {Name}";
 }
+
+/// <summary>
+/// The automatic name of an experiment (spec 0022, requirement 10). As with the trainings, Host and the form are tested with the
+/// same cases. All names are written by hand.
+/// </summary>
+/// <param name="Training">The settings of variant 1 and the stages of all.</param>
+/// <param name="Varying">The names of the settings that vary, separated by a space.</param>
+/// <param name="Text">What the form shows: without the number and never shortened.</param>
+/// <param name="Id">Of the experiment.</param>
+/// <param name="Name">What Host saves.</param>
+internal sealed record ExperimentNameCase(TrainingNameCase Training, string Varying, string Text, long Id, string Name)
+{
+    public const int MaxLength = 46;
+
+    private static readonly TrainingNameCase Hero = new("Hero", "10x10 30x30=6", 20, 5, 3, 3, 6, 2, "PPO hero 30x30 b20 r5 s3 e3m");
+
+    private static readonly TrainingNameCase Enemies = new("Enemies", "20x20", 20, 7, 3, 2, 6, 4, "PPO enemies 20x20 b20 r6 s4 e2");
+
+    private static readonly TrainingNameCase Both = new("BothInTurns", "20x20", 20, 7, 3, 2, 6, 4, "PPO both 20x20 b20 r7 s3 e2");
+
+    private static readonly TrainingNameCase Alone = new("Hero", "30x30", 20, 5, 3, 0, 5, 2, "PPO 30x30 b20 r5 s3");
+
+    private static readonly TrainingNameCase Longest = new(
+        "Enemies", "150x100=50", 50, 10, 10, 27.49m, 10, 10, "PPO enemies 150x100 b50 r10 s10 e27.49%m", EnemyWay.PercentOfCells);
+
+    public static IReadOnlyList<ExperimentNameCase> All { get; } =
+    [
+        new(Alone, "ExitReward", "PPO 30x30 b20 r5 s3", 1, "PPO 30x30 b20 r5 s3 #1"),
+        new(Alone, "BlockSharePercent VisionRadius ActorSpeed", "PPO 30x30", 12, "PPO 30x30 #12"),
+        new(Hero, "ExitReward WallPenalty EnemyDistance", "PPO hero 30x30 b20 r5 s3 e3m", 12, "PPO hero 30x30 b20 r5 s3 e3m #12"),
+        new(Hero, "EnemyValue", "PPO hero 30x30 b20 r5 s3", 12, "PPO hero 30x30 b20 r5 s3 #12"),
+        new(Hero, "BlockSharePercent", "PPO hero 30x30 r5 s3 e3m", 12, "PPO hero 30x30 r5 s3 e3m #12"),
+        new(Hero, "VisionRadius", "PPO hero 30x30 b20 s3 e3m", 12, "PPO hero 30x30 b20 s3 e3m #12"),
+        new(Hero, "ActorSpeed", "PPO hero 30x30 b20 r5 e3m", 12, "PPO hero 30x30 b20 r5 e3m #12"),
+        new(Hero, "EnemySpeed EnemyVisionRadius", "PPO hero 30x30 b20 r5 s3 e3m", 12, "PPO hero 30x30 b20 r5 s3 e3m #12"),
+        new(Enemies, "EnemySpeed", "PPO enemies 20x20 b20 r6 e2", 12, "PPO enemies 20x20 b20 r6 e2 #12"),
+        new(Enemies, "EnemyVisionRadius", "PPO enemies 20x20 b20 s4 e2", 12, "PPO enemies 20x20 b20 s4 e2 #12"),
+        new(Enemies, "ActorSpeed VisionRadius", "PPO enemies 20x20 b20 r6 s4 e2", 12, "PPO enemies 20x20 b20 r6 s4 e2 #12"),
+        new(Both, "VisionRadius EnemySpeed", "PPO both 20x20 b20 s3 e2", 12, "PPO both 20x20 b20 s3 e2 #12"),
+        new(Longest, "EnemyPenalty", Longest.Name, 9_999, "PPO enemies 150x100 b50 r10 s10 e27.49%m #9999"),
+        new(Longest, "EnemyPenalty", Longest.Name, 10_000, "PPO enemies 150x100 b50 r10 s10 #10000"),
+        new(Longest, "EnemyPenalty", Longest.Name, 1_234_567, "PPO enemies 150x100 b50 r10 s10 #1234567"),
+        new(Longest, "EnemyPenalty", Longest.Name, 1_234_567_890_123_456_789, "PPO enemies 150x100 b50 #1234567890123456789"),
+    ];
+
+    /// <summary>As in <see cref="TrainingNameCase.Keys"/>.</summary>
+    public static IEnumerable<string> Keys => All.Select(item => item.ToString());
+
+    public static ExperimentNameCase Get(string key) => All.Single(item => item.ToString() == key);
+
+    public override string ToString() => $"{Training.Learns}, {Varying}: {Name}";
+}
