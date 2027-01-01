@@ -1,0 +1,9 @@
+@* The name of a setting without a field, for example the head of a column. The keyboard reaches it because of its tooltip. *@
+<SettingHelp Setting="Setting" IsInline="true">
+    <span tabindex="0" aria-describedby="@context">@Setting.Label</span>
+</SettingHelp>
+
+@code {
+    [Parameter, EditorRequired]
+    public SettingText Setting { get; set; } = null!;
+}

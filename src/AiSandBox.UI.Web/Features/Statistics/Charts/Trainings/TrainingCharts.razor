@@ -30,6 +30,12 @@
 <ChartPanelList Panels="Panels" Values="TrainingValue.All" Context="value">
     <LineChart Lines="ChartLine.GetAll(Trainings, value)" Horizontal="Panels.Horizontal" Vertical="value"
                EmptyText="@GetEmptyText(value)" />
+    @foreach (var (training, reason) in GetNotDrawn(value))
+    {
+        <MudText @key="training" Class="chart-not-drawn" Typo="Typo.body2">
+            No line for @ChartTexts.GetShortName(training.Name, training.Id): @reason.
+        </MudText>
+    }
 </ChartPanelList>
 
 @code {
@@ -45,6 +51,13 @@
     /// <summary>A line was removed. True when its training has not ended or was not read yet.</summary>
     [Parameter]
     public EventCallback<bool> OnRemoved { get; set; }
+
+    private IEnumerable<(ShownTraining Training, string Reason)> GetNotDrawn(TrainingValue value) =>
+        from training in Trainings.Items
+        where training.IsRead
+        let reason = value.GetMissingReason(training.Points)
+        where reason is not null
+        select (training, reason);
 
     private string GetEmptyText(TrainingValue value) => Trainings.Items switch
     {

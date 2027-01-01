@@ -23,6 +23,7 @@ $allowed = @{
     'AiSandBox.Integrations.AI.UnitTests' = @('AiSandBox.Integrations.AI', 'AiSandBox.Decision', 'AiSandBox.Simulation', 'AiSandBox.SharedKernel')
     'AiSandBox.UI.Web.UnitTests'     = @('AiSandBox.UI.Web', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel')
     'AiSandBox.IntegrationTests'     = @('AiSandBox.Host', 'AiSandBox.Integrations.AI', 'AiSandBox.Migrations', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel')
+    'AiSandBox.Heavy.IntegrationTests' = @('AiSandBox.Host', 'AiSandBox.Integrations.AI', 'AiSandBox.Migrations', 'AiSandBox.Api.Dtos', 'AiSandBox.SharedKernel')
 }
 
 $root = Split-Path -Parent $PSScriptRoot

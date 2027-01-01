@@ -1,10 +1,5 @@
-@* Opens the page Charts. While it cannot, its tooltip says why: around the button, because a disabled button does not get the
-   mouse. *@
-@inject NavigationManager Navigation
-
-<span title="@Reason">
-    <BusyButton Text="Show chart" Disabled="@(Reason is not null)" OnClick="@(() => Navigation.NavigateTo(Href))" />
-</span>
+@* Opens the page Charts. *@
+<ReasonButton Text="Show chart" Reason="@Reason" Href="@Href" />
 
 @code {
     /// <summary>Why there is nothing to show. Null when there is something.</summary>

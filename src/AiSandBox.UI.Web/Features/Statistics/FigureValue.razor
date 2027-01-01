@@ -1,13 +1,19 @@
-@* One figure. When there is none, the tooltip says why. *@
-@if (Figure.Reason is null)
-{
-    @Figure.Text
-}
-else
+@* One figure. The tooltip has the numbers behind it or, when there is none, says why. *@
+@if (Figure.Reason is not null)
 {
     <MudTooltip Text="@Figure.Reason">
         <span aria-label="@Figure.Reason">@Figure.Text</span>
     </MudTooltip>
+}
+else if (Figure.Detail is not null)
+{
+    <MudTooltip Text="@Figure.Detail">
+        <span aria-description="@Figure.Detail">@Figure.Text</span>
+    </MudTooltip>
+}
+else
+{
+    @Figure.Text
 }
 
 @code {

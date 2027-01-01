@@ -51,7 +51,7 @@ public sealed class ChartsRunsTests : ChartsPageTestBase
         Assert.AreSequenceEqual(
             ["33.3%", "33.3%", "0", "33.3%", "33.3%", "33.3%", "33.3%"], GetTexts(page, ".chart-bar-value"));
         Assert.AreSequenceEqual(
-            ["Random", "GoRight", "Same, id 7", "Same (deleted), id 8"], GetTexts(page, ".chart-legend-item"));
+            ["Random", "Go right", "Same, id 7", "Same (deleted), id 8"], GetTexts(page, ".chart-legend-item"));
 
         await ChooseAsync(page, 0, RunValue.Caught);
         Assert.AreSequenceEqual(["44.4%", "44.4%", "77.8%"], GetTexts(page, ".chart-bar-value")[..3]);

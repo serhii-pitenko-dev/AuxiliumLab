@@ -54,8 +54,19 @@ public sealed class SeriesTextsTests
         Assert.AreEqual("3 enemies: distance at least 5, speed 2, vision 5 cells, Chaser", Get(series));
         Assert.AreEqual("Random against 3 x Chaser", SeriesTexts.GetBrains(series));
 
-        series = series with { Enemies = new() { Count = 1, Distance = null, Speed = 1, VisionRadius = -1, Brain = "Random" } };
+        series = series with { Enemies = new() { Way = null, Value = null, Count = 1, Distance = null, Speed = 1, VisionRadius = -1, Brain = "Random" } };
         Assert.AreEqual("1 enemy: speed 1, vision whole map, Random", Get(series));
+
+        series = series with { Enemies = TestData.NoEnemies with { Way = "PercentOfCells", Value = 3, Count = 27 } };
+        Assert.StartsWith("3% of cells (27 enemies): distance at least 5, ", Get(series));
+        Assert.AreEqual("Random against 27 x Chaser", SeriesTexts.GetBrains(series));
+        series = series with { Enemies = series.Enemies with { Way = "Per10x10BySide", Value = 0.25m, Count = 1 } };
+        Assert.StartsWith("0.25 per 10x10 by side (1 enemy): ", Get(series));
+
+        // A training: every stage has its own number.
+        Assert.StartsWith("3 per 10x10 by area: distance", SeriesTexts.GetEnemies(
+            TestData.NoEnemies with { Way = "Per10x10ByArea", Value = 3, Count = null }));
+        Assert.AreEqual("none", SeriesTexts.GetEnemies(TestData.NoEnemies with { Way = "Per10x10ByArea", Value = 0, Count = null }));
 
         static string Get(SeriesDto series) => SeriesTexts.GetSettings(series).Single(line => line.Label == "Enemies").Value;
     }

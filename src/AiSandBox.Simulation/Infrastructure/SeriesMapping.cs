@@ -35,6 +35,9 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
                 map.Property(item => item!.EnemyCount).HasColumnName("map_enemy_count");
                 map.Property(item => item!.EnemyDistance).HasColumnName("map_enemy_distance");
             });
+
+            // Null, with all its columns, when the map is a ready one.
+            settings.ComplexProperty(item => item.EnemyAmount, amount => amount.HasEnemyAmountColumns());
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
             settings.Property(item => item.ActorSpeed).HasColumnName("actor_speed");
             settings.Property(item => item.VisionRadius).HasColumnName("vision_radius");

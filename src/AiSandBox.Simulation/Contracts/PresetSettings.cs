@@ -1,3 +1,5 @@
+using AiSandBox.SharedKernel;
+
 namespace AiSandBox.Simulation.Contracts;
 
 /// <summary>
@@ -20,6 +22,12 @@ public sealed record PresetSettings
 
     /// <summary>See <see cref="SeriesSettings.ModelId"/>.</summary>
     public long? ModelId { get; init; }
+
+    /// <summary>
+    /// How the number of the enemies is set; the one of <see cref="Map"/> follows from it. Null only in a request to save: the
+    /// number of the map is a fixed one.
+    /// </summary>
+    public EnemyAmount? EnemyAmount { get; init; }
 
     /// <summary>Of all enemies. Their number belongs to the map.</summary>
     public EnemySettings Enemies { get; init; } = new();

@@ -1,6 +1,6 @@
 namespace AiSandBox.Simulation.Contracts;
 
-/// <summary>A training as it was saved last.</summary>
+/// <summary>A training as it was saved last. Only the time left is of now.</summary>
 public sealed record TrainingProgress
 {
     public required long Id { get; init; }
@@ -28,6 +28,12 @@ public sealed record TrainingProgress
 
     /// <summary>Whole seconds over all stages.</summary>
     public required long RunningSeconds { get; init; }
+
+    /// <summary>The exact running time / the ended episodes, both over all stages, not rounded. Null when none has ended.</summary>
+    public required double? SecondsPerEpisode { get; init; }
+
+    /// <summary>Only while the training is running.</summary>
+    public required TimeLeft? TimeLeft { get; init; }
 
     /// <summary>How many points are saved, see <see cref="IGetTrainingPoints"/>.</summary>
     public required int Points { get; init; }

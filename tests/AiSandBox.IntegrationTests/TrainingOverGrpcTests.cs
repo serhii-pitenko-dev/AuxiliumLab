@@ -41,17 +41,8 @@ public sealed class TrainingOverGrpcTests
     private CancellationToken Token => TestContext.CancellationToken;
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     /// <summary>
     /// The figures of the page are calculated here a second time, from the messages that the trainer got. The training is ended
@@ -102,13 +93,23 @@ public sealed class TrainingOverGrpcTests
     public async Task ModelPlaysTheSameEpisodesAgainAndAgainWithoutTheTrainer()
     {
         long id;
+        var messages = new List<HostMessage>();
         SeriesScenario scenario;
-        await using (var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(Model, ChooseMove)))
+        await using (var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(Model, ChooseMove, message =>
+        {
+            messages.Add(message);
+            return Task.FromResult(false);
+        })))
         {
             scenario = await StartAsync(trainer.Address);
             id = (await StartTrainingAsync(scenario, Create(stages: 2) with { ThresholdPercent = 100 })).Id;
             var training = await WaitForEndAsync(scenario, id);
             Assert.AreEqual(("Completed", true), (training.State, training.ThresholdNotReached));
+
+            // Spec 0021, AC-25: what commit 24bf1a2 has sent, before collisions were counted. AC-22: no enemies, so no share.
+            Assert.AreEqual("c0639d0e6eb90e20b7e0a20bd88c73b3", MessagesHash.Calculate(messages));
+            Assert.IsTrue(training.Stages.All(stage =>
+                (stage.WalkedIntoEnemy, stage.EnemiesInEachOthersWay) == (new CountedShareDto(0, 0), new CountedShareDto(0, 0))));
             Assert.IsTrue(training.Stages.All(stage => stage.State == "NotReached"));
             Assert.AreEqual(ScriptedCallEnd.ClosedByHost, await (await trainer.WaitForCallAsync(Token)).Ended.WaitAsync(Token));
         }
@@ -327,8 +328,8 @@ public sealed class TrainingOverGrpcTests
         Assert.AreEqual("Completed", (await WaitForEndAsync(scenario, next)).State);
         Assert.AreSequenceEqual(
             [
-                new ModelDto(next, $"PPO 10x10 b20 r3 #{next}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: false),
-                new ModelDto(id, $"PPO 20x20 b20 r3 #{id}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: true),
+                new ModelDto(next, $"PPO 10x10 b20 r3 s3 #{next}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: false),
+                new ModelDto(id, $"PPO 20x20 b20 r3 s3 #{id}", ActorSides.Hero, Radius, SeesEnemies: false, TrainingFailed: true),
             ],
             await scenario.ReadAsync<ModelDto[]>("/models"));
         await PlayAsync(scenario, id, seed: 9);

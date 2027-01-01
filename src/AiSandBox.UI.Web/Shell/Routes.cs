@@ -1,5 +1,3 @@
-using AiSandBox.Api.Dtos;
-
 namespace AiSandBox.UI.Web.Shell;
 
 /// <summary>The addresses of the pages.</summary>
@@ -34,25 +32,35 @@ internal static class Routes
     /// <summary>The same in the address of <see cref="SeriesFigures"/> with the id of a series to compare.</summary>
     public const string CompareParameter = "compare";
 
-    /// <summary>The same in the address of <see cref="Charts"/> with the id of a training to show.</summary>
+    /// <summary>
+    /// The same in the address of <see cref="Charts"/> with the id of a training to show. In that of <see cref="Run"/> and
+    /// <see cref="StartSeries"/> the training whose models play, together with <see cref="StageParameter"/>.
+    /// </summary>
     public const string TrainingParameter = "training";
 
-    /// <summary>
-    /// The same in the address of <see cref="Run"/> and <see cref="StartSeries"/> with the id of the trained model to choose.
-    /// </summary>
-    public const string ModelParameter = "model";
+    /// <summary>The number of the stage whose map, turns and enemies the form gets.</summary>
+    public const string StageParameter = "stage";
 
-    /// <summary>The same with the side of this model, one of <see cref="ActorSides"/>. Omitted: the hero.</summary>
-    public const string ModelSideParameter = "side";
+    /// <summary>
+    /// The same in the address of <see cref="Run"/>, <see cref="StartSeries"/> and <see cref="StartTraining"/> with the id of the
+    /// series or training whose settings the form gets.
+    /// </summary>
+    public const string LikeParameter = "like";
 
     public static string GetTraining(long id) => $"{Trainings}/{id}";
 
-    /// <summary>The form of a live run with a trained model chosen.</summary>
-    public static string GetRun(long modelId, string side = ActorSides.Hero) => $"{Run}?{GetModelQuery(modelId, side)}";
+    /// <summary>The form of a live run under the conditions of a stage of a training, with its models.</summary>
+    public static string GetRun(long trainingId, int stage) => $"{Run}?{GetStageQuery(trainingId, stage)}";
 
-    /// <summary>The form of series with a trained model chosen.</summary>
-    public static string GetStartSeries(long modelId, string side = ActorSides.Hero) =>
-        $"{StartSeries}?{GetModelQuery(modelId, side)}";
+    /// <summary>The same for a series.</summary>
+    public static string GetStartSeries(long trainingId, int stage) => $"{StartSeries}?{GetStageQuery(trainingId, stage)}";
+
+    /// <summary>The form of a live run with the settings of a saved one.</summary>
+    public static string GetRunLike(long seriesId) => $"{Run}?{LikeParameter}={seriesId}";
+
+    public static string GetStartSeriesLike(long seriesId) => $"{StartSeries}?{LikeParameter}={seriesId}";
+
+    public static string GetStartTrainingLike(long trainingId) => $"{StartTraining}?{LikeParameter}={trainingId}";
 
     /// <summary>The recordings page with a series chosen.</summary>
     public static string GetRecordings(long seriesId) => $"{Recordings}?{SeriesParameter}={seriesId}";
@@ -71,7 +79,6 @@ internal static class Routes
     public static string GetRunCharts(IEnumerable<long> seriesIds) =>
         $"{Charts}?{string.Join('&', seriesIds.Select(id => $"{SeriesParameter}={id}"))}";
 
-    private static string GetModelQuery(long id, string side) => side == ActorSides.Hero
-        ? $"{ModelParameter}={id}"
-        : $"{ModelParameter}={id}&{ModelSideParameter}={side}";
+    private static string GetStageQuery(long trainingId, int stage) =>
+        $"{TrainingParameter}={trainingId}&{StageParameter}={stage}";
 }

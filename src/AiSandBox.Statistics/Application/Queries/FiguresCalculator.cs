@@ -14,6 +14,7 @@ internal static class FiguresCalculator
     public static SeriesFigures Calculate(SeriesResults results)
     {
         var won = Find(results, Won);
+        var withCollisions = results.Outcomes.Sum(totals => totals.EpisodesWithCollisions);
         return new SeriesFigures
         {
             Series = results.Progress,
@@ -25,8 +26,19 @@ internal static class FiguresCalculator
             WonTurns = won is null
                 ? null
                 : new ValueSpread((double)won.Turns / won.Episodes, won.MedianTurns, won.MinTurns, won.MaxTurns),
-            BlockedStepShare = Divide(
+            BlockedSteps = new CountedShare(
                 results.Outcomes.Sum(totals => totals.BlockedSteps), results.Outcomes.Sum(totals => totals.Steps)),
+            EpisodesWithCollisions = withCollisions,
+            WalkedIntoEnemy = withCollisions == 0
+                ? null
+                : new CountedShare(
+                    results.Outcomes.Sum(totals => totals.WalkedIntoEnemy),
+                    Find(results, EpisodeOutcome.Caught)?.EpisodesWithCollisions ?? 0),
+            EnemiesInEachOthersWay = withCollisions == 0
+                ? null
+                : new CountedShare(
+                    results.Outcomes.Sum(totals => totals.EnemyStepsBlockedByEnemy),
+                    results.Outcomes.Sum(totals => totals.EnemySteps)),
             PathRatio = won is null ? null : Divide(won.PathRatios, won.EpisodesWithShortestPath),
         };
     }

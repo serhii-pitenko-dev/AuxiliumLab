@@ -7,10 +7,9 @@
     <BusyButton Text="Refresh" Busy="isReading" OnClick="Read" />
     <BusyButton Text="Compare selected" Disabled="@(!table.CanCompare)" OnClick="CompareAsync" />
     <ShowChartButton Reason="@table.ChartReason" Href="@Routes.GetRunCharts(table.Ticked.Order())" />
-    @if (table.Selection is { } selection)
+    @if (table.SelectionText is { } selection)
     {
         <MudText Typo="Typo.body2">@selection</MudText>
-        <BusyButton Text="Clear selection" Variant="Variant.Text" OnClick="@(() => table.Untick(table.Ticked))" />
     }
 </PageHeader>
 
@@ -19,26 +18,28 @@
     <MudAlert Class="mb-4" Severity="Severity.Warning" Dense="true">@notTicked</MudAlert>
 }
 
-@* The ticks are not the selection of MudTable: with Items it forgets the rows that are not on the shown page. *@
+<SelectionBar Selection="table.Selection" Deletion="deletion" Paging="table.Paging" ReadAll="Api.GetFiguresIdsAsync"
+              OnChange="StateHasChanged" OnDelete="DeleteSelectedAsync" />
+
 <MudTable Items="@(table.Rows ?? [])" Loading="isReading" Hover="true" Dense="true"
           Breakpoint="Breakpoint.None" T="FiguresRow" OnRowClick="@(click => Toggle(click.Item))">
     <HeaderContent>
-        <MudTh></MudTh>
+        <MudTh>
+            <PageTick Selection="table.Selection" Rows="@([.. (table.Rows ?? []).Select(row => ListedRows.Of(row.Series))])"
+                      OnChange="StateHasChanged" />
+        </MudTh>
         <MudTh>Id</MudTh>
         <MudTh>Brain</MudTh>
         <MudTh Style="text-align: right">Episodes</MudTh>
         <MudTh Style="text-align: right">Success rate</MudTh>
         <MudTh Style="text-align: right">Average steps of won episodes</MudTh>
         <MudTh Style="text-align: right">Path compared with the shortest</MudTh>
+        <MudTh Style="text-align: right"><FigureName Name="@CollisionTexts.BlockedSteps" /></MudTh>
     </HeaderContent>
     <RowTemplate>
         <MudTd>
-            @* A click on the box does not open the panel. *@
-            <div class="d-inline-flex" @onclick:stopPropagation="true">
-                <MudCheckBox T="bool" Value="@(table.IsTicked(context.Series.Id))" Dense="true"
-                             ValueChanged="@(isTicked => table.Tick(context.Series.Id, isTicked))"
-                             aria-label="@($"Select series {context.Series.Id}")" />
-            </div>
+            <RowTick Selection="table.Selection" Row="ListedRows.Of(context.Series)" OnChange="StateHasChanged"
+                     Label="@($"series {context.Series.Id}")" />
         </MudTd>
         <MudTd>@context.Series.Id</MudTd>
         <MudTd>@SeriesTexts.GetBrains(context.Series)</MudTd>
@@ -48,12 +49,13 @@
             <FigureValue Figure="FigureTexts.GetAverage(context.Figures.WonSteps)" />
         </MudTd>
         <MudTd Style="text-align: right"><FigureValue Figure="FigureTexts.GetPath(context.Figures)" /></MudTd>
+        <MudTd Style="text-align: right"><FigureValue Figure="FigureTexts.GetBlockedSteps(context.Figures)" /></MudTd>
     </RowTemplate>
     <ChildRowContent>
         @if (context.IsOpen)
         {
             <MudTr>
-                <td colspan="7">
+                <td colspan="8">
                     <FiguresPanel Figures="context.Figures" />
                 </td>
             </MudTr>
@@ -81,6 +83,7 @@
     private readonly FiguresTable table = new();
     private Poller figures = null!;
     private Poller compared = null!;
+    private BulkDeletion deletion = null!;
 
     /// <summary>A page of the table was asked for and is not there yet, also while its read is repeated.</summary>
     private bool isReading = true;
@@ -98,12 +101,9 @@
     protected override void OnInitialized()
     {
         shownCompare = Compare;
+        deletion = new BulkDeletion(Dialogs, Commands, Notifications, StateHasChanged);
         // The figures of a completed series do not change, so nothing is polled.
-        figures = Poll(
-            token => Api.GetFiguresListAsync(table.Paging.Skip, table.Paging.Size, token),
-            Show,
-            limit: ApiReader.FiguresLimit,
-            untilSuccess: true);
+        figures = Poll(ReadFiguresAsync, untilSuccess: true);
         compared = Poll(ReadComparedAsync, untilSuccess: true);
     }
 
@@ -129,7 +129,7 @@
         {
             var series = await Reader.ReadAsync(token => Api.GetSeriesAsync(id, token), cancellationToken);
             return series.State == SeriesStates.Completed
-                ? () => table.Tick(id, isTicked: true)
+                ? () => table.Selection.Tick([ListedRows.Of(series)])
                 : () => notTicked = $"Series {id} is not completed, so it cannot be selected here.";
         }
         catch (ApiException exception) when (exception.Code == ErrorCodes.SeriesNotFound)
@@ -138,15 +138,35 @@
         }
     }
 
-    private void Show(PagedListDto<SeriesFiguresDto> answer)
+    private async Task<Action> ReadFiguresAsync(CancellationToken cancellationToken)
     {
-        if (table.Show(answer))
+        var answer = await Reader.ReadAsync(
+            token => Api.GetFiguresListAsync(table.Paging.Skip, table.Paging.Size, token),
+            ApiReader.FiguresLimit,
+            cancellationToken);
+        var checkTicks = await table.Selection.CheckAsync(
+            [.. answer.Items.Select(figures => ListedRows.Of(figures.Series))],
+            answer.Total,
+            () => Reader.ReadAsync(Api.GetFiguresIdsAsync, cancellationToken));
+        return () =>
         {
-            isReading = false;
-        }
-        else
+            checkTicks();
+            if (table.Show(answer))
+            {
+                isReading = false;
+            }
+            else
+            {
+                figures.ReadNow();
+            }
+        };
+    }
+
+    private async Task DeleteSelectedAsync()
+    {
+        if (await deletion.RunAsync(DeletedKind.Series, table.Selection, Api.CancelSeriesAsync, Closing))
         {
-            figures.ReadNow();
+            Read();
         }
     }
 
@@ -179,7 +199,7 @@
                 dialog => dialog.Gone,
                 ids =>
                 {
-                    table.Untick(ids);
+                    table.Selection.Untick(ids);
                     StateHasChanged();
                 }
             },

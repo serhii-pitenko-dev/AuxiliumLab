@@ -1,0 +1,103 @@
+@* The place of a field with its label, its hint and its tooltip. The field inside gets them with the attributes in the context.
+   With a width of its own it also has room for its hint or error, so that they never move another field. *@
+<SettingHelp Setting="Setting" Id="@HelpId" Class="@Class" Style="@Style" Value="@Shown" Note="@(Error ?? Hint)" IsLocked="IsLocked"
+             DescribedBy="@DescribedBy" IsHoverable="IsHoverable" IsSuppressed="IsListOpen">
+    @if (Layout == FieldLayout.Row)
+    {
+        @if (Setting.RowLabel is not "")
+        {
+            <label class="row-label" for="@id">@Setting.RowLabel</label>
+        }
+        <div class="row-value" style="@(MaxWidth is null ? $"width: {Width}" : "flex: 1")">@ChildContent(Attributes)</div>
+    }
+    else
+    {
+        @ChildContent(Attributes)
+    }
+</SettingHelp>
+
+@code {
+    private readonly string id = $"field-{Guid.NewGuid():N}";
+
+    [Parameter, EditorRequired]
+    public SettingText Setting { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public FieldLayout Layout { get; set; }
+
+    /// <summary>In CSS units. Of the value; with <see cref="MaxWidth"/> of the label and the value together.</summary>
+    [Parameter]
+    public string? Width { get; set; }
+
+    /// <summary>
+    /// The field is wider than <see cref="Width"/>, up to this, when its line has room. Null: it always has its width.
+    /// </summary>
+    [Parameter]
+    public string? MaxWidth { get; set; }
+
+    /// <summary>What is in the field, when it can be cut there. The tooltip has all of it.</summary>
+    [Parameter]
+    public string? Shown { get; set; }
+
+    [Parameter]
+    public string? Hint { get; set; }
+
+    /// <summary>The hint is a reason and not a range: it is always shown.</summary>
+    [Parameter]
+    public bool IsHintPinned { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter]
+    public bool IsLocked { get; set; }
+
+    [Parameter]
+    public bool IsListOpen { get; set; }
+
+    /// <inheritdoc cref="SettingHelp.IsHoverable"/>
+    [Parameter]
+    public bool IsHoverable { get; set; } = true;
+
+    [Parameter, EditorRequired]
+    public RenderFragment<IReadOnlyDictionary<string, object?>> ChildContent { get; set; } = null!;
+
+    private string HelpId => $"{id}-help";
+
+    private string HintId => $"{id}-hint";
+
+    private string ErrorId => $"{id}-error";
+
+    /// <summary>Of the hint and the error only one is there, and an id without an element is passed over.</summary>
+    private string DescribedBy => $"{HelpId} {HintId} {ErrorId}";
+
+    private string? Class => Layout switch
+    {
+        FieldLayout.Compact => "compact-field",
+        FieldLayout.Row => "compact-field row-field",
+        _ => null,
+    };
+
+    private string? Style => MaxWidth is not null ? $"flex: 1 1 {Width}; max-width: {MaxWidth}"
+        : Layout == FieldLayout.Row || Width is null ? null
+        : $"width: {Width}";
+
+    /// <summary>Parameters and attributes that all fields of MudBlazor have.</summary>
+    private Dictionary<string, object?> Attributes => new()
+    {
+        ["Label"] = Layout switch
+        {
+            FieldLayout.Compact => Setting.ShortLabel,
+            FieldLayout.Row => null,
+            _ => Setting.Label,
+        },
+        ["Margin"] = Layout == FieldLayout.Wide ? Margin.None : Margin.Dense,
+        ["HelperText"] = Hint,
+        ["HelperTextOnFocus"] = Layout != FieldLayout.Wide && !IsHintPinned,
+        ["InputId"] = id,
+        ["HelperId"] = HintId,
+        ["ErrorId"] = ErrorId,
+        ["aria-label"] = Setting.Label,
+        ["aria-describedby"] = DescribedBy,
+    };
+}

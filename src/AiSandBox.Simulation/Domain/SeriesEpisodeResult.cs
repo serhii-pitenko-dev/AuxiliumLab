@@ -12,7 +12,9 @@ internal sealed class SeriesEpisodeResult(
     int steps,
     int allSteps,
     int blockedSteps,
-    int? shortestPath)
+    int? shortestPath,
+    bool? walkedIntoEnemy,
+    int? enemyStepsBlockedByEnemy)
 {
     public long SeriesId { get; } = seriesId;
 
@@ -36,4 +38,13 @@ internal sealed class SeriesEpisodeResult(
 
     /// <summary>Null when the result was saved before feature 0008, which added the shortest path.</summary>
     public int? ShortestPath { get; } = shortestPath;
+
+    /// <summary>
+    /// See <see cref="EpisodeResult.WalkedIntoEnemy"/>. Null, like the one below, when the result was saved before feature 0021,
+    /// which began to count both.
+    /// </summary>
+    public bool? WalkedIntoEnemy { get; } = walkedIntoEnemy;
+
+    /// <summary>See <see cref="EpisodeResult.EnemyStepsBlockedByEnemy"/>.</summary>
+    public int? EnemyStepsBlockedByEnemy { get; } = enemyStepsBlockedByEnemy;
 }

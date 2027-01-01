@@ -1,4 +1,5 @@
 using AiSandBox.Statistics.Application.Queries.CompareSeries;
+using AiSandBox.Statistics.Application.Queries.ListFiguresIds;
 using AiSandBox.Statistics.Application.Queries.ListSeriesFigures;
 using AiSandBox.Statistics.Contracts;
 using AiSandBox.Statistics.Infrastructure;
@@ -16,6 +17,7 @@ public static class StatisticsModule
     {
         services.AddSingleton<ICompareSeries, CompareSeriesHandler>();
         services.AddSingleton<IListSeriesFigures, ListSeriesFiguresHandler>();
+        services.AddSingleton<IListFiguresIds, ListFiguresIdsHandler>();
 
         services.AddDbContext<StatisticsDbContext>(options => options.UseNpgsql(
             configuration.GetConnectionString("AiSandBox"),

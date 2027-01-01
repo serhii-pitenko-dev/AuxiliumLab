@@ -4,6 +4,7 @@ using AiSandBox.Simulation.Application.Queries;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
 using AiSandBox.Simulation.Application.Queries.GetTrainingPoints;
 using AiSandBox.Simulation.Application.Queries.ListModels;
+using AiSandBox.Simulation.Application.Queries.ListTrainingIds;
 using AiSandBox.Simulation.Application.Queries.ListTrainings;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
@@ -14,6 +15,7 @@ namespace AiSandBox.Simulation.Infrastructure;
 internal sealed class TrainingReader(DatabaseReader database)
     : IGetTrainingReader,
         IListTrainingsReader,
+        IListTrainingIdsReader,
         IGetTrainingPointsReader,
         IListModelsReader,
         IStartedTrainingReader,
@@ -41,6 +43,12 @@ internal sealed class TrainingReader(DatabaseReader database)
                     await context.Trainings.CountAsync(cancellationToken));
             },
             cancellationToken);
+
+    public Task<IReadOnlyList<ListedTraining>> ListTrainingIdsAsync(CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<ListedTraining>>(async context => await context.Trainings
+            .OrderByDescending(training => training.Id)
+            .Select(training => new ListedTraining(training.Id, training.Name, training.State))
+            .ToListAsync(cancellationToken));
 
     public Task<IReadOnlyList<TrainingPointFigures>?> FindPointsAsync(
         long trainingId, int after, CancellationToken cancellationToken) =>
@@ -73,6 +81,7 @@ internal sealed class TrainingReader(DatabaseReader database)
         Catches = point.Catches,
         TurnLimits = point.TurnLimits,
         Steps = point.Steps,
+        Collisions = point.Collisions,
         Sides =
         [
             .. from side in new[] { ActorSide.Hero, ActorSide.Enemy }
@@ -109,7 +118,7 @@ internal sealed class TrainingReader(DatabaseReader database)
                        training.Name,
                        side,
                        training.Settings.GetVisionRadius(side),
-                       SeesEnemies: training.Settings.Enemies.Count > 0,
+                       SeesEnemies: training.Settings.HasEnemies,
                        TrainingFailed: training.State == TrainingState.Failed),
             ];
         });
@@ -175,6 +184,8 @@ internal sealed class TrainingReader(DatabaseReader database)
                     LatestWon = stage.LatestWon,
                     LatestWonSteps = stage.LatestWonSteps,
                     LatestCaught = stage.LatestCaught,
+                    LatestSteps = stage.LatestSteps,
+                    LatestCollisions = stage.LatestCollisions,
                     RunningTime = stage.RunningTime,
                 })
                 .ToList(),

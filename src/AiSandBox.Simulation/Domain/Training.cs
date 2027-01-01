@@ -129,7 +129,7 @@ internal sealed class Training
             id,
             index + 1,
             stage,
-            settings.Enemies.Count > 0
+            settings.HasEnemies
                 ? RolloutSize.WithEnemies
                 : RolloutSize.Calculate(stage.MaxTurns * settings.ActorSpeed))));
         return training;
@@ -204,7 +204,7 @@ internal sealed class Training
 
         // In a training with enemies a stage without them is as if it were not there.
         var last = stages.Take(stage.Number)
-            .Where(item => Settings.Enemies.Count == 0 || item.Settings.WithEnemies)
+            .Where(item => !Settings.HasEnemies || item.Settings.WithEnemies)
             .TakeLast(MaxStagesBelowThreshold)
             .ToList();
         ThresholdNotReached = last.Count == MaxStagesBelowThreshold
@@ -250,17 +250,19 @@ internal sealed class Training
         TrainingSettings settings, IReadOnlyList<TrainingStageSettings> stages, long id)
     {
         var largest = GetLargest(stages);
-        var (learner, enemies) = settings.Enemies.Count == 0
+        var (learner, enemies) = !settings.HasEnemies
             ? ("", "")
             : (settings.Learns switch
             {
                 LearningMode.Hero => "hero ",
                 LearningMode.Enemies => "enemies ",
                 _ => "both ",
-            }, $" e{settings.Enemies.Count}");
-        var radius = settings.GetVisionRadius(settings.Learns.GetSides()[0]);
+            }, $" e{settings.Enemies.Amount.ToShortText()}");
+        // Of the hero when both sides learn.
+        var side = settings.Learns.GetSides()[0];
+        var (radius, speed) = (settings.GetVisionRadius(side), settings.GetSpeed(side));
         return FormattableString.Invariant(
-            $"PPO {learner}{largest.Width}x{largest.Height} b{settings.BlockSharePercent} r{radius}{enemies} #{id}");
+            $"PPO {learner}{largest.Width}x{largest.Height} b{settings.BlockSharePercent} r{radius} s{speed}{enemies} #{id}");
     }
 
     /// <summary>The largest stage: the one with the most cells, the first of several.</summary>

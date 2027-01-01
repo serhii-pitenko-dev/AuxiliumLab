@@ -19,7 +19,7 @@ public sealed class LiveRunTests
 
     /// <summary>With <see cref="Walk"/> it ends at the turn limit after several steps.</summary>
     private static readonly LiveRunSettings Large =
-        new() { Map = new MapSettings { Width = 20, Height = 20 }, MaxTurns = 10, ActorSpeed = 3 };
+        new() { Map = new MapSettings { Width = 20, Height = 20 }, MaxTurns = 10, ActorSpeed = 3, EnemyAmount = EnemyAmount.Fixed(0) };
 
     private static readonly ActorAction[] Actions =
         [ActorAction.Up, ActorAction.Up, ActorAction.Stay, ActorAction.Down, ActorAction.Left];
@@ -346,7 +346,7 @@ public sealed class LiveRunTests
         await host.Store.UntilStateAsync(first.Id, SeriesState.Completed);
         var series = await host.GetAsync(first.Id);
         Assert.AreEqual(
-            new SeriesSettings { Episodes = 1, Map = Large.Map, MaxTurns = Large.MaxTurns, ActorSpeed = Large.ActorSpeed },
+            new SeriesSettings { Episodes = 1, Map = Large.Map, MaxTurns = Large.MaxTurns, ActorSpeed = Large.ActorSpeed, EnemyAmount = Large.EnemyAmount },
             series.Settings);
         Assert.AreEqual((new RecordingSettings { Maximum = 1 }, 1), (series.Recording, series.Recordings));
         var (seen, recorded) = (host.GetLiveRunSteps(id), await host.GetRecordingStepsAsync(first.Id, 1));
@@ -434,7 +434,7 @@ public sealed class LiveRunTests
             Assert.ContainsSingle(lines.Where(line => line.Message.StartsWith("Step 1 ", StringComparison.Ordinal)));
             Assert.AreSequenceEqual(
                 [
-                    $"Live run {id} started: settings {Small}, seed {seed}",
+                    $"Live run {id} started: settings {Small with { EnemyAmount = EnemyAmount.Fixed(0) }}, seed {seed}",
                     $"Live run {id} completed: ExitReached, 1 turns, 1 steps, 1 of all actors",
                 ],
                 lines.Where(line => line.Level == LogLevel.Information).Select(line => line.Message));

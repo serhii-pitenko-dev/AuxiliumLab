@@ -50,9 +50,11 @@ internal sealed record SavedTraining
     /// <summary>Not a column: calculated from the whole queue.</summary>
     public QueuePlace? Queue { get; init; }
 
-    public TrainingProgress ToProgress() => new()
+    /// <param name="timeLeft">Is not saved.</param>
+    public TrainingProgress ToProgress(TimeLeft? timeLeft) => new()
     {
         Id = Id,
+        TimeLeft = timeLeft,
         Name = Name,
         State = State,
         Settings = Settings,
@@ -63,6 +65,7 @@ internal sealed record SavedTraining
         Started = Started,
         Ended = Ended,
         RunningSeconds = GetRunningSeconds(),
+        SecondsPerEpisode = EpisodeTime.GetSeconds(GetRunningTime(), Stages.Sum(stage => stage.Episodes)),
         Points = Points,
         ThresholdNotReached = ThresholdNotReached,
         Failure = Failure,
@@ -95,7 +98,9 @@ internal sealed record SavedTraining
             side, learnings, State is TrainingState.Completed or TrainingState.Failed && modelStage is not null);
     }
 
-    private long GetRunningSeconds() => Stages.Sum(stage => stage.RunningTime.Ticks) / TimeSpan.TicksPerSecond;
+    private long GetRunningSeconds() => GetRunningTime().Ticks / TimeSpan.TicksPerSecond;
+
+    private TimeSpan GetRunningTime() => new(Stages.Sum(stage => stage.RunningTime.Ticks));
 }
 
 internal sealed record SavedStage
@@ -120,6 +125,10 @@ internal sealed record SavedStage
 
     public required int LatestCaught { get; init; }
 
+    public required long? LatestSteps { get; init; }
+
+    public required CollisionSums? LatestCollisions { get; init; }
+
     public required TimeSpan RunningTime { get; init; }
 
     public TrainingStageProgress ToProgress() => new()
@@ -133,9 +142,16 @@ internal sealed record SavedStage
         FoundExitRate = GetRate(LatestWon),
         CaughtRate = GetRate(LatestCaught),
         TurnLimitRate = GetRate(LatestEpisodes - LatestWon - LatestCaught),
+        BlockedSteps = LatestSteps is { } steps ? Share(sums => sums.BlockedSteps, steps) : null,
+        WalkedIntoEnemy = Share(sums => sums.WalkedIntoEnemy, LatestCaught),
+        EnemiesInEachOthersWay = Share(sums => sums.EnemyStepsBlockedByEnemy, LatestCollisions?.EnemySteps ?? 0),
         AverageWonSteps = LatestWon == 0 ? null : (double)LatestWonSteps / LatestWon,
         RunningSeconds = RunningTime.Ticks / TimeSpan.TicksPerSecond,
+        SecondsPerEpisode = EpisodeTime.GetSeconds(RunningTime, Episodes),
     };
+
+    private CountedShare? Share(Func<CollisionSums, long> count, long of) =>
+        LatestCollisions is { } sums ? new CountedShare(count(sums), of) : null;
 
     private double? GetRate(int episodes) => LatestEpisodes == 0 ? null : (double)episodes / LatestEpisodes;
 }

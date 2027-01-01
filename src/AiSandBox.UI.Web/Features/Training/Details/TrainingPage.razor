@@ -1,5 +1,6 @@
 @attribute [Route(Routes.Training)]
 @using AiSandBox.SharedKernel
+@using AiSandBox.UI.Web.Features.Statistics
 @using AiSandBox.UI.Web.Features.Statistics.Charts.Trainings
 @inherits PollingComponent
 @inject IDialogService Dialogs
@@ -10,17 +11,17 @@
     {
         <BusyButton Text="Rename" Disabled="IsCancelling" OnClick="RenameAsync" />
         <BusyButton Text="Cancel" Color="Color.Error" Busy="IsCancelling" OnClick="CancelAsync" />
-        @foreach (var side in training.Sides.Where(side => side.HasUsableModel).Select(side => side.Side))
+        @if (TrainingTexts.GetStageToRun(training) is { } stage)
         {
-            <MudButton @key="@($"run {side}")" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                       Href="@Routes.GetRun(Id, side)">
-                Run@(GetModelText(side))
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Href="@Routes.GetRun(Id, stage.Number)">
+                Run
             </MudButton>
-            <MudButton @key="@($"series {side}")" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                       Href="@Routes.GetStartSeries(Id, side)">
-                Start series@(GetModelText(side))
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       Href="@Routes.GetStartSeries(Id, stage.Number)">
+                Start series
             </MudButton>
         }
+        <ReasonButton Text="Start similar" Href="@Routes.GetStartTrainingLike(Id)" />
         <ShowChartButton Reason="@TrainingChoice.GetReason(training.Points, training.State)" Href="@Routes.GetTrainingCharts(Id)" />
     }
     <MudLink Href="@Routes.Trainings">Trainings</MudLink>
@@ -37,24 +38,38 @@ else if (training is null)
 else
 {
     <div class="mb-4">
-        <MudText Class="training-summary" Typo="Typo.h6" HtmlTag="p">@TrainingTexts.GetSummary(training)</MudText>
+        @* Not a paragraph: the tooltip is made of divs. *@
+        <MudText Class="training-summary" Typo="Typo.h6" HtmlTag="div">
+            @TrainingTexts.GetSummary(training)
+            @if (TimeLeftText.GetTraining(training) is { } timeLeft)
+            {
+                @(" ")
+                <SettingHelp Setting="TimeLeftText.GetHelp(training)" IsInline="true">
+                    <span tabindex="0" aria-describedby="@context">@timeLeft</span>
+                </SettingHelp>
+            }
+        </MudText>
         <QueuePlace Place="training.Queue" />
+        @if (TrainingTexts.GetReasonNotToRun(training) is { } reason)
+        {
+            <MudText Typo="Typo.body2">@reason</MudText>
+        }
     </div>
     <TrainingFailure Training="training" />
     <StageProgress Training="training" />
 
     <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
         <MudText Class="mb-2" Typo="Typo.h6" HtmlTag="h2">Settings</MudText>
-        <LabeledValues Lines="TrainingTexts.GetSettings(training, Time.LocalTimeZone)" />
+        <LabeledValues Lines="TrainingTexts.GetSettings(training, Time.LocalTimeZone)" GetSetting="EpisodeTimeTexts.Find" />
         <MudSimpleTable Class="mt-4" Dense="true" Elevation="0">
             <thead>
                 <tr>
                     <th scope="col">Stage</th>
                     <th scope="col" style="text-align: right">Episodes</th>
                     <th scope="col" style="text-align: right">Maximum turns</th>
-                    @if (training.Enemies.Count > 0)
+                    @if (training.Stages.Any(item => item.WithEnemies))
                     {
-                        <th scope="col">With enemies</th>
+                        <th scope="col" style="text-align: right">Enemies</th>
                     }
                     else
                     {
@@ -70,9 +85,9 @@ else
                         <th scope="row">@TrainingTexts.GetStage(stage)</th>
                         <td style="text-align: right">@Format.Count(stage.EpisodesToPlay)</td>
                         <td style="text-align: right">@Format.Count(stage.MaxTurns)</td>
-                        @if (training.Enemies.Count > 0)
+                        @if (training.Stages.Any(item => item.WithEnemies))
                         {
-                            <td>@(stage.WithEnemies ? "yes" : "no")</td>
+                            <td style="text-align: right">@Format.Count(stage.EnemyCount)</td>
                         }
                         else
                         {
@@ -91,7 +106,8 @@ else
     {
         <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
             <MudText Class="mb-2" Typo="Typo.h6" HtmlTag="h2">Learning parameters</MudText>
-            <LabeledValues Lines="TrainingTexts.GetReported(training.LearningParameters)" />
+            <LabeledValues Lines="TrainingTexts.GetReported(training.LearningParameters)"
+                           GetSetting="SettingTexts.FindLearningParameter" />
             <MudText Class="mt-4 mb-2" Typo="Typo.h6" HtmlTag="h2">Versions of the trainer</MudText>
             <LabeledValues Lines="TrainingTexts.GetReported(training.Versions)" />
         </MudPaper>
@@ -117,10 +133,6 @@ else
     public long Id { get; set; }
 
     private bool IsCancelling => cancelling == Id;
-
-    /// <summary>For the buttons of a training that makes two models.</summary>
-    private string GetModelText(string side) => training!.Sides.Count == 1 ? ""
-        : side == ActorSides.Hero ? " with the hero" : " with the enemies";
 
     protected override void OnInitialized()
     {

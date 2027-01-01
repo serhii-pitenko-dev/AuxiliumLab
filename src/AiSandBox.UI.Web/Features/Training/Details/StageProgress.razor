@@ -1,3 +1,4 @@
+@using AiSandBox.UI.Web.Features.Statistics
 @* The stages of a training: which one is played now, how far it is and how well the sides do. *@
 <MudSimpleTable Class="mb-1 training-stages" Dense="true" Elevation="0" Outlined="true">
     <thead>
@@ -10,11 +11,21 @@
                 <th scope="col" style="text-align: right">Caught</th>
                 <th scope="col" style="text-align: right">Turn limit</th>
             }
+            @foreach (var name in CollisionNames)
+            {
+                <th @key="name" scope="col" style="text-align: right"><FigureName Name="@name" /></th>
+            }
             <th scope="col" style="text-align: right">
                 @(HasEnemies ? "Average steps to the exit" : "Average steps of won episodes")
             </th>
             <th scope="col" style="text-align: right">Running time</th>
+            <th scope="col" style="text-align: right"><SettingName Setting="EpisodeTimeTexts.OfStage" /></th>
+            <th scope="col" style="text-align: right"><SettingName Setting="TimeLeftText.GetHelp(Training)" /></th>
             <th scope="col">State</th>
+            @if (CanRun)
+            {
+                <th scope="col">Play its map</th>
+            }
         </tr>
     </thead>
     <tbody>
@@ -42,10 +53,18 @@
                     <td style="text-align: right">@TrainingTexts.GetShare(stage.CaughtRate)</td>
                     <td style="text-align: right">@TrainingTexts.GetShare(stage.TurnLimitRate)</td>
                 }
+                @foreach (var name in CollisionNames)
+                {
+                    <td @key="name" style="text-align: right">
+                        <FigureValue Figure="TrainingTexts.GetCollisions(stage, name)" />
+                    </td>
+                }
                 <td style="text-align: right">
                     @(stage.AverageWonSteps is { } steps ? Format.OneDecimal(steps) : Format.None)
                 </td>
                 <td style="text-align: right">@Format.Duration(stage.RunningSeconds)</td>
+                <td style="text-align: right; white-space: nowrap">@EpisodeTimeTexts.Get(stage.SecondsPerEpisode)</td>
+                <td style="text-align: right; white-space: nowrap">@TimeLeftText.GetStage(Training, stage)</td>
                 <td>
                     <span class="d-inline-flex align-center gap-1">
                         @TrainingTexts.GetStageState(Training, stage)
@@ -58,6 +77,20 @@
                         }
                     </span>
                 </td>
+                @if (CanRun)
+                {
+                    <td style="white-space: nowrap">
+                        @if (TrainingTexts.IsFinished(stage))
+                        {
+                            <MudButton Size="Size.Small" Color="Color.Primary" title="@ModelText"
+                                       aria-label="@($"Run stage {stage.Number}")"
+                                       Href="@Routes.GetRun(Training.Id, stage.Number)">Run</MudButton>
+                            <MudButton Size="Size.Small" Color="Color.Primary" title="@ModelText"
+                                       aria-label="@($"Start series with stage {stage.Number}")"
+                                       Href="@Routes.GetStartSeries(Training.Id, stage.Number)">Start series</MudButton>
+                        }
+                    </td>
+                }
             </tr>
         }
     </tbody>
@@ -67,12 +100,21 @@
 </MudText>
 
 @code {
+    private const string ModelText =
+        "Plays with the model that the training has now, not with the one from the end of this stage: only the latest is kept.";
+
     [Parameter, EditorRequired]
     public TrainingDto Training { get; set; } = null!;
 
     private TrainingStageDto? Current => TrainingTexts.GetCurrentStage(Training);
 
-    private bool HasEnemies => Training.Enemies.Count > 0;
+    private bool CanRun => TrainingTexts.GetStageToRun(Training) is not null;
+
+    private IReadOnlyList<string> CollisionNames => HasEnemies
+        ? [CollisionTexts.BlockedSteps, CollisionTexts.WalkedIntoEnemy, CollisionTexts.EnemiesInEachOthersWay]
+        : [CollisionTexts.BlockedSteps];
+
+    private bool HasEnemies => Training.Stages.Any(stage => stage.WithEnemies);
 
     private static string GetBelowText(TrainingStageDto stage) => $"Below the threshold of {stage.ThresholdPercent}%";
 }

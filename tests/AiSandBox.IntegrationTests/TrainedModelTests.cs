@@ -29,15 +29,77 @@ public sealed class TrainedModelTests
     public required TestContext TestContext { get; init; }
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
-    [ClassCleanup]
-    public static async Task RemoveServer()
+    /// <summary>
+    /// Spec 0021, AC-19 to AC-22: whole series with scripted steps. The hero plays with a model that knows no enemies, or without one.
+    /// <code>
+    /// 1 . A 2 . E      1 2 E . . A #
+    /// . . . . . .      # . . . . . .
+    /// </code>
+    /// </summary>
+    [TestMethod]
+    public async Task CollisionsOfScriptedEpisodesAreThoseCountedByHand()
     {
-        if (server is not null)
+        const string lane = """
+            {"width":6,"height":2,"objects":[{"id":1,"kind":"actor","x":2,"y":1},{"id":2,"kind":"exit","x":5,"y":1},
+            {"id":20,"kind":"enemy","x":0,"y":1},{"id":30,"kind":"enemy","x":3,"y":1}]}
+            """;
+        const string corner = """
+            {"width":7,"height":2,"objects":[{"id":1,"kind":"actor","x":5,"y":1},{"id":2,"kind":"exit","x":2,"y":1},
+            {"id":3,"kind":"block","x":6,"y":1},{"id":4,"kind":"block","x":0,"y":0},
+            {"id":20,"kind":"enemy","x":0,"y":1},{"id":30,"kind":"enemy","x":1,"y":1}]}
+            """;
+        await using var scenario = await StartAsync();
+        var model = await TrainAsync(scenario, "Blind for enemies");
+        scenario.Brain.Plays = (key, step) => (key.SeriesSeed, key.Number, step) switch
         {
-            await server.DisposeAsync();
+            // Into an enemy that it sees.
+            (31 or 32, 1, 1) => ActorAction.Right,
+
+            // Down, and from there into one that is a diagonal step away: further than its radius of 1.
+            (32, 2, 1) => ActorAction.Down,
+            (32, 2, 2) => ActorAction.UpRight,
+
+            // The hero stays, the first enemy too, and the second one comes.
+            (32, 3, 3) => ActorAction.Left,
+
+            // The hero: block, edge, stays. The first enemy: other enemy, block, edge, free cell, exit. The second one stays.
+            (33, 1, 1) => ActorAction.Right,
+            (33, 1, 2) => ActorAction.Up,
+            (33, 1, 4) => ActorAction.Right,
+            (33, 1, 5) => ActorAction.Down,
+            (33, 1, 6) => ActorAction.Up,
+            (33, 1, 7) => ActorAction.DownRight,
+            (33, 1, 8) => ActorAction.UpRight,
+            _ => ActorAction.Stay,
+        };
+
+        var ofModel = await PlayAsync(31, 1, lane, $"\"brain\":\"{Brain}\",\"modelId\":{model}");
+        Assert.AreEqual((new CountedShareDto(0, 1), new CountedShareDto(1, 1)), (ofModel.BlockedSteps, ofModel.WalkedIntoEnemy));
+        Assert.IsNull(ofModel.EnemiesInEachOthersWay!.Value, "No enemy had a turn.");
+
+        var caught = await PlayAsync(32, 3, lane, "\"brain\":\"Random\",\"visionRadius\":1");
+        Assert.AreEqual(3, caught.Losses.Single(loss => loss.Outcome == "Caught").Episodes);
+        Assert.AreEqual((new CountedShareDto(0, 4), new CountedShareDto(1, 3)), (caught.BlockedSteps, caught.WalkedIntoEnemy));
+
+        var blocked = await PlayAsync(33, 1, corner, "\"brain\":\"Random\",\"visionRadius\":-1");
+        Assert.AreEqual((new CountedShareDto(2, 3), new CountedShareDto(1, 6)), (blocked.BlockedSteps, blocked.EnemiesInEachOthersWay));
+        Assert.AreEqual((0, null), (blocked.Series.Won, blocked.WalkedIntoEnemy!.Value), "Nobody was caught.");
+
+        async Task<SeriesFiguresDto> PlayAsync(long seed, int episodes, string map, string hero)
+        {
+            scenario.Brain.Know(seed, episodes);
+            var (status, body) = await scenario.PostSeriesAsync(
+                $$$"""
+                {"episodes":{{{episodes}}},"seed":{{{seed}}},"maxTurns":1,"map":{{{map}}},{{{hero}}},
+                "enemies":{"speed":5,"visionRadius":1,"brain":"Random"}}
+                """);
+            Assert.AreEqual(HttpStatusCode.Created, status, body);
+            var id = JsonElement.Parse(body).GetProperty("id").GetInt64();
+            await scenario.WaitForStateAsync(id, "Completed");
+            return (await scenario.ReadAsync<SeriesComparisonDto>($"/statistics?seriesId={id}")).Series.Single();
         }
     }
 

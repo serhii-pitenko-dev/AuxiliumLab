@@ -34,4 +34,13 @@ public sealed class StatisticsController : ControllerBase
 
         return (await listFigures.ExecuteAsync(page.Skip, page.Take, cancellationToken)).ToDto();
     }
+
+    /// <summary>All completed series at one moment, the highest id first.</summary>
+    [HttpGet("series/ids")]
+    public async Task<ActionResult<IReadOnlyList<ListedRowDto>>> ListIds(
+        [FromServices] IListFiguresIds listIds, CancellationToken cancellationToken)
+    {
+        var series = await listIds.ExecuteAsync(cancellationToken);
+        return series.Select(item => item.ToDto()).ToArray();
+    }
 }

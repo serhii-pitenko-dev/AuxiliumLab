@@ -11,6 +11,12 @@ namespace AiSandBox.Simulation.Domain;
 internal readonly record struct StageCounts(
     long Episodes, int LatestEpisodes, int LatestWon, long LatestWonSteps, int LatestCaught = 0)
 {
+    /// <summary>The steps of the hero in the last ones. Null when they were not counted.</summary>
+    public long? LatestSteps { get; init; }
+
+    /// <summary>Of the last ones. Null when they were not counted.</summary>
+    public CollisionSums? LatestCollisions { get; init; }
+
     /// <summary>How many of the last ones were a success of the side.</summary>
     public int GetLatestSuccess(ActorSide side) => side == ActorSide.Hero ? LatestWon : LatestCaught;
 }

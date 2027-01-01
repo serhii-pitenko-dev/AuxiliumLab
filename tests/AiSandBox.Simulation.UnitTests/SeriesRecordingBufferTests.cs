@@ -69,9 +69,13 @@ public sealed class SeriesRecordingBufferTests
     [DataRow("shutdown", 4)]
     public async Task RequestDuringThePauseEndsTheRun(string request, int threads)
     {
-        await using var host = new SeriesTestHost(bufferBytes: Tiny);
+        CountingRunner? runner = null;
+        await using var host = new SeriesTestHost(bufferBytes: Tiny, wrapRunner: real => runner = new CountingRunner(real));
         await host.StartReadyWorkerAsync();
         var (id, heldSave) = await PauseAsync(host, threads);
+
+        // An episode whose brain has answered, but that has not ended yet, would be cancelled by the request.
+        await runner!.UntilEndedAsync(threads + 1);
 
         if (request == "shutdown")
         {
@@ -150,5 +154,24 @@ public sealed class SeriesRecordingBufferTests
 
         Assert.HasCount(threads + 1, host.Brain.Started);
         return (id, heldSave);
+    }
+
+    /// <summary>Counts the episodes that have ended. After that a stop or a shutdown does not lose their results.</summary>
+    private sealed class CountingRunner(IEpisodeRunner real) : IEpisodeRunner
+    {
+        private readonly StateWatch watch = new();
+        private int ended;
+
+        public Task UntilEndedAsync(int count) =>
+            watch.UntilAsync(() => Volatile.Read(ref ended) >= count, $"{count} episodes have ended");
+
+        public async Task<EpisodeResult> RunAsync(
+            EpisodeSetup setup, IEpisodeListener listener, CancellationToken cancellationToken)
+        {
+            var result = await real.RunAsync(setup, listener, cancellationToken);
+            Interlocked.Increment(ref ended);
+            watch.Pulse();
+            return result;
+        }
     }
 }

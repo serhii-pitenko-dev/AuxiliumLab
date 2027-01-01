@@ -30,6 +30,9 @@ public sealed record TrainingPointDto
     /// <summary>The steps of the hero in the episodes of this point.</summary>
     public required long Steps { get; init; }
 
+    /// <summary>In the same episodes. Null when they were played before this was counted.</summary>
+    public required CollisionSumsDto? Collisions { get; init; }
+
     /// <summary>The sides that learn, the hero first.</summary>
     public required IReadOnlyList<TrainingPointSideDto> Sides { get; init; }
 }

@@ -30,6 +30,9 @@ internal sealed class TrainingStageMapping : IEntityTypeConfiguration<TrainingSt
         builder.Property(stage => stage.LatestWon).HasColumnName("latest_won");
         builder.Property(stage => stage.LatestWonSteps).HasColumnName("latest_won_steps");
         builder.Property(stage => stage.LatestCaught).HasColumnName("latest_caught");
+        builder.Property(stage => stage.LatestSteps).HasColumnName("latest_steps");
+        builder.ComplexProperty(
+            stage => stage.LatestCollisions, collisions => collisions.HasCollisionColumns(prefix: "latest_"));
         builder.Property(stage => stage.RunningTime).HasColumnName("running_time");
     }
 }

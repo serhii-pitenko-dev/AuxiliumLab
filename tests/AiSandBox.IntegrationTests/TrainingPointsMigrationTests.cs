@@ -10,13 +10,15 @@ namespace AiSandBox.IntegrationTests;
 [DoNotParallelize]
 public sealed class TrainingPointsMigrationTests
 {
-    /// <summary>With xmin: the migration must not write any row.</summary>
+    /// <summary>With xmin where no migration must write. The other three get the way of the enemies (feature 0021).</summary>
     private static readonly string[] OldRows =
     [
         .. new[]
         {
             "trainings", "training_stages", "trained_models", "series", "presets", "episode_results",
-        }.Select(table => $"SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.{table} item ORDER BY 1"),
+        }.Select(table =>
+            $"SELECT concat_ws(' ', to_jsonb(item) - '{{enemy_way,enemy_value,{SavedRows.CollisionsOfResults},{SavedRows.CollisionsOfStages}}}'::text[], "
+            + $"{(table is "trainings" or "series" or "presets" ? "NULL" : "xmin")}) FROM simulation.{table} item ORDER BY 1"),
     ];
 
     private static readonly byte[] Model = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "model-v2-r3.onnx"));
@@ -28,17 +30,8 @@ public sealed class TrainingPointsMigrationTests
     private CancellationToken Token => TestContext.CancellationToken;
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     [TestMethod]
     public async Task OldTrainingsStayWithoutPointsAndQueuedOnesGetThem()
@@ -71,11 +64,38 @@ public sealed class TrainingPointsMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 1), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 3), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);
         }
+
+        // Spec 0021, requirement 28: everything has its number as a fixed one, except on a ready map.
+        Assert.AreSequenceEqual(
+            ["0 true"],
+            await PostgresServer.QueryAsync(
+                database,
+                """
+                SELECT concat_ws(' ', count(*) FILTER (WHERE (way, value) IS DISTINCT FROM (CASE WHEN number IS NOT NULL THEN 1 END, number)),
+                    (max(number) > 0)::text)
+                FROM (
+                    SELECT enemy_way AS way, enemy_value AS value, enemy_count AS number FROM simulation.trainings
+                    UNION ALL SELECT enemy_way, enemy_value, map_enemy_count FROM simulation.series
+                    UNION ALL SELECT enemy_way, enemy_value, map_enemy_count FROM simulation.presets) item
+                """,
+                Token));
+
+        // Spec 0021, requirement 17: what was not counted is null and not 0.
+        Assert.AreSequenceEqual(
+            ["0 0"],
+            await PostgresServer.QueryAsync(
+                database,
+                $"""
+                SELECT concat_ws(' ',
+                    (SELECT count(*) FROM simulation.episode_results WHERE num_nonnulls({SavedRows.CollisionsOfResults}) > 0),
+                    (SELECT count(*) FROM simulation.training_stages WHERE num_nonnulls({SavedRows.CollisionsOfStages}) > 0))
+                """,
+                Token));
 
         Assert.AreSequenceEqual(
             ["0"], await PostgresServer.QueryAsync(database, "SELECT count(*)::text FROM simulation.training_points", Token));

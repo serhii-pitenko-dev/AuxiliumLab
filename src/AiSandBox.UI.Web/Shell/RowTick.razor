@@ -1,0 +1,34 @@
+@* The box in a row. A click on it does not open the row. *@
+<div class="d-inline-flex" @onclick:stopPropagation="true">
+    <MudCheckBox T="bool" Value="@Selection.IsTicked(Row.Id)" ValueChanged="TickAsync" Dense="true"
+                 aria-label="@($"Select {Label}")" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public RowSelection Selection { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public ListedRowDto Row { get; set; } = null!;
+
+    /// <summary>Names the row for screen readers.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public EventCallback OnChange { get; set; }
+
+    private Task TickAsync(bool isTicked)
+    {
+        if (isTicked)
+        {
+            Selection.Tick([Row]);
+        }
+        else
+        {
+            Selection.Untick([Row.Id]);
+        }
+
+        return OnChange.InvokeAsync();
+    }
+}

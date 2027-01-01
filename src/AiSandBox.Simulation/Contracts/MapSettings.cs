@@ -15,7 +15,10 @@ public sealed record MapSettings
     /// </summary>
     public int BlockSharePercent { get; init; } = 20;
 
-    /// <summary>0 to 50. The map gets fewer when there is no room for them.</summary>
+    /// <summary>
+    /// 0 to 50. The map gets fewer when there is no room for them. It is calculated when the settings that the map belongs to
+    /// have an <see cref="SharedKernel.EnemyAmount"/>.
+    /// </summary>
     public int EnemyCount { get; init; }
 
     /// <summary>

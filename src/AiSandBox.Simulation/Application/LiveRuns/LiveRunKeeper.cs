@@ -42,17 +42,18 @@ internal sealed class LiveRunKeeper(
     public Guid Start(
         LiveRunSettings settings, long seed, LiveRunModel? model = null, LiveRunModel? enemyModel = null)
     {
+        var (map, amount) = EnemyRules.Calculate(settings.Map, settings.EnemyAmount);
         var setup = EpisodeSetupValidator.Validate(new EpisodeSetup
         {
             Seed = EpisodeSeed.Derive(seed, number: 1),
-            Map = settings.Map,
+            Map = map,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
             VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
             Enemies = settings.Enemies,
         });
-        var (map, enemies) = EnemyRules.ToSaved(settings.Map, settings.Enemies, settings.Map.EnemyCount);
+        (map, var enemies) = EnemyRules.ToSaved(map, settings.Enemies);
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(closed, this);
@@ -67,7 +68,12 @@ internal sealed class LiveRunKeeper(
             }
 
             var entry = new Entry(
-                gate, ids.Create(), settings with { Map = map!, Enemies = enemies }, seed, model?.Name, enemyModel?.Name);
+                gate,
+                ids.Create(),
+                settings with { Map = map, EnemyAmount = amount, Enemies = enemies },
+                seed,
+                model?.Name,
+                enemyModel?.Name);
 
             // On another thread: nothing of the episode runs under the lock. The trace of the request goes with it.
             entry.Completion = Task.Run(

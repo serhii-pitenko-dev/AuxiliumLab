@@ -8,10 +8,22 @@ namespace AiSandBox.Api.Dtos;
 public sealed record EnemySettingsDto
 {
     /// <summary>
-    /// How many. A map gets fewer when there is no room for them. Must be omitted when the map is not generated, also 0: then
-    /// the enemies are those of the map.
+    /// How the number is set, one of <see cref="EnemyOptionsDto.Ways"/>. Omitted: FixedNumber. Must be omitted when the map is not
+    /// generated.
+    /// </summary>
+    public string? Way { get; init; }
+
+    /// <summary>
+    /// How many, with the way FixedNumber. A map gets fewer when there is no room for them. Must be omitted with another way and
+    /// when the map is not generated, also 0: then the enemies are those of the map.
     /// </summary>
     public int? Count { get; init; }
+
+    /// <summary>
+    /// With every other way, and required there. The number for a map follows from it, at most the maximum of
+    /// <see cref="EnemyOptionsDto.Count"/>. Must be omitted with FixedNumber, also 0.
+    /// </summary>
+    public decimal? Value { get; init; }
 
     /// <summary>
     /// The smallest distance to the hero at the start: the larger one of the differences in X and Y. Must be omitted when the map

@@ -366,7 +366,9 @@ internal sealed class SeriesRun : IQueueRun, IDisposable
             result.Steps,
             result.AllSteps,
             result.BlockedSteps,
-            result.ShortestPath);
+            result.ShortestPath,
+            result.WalkedIntoEnemy,
+            result.EnemyStepsBlockedByEnemy);
 
         // Outside the lock: a long recording takes a while.
         var recording = recorder is not null && matches!(seriesResult) ? recorder.Write() : null;

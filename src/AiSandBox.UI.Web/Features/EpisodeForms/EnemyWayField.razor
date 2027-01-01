@@ -1,0 +1,33 @@
+@* How the number of the enemies is set. The value has a field of its own: EnemyValueField. *@
+@using AiSandBox.SharedKernel
+<FieldPlace Setting="SettingTexts.EnemyWay" Layout="Layout" Width="@(Layout == FieldLayout.Row ? "9.75rem" : "7.5rem")"
+            MaxWidth="@(Layout == FieldLayout.Row ? null : "11rem")" Shown="@NameTexts.GetWay(Value)" Error="@GetError(Value)"
+            IsListOpen="isOpen">
+    <MudSelect T="EnemyWay" @attributes="context" Value="Value" ValueChanged="ValueChanged" OpenChanged="@(value => isOpen = value)"
+               RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="NameTexts.GetWay" Validation="GetError">
+        @foreach (var way in Options.Ways.Select(EnemyAmounts.GetWay))
+        {
+            <MudSelectItem @key="way" T="EnemyWay" Value="way">@NameTexts.GetWayInList(way)</MudSelectItem>
+        }
+    </MudSelect>
+</FieldPlace>
+
+@code {
+    private bool isOpen;
+
+    [Parameter, EditorRequired]
+    public EnemyOptionsDto Options { get; set; } = null!;
+
+    [Parameter]
+    public FieldLayout Layout { get; set; } = FieldLayout.Compact;
+
+    [Parameter, EditorRequired]
+    public EnemyWay Value { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<EnemyWay> ValueChanged { get; set; }
+
+    /// <summary>What the server said about it.</summary>
+    [Parameter, EditorRequired]
+    public Func<EnemyWay, string?> GetError { get; set; } = null!;
+}

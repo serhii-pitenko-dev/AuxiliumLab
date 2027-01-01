@@ -304,7 +304,7 @@ public sealed class StartSeriesPageTests
         var page = context.RenderPage<StartSeriesPage>();
 
         Assert.Contains("Presets are not available", GetRow(page, 0).Markup);
-        Assert.IsTrue(GetPresets(page, 0).Instance.Disabled);
+        Assert.IsTrue(IsDisabled(GetRow(page, 0), "Preset"));
         Assert.AreEqual("10", GetValue(GetRow(page, 0), "Width"));
         Click(page, "Run");
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
@@ -399,8 +399,10 @@ public sealed class StartSeriesPageTests
         var page = context.RenderPage<StartSeriesPage>();
         ClickIn(GetRow(page, 0), "Duplicate");
 
-        Assert.AreSequenceEqual(["Random", "GoRight"], UiTestContext.ChooseBrain(page, GetRow(page, 0), "GoRight"));
-        Assert.AreSequenceEqual(["Random", "GoRight"], UiTestContext.ChooseBrain(page, GetRow(page, 1), "GoRight"));
+        Assert.AreSequenceEqual(
+            [UiTestContext.RandomInList, UiTestContext.GoRightInList], UiTestContext.ChooseBrain(page, GetRow(page, 0), "GoRight"));
+        Assert.AreSequenceEqual(
+            [UiTestContext.RandomInList, UiTestContext.GoRightInList], UiTestContext.ChooseBrain(page, GetRow(page, 1), "GoRight"));
         UiTestContext.ChooseBrain(page, GetRow(page, 1), "Random");
         Click(page, "Run");
 
@@ -518,7 +520,7 @@ public sealed class StartSeriesPageTests
         await SwitchAsync(page, "Record episodes", isOn: true);
 
         Assert.AreEqual(label, GetInput(page, label).GetAttribute("aria-label"));
-        Assert.StartsWith(label, GetInput(page, label).Closest("[title]")!.GetAttribute("title"));
+        Assert.AreEqual(label, page.GetHelp(label).Setting.Label);
         if (hint is not null)
         {
             Assert.AreEqual(hint, page.GetDescription(label).TextContent.Trim());
@@ -561,7 +563,7 @@ public sealed class StartSeriesPageTests
         Click(page, "Run");
 
         page.WaitForAssertion(() => Assert.AreEqual("Not this.", page.GetDescription(label).TextContent.Trim()));
-        Assert.EndsWith("Not this.", GetInput(page, label).Closest("[title]")!.GetAttribute("title"));
+        Assert.AreEqual("Not this.", page.GetHelp(label).Note);
     }
 
     [TestMethod]
@@ -596,7 +598,8 @@ public sealed class StartSeriesPageTests
         var page = context.RenderPage<StartSeriesPage>();
         await ChooseAsync(page, 0, Large);
 
-        ClickIn(GetRow(page, 0), "Delete preset");
+        page.OpenPresets(GetRow(page, 0));
+        page.Click("Delete preset Large");
         page.WaitForElement(".mud-dialog");
         ClickDialog(page, isConfirmed ? "Delete preset" : "Back");
 
@@ -627,8 +630,13 @@ public sealed class StartSeriesPageTests
         page.WaitForElement(".mud-dialog");
         ClickDialog(page, isConfirmed ? "Leave" : "Back");
 
-        page.WaitForAssertion(() => Assert.IsEmpty(page.FindAll(".mud-dialog")));
-        // Not LocationChanged: the test double raises it on another thread, where a component of MudBlazor throws.
+        if (!isConfirmed)
+        {
+            page.WaitForAssertion(() => Assert.IsEmpty(page.FindAll(".mud-dialog")));
+        }
+
+        // Neither LocationChanged nor, after leaving, the closed dialog: the test double can raise the event on another thread.
+        // There the provider of the dialogs of MudBlazor throws, and sometimes loses the drawing that takes the dialog away.
         var history = ((BunitNavigationManager)navigation).History;
         Assert.IsTrue(SpinWait.SpinUntil(() => history.Count == 1, TimeSpan.FromSeconds(30)));
         Assert.AreEqual(isConfirmed ? NavigationState.Succeeded : NavigationState.Prevented, history.Single().State);
@@ -685,11 +693,8 @@ public sealed class StartSeriesPageTests
     private static IRenderedComponent<BatchRowCard> GetRow(IRenderedComponent<MainLayout> page, int index) =>
         page.FindComponents<BatchRowCard>()[index];
 
-    private static IRenderedComponent<MudSelect<PresetDto>> GetPresets(IRenderedComponent<MainLayout> page, int row) =>
-        GetRow(page, row).FindComponent<MudSelect<PresetDto>>();
-
     private static Task ChooseAsync(IRenderedComponent<MainLayout> page, int row, PresetDto preset) =>
-        page.InvokeAsync(() => GetPresets(page, row).Instance.ValueChanged.InvokeAsync(preset));
+        page.InvokeAsync(() => GetRow(page, row).FindComponent<PresetField>().Instance.ValueChanged.InvokeAsync(preset));
 
     private static Task ChooseOutcomeAsync(IRenderedComponent<MainLayout> page, string outcome) =>
         page.InvokeAsync(() => page.FindComponent<BatchSettings>().FindComponent<MudSelect<string>>().Instance

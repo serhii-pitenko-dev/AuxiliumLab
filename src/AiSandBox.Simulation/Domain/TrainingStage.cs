@@ -45,6 +45,11 @@ internal sealed class TrainingStage
 
     public int LatestCaught { get; private set; }
 
+    /// <summary>Null, like the collisions, before the stage has played and when it did before feature 0021.</summary>
+    public long? LatestSteps { get; private set; }
+
+    public CollisionSums? LatestCollisions { get; private set; }
+
     public TimeSpan RunningTime { get; private set; }
 
     /// <summary>It has a result, and the models that have learned were saved with it.</summary>
@@ -64,6 +69,7 @@ internal sealed class TrainingStage
         Require(TrainingStageState.Running);
         ArgumentOutOfRangeException.ThrowIfLessThan(elapsed, TimeSpan.Zero);
         (Episodes, LatestEpisodes, LatestWon, LatestWonSteps, LatestCaught) = counts;
+        (LatestSteps, LatestCollisions) = (counts.LatestSteps, counts.LatestCollisions);
         RunningTime += elapsed;
     }
 

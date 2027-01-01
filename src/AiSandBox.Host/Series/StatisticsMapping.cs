@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.Simulation.Contracts;
 using AiSandBox.Statistics.Contracts;
 
 namespace AiSandBox.Host.Series;
@@ -19,9 +20,14 @@ internal static class StatisticsMapping
         Losses = [.. figures.Losses.Select(loss => new LossCountDto(loss.Outcome.ToString(), loss.Episodes))],
         WonSteps = figures.WonSteps.ToDto(),
         WonTurns = figures.WonTurns.ToDto(),
-        BlockedStepShare = figures.BlockedStepShare,
+        BlockedSteps = figures.BlockedSteps.ToDto(),
+        EpisodesWithCollisions = figures.EpisodesWithCollisions,
+        WalkedIntoEnemy = figures.WalkedIntoEnemy?.ToDto(),
+        EnemiesInEachOthersWay = figures.EnemiesInEachOthersWay?.ToDto(),
         PathRatio = figures.PathRatio,
     };
+
+    public static CountedShareDto ToDto(this CountedShare share) => new(share.Count, share.Of);
 
     private static ValueSpreadDto? ToDto(this ValueSpread? spread) =>
         spread is null ? null : new ValueSpreadDto(spread.Average, spread.Median, spread.Min, spread.Max);

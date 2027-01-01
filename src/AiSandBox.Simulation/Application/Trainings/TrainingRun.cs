@@ -31,6 +31,7 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
     private readonly IDecisionService brains;
     private readonly IModelInputs modelInputs;
     private readonly ITrainedModelLoader modelLoader;
+    private readonly RunningTimeLeft timeLeft;
     private readonly TimeProvider timeProvider;
     private readonly ILogger<TrainingRun> logger;
     private readonly ILogger<EpisodeRunner> episodeLogger;
@@ -53,6 +54,7 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
     // The fields below are used only by the run.
 
     private readonly PointRecorder recorder;
+    private readonly LearningPace pace = new();
 
     /// <summary>
     /// Points that were made and are not saved yet. They go into the next save, whatever it saves, and leave the list when it has
@@ -76,6 +78,7 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
         IDecisionService brains,
         IModelInputs modelInputs,
         ITrainedModelLoader modelLoader,
+        RunningTimeLeft timeLeft,
         TimeProvider timeProvider,
         ILogger<TrainingRun> logger,
         ILogger<EpisodeRunner> episodeLogger)
@@ -90,6 +93,7 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
         this.brains = brains;
         this.modelInputs = modelInputs;
         this.modelLoader = modelLoader;
+        this.timeLeft = timeLeft;
         this.timeProvider = timeProvider;
         this.logger = logger;
         this.episodeLogger = episodeLogger;
@@ -171,6 +175,7 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
         }
         finally
         {
+            timeLeft.Clear();
             Task pending;
             lock (gate)
             {
@@ -274,9 +279,22 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
             : new TrainerStage(
                 stage.Games, RolloutRules.DecisionsWithEnemies, RolloutRules.MinLastDecisionsWithEnemies);
         var answer = await session.StartStageAsync(trainerStage, await games.StartAsync(), token);
+        pace.StartStage(
+            stage.Settings.Episodes,
+            stages.Where(other => other.Number > stage.Number).Sum(other => (long)other.Settings.Episodes),
+            GetRunningTime());
+        var ended = games.Counts.Episodes;
+        PublishTimeLeft();
         for (var message = 1L; ; message++)
         {
             var step = await games.PlayAsync(answer.Actions);
+            if (games.Counts.Episodes != ended)
+            {
+                // Before the trainer learns: its pause can be long, and these episodes are no longer missing.
+                ended = games.Counts.Episodes;
+                PublishTimeLeft();
+            }
+
             var canEnd = stage.StepsPerGame is not { } length || message % length == 0;
             if (rollout is not null && canEnd)
             {
@@ -293,12 +311,20 @@ internal sealed class TrainingRun : IQueueRun, IDisposable
 
             answer = await session.StepAsync(step, token);
             AddPoint(recorder.EndMessage(answer.Learned, GetRunningTime()));
+            if (answer.Learned.Count > 0)
+            {
+                pace.AddLearning(ended, GetRunningTime());
+                PublishTimeLeft();
+            }
+
             if (rollout is null && (answer.Learned.Count > 0
                 || timeProvider.GetElapsedTime(lastSaveTime) >= ProgressInterval))
             {
                 await SaveProgressAsync(games.Counts, answer.Learnings);
             }
         }
+
+        void PublishTimeLeft() => timeLeft.Publish(Id, stage.Number, pace.GetTimeLeft(ended));
     }
 
     private void AddPoint(TrainingPoint? point)

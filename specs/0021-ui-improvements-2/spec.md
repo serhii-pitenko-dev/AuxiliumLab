@@ -1,11 +1,11 @@
 ---
 id: 0021-ui-improvements-2    # <feature>: folder name; dependencies live only in specs/queue.md
 status: approved       # draft | approved
-approved: 2026-12-27   # date, set by the architect only after the user's explicit approval
+approved: 2026-12-31   # date, set by the architect only after the user's explicit approval
 ---
 # Improvements of the UI, the statistics and the enemies, and faster tests
 
-> Points marked **(proposed)** are choices of the architect. The user approved them with the whole text on 2026-12-27.
+> Points marked **(proposed)** are choices of the architect. The user approved them with the whole text on 2026-12-27. Reopened and approved again by the user on 2026-12-31 for W-14 only: the place of the time left (requirement 9) and requirement 43.
 
 ## Problem
 Old trainings, series and recordings pile up, and today they can only be removed one by one (recordings: only all of a series). A few other places of the UI mislead or lack information: the name of a new training stops following the settings once the user has typed one, the preset buttons seem to belong to the brain, a running training does not say how long it will still take, and to repeat a training or run with one change, all its settings have to be typed again.
@@ -34,6 +34,7 @@ All of it is one spec by decision of the user (2026-12-27). It has five parts, b
   | W-11 | Lists: readable names with a very short explanation in brackets (2026-12-27) | 35 |
   | W-12 | Tests: a much shorter full run, and only one full run per spec, at its end (2026-12-27) | 36 to 41 |
   | W-13 | New training: the settings in one row, every label on the line of its value (2026-12-27) | 42 |
+  | W-14 | How long one episode takes: per stage of a training, and as a value of its own in the reports, not in a chart; the time left per stage in the same table (2026-12-27, 2026-12-31) | 9, 43 |
 - Out of scope:
   - Undo, a recycle bin, or deletion by a filter ("all failed").
   - Stop or resume of several rows at once.
@@ -91,7 +92,8 @@ All of it is one spec by decision of the user (2026-12-27). It has five parts, b
    - *Whole training*, marked with *roughly*: the time of the stage and the episodes of all waiting stages, multiplied by the same time per episode, as if they were played at the speed of now. It gets better with every stage. With the last stage only one number is shown.
    - A tooltip says from how many episodes and learnings both are calculated, that without enemies the last rollout is played to its end, and that the rough number is usually too low while larger maps are still to come and too high when the training ends early below its threshold.
    - While the window is not full, also at the start of every stage, *not known yet* is shown for both. When the number of episodes is reached and the stage has not ended yet, it shows *finishing*, also with a window that is not full, and the whole training has the time of the waiting stages. Nothing is shown when the training is not running, also when a stage of a failed training still has the state *Running*. After a restart of Host the window begins again.
-   - Both are rounded so that they do not pretend to be exact, halves up: *less than a minute* below 1 minute, to minutes up to 1 hour, to 5 minutes from there on.
+   - *Place* (user decision, 2026-12-31): the table of the stages has the column *Time left* after *Time per episode* (requirement 43). The running stage has *about* and its time, *finishing* or *not known yet*; a waiting stage *roughly* and its episodes multiplied by the time per episode of the window, or *not known yet*; every other stage, and all of them when the training is not running, a dash. The time of the whole training stands in the heading that says that the training is running. There is no line of its own above the table any more. The tooltip is at the head of the column and at the time in the heading, with the mouse and the keyboard.
+   - All are rounded so that they do not pretend to be exact, halves up: *less than a minute* below 1 minute, to minutes up to 1 hour, to 5 minutes from there on.
 
 ### Default threshold
 10. **Threshold, % of found exits.** The default for a new training without enemies is 55 instead of 80, in the form and for a request without a threshold. This changes spec 0013, requirement 2 and spec 0014, requirement 19 only in this number.
@@ -358,6 +360,15 @@ Today a training has one number of enemies for all its stages. Three enemies on 
     - A text that does not fit, for example a name of 50 characters or a seed of 19 digits, is cut and is whole in the tooltip.
     - The table of the stages, Run and Start series keep their layout; there the label stays above the field.
 
+### Time per episode
+43. **Average time per episode** (user decision, 2026-12-31): the running time divided by the ended episodes. It is a value of its own and in no chart.
+   - *Stages*: the table on the page of a training has the column *Time per episode* after *Running time*, for every stage with at least one ended episode, also the running one; otherwise a dash. The pauses for learning are in it, because the running time contains them.
+   - *Training*: the settings on its page have *Average time per episode* after *Running time*: the running time of all stages divided by all their ended episodes.
+   - *Series*: the details of a series in *Series figures* have *Average time per episode*, with the number of threads in the same value, for example *12.3 ms with 12 threads*. The episodes are the won, lost and failed ones. A resumed series counts the time and the episodes of all its runs; the threads are those of the last one.
+   - A tooltip says that several episodes are played at the same time, so that one episode alone takes longer than this average: with *n* threads, or games at the same time, up to about *n* times.
+   - Host calculates it from the exact running time, not from the whole seconds that are shown, so short series do not get 0. The values are there for old trainings and series too; nothing new is saved.
+   - Shown with three significant digits: in milliseconds below 1 second, for example *0.416 ms* (user decision, 2026-12-31, so that quick series can be compared), in seconds below 1 minute, and like the running time from 1 minute on. Below 0.001 ms it is *less than 0.001 ms*.
+
 ### Faster tests
 Where the time goes, from the log of the last passed full run (2026-12-26, 253 integration tests, 15:10; times to 1 to 3 s) and a measurement of 2026-12-25 with 156 tests:
 
@@ -453,6 +464,8 @@ Whether a model learns well is never checked.
 - AC-52 [one-off]: Given New training in the browser with 1700 px, in all four modes with enemies and for *Hero* also without, with the longest automatic name and the largest values, then every row of requirement 42 is one line, the label is on the line of its value, and nothing overlaps or is cut without a tooltip. With 1000 px every field can be reached and read, and no label is parted from its field.
 - AC-53 [test]: Given New training (bUnit), then a range is shown only for the field with the focus, an error and the reason of a locked field always, and every field has its full label as its name for screen readers.
 - AC-54 [manual]: Given New training, when the user sets up a training with and without enemies, then the form is compact and clear.
+- AC-55 [test]: Given a running training with a finished, a running and two waiting stages, then the column *Time left* has a dash, *about*, and *roughly* with the episodes of each waiting stage multiplied by the time per episode of the window, and the heading has the time of the whole training. Before the window is full there is *not known yet*, in the last rollout *finishing*. Given a queued, completed or failed training, also with a stage still *Running*, then every stage has a dash and the heading has no time. There is no line with the time left above the table.
+- AC-56 [test]: Given stages, a training and series with known running times and episodes, then the average time per episode is the one calculated by hand, also with failed episodes, a resumed series and a running time below 1 second; without an ended episode it is a dash. A series shows its threads next to it. No chart offers the value.
 
 ## Constraints and assumptions
 - Constraints: deletion uses the existing commands and their rules (specs 0007, 0013, 0014); no new rule about what may be deleted. No change of the messages to the trainer: Host already knows everything that is counted. No new package; one new test project (requirement 37). The limit of 100,000 steps per episode stays.

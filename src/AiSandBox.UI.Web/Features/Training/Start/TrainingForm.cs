@@ -9,6 +9,9 @@ namespace AiSandBox.UI.Web.Features.Training.Start;
 /// <summary>A new training as its form has it, and its start. It begins with the defaults of Host.</summary>
 public sealed class TrainingForm
 {
+    /// <summary>The number grows with the maps of the stages, but not as fast as their area.</summary>
+    private const EnemyWay FirstEnemyWay = EnemyWay.Per10x10BySide;
+
     private readonly CommandSender commands;
 
     /// <summary>For the opponent and for all actors together: what holds in every episode.</summary>
@@ -16,8 +19,16 @@ public sealed class TrainingForm
 
     private readonly List<TrainingStageFields> stages = [];
 
-    /// <summary>The name that the user has given, null while it is <see cref="NameOfHost"/>.</summary>
+    /// <summary>
+    /// The name that is sent: typed, or kept with <see cref="KeepsName"/>, also when it equals <see cref="NameOfHost"/>. Null: Host
+    /// makes the name.
+    /// </summary>
     private string? ownName;
+
+    /// <summary>What the user has given, see <see cref="ThresholdPercent"/>.</summary>
+    private int? ownThresholdPercent;
+
+    private bool hasOwnThreshold;
 
     /// <summary>The value of <see cref="EpisodesPerStage"/> that the stages have got last.</summary>
     private int? appliedEpisodes;
@@ -66,7 +77,7 @@ public sealed class TrainingForm
         BlockSharePercent = Options.BlockSharePercent.Default;
         ActorSpeed = Options.ActorSpeed.Default;
         ownVisionRadius = Options.VisionRadius.Default;
-        EnemyCount = options.Enemies.Count.Default;
+        EnemyValue = options.Enemies.Value.Default;
         EnemyDistance = options.Enemies.Distance.Default;
         EnemySpeed = options.Enemies.Speed.Default;
         ownEnemyVisionRadius = options.Enemies.VisionRadius.Default;
@@ -81,7 +92,6 @@ public sealed class TrainingForm
         CatchBonus = GetFirst(defaults => defaults.EnemyRewards?.CatchBonus);
         ExitPenalty = GetFirst(defaults => defaults.EnemyRewards?.ExitPenalty);
         EnemyPenalty = GetFirst(defaults => defaults.EnemyRewards?.Penalty);
-        ThresholdPercent = Meaning.ThresholdPercent;
 
         EpisodesPerStage = appliedEpisodes = Mode.Episodes;
         ProposalWidth = Options.Width.Default;
@@ -99,17 +109,34 @@ public sealed class TrainingForm
     internal SideBrains EnemyBrains { get; }
 
     /// <summary>
-    /// Follows the settings as <see cref="NameOfHost"/> until the user changes it, and again after it was emptied or typed
-    /// back. A name of the user stays one when the settings give the same text later.
+    /// Follows the settings as <see cref="NameOfHost"/>. A name that is set here stays until it is emptied or the user changes a
+    /// setting, see <see cref="FollowWithName"/>. With <see cref="KeepsName"/> nothing else changes it, and an empty one is an error.
     /// </summary>
     internal string? Name
     {
         get => ownName ?? NameOfHost;
-        set => ownName = string.IsNullOrEmpty(value) || value == NameOfHost ? null : value;
+        set => ownName = !string.IsNullOrEmpty(value) ? value : KeepsName ? "" : null;
     }
+
+    /// <summary>The user has typed in the field of the name, perhaps the text that stands there already.</summary>
+    internal void KeepTypedName() => ownName ??= NameOfHost;
 
     /// <summary>Host makes the name, and adds the number of the training to it.</summary>
     internal bool HasNameOfHost => ownName is null;
+
+    /// <summary>No setting changes the name. Off: it is that of Host again.</summary>
+    internal bool KeepsName
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                ownName = value ? Name : null;
+            }
+        }
+    }
 
     /// <summary>Who learns, see <see cref="SetMode"/>.</summary>
     internal TrainingModeDto Mode { get; private set; }
@@ -119,39 +146,45 @@ public sealed class TrainingForm
     internal bool EnemiesLearn => Mode.Sides.Contains(ActorSides.Enemy);
 
     /// <summary>Only when the sides learn in turns.</summary>
-    internal int? LearningsPerPhase { get; set; }
+    internal int? LearningsPerPhase { get; set => Set(ref field, value); }
 
-    internal int? BlockSharePercent { get; set; }
+    internal int? BlockSharePercent { get; set => Set(ref field, value); }
 
     /// <summary>Of the hero, as are the radius and the brain below.</summary>
-    internal int? ActorSpeed { get; set; }
+    internal int? ActorSpeed { get; set => Set(ref field, value); }
 
     /// <summary>That of the model while <see cref="IsVisionRadiusFixed"/>.</summary>
     internal int? VisionRadius
     {
         get => IsVisionRadiusFixed ? modelVisionRadius : ownVisionRadius;
-        set => ownVisionRadius = value;
+        set => Set(ref ownVisionRadius, value);
     }
 
     /// <summary>Only when the hero does not learn, see <see cref="Choose"/>.</summary>
     internal BrainChoice Brain { get; private set; }
 
-    /// <summary>See <see cref="SetEnemyCount"/>.</summary>
-    internal int? EnemyCount { get; private set; }
+    /// <summary>What <see cref="EnemyValue"/> means, see <see cref="SetEnemyWay"/>.</summary>
+    internal EnemyWay EnemyWay { get; private set; } = FirstEnemyWay;
+
+    /// <summary>The number of enemies of every stage follows from it, see <see cref="SetEnemyValue"/>.</summary>
+    internal decimal? EnemyValue { get; private set; }
 
     /// <summary>The other settings of the enemies have a meaning, and their fields are shown.</summary>
-    internal bool HasEnemies => EnemyCount > 0;
+    internal bool HasEnemies => EnemyValue > 0;
+
+    /// <summary>This mode is not possible without them.</summary>
+    internal bool NeedsEnemies => Mode.WithoutEnemies is null;
 
     /// <summary>The smallest one to the hero at the start.</summary>
-    internal int? EnemyDistance { get; set; }
+    internal int? EnemyDistance { get; set => Set(ref field, value); }
 
-    internal int? EnemySpeed { get; set; }
+    internal int? EnemySpeed { get; set => Set(ref field, value); }
 
     /// <summary>That of the model while <see cref="IsEnemyVisionRadiusFixed"/>.</summary>
     internal int? EnemyVisionRadius
     {
         get => IsEnemyVisionRadiusFixed ? enemyModelVisionRadius : ownEnemyVisionRadius;
-        set => ownEnemyVisionRadius = value;
+        set => Set(ref ownEnemyVisionRadius, value);
     }
 
     /// <summary>Only when the enemies do not learn, see <see cref="ChooseForEnemies"/>.</summary>
@@ -168,38 +201,50 @@ public sealed class TrainingForm
 
     internal LimitsDto EnemyVisionRadiusLimits => EnemiesLearn ? Options.VisionRadius : EnemyOptions.VisionRadius;
 
-    /// <summary>From 1 when this mode needs enemies.</summary>
-    internal LimitsDto EnemyCountLimits =>
-        Mode.WithoutEnemies is null ? EnemyOptions.Count with { Min = Math.Max(1, EnemyOptions.Count.Min) } : EnemyOptions.Count;
-
     /// <summary>For the hero, as the two below.</summary>
-    internal decimal? ExitReward { get; set; }
+    internal decimal? ExitReward { get; set => Set(ref field, value); }
 
-    internal decimal? CaughtPenalty { get; set; }
+    internal decimal? CaughtPenalty { get; set => Set(ref field, value); }
 
-    internal decimal? Penalty { get; set; }
+    internal decimal? Penalty { get; set => Set(ref field, value); }
 
     /// <summary>For the enemies, as the three below.</summary>
-    internal decimal? CatchReward { get; set; }
+    internal decimal? CatchReward { get; set => Set(ref field, value); }
 
-    internal decimal? CatchBonus { get; set; }
+    internal decimal? CatchBonus { get; set => Set(ref field, value); }
 
-    internal decimal? ExitPenalty { get; set; }
+    internal decimal? ExitPenalty { get; set => Set(ref field, value); }
 
-    internal decimal? EnemyPenalty { get; set; }
+    internal decimal? EnemyPenalty { get; set => Set(ref field, value); }
 
     /// <summary>
     /// What has a meaning in this training: a setting whose default is null has none, so its field is not shown and it is not sent.
     /// </summary>
     internal TrainingDefaultsDto Meaning => HasEnemies ? Mode.WithEnemies : Mode.WithoutEnemies ?? Mode.WithEnemies;
 
-    internal int? ThresholdPercent { get; set; }
+    /// <summary>
+    /// The default follows the settings until the user gives a threshold, also one that equals the default (see
+    /// <see cref="KeepThreshold"/>).
+    /// </summary>
+    internal int? ThresholdPercent
+    {
+        get => hasOwnThreshold ? ownThresholdPercent : Meaning.ThresholdPercent;
+        set
+        {
+            if (value != ThresholdPercent)
+            {
+                FollowWithName();
+            }
+
+            (ownThresholdPercent, hasOwnThreshold) = (value, true);
+        }
+    }
 
     /// <summary>The number for all stages. They get it with <see cref="ApplyEpisodesPerStage"/>.</summary>
     internal int? EpisodesPerStage { get; set; }
 
     /// <summary>Null: Host draws it.</summary>
-    internal long? Seed { get; set; }
+    internal long? Seed { get; set => Set(ref field, value); }
 
     /// <summary>In the order in which they will be sent.</summary>
     internal IReadOnlyList<TrainingStageFields> Stages => stages;
@@ -208,7 +253,7 @@ public sealed class TrainingForm
     internal bool HasMarks => HasEnemies && Mode.CanHaveStagesWithoutEnemies;
 
     /// <summary>What marks a stage without enemies in a training with them. It does not count for the early end.</summary>
-    internal int? ThresholdWithoutEnemies => HasMarks ? Mode.WithoutEnemies?.ThresholdPercent : null;
+    internal int? ThresholdWithoutEnemies => HasMarks ? Options.ThresholdPercentWithoutEnemies : null;
 
     /// <summary>
     /// Only for <see cref="ProposeAsync"/>, as is the height. Not sent with the training, and never an obstacle for its start.
@@ -225,14 +270,17 @@ public sealed class TrainingForm
 
     /// <summary>
     /// The rows are still those of the last proposal, but the settings give others now. With enemies who learns, their number, their
-    /// distance and both speeds count. Without enemies nothing does: another speed never changes a row (spec 0015).
+    /// distance and both speeds count. Without enemies nothing does: another speed never changes a row (spec 0015). Not with too many
+    /// enemies for the map either: the field of the value says so, and Host would refuse it.
     /// </summary>
     internal bool NeedsProposal
     {
         get
         {
             var query = GetQuery(asked.Width, asked.Height);
-            return !IsLocked && query != asked && (HasEnemies || asked.EnemyCount > 0) && IsValid(query) && !AreStagesChanged();
+            return !IsLocked && query != asked && (HasEnemies || AsksForEnemies(asked)) && IsValid(query)
+                && !(GetEnemyCount(query.Width, query.Height) > EnemyAmount.MaxCount)
+                && !AreStagesChanged();
         }
     }
 
@@ -241,11 +289,13 @@ public sealed class TrainingForm
     {
         get
         {
-            var size = GetLargestStage() is { } stage ? $"{TrainingTexts.GetSize(stage.Width, stage.Height)} " : "";
+            var size = GetLargest(stages) is { } stage ? $"{TrainingTexts.GetSize(stage.Width, stage.Height)} " : "";
             var (learner, enemies) = HasEnemies
-                ? (Mode.Sides.Count > 1 ? "both " : HeroLearns ? "hero " : "enemies ", $" e{EnemyCount}")
+                ? (Mode.Sides.Count > 1 ? "both " : HeroLearns ? "hero " : "enemies ",
+                    $" e{new EnemyAmount(EnemyWay, EnemyValue!.Value).ToShortText()}")
                 : ("", "");
-            return $"PPO {learner}{size}b{BlockSharePercent} r{(HeroLearns ? VisionRadius : EnemyVisionRadius)}{enemies}";
+            var (radius, speed) = HeroLearns ? (VisionRadius, ActorSpeed) : (EnemyVisionRadius, EnemySpeed);
+            return $"PPO {learner}{size}b{BlockSharePercent} r{radius} s{speed}{enemies}";
         }
     }
 
@@ -277,6 +327,16 @@ public sealed class TrainingForm
     /// <summary>Why the last proposal failed.</summary>
     internal ApiException? ProposalFailure { get; private set; }
 
+    /// <summary>
+    /// Why no stages could be proposed for this number of enemies. It is no error of the value: the stages that are there can be right
+    /// with it. Null as soon as a setting has changed that the proposal depends on.
+    /// </summary>
+    internal string? ProposalRemark =>
+        ProposalFailure is { } failure && GetQuery(asked.Width, asked.Height) == asked
+            && (failure.GetFieldError("enemyCount") ?? failure.GetFieldError("enemyValue")) is { } reason
+            ? $"No stages for {TrainingTexts.GetSize(asked.Width, asked.Height)} were proposed: {reason}"
+            : null;
+
     /// <summary>Nothing can be sent, and no row changed.</summary>
     internal bool IsLocked => HasOpenStart || IsProposing;
 
@@ -293,33 +353,79 @@ public sealed class TrainingForm
         Height = options.Training.Height.Default,
         ActorSpeed = options.Training.ActorSpeed.Default,
         Learns = options.Training.Modes[0].Learns,
-        EnemyCount = options.Enemies.Count.Default,
+        EnemyWay = FirstEnemyWay.ToString(),
+        EnemyValue = options.Enemies.Value.Default,
         EnemySpeed = options.Enemies.Speed.Default,
         EnemyDistance = options.Enemies.Distance.Default,
     };
 
-    /// <summary>
-    /// The other mode has its own default threshold, which replaces the old one unless the user has changed that. A mode that needs
-    /// enemies gets one when there is none.
-    /// </summary>
+    /// <summary>A mode that needs enemies gets one when there is none.</summary>
     /// <param name="learns">The name of one of <see cref="TrainingOptionsDto.Modes"/>.</param>
-    internal void SetMode(string learns) => Change(() =>
+    internal void SetMode(string learns)
     {
-        Mode = Options.Modes.Single(mode => mode.Learns == learns);
-        if (Mode.WithoutEnemies is null && EnemyCount is null or 0)
+        if (learns == Mode.Learns)
         {
-            EnemyCount = 1;
+            return;
         }
-    });
 
-    /// <summary>As with <see cref="SetMode"/>, the default threshold follows.</summary>
-    internal void SetEnemyCount(int? count) => Change(() => EnemyCount = count);
+        Mode = Options.Modes.Single(mode => mode.Learns == learns);
+        if (NeedsEnemies && EnemyValue is null or 0)
+        {
+            EnemyValue = 1;
+        }
+
+        FollowWithName();
+    }
+
+    /// <summary>The value stays, also when it is not possible in the other way: then it is an error.</summary>
+    internal void SetEnemyWay(EnemyWay way)
+    {
+        if (way != EnemyWay)
+        {
+            EnemyWay = way;
+            FollowWithName();
+        }
+    }
+
+    internal void SetEnemyValue(decimal? value)
+    {
+        if (value != EnemyValue)
+        {
+            EnemyValue = value;
+            FollowWithName();
+        }
+    }
+
+    /// <summary>On a map of this size, see <see cref="EnemyAmounts.GetCount"/>.</summary>
+    internal int? GetEnemyCount(int? width, int? height) =>
+        EnemyAmounts.GetCount(EnemyOptions, EnemyWay, EnemyValue, width, height);
+
+    /// <summary>The user has typed in the field of the threshold, perhaps the number that stands there already.</summary>
+    internal void KeepThreshold() => (ownThresholdPercent, hasOwnThreshold) = (ThresholdPercent, true);
+
+    /// <summary>
+    /// The user has changed a setting or a stage: a typed name counts only when typing it was the last change. Not called for
+    /// stages that follow the settings by themselves.
+    /// </summary>
+    internal void FollowWithName()
+    {
+        if (!KeepsName)
+        {
+            ownName = null;
+        }
+    }
 
     /// <summary>The vision radius of a model comes with it, and stays when another brain is chosen afterwards.</summary>
     internal void Choose(BrainChoice choice, ModelList models)
     {
+        if (choice == Brain)
+        {
+            return;
+        }
+
         var shown = VisionRadius;
         Brain = choice;
+        FollowWithName();
         if (choice.ModelId is null)
         {
             ownVisionRadius = shown;
@@ -333,8 +439,14 @@ public sealed class TrainingForm
     /// <summary><see cref="Choose"/> for the enemies.</summary>
     internal void ChooseForEnemies(BrainChoice choice, ModelList models)
     {
+        if (choice == EnemyBrain)
+        {
+            return;
+        }
+
         var shown = EnemyVisionRadius;
         EnemyBrain = choice;
+        FollowWithName();
         if (choice.ModelId is null)
         {
             ownEnemyVisionRadius = shown;
@@ -352,6 +464,64 @@ public sealed class TrainingForm
     internal decimal? GetPenaltyOfSteps(string side) => side == ActorSides.Hero
         ? GetPenaltyError(Penalty) is null ? Penalty : null
         : GetEnemyPenaltyError(EnemyPenalty) is null ? EnemyPenalty : null;
+
+    /// <summary>
+    /// Fills a new form with the settings of a training, as it was started. Its name is not taken: names are unique.
+    /// </summary>
+    /// <returns>What could not be taken over.</returns>
+    internal IReadOnlyList<string> FillWith(TrainingDto training)
+    {
+        List<string> remarks = [];
+        Mode = Options.Modes.Single(mode => mode.Learns == training.Learns);
+        LearningsPerPhase = training.LearningsPerPhase ?? LearningsPerPhase;
+        BlockSharePercent = training.BlockSharePercent;
+        ActorSpeed = training.ActorSpeed;
+        Seed = training.Seed;
+
+        // What the training does not have keeps its default, for when the mode is changed.
+        if (training.Brain is not null)
+        {
+            Brain = training.ModelDeleted ? new BrainChoice(Brain: null) : new BrainChoice(training.Brain, training.ModelId);
+        }
+
+        if (training.ModelDeleted)
+        {
+            remarks.Add(EpisodeValues.GetRemarkOfDeleted(ActorSides.Hero, training.ModelName));
+        }
+
+        if (IsVisionRadiusFixed)
+        {
+            modelVisionRadius = training.VisionRadius;
+        }
+        else
+        {
+            ownVisionRadius = training.VisionRadius;
+        }
+
+        FillWith(training.Enemies, remarks);
+        ExitReward = training.ExitReward ?? ExitReward;
+        CaughtPenalty = training.CaughtPenalty ?? CaughtPenalty;
+        Penalty = training.Penalty ?? Penalty;
+        CatchReward = training.EnemyRewards?.CatchReward ?? CatchReward;
+        CatchBonus = training.EnemyRewards?.CatchBonus ?? CatchBonus;
+        ExitPenalty = training.EnemyRewards?.ExitPenalty ?? ExitPenalty;
+        EnemyPenalty = training.EnemyRewards?.Penalty ?? EnemyPenalty;
+        if (training.ThresholdPercent is { } threshold)
+        {
+            ThresholdPercent = threshold;
+        }
+
+        // They count as changed by the user, so no proposal replaces them by itself.
+        proposed = [];
+        stages.Clear();
+        stages.AddRange(training.Stages.Select(stage => new TrainingStageFields(
+            this, stage.Width, stage.Height, stage.EpisodesToPlay, stage.MaxTurns, stage.WithEnemies || !HasEnemies)));
+        EpisodesPerStage = appliedEpisodes = Mode.Episodes;
+        var largest = training.Stages.MaxBy(stage => stage.Width * stage.Height);
+        (ProposalWidth, ProposalHeight) = (largest?.Width, largest?.Height);
+        asked = GetQuery(ProposalWidth, ProposalHeight);
+        return remarks;
+    }
 
     /// <summary>Sends the fields as a new start.</summary>
     /// <returns>Null when it failed, see <see cref="Failure"/>.</returns>
@@ -403,14 +573,15 @@ public sealed class TrainingForm
         if (CanAddStage)
         {
             stages.Insert(stages.IndexOf(stage) + 1, new TrainingStageFields(stage));
+            FollowWithName();
         }
     }
 
     internal void Remove(TrainingStageFields stage)
     {
-        if (CanRemoveStage)
+        if (CanRemoveStage && stages.Remove(stage))
         {
-            stages.Remove(stage);
+            FollowWithName();
         }
     }
 
@@ -431,6 +602,11 @@ public sealed class TrainingForm
 
     internal string? GetNameError(string? name)
     {
+        if (KeepsName && string.IsNullOrEmpty(name))
+        {
+            return "Enter a name or switch off Keep my name";
+        }
+
         // As it is sent: the name of Host is not.
         var value = name == Name ? ownName : string.IsNullOrEmpty(name) ? null : name;
         return value is not null && (value.Length > Options.MaxNameLength || value.Trim() != value)
@@ -451,6 +627,25 @@ public sealed class TrainingForm
         models,
         id => GetRefusal("enemies.modelId", sent => sent.Enemies?.ModelId, id),
         brain => GetRefusal("enemies.brain", sent => sent.Enemies?.Brain, brain));
+
+    internal string? GetEnemyWayError(EnemyWay way) =>
+        GetRefusal("enemies.way", sent => EnemyAmounts.GetWay(sent.Enemies?.Way), way);
+
+    /// <summary>Of the value and of the number that it gives in the largest stage with enemies.</summary>
+    internal string? GetEnemyValueError(decimal? value)
+    {
+        if (EnemyAmounts.GetError(EnemyOptions, EnemyWay, value, NeedsEnemies) is { } error)
+        {
+            return error;
+        }
+
+        var amount = new EnemyAmount(EnemyWay, value!.Value);
+        // What is possible there is possible in every stage.
+        var largest = GetLargest(stages.Where(stage => stage.WithEnemies));
+        return (largest is null ? null : EnemyAmounts.GetErrorOfNumber(
+                amount, largest.Width!.Value, largest.Height!.Value, $"in stage {stages.IndexOf(largest) + 1}"))
+            ?? GetRefusal(EnemyAmounts.GetField(EnemyWay), sent => EnemyAmounts.Get(sent.Enemies), amount);
+    }
 
     /// <summary>For a value within its limits. Every stage with enemies has to be wider.</summary>
     internal string? GetEnemyDistanceError(int? distance)
@@ -490,7 +685,9 @@ public sealed class TrainingForm
             return $"Turns x speed must be at most {Format.Count(Options.MaxEpisodeSteps)}.";
         }
 
-        var stepsPerTurn = ActorSpeed + (stage.WithEnemies ? (long?)EnemyCount * EnemySpeed : 0);
+        // Too many enemies are an error of their own.
+        var enemies = stage.EnemyCount is > EnemyAmount.MaxCount ? null : (long?)stage.EnemyCount;
+        var stepsPerTurn = ActorSpeed + (stage.WithEnemies ? enemies * EnemySpeed : 0);
         return turns * stepsPerTurn > episodeOptions.MaxEpisodeSteps
             ? EpisodeForm.GetErrorOfAllSteps(episodeOptions.MaxEpisodeSteps, stepsPerTurn!.Value)
             : GetStageRefusal(stage, "maxTurns", sent => sent.MaxTurns, turns);
@@ -520,14 +717,39 @@ public sealed class TrainingForm
     internal string? GetRefusal<T>(string field, Func<StartTrainingDto, T> getSent, T value) =>
         Failure is null ? null : new Refusal(start!.Training, Failure).GetError(field, getSent, value);
 
-    /// <summary>The default threshold stands in the field until the user changes it.</summary>
-    private void Change(Action change)
+    private void FillWith(EnemiesDto enemies, List<string> remarks)
     {
-        var hasDefault = ThresholdPercent == Meaning.ThresholdPercent;
-        change();
-        if (hasDefault)
+        EnemyWay = EnemyAmounts.GetWay(enemies.Way);
+        EnemyValue = enemies.Value ?? enemies.Count;
+        EnemyDistance = enemies.Distance;
+        EnemySpeed = enemies.Speed;
+        if (enemies.Brain is not null)
         {
-            ThresholdPercent = Meaning.ThresholdPercent;
+            EnemyBrain = enemies.ModelDeleted ? new BrainChoice(Brain: null) : new BrainChoice(enemies.Brain, enemies.ModelId);
+        }
+
+        if (enemies.ModelDeleted)
+        {
+            remarks.Add(EpisodeValues.GetRemarkOfDeleted(ActorSides.Enemy, enemies.ModelName));
+        }
+
+        if (IsEnemyVisionRadiusFixed)
+        {
+            enemyModelVisionRadius = enemies.VisionRadius;
+        }
+        else
+        {
+            ownEnemyVisionRadius = enemies.VisionRadius;
+        }
+    }
+
+    /// <summary>The user changes a setting.</summary>
+    private void Set<T>(ref T field, T value)
+    {
+        if (!EqualityComparer<T>.Default.Equals(field, value))
+        {
+            field = value;
+            FollowWithName();
         }
     }
 
@@ -541,16 +763,22 @@ public sealed class TrainingForm
     private int? ValidSpeed(int? value) => TrainingStageFields.IsWithin(Options.ActorSpeed, value) ? value : null;
 
     /// <summary>With all settings that count for the stages.</summary>
-    private ProposedStagesQueryDto GetQuery(int? width, int? height) => new()
+    private ProposedStagesQueryDto GetQuery(int? width, int? height)
     {
-        Width = width,
-        Height = height,
-        ActorSpeed = ActorSpeed,
-        Learns = Mode.Learns,
-        EnemyCount = EnemyCount,
-        EnemySpeed = EnemySpeed,
-        EnemyDistance = EnemyDistance,
-    };
+        var amount = EnemyAmounts.ToDto(EnemyWay, EnemyValue);
+        return new ProposedStagesQueryDto
+        {
+            Width = width,
+            Height = height,
+            ActorSpeed = ActorSpeed,
+            Learns = Mode.Learns,
+            EnemyWay = amount.Way,
+            EnemyCount = amount.Count,
+            EnemyValue = amount.Value,
+            EnemySpeed = EnemySpeed,
+            EnemyDistance = EnemyDistance,
+        };
+    }
 
     /// <summary>
     /// All values are within their own limits. What they have to do with each other is a question for Host, which says what is wrong.
@@ -559,22 +787,30 @@ public sealed class TrainingForm
         LimitTexts.GetErrorOfRequired(Options.Width, query.Width) is null
         && LimitTexts.GetErrorOfRequired(Options.Height, query.Height) is null
         && LimitTexts.GetErrorOfRequired(Options.ActorSpeed, query.ActorSpeed) is null
-        && LimitTexts.GetErrorOfRequired(EnemyCountLimits, query.EnemyCount) is null
-        && (query.EnemyCount == 0
+        && EnemyAmounts.GetError(EnemyOptions, EnemyWay, EnemyValue, NeedsEnemies) is null
+        && (!HasEnemies
             || (LimitTexts.GetErrorOfRequired(EnemyOptions.Speed, query.EnemySpeed) is null
                 && LimitTexts.GetErrorOfRequired(EnemyOptions.Distance, query.EnemyDistance) is null));
+
+    private static bool AsksForEnemies(ProposedStagesQueryDto query) => (query.EnemyValue ?? query.EnemyCount) > 0;
 
     private async Task ProposeAsync(
         ProposedStagesQueryDto query, Func<ProposedStagesQueryDto, Task<IReadOnlyList<ProposedStageDto>>> read)
     {
         // Without enemies their fields are hidden and can have any text.
-        var sent = query.EnemyCount > 0 ? query : query with { EnemySpeed = null, EnemyDistance = null };
+        var sent = AsksForEnemies(query) ? query : query with { EnemySpeed = null, EnemyDistance = null };
         asked = query;
         ProposalFailure = null;
         IsProposing = true;
         try
         {
+            var before = GetRows();
             SetStages(await read(sent));
+            // Stages that only follow a setting are no change of the user, who can have typed a name meanwhile.
+            if (!isFollowing && !GetRows().SequenceEqual(before))
+            {
+                FollowWithName();
+            }
         }
         catch (ApiException exception)
         {
@@ -587,7 +823,7 @@ public sealed class TrainingForm
     }
 
     /// <summary>The first of those with the most cells, null when no stage has a valid size.</summary>
-    private TrainingStageFields? GetLargestStage() =>
+    private static TrainingStageFields? GetLargest(IEnumerable<TrainingStageFields> stages) =>
         stages.Where(stage => stage.Cells is not null).OrderByDescending(stage => stage.Cells).FirstOrDefault();
 
     private void SetStages(IReadOnlyList<ProposedStageDto> answer)
@@ -602,16 +838,19 @@ public sealed class TrainingForm
         proposed = answer;
         stages.Clear();
         stages.AddRange(answer.Select(stage =>
-            new TrainingStageFields(this, stage, isMarked: IsMarked(stage)) { Episodes = GetEpisodes(stage) }));
+            new TrainingStageFields(this, stage.Width, stage.Height, GetEpisodes(stage), stage.MaxTurns, IsMarked(stage))));
     }
 
     /// <summary>
     /// The user has added, removed or changed rows. Not with <em>Episodes per stage</em>, which a new proposal gets too.
     /// </summary>
     private bool AreStagesChanged() =>
-        !stages.Select(stage => (stage.Width, stage.Height, stage.Episodes, stage.MaxTurns, stage.IsMarked)).SequenceEqual(
+        !GetRows().SequenceEqual(
             proposed.Select(stage =>
                 ((int?)stage.Width, (int?)stage.Height, GetEpisodes(stage), (int?)stage.MaxTurns, IsMarked(stage))));
+
+    private (int? Width, int? Height, int? Episodes, int? MaxTurns, bool IsMarked)[] GetRows() =>
+        [.. stages.Select(stage => (stage.Width, stage.Height, stage.Episodes, stage.MaxTurns, stage.IsMarked))];
 
     private int? GetEpisodes(ProposedStageDto stage) => hasEpisodesOfUser ? appliedEpisodes : stage.Episodes;
 
@@ -639,6 +878,7 @@ public sealed class TrainingForm
     private StartTrainingDto ToDto()
     {
         var meaning = Meaning;
+        var amount = EnemyAmounts.ToDto(EnemyWay, EnemyValue);
         return new StartTrainingDto
         {
             Name = ownName,
@@ -649,9 +889,8 @@ public sealed class TrainingForm
             VisionRadius = VisionRadius,
             Brain = meaning.Brain is null ? null : Brain.Brain,
             ModelId = meaning.Brain is null ? null : Brain.ModelId,
-            Enemies = !HasEnemies ? null : new EnemySettingsDto
+            Enemies = !HasEnemies ? amount.Way is null ? null : amount : amount with
             {
-                Count = EnemyCount,
                 Distance = EnemyDistance,
                 Speed = EnemySpeed,
                 VisionRadius = EnemyVisionRadius,

@@ -2,7 +2,7 @@ namespace AiSandBox.UI.Web.Shell;
 
 /// <summary>Which page of a list is shown.</summary>
 /// <param name="size">The number of items of a page.</param>
-internal sealed class Paging(int size)
+public sealed class Paging(int size)
 {
     public int Size { get; } = size;
 

@@ -1,0 +1,16 @@
+@* The name of a figure. When it needs an explanation, that is in the tooltip. *@
+@if (CollisionTexts.GetExplanation(Name) is { } explanation)
+{
+    <MudTooltip Text="@explanation">
+        <span aria-description="@explanation">@Name</span>
+    </MudTooltip>
+}
+else
+{
+    @Name
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+}

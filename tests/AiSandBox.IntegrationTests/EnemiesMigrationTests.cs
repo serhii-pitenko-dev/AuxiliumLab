@@ -12,27 +12,27 @@ namespace AiSandBox.IntegrationTests;
 public sealed class EnemiesMigrationTests
 {
     private const string NewSeriesColumns =
-        "map_enemy_count,map_enemy_distance,ready_map_enemy_count,enemy_speed,enemy_vision_radius,enemy_brain,"
+        "enemy_way,enemy_value,map_enemy_count,map_enemy_distance,ready_map_enemy_count,enemy_speed,enemy_vision_radius,enemy_brain,"
         + "enemy_model_id,deleted_enemy_model_name";
 
     private const string NewTrainingColumns =
-        "learns,learnings_per_phase,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
+        "enemy_way,enemy_value,learns,learnings_per_phase,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
         + "caught_penalty,enemy_catch_reward,enemy_catch_bonus,enemy_exit_penalty,enemy_penalty,hero_learnings,enemy_learnings,"
         + "hero_model_stage,enemy_model_stage,deleted_opponent_name";
 
     private static readonly EnemiesDto NoEnemies =
-        new() { Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
+        new() { Way = "FixedNumber", Value = null, Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
 
     /// <summary>The rows without the new columns, and with xmin where the migration must not write at all.</summary>
     private static readonly string[] OldRows =
     [
         $"SELECT (to_jsonb(item) - '{{{NewSeriesColumns}}}'::text[])::text FROM simulation.series item ORDER BY id",
         $"SELECT (to_jsonb(item) - '{{{NewSeriesColumns}}}'::text[])::text FROM simulation.presets item ORDER BY id",
-        "SELECT (to_jsonb(item) - '{all_steps,caught_by}'::text[])::text FROM simulation.episode_results item ORDER BY series_id, number",
+        $"SELECT (to_jsonb(item) - '{{all_steps,caught_by,{SavedRows.CollisionsOfResults}}}'::text[])::text FROM simulation.episode_results item ORDER BY series_id, number",
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.recordings item ORDER BY series_id, number",
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.ready_maps item ORDER BY series_id",
         $"SELECT (to_jsonb(item) - '{{{NewTrainingColumns}}}'::text[])::text FROM simulation.trainings item ORDER BY id",
-        "SELECT (to_jsonb(item) - '{with_enemies,latest_caught}'::text[])::text FROM simulation.training_stages item ORDER BY training_id, number",
+        $"SELECT (to_jsonb(item) - '{{with_enemies,latest_caught,{SavedRows.CollisionsOfStages}}}'::text[])::text FROM simulation.training_stages item ORDER BY training_id, number",
         "SELECT (to_jsonb(item) - '{side}'::text[])::text FROM simulation.trained_models item ORDER BY training_id",
     ];
 
@@ -43,17 +43,8 @@ public sealed class EnemiesMigrationTests
     private CancellationToken Token => TestContext.CancellationToken;
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     /// <summary>
     /// Series 1 is completed on generated maps, with recordings of the versions 1 and 2. 2 is stopped on a ready map, 3 is
@@ -70,7 +61,7 @@ public sealed class EnemiesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 4), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 6), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         var after = await ReadOldRowsAsync();
         foreach (var (rows, expected, actual) in OldRows.Zip(before, after))
         {
@@ -159,7 +150,8 @@ public sealed class EnemiesMigrationTests
         {
             var series = await scenario.WaitForStateAsync(id, "Completed");
             Assert.AreEqual((series.Episodes, 0), (series.Done, series.Failed), $"Series {id}");
-            Assert.AreEqual(NoEnemies with { Distance = id is 2 or 3 ? null : 5 }, series.Enemies, $"Series {id}");
+            Assert.AreEqual(
+                id is 2 or 3 ? NoEnemies with { Way = null, Distance = null } : NoEnemies, series.Enemies, $"Series {id}");
         }
 
         // The episodes that were played now are of the same kind as the old ones.

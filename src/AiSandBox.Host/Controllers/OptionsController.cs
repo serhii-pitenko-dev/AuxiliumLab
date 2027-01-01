@@ -1,6 +1,7 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.Host.Trainings;
 using AiSandBox.Host.Validation;
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
@@ -49,7 +50,10 @@ public sealed class OptionsController : ControllerBase
 
     private static EnemyOptionsDto GetEnemyOptions(LiveRunSettings defaults) => new()
     {
+        Ways = Enum.GetNames<EnemyWay>(),
         Count = new LimitsDto(EpisodeLimits.MinEnemies, EpisodeLimits.MaxEnemies, defaults.Map.EnemyCount),
+        Value = new DecimalLimitsDto(0, EnemyAmount.MaxValue, Default: 0),
+        ValueDecimals = EnemyAmount.MaxDecimals,
         Distance = new LimitsDto(
             EpisodeLimits.MinEnemyDistance, EpisodeLimits.MaxEnemyDistance, defaults.Map.EnemyDistance),
         Speed = new LimitsDto(EpisodeLimits.MinActorSpeed, EpisodeLimits.MaxActorSpeed, defaults.Enemies.Speed),
@@ -68,7 +72,7 @@ public sealed class OptionsController : ControllerBase
             LearningsPerPhase = new LimitsDto(
                 TrainingLimits.MinLearningsPerPhase,
                 TrainingLimits.MaxLearningsPerPhase,
-                TrainingSettings.GetDefaults(LearningMode.BothInTurns, enemyCount: 1).LearningsPerPhase),
+                TrainingSettings.GetDefaults(LearningMode.BothInTurns, hasEnemies: true).LearningsPerPhase),
             Width = new LimitsDto(TrainingLimits.MinWidth, TrainingLimits.MaxWidth, TrainingLimits.DefaultWidth),
             Height = new LimitsDto(TrainingLimits.MinHeight, TrainingLimits.MaxHeight, TrainingLimits.DefaultHeight),
             Stages = new LimitsDto(TrainingLimits.MinStages, TrainingLimits.MaxStages, Default: null),
@@ -86,6 +90,8 @@ public sealed class OptionsController : ControllerBase
             RewardDecimals = TrainingLimits.MaxRewardDecimals,
             ThresholdPercent = new LimitsDto(
                 TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent, defaults.ThresholdPercent),
+            ThresholdPercentWithoutEnemies = TrainingSettings.ThresholdPercentWithoutEnemies,
+            LatestEpisodes = TrainingLimits.LatestEpisodes,
             Episodes = new LimitsDto(
                 TrainingLimits.MinEpisodes, TrainingLimits.MaxEpisodes, ProposedStages.DefaultEpisodes),
             MaxTurns = new LimitsDto(TrainingLimits.MinTurns, TrainingLimits.MaxTurns, Default: null),

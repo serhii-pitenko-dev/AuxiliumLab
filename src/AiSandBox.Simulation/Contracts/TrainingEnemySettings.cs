@@ -1,3 +1,5 @@
+using AiSandBox.SharedKernel;
+
 namespace AiSandBox.Simulation.Contracts;
 
 /// <summary>
@@ -6,8 +8,19 @@ namespace AiSandBox.Simulation.Contracts;
 /// </summary>
 public sealed record TrainingEnemySettings
 {
-    /// <summary>0 to 50, in the stages with enemies. At least 1 when they learn.</summary>
-    public int Count { get; init; }
+    /// <summary>
+    /// How the number in a stage with enemies follows from the size of its map, at most 50 in each. Above 0 when they learn.
+    /// </summary>
+    public EnemyAmount Amount { get; init; } = EnemyAmount.Fixed(0);
+
+    /// <summary>The fixed number for all stages, null in the other ways. Always that of <see cref="Amount"/>.</summary>
+    public int? Count
+    {
+        get => Amount.Way == EnemyWay.FixedNumber ? (int)Amount.Value : null;
+
+        // For EF Core, which has a column for it.
+        private init => _ = value;
+    }
 
     /// <summary>See <see cref="MapSettings.EnemyDistance"/>. Smaller than the width of every stage with enemies.</summary>
     public int Distance { get; init; } = new MapSettings().EnemyDistance;

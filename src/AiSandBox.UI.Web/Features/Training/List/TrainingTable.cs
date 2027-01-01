@@ -10,6 +10,8 @@ internal sealed class TrainingTable
 
     public Paging Paging { get; } = new(PageSize);
 
+    public RowSelection Selection { get; } = new();
+
     /// <summary>Null before the first answer.</summary>
     public IReadOnlyList<TrainingRow>? Rows { get; private set; }
 

@@ -19,17 +19,8 @@ public sealed class SeriesRequestTests
     public required TestContext TestContext { get; init; }
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     [TestMethod]
     public async Task EveryLimitIsAcceptedAndNothingOutsideIsSaved()
@@ -60,8 +51,8 @@ public sealed class SeriesRequestTests
                 (dto.Episodes, dto.Width ?? 10, dto.Height ?? 10, (int?)(dto.BlockSharePercent ?? 20), dto.MaxTurns ?? 200),
                 (saved.Episodes, saved.Width, saved.Height, saved.BlockSharePercent, saved.MaxTurns));
             Assert.AreEqual(
-                (dto.ActorSpeed ?? 3, "Random", dto.Seed ?? started.Seed, dto.Threads, "Queued"),
-                (saved.ActorSpeed, saved.Brain, saved.Seed, saved.Threads, saved.State));
+                (dto.ActorSpeed ?? 3, "Random", dto.Seed ?? started.Seed, dto.Threads, dto.Threads, "Queued"),
+                (saved.ActorSpeed, saved.Brain, saved.Seed, saved.Threads, saved.RequestedThreads, saved.State));
         }
 
         var count = await CountSeriesAsync(scenario);
@@ -82,6 +73,80 @@ public sealed class SeriesRequestTests
         }
 
         Assert.AreEqual(count, await CountSeriesAsync(scenario));
+    }
+
+    /// <summary>
+    /// Spec 0021, AC-28: raw requests to everything that starts or saves. The unit tests of Host have the fields of the answers;
+    /// here nothing of it is in the database. The last ones are valid, null as an omitted field.
+    /// </summary>
+    [TestMethod]
+    public async Task WrongEnemiesStartAndSaveNothing()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        scenario.Brain.Know(1, 1);
+        (string Path, string Start)[] endpoints =
+        [
+            ("live-runs", "\"seed\":1,"), ("series", "\"episodes\":1,\"seed\":1,"), ("presets", "\"name\":\"x\","), ("trainings", ""),
+        ];
+        const string count = """
+            SELECT concat_ws(' ', (SELECT count(*) FROM simulation.series), (SELECT count(*) FROM simulation.presets),
+                (SELECT count(*) FROM simulation.trainings))
+            """;
+        foreach (var (enemies, field) in new[]
+        {
+            ("""{"way":"Many","value":1}""", "way"), ("""{"way":"","value":1}""", "way"), ("""{"way":2,"value":1}""", "way"),
+            ("""{"way":"PercentOfCells"}""", "value"), ("""{"way":"Per10x10ByArea","value":null}""", "value"),
+            ("""{"way":"Per10x10BySide","value":1,"count":0}""", "count"), ("""{"way":"FixedNumber","count":1,"value":0}""", "value"),
+            ("""{"way":"FixedNumber"}""", "count"), ("""{"count":1.5}""", "count"), ("""{"count":51}""", "count"),
+            ("""{"way":"PercentOfCells","value":1.234}""", "value"), ("""{"way":"PercentOfCells","value":-0.01}""", "value"),
+            ("""{"way":"PercentOfCells","value":50.01}""", "value"), ("""{"way":"PercentOfCells","value":"many"}""", "value"),
+            ("""{"way":"Per10x10BySide","value":1e40}""", "value"),
+        })
+        {
+            foreach (var (path, start) in endpoints)
+            {
+                var (status, body) = await PostAsync(path, $$"""{{{start}}"enemies":{{enemies}}}""");
+                Assert.AreEqual(HttpStatusCode.BadRequest, status, $"{path} {enemies}: {body}");
+                Assert.Contains($"\"enemies.{field}\"", body, $"{path} {enemies}");
+            }
+        }
+
+        // With a ready map neither the way nor the value nor the number, also not 0.
+        foreach (var enemies in new[] { """{"way":"FixedNumber"}""", """{"way":"PercentOfCells","value":0}""", """{"value":0}""", """{"count":0}""" })
+        {
+            var (status, body) = await PostAsync(
+                "series", $$"""{"episodes":1,"startFrom":{"seriesId":1,"episode":1,"step":0},"enemies":{{enemies}}}""");
+            Assert.AreEqual(HttpStatusCode.BadRequest, status, body);
+            Assert.Contains("\"enemies.", body);
+        }
+
+        Assert.AreSequenceEqual(["0 1 0"], await scenario.QueryAsync(count));
+        using (var current = await scenario.Host.Client.GetAsync("/api/live-runs/current", TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, current.StatusCode);
+        }
+
+        // As a program of before sends it, and the largest value on 50x50.
+        foreach (var (enemies, expected) in new[]
+        {
+            ("""{"count":2}""", ("FixedNumber", null, 2)),
+            ("""{"way":null,"count":2,"value":null}""", ("FixedNumber", (decimal?)null, 2)),
+            ("""{"way":"PercentOfCells","value":2.01,"count":null}""", ("PercentOfCells", 2.01m, 50)),
+        })
+        {
+            var (status, body) = await PostAsync(
+                "series", $$"""{"episodes":1,"seed":1,"width":50,"height":50,"maxTurns":2,"enemies":{{enemies}}}""");
+            Assert.AreEqual(HttpStatusCode.Created, status, body);
+            var saved = (await scenario.GetAsync(System.Text.Json.JsonElement.Parse(body).GetProperty("id").GetInt64())).Enemies;
+            Assert.AreEqual(expected, (saved.Way, saved.Value, saved.Count!.Value));
+        }
+
+        async Task<(HttpStatusCode, string)> PostAsync(string path, string json)
+        {
+            using var content = new StringContent(json, Encoding.UTF8, "application/json");
+            using var response = await scenario.Host.Client.PostAsync($"/api/{path}", content, TestContext.CancellationToken);
+            return (response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
     }
 
     [TestMethod]

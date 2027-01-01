@@ -25,12 +25,15 @@ public sealed class ResultsApiTests
         Recordings = 0,
         Seed = 5,
         Threads = 1,
+        RequestedThreads = null,
+        UsedThreads = null,
         Won = 2,
         Lost = 1,
         Failed = 1,
         Done = 4,
         Left = 0,
         RunningSeconds = 0,
+        SecondsPerEpisode = null,
         EpisodesPerSecond = null,
         SecondsLeft = null,
         Created = Time,
@@ -65,6 +68,7 @@ public sealed class ResultsApiTests
     [DataRow("GET", "/api/series/1/recordings/1/state?step=abc", "step")]
     [DataRow("GET", "/api/series?origin=Other", "origin")]
     [DataRow("GET", "/api/series?origin=1", "origin")]
+    [DataRow("GET", "/api/series/ids?origin=1", "origin")]
     [DataRow("GET", "/api/series?origin=Series,LiveRun&unfinished=true", "origin")]
     [DataRow("GET", "/api/series?unfinished=maybe", "unfinished")]
     [DataRow("GET", "/api/series?origin=LiveRun&unfinished=1", "unfinished")]
@@ -92,6 +96,11 @@ public sealed class ResultsApiTests
     [DataRow("GET", "/api/series/1/recordings/1/steps")]
     [DataRow("GET", "/api/series/1/recordings/1/state?step=0")]
     [DataRow("DELETE", "/api/series/1/recordings")]
+    [DataRow("DELETE", "/api/series/1/recordings/1")]
+    [DataRow("GET", "/api/series/1/recordings/ids")]
+    [DataRow("GET", "/api/series/ids")]
+    [DataRow("GET", "/api/trainings/ids")]
+    [DataRow("GET", "/api/statistics/series/ids")]
     [DataRow("GET", "/api/series?origin=LiveRun&unfinished=true")]
     [DataRow("GET", "/api/statistics/series")]
     [DataRow("GET", "/api/statistics?seriesId=1")]
@@ -153,7 +162,7 @@ public sealed class ResultsApiTests
             "mapSource":{"kind":"Json","seriesId":null,"episode":null,"step":null}
             """, text);
         Assert.Contains("""
-            "enemies":{"count":4,"distance":null,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}
+            "enemies":{"way":null,"value":null,"count":4,"distance":null,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}
             """, text);
     }
 
@@ -321,10 +330,10 @@ public sealed class ResultsApiTests
         Assert.StartsWith("""{"sameConditions":false,"series":[{"series":{"id":13,"state":"Completed","episodes":4,""", text);
         Assert.Contains(""" "won":2,"lost":1,"failed":1, """.Trim(), text);
         Assert.Contains("""
-            "successRate":0.6666666666666666,"losses":[{"outcome":"TurnLimitReached","episodes":1}],"wonSteps":{"average":2.5,"median":2.5,"min":2,"max":3},"wonTurns":{"average":1,"median":1,"min":1,"max":1},"blockedStepShare":0.1,"pathRatio":1.25},{"series":{"id":12,
+            "successRate":0.6666666666666666,"losses":[{"outcome":"TurnLimitReached","episodes":1}],"wonSteps":{"average":2.5,"median":2.5,"min":2,"max":3},"wonTurns":{"average":1,"median":1,"min":1,"max":1},"blockedSteps":{"count":1,"of":10,"value":0.1},"episodesWithCollisions":2,"walkedIntoEnemy":{"count":0,"of":0,"value":null},"enemiesInEachOthersWay":{"count":3,"of":4,"value":0.75},"pathRatio":1.25},{"series":{"id":12,
             """, text);
         Assert.EndsWith("""
-            "successRate":null,"losses":[{"outcome":"TurnLimitReached","episodes":0}],"wonSteps":null,"wonTurns":null,"blockedStepShare":null,"pathRatio":null}],"readyMapGroups":[[13,12]]}
+            "successRate":null,"losses":[{"outcome":"TurnLimitReached","episodes":0}],"wonSteps":null,"wonTurns":null,"blockedSteps":{"count":0,"of":0,"value":null},"episodesWithCollisions":0,"walkedIntoEnemy":null,"enemiesInEachOthersWay":null,"pathRatio":null}],"readyMapGroups":[[13,12]]}
             """, text);
     }
 
@@ -437,7 +446,10 @@ public sealed class ResultsApiTests
                 Losses = [new LossCount(EpisodeOutcome.TurnLimitReached, 0)],
                 WonSteps = null,
                 WonTurns = null,
-                BlockedStepShare = null,
+                BlockedSteps = new CountedShare(0, 0),
+                EpisodesWithCollisions = 0,
+                WalkedIntoEnemy = null,
+                EnemiesInEachOthersWay = null,
                 PathRatio = null,
             };
             var everything = nothing with
@@ -447,7 +459,10 @@ public sealed class ResultsApiTests
                 Losses = [new LossCount(EpisodeOutcome.TurnLimitReached, 1)],
                 WonSteps = new ValueSpread(2.5, 2.5, 2, 3),
                 WonTurns = new ValueSpread(1, 1, 1, 1),
-                BlockedStepShare = 0.1,
+                BlockedSteps = new CountedShare(1, 10),
+                EpisodesWithCollisions = 2,
+                WalkedIntoEnemy = new CountedShare(0, 0),
+                EnemiesInEachOthersWay = new CountedShare(3, 4),
                 PathRatio = 1.25,
             };
             return Task.FromResult(new SeriesComparison(false, [everything, nothing], [[13, 12]]));

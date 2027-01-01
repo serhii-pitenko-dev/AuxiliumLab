@@ -1,3 +1,4 @@
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
 
@@ -26,7 +27,7 @@ public sealed class EnemyTrainingStagesTests
             {
                 for (var height = 10; height <= 100; height += 5)
                 {
-                    var settings = TrainingSettings.GetDefaults(learns, count) with { ActorSpeed = speed };
+                    var settings = TrainingDefaults.Get(learns, count) with { ActorSpeed = speed };
                     settings = settings with { Enemies = settings.Enemies with { Speed = enemySpeed, Distance = distance } };
                     var where = $"{width}x{height}: {settings}";
                     if (width <= distance)
@@ -58,7 +59,7 @@ public sealed class EnemyTrainingStagesTests
     [TestMethod]
     public void WithDistance50OnTheLargestMapNoStageWithEnemiesIsNarrowerThan51()
     {
-        var hero = TrainingSettings.GetDefaults(LearningMode.Hero, 1);
+        var hero = TrainingDefaults.Get(LearningMode.Hero, 1);
         hero = hero with { Enemies = hero.Enemies with { Distance = 50 } };
 
         Assert.AreEqual(
@@ -77,9 +78,9 @@ public sealed class EnemyTrainingStagesTests
     {
         TrainingStageSettings[] stages = [new(20, 20, 100, 1000, WithEnemies: true)];
 
-        Create(TrainingSettings.GetDefaults(learns, 48), stages);
+        Create(TrainingDefaults.Get(learns, 48), stages);
         var refused = Assert.ThrowsExactly<InvalidEpisodeSetupException>(
-            () => Create(TrainingSettings.GetDefaults(learns, 50), stages));
+            () => Create(TrainingDefaults.Get(learns, 50), stages));
 
         Assert.AreEqual("Stages[0].MaxTurns", refused.Setting);
     }
@@ -88,10 +89,10 @@ public sealed class EnemyTrainingStagesTests
     public void EveryLimitIsAccepted()
     {
         TrainingStageSettings[] stages = [new(150, 100, 100, 100, WithEnemies: true)];
-        var hero = TrainingSettings.GetDefaults(LearningMode.Hero, 1);
+        var hero = TrainingDefaults.Get(LearningMode.Hero, 1);
         foreach (var enemies in new[]
         {
-            hero.Enemies with { Count = 1 }, hero.Enemies with { Count = 50 },
+            hero.Enemies with { Amount = EnemyAmount.Fixed(1) }, hero.Enemies with { Amount = EnemyAmount.Fixed(50) },
             hero.Enemies with { Distance = 1 }, hero.Enemies with { Distance = 100 },
             hero.Enemies with { Speed = 1 }, hero.Enemies with { Speed = 10 },
             hero.Enemies with { VisionRadius = -1 }, hero.Enemies with { VisionRadius = 100 },
@@ -110,7 +111,7 @@ public sealed class EnemyTrainingStagesTests
             Assert.AreEqual(settings, Create(settings, stages).Settings);
         }
 
-        var learning = TrainingSettings.GetDefaults(LearningMode.Enemies, 1);
+        var learning = TrainingDefaults.Get(LearningMode.Enemies, 1);
         foreach (var settings in new[]
         {
             learning with { Enemies = learning.Enemies with { VisionRadius = 1 } },
@@ -148,7 +149,7 @@ public sealed class EnemyTrainingStagesTests
             foreach (var others in new[] { 0, latest - wins })
             {
                 var training = Create(
-                    TrainingSettings.GetDefaults(learns, 1), [new(10, 10, 100, 100, WithEnemies: true)]);
+                    TrainingDefaults.Get(learns, 1), [new(10, 10, 100, 100, WithEnemies: true)]);
                 training.Start(Now);
                 training.StartFirstStage(new TrainerStarted(new Dictionary<string, string>(), new Dictionary<string, string>()));
                 var (won, caught) = learns == LearningMode.Hero ? (wins, others) : (others, wins);
@@ -173,7 +174,7 @@ public sealed class EnemyTrainingStagesTests
             LearningMode.Enemies => enemies.Speed,
             _ => Math.Max(settings.ActorSpeed, enemies.Speed),
         };
-        var ofAll = settings.ActorSpeed + (enemies.Count * enemies.Speed);
+        var ofAll = settings.ActorSpeed + (enemies.Count!.Value * enemies.Speed);
         var stages = new List<TrainingStageSettings>();
         if (isHero)
         {

@@ -31,17 +31,8 @@ public sealed class LargerMapsTests
     private CancellationToken Token => TestContext.CancellationToken;
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     /// <summary>
     /// AC-4: GoRight on 100 maps of 150x100. Every recording is read in pages, and the position before every step is the one that
@@ -231,14 +222,14 @@ public sealed class LargerMapsTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 5), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 7), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(trainings, await ReadAsync("trainings item ORDER BY id", NewTrainingColumns));
-        Assert.AreSequenceEqual(stages, await ReadAsync("training_stages item ORDER BY training_id, number", "width,height,with_enemies,latest_caught"));
+        Assert.AreSequenceEqual(stages, await ReadAsync("training_stages item ORDER BY training_id, number", $"width,height,with_enemies,latest_caught,{SavedRows.CollisionsOfStages}"));
         Assert.AreSequenceEqual(models, await ReadAsync("trained_models item", "side"));
         Assert.AreSequenceEqual(
             presets,
             await ReadAsync(
-                "presets item", "map_enemy_count,map_enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id"));
+                "presets item", "enemy_way,enemy_value,map_enemy_count,map_enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id"));
         Assert.AreSequenceEqual(
             sides,
             await QueryAsync(
@@ -300,7 +291,7 @@ public sealed class LargerMapsTests
 
     /// <summary>Of the enemies (feature 0014).</summary>
     private const string NewTrainingColumns =
-        "learns,learnings_per_phase,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
+        "enemy_way,enemy_value,learns,learnings_per_phase,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
         + "caught_penalty,enemy_catch_reward,enemy_catch_bonus,enemy_exit_penalty,enemy_penalty,hero_learnings,enemy_learnings,"
         + "hero_model_stage,enemy_model_stage,deleted_opponent_name";
 

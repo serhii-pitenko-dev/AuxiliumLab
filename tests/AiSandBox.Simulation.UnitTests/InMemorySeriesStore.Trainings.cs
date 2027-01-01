@@ -6,6 +6,7 @@ using AiSandBox.Simulation.Application.Queries;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
 using AiSandBox.Simulation.Application.Queries.GetTrainingPoints;
 using AiSandBox.Simulation.Application.Queries.ListModels;
+using AiSandBox.Simulation.Application.Queries.ListTrainingIds;
 using AiSandBox.Simulation.Application.Queries.ListTrainings;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
@@ -17,6 +18,7 @@ namespace AiSandBox.Simulation.UnitTests;
 internal sealed partial class InMemorySeriesStore
     : IGetTrainingReader,
         IListTrainingsReader,
+        IListTrainingIdsReader,
         IGetTrainingPointsReader,
         IListModelsReader,
         IStartedTrainingReader,
@@ -82,6 +84,19 @@ internal sealed partial class InMemorySeriesStore
         }
     }
 
+    public Task<IReadOnlyList<ListedTraining>> ListTrainingIdsAsync(CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            return Task.FromResult<IReadOnlyList<ListedTraining>>(
+            [
+                .. trainings.Values.OrderByDescending(training => training.Id)
+                    .Select(training => new ListedTraining(training.Id, training.Name, training.State)),
+            ]);
+        }
+    }
+
     Task<IReadOnlyList<TrainingPointFigures>?> IGetTrainingPointsReader.FindPointsAsync(
         long trainingId, int after, CancellationToken cancellationToken)
     {
@@ -99,7 +114,7 @@ internal sealed partial class InMemorySeriesStore
             return Task.FromResult<IReadOnlyList<ModelSummary>>(
             [
                 .. trainings.Values.OrderByDescending(training => training.Id)
-                    .SelectMany(training => ToSavedTraining(training).ToProgress().Sides
+                    .SelectMany(training => ToSavedTraining(training).ToProgress(null).Sides
                         .Where(side => side.HasUsableModel)
                         .Select(side => new ModelSummary(
                             training.Id,
@@ -210,6 +225,8 @@ internal sealed partial class InMemorySeriesStore
                 LatestWon = stage.LatestWon,
                 LatestWonSteps = stage.LatestWonSteps,
                 LatestCaught = stage.LatestCaught,
+                LatestSteps = stage.LatestSteps,
+                LatestCollisions = stage.LatestCollisions,
                 RunningTime = stage.RunningTime,
             }),
         ],

@@ -14,6 +14,7 @@ internal static class PresetMapping
         return new PresetSettings
         {
             Map = dto.ToMap(),
+            EnemyAmount = dto.ToAmount(),
             MaxTurns = dto.MaxTurns ?? defaults.MaxTurns,
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
             VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,
@@ -37,6 +38,8 @@ internal static class PresetMapping
         ModelId = preset.Settings.ModelId,
         ModelName = preset.ModelName,
         Enemies = preset.Settings.Enemies.ToDto(
-            preset.Settings.Map, preset.EnemyModelName is { } enemyModel ? new UsedModel(enemyModel, IsDeleted: false) : null),
+            preset.Settings.EnemyAmount,
+            preset.Settings.Map,
+            preset.EnemyModelName is { } enemyModel ? new UsedModel(enemyModel, IsDeleted: false) : null),
     };
 }

@@ -1,3 +1,5 @@
+using AiSandBox.SharedKernel;
+
 namespace AiSandBox.Simulation.Contracts;
 
 /// <summary>
@@ -7,7 +9,13 @@ namespace AiSandBox.Simulation.Contracts;
 /// </summary>
 public sealed record TrainingSettings
 {
-    private const int DefaultThresholdPercent = 80;
+    /// <summary>
+    /// What marks a stage without enemies in a training with them, see <see cref="GetThreshold"/>. No default and no setting: it is
+    /// used whenever a training is read, so another number would change the marks of old trainings too.
+    /// </summary>
+    public const int ThresholdPercentWithoutEnemies = 80;
+
+    private const int DefaultThresholdPercent = 55;
     private const int DefaultThresholdPercentWithEnemies = 30;
     private const int DefaultLearningsPerPhase = 3;
 
@@ -39,6 +47,9 @@ public sealed record TrainingSettings
 
     public TrainingEnemySettings Enemies { get; init; } = new();
 
+    /// <summary>It is a training with enemies. Single stages can be without them.</summary>
+    public bool HasEnemies => Enemies.Amount.Value > 0;
+
     /// <summary>For the hero that reaches the exit: 0.1 to 100, at most 2 decimals. Null when it does not learn.</summary>
     public decimal? ExitReward { get; init; } = 1;
 
@@ -62,11 +73,12 @@ public sealed record TrainingSettings
     public int? ThresholdPercent { get; init; } = DefaultThresholdPercent;
 
     /// <summary>The defaults of a training. An optional setting is null in them exactly when it must be null.</summary>
-    public static TrainingSettings GetDefaults(LearningMode learns, int enemyCount)
+    /// <param name="learns">Who learns.</param>
+    /// <param name="hasEnemies">With them the defaults have one.</param>
+    public static TrainingSettings GetDefaults(LearningMode learns, bool hasEnemies)
     {
         var heroLearns = learns.Learns(ActorSide.Hero);
         var enemiesLearn = learns.Learns(ActorSide.Enemy);
-        var hasEnemies = enemyCount > 0;
         return new TrainingSettings
         {
             Learns = learns,
@@ -74,7 +86,7 @@ public sealed record TrainingSettings
             ActorBrain = heroLearns ? null : BrainKind.GoRight,
             Enemies = new TrainingEnemySettings
             {
-                Count = enemyCount,
+                Amount = EnemyAmount.Fixed(hasEnemies ? 1 : 0),
                 Brain = enemiesLearn || !hasEnemies ? null : new EnemySettings().Brain,
             },
             ExitReward = heroLearns ? 1 : null,
@@ -88,15 +100,23 @@ public sealed record TrainingSettings
 
     /// <summary>What <see cref="ThresholdPercent"/> is for one of the stages. Null when both sides learn.</summary>
     public int? GetThreshold(TrainingStageSettings stage) =>
-        Enemies.Count > 0 && !stage.WithEnemies && !Learns.IsJoint() ? DefaultThresholdPercent : ThresholdPercent;
+        HasEnemies && !stage.WithEnemies && !Learns.IsJoint() ? ThresholdPercentWithoutEnemies : ThresholdPercent;
 
     public int GetSpeed(ActorSide side) => side == ActorSide.Hero ? ActorSpeed : Enemies.Speed;
 
     public int GetVisionRadius(ActorSide side) => side == ActorSide.Hero ? VisionRadius : Enemies.VisionRadius;
 
+    /// <summary>The set number of enemies on a map of a stage. A crowded map can get fewer.</summary>
+    public int GetEnemyCount(int width, int height, bool withEnemies) =>
+        withEnemies ? Enemies.Amount.GetCount(width, height) : 0;
+
+    /// <inheritdoc cref="GetEnemyCount(int, int, bool)"/>
+    public int GetEnemyCount(TrainingStageSettings stage) => GetEnemyCount(stage.Width, stage.Height, stage.WithEnemies);
+
     /// <summary>The most steps of all actors in one turn of a stage.</summary>
-    public int GetStepsPerTurn(bool withEnemies) => ActorSpeed + (withEnemies ? Enemies.Count * Enemies.Speed : 0);
+    public int GetStepsPerTurn(int width, int height, bool withEnemies) =>
+        ActorSpeed + (GetEnemyCount(width, height, withEnemies) * Enemies.Speed);
 
     /// <summary>The version of the input, the same in all stages.</summary>
-    public int GetInputVersion() => Enemies.Count > 0 ? ModelInputVersion.WithEnemies : ModelInputVersion.WithoutEnemies;
+    public int GetInputVersion() => HasEnemies ? ModelInputVersion.WithEnemies : ModelInputVersion.WithoutEnemies;
 }

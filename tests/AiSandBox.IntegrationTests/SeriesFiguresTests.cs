@@ -17,17 +17,8 @@ public sealed class SeriesFiguresTests
     public required TestContext TestContext { get; init; }
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     [TestMethod]
     public async Task EveryFigureEqualsTheOneCalculatedByHand()
@@ -51,7 +42,7 @@ public sealed class SeriesFiguresTests
         Assert.AreEqual(new LossCountDto("TurnLimitReached", 2), figures.Losses.Single(loss => loss.Outcome == "TurnLimitReached"));
         AssertSpread(7, 9, 2, 10, figures.WonSteps);
         AssertSpread(8 / 3.0, 3, 1, 4, figures.WonTurns);
-        Assert.AreEqual(8 / 1221.0, figures.BlockedStepShare!.Value, Tolerance);
+        Assert.AreEqual(8 / 1221.0, figures.BlockedSteps.Value!.Value, Tolerance);
         Assert.AreEqual(1.5, figures.PathRatio!.Value, Tolerance);
 
         // Two wins: 1 of 2 and 0 of 8 steps blocked.
@@ -61,7 +52,7 @@ public sealed class SeriesFiguresTests
         Assert.AreEqual(0, figures.Losses.Single(loss => loss.Outcome == "TurnLimitReached").Episodes);
         AssertSpread(5, 5, 2, 8, figures.WonSteps);
         AssertSpread(1.5, 1.5, 1, 2, figures.WonTurns);
-        Assert.AreEqual(0.1, figures.BlockedStepShare!.Value, Tolerance);
+        Assert.AreEqual(0.1, figures.BlockedSteps.Value!.Value, Tolerance);
         Assert.AreEqual(1.0, figures.PathRatio);
 
         // Four wins, in another order than that of their steps: the median is between 4 and 7.
@@ -69,7 +60,7 @@ public sealed class SeriesFiguresTests
             scenario, [new(true, 3, 9, 0, 3), new(true, 1, 3, 0, 2), new(true, 3, 7, 0, 2), new(true, 2, 4, 0, 4)]));
         AssertSpread(5.75, 5.5, 3, 9, figures.WonSteps);
         AssertSpread(2.25, 2.5, 1, 3, figures.WonTurns);
-        Assert.AreEqual(0.0, figures.BlockedStepShare);
+        Assert.AreEqual(0.0, figures.BlockedSteps.Value);
         Assert.AreEqual(2.25, figures.PathRatio!.Value, Tolerance);
 
         // No win has a shortest path, but the lost episode has one.
@@ -79,7 +70,92 @@ public sealed class SeriesFiguresTests
         Assert.AreEqual(0.5, figures.SuccessRate);
         AssertSpread(2, 2, 2, 2, figures.WonSteps);
         AssertSpread(1, 1, 1, 1, figures.WonTurns);
-        Assert.AreEqual(0.4, figures.BlockedStepShare!.Value, Tolerance);
+        Assert.AreEqual(0.4, figures.BlockedSteps.Value!.Value, Tolerance);
+    }
+
+    /// <summary>
+    /// Spec 0021, AC-23: 2 old and 2 new caught episodes, one of the new ones by an enemy that the hero saw. 100 steps of enemies are
+    /// old and 4 are new, of which another enemy blocked 1.
+    /// </summary>
+    [TestMethod]
+    public async Task OldEpisodesAreInNoPartOfTheCollisions()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        var id = await SavedRows.InsertSeriesAsync(scenario, []);
+        await scenario.ExecuteAsync(
+            $"""
+            INSERT INTO simulation.episode_results (series_id, number, outcome, turns, steps, all_steps, blocked_steps, shortest_path)
+            VALUES ({id}, 1, 3, 9, 10, 60, 5, 1), ({id}, 2, 3, 9, 10, 60, 0, 1);
+            UPDATE simulation.series SET lost = 2, episodes = 2 WHERE id = {id};
+            """);
+
+        var old = await GetFiguresAsync(scenario, id);
+
+        Assert.AreEqual((new CountedShareDto(5, 20), 0), (old.BlockedSteps, old.EpisodesWithCollisions));
+        Assert.IsNull(old.WalkedIntoEnemy);
+        Assert.IsNull(old.EnemiesInEachOthersWay);
+
+        await scenario.ExecuteAsync(
+            $"""
+            INSERT INTO simulation.episode_results (series_id, number, outcome, turns, steps, all_steps, blocked_steps, shortest_path,
+                walked_into_enemy, enemy_steps_blocked_by_enemy)
+            VALUES ({id}, 3, 3, 9, 10, 12, 0, 1, true, 1), ({id}, 4, 3, 9, 10, 12, 0, 1, false, 0);
+            UPDATE simulation.series SET lost = 4, episodes = 4 WHERE id = {id};
+            """);
+
+        var figures = await GetFiguresAsync(scenario, id);
+
+        Assert.AreEqual((new CountedShareDto(5, 40), 2), (figures.BlockedSteps, figures.EpisodesWithCollisions));
+        Assert.AreEqual(
+            (new CountedShareDto(1, 2), new CountedShareDto(1, 4)), (figures.WalkedIntoEnemy, figures.EnemiesInEachOthersWay));
+    }
+
+    /// <summary>
+    /// Spec 0021, AC-56: 7 episodes in 123,456 microseconds, one lost and two failed, in every answer with a series. Then a stopped
+    /// one of 3 episodes that is resumed: the time and the episodes of both runs, and the threads of the second.
+    /// </summary>
+    [TestMethod]
+    public async Task TimePerEpisodeIsThatOfTheSavedTimeAndAllEpisodes()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        ResultRow won = new(true, 1, 2, 0, 1);
+        var id = await SavedRows.InsertSeriesAsync(scenario, [won, won, won, won, new(false, 1, 2, 0, 1)], failed: 2);
+        await scenario.ExecuteAsync(
+            $"UPDATE simulation.series SET running_time = '0.123456 s', used_threads = 12, requested_threads = 30 WHERE id = {id}");
+
+        foreach (var series in new[]
+        {
+            await scenario.GetAsync(id),
+            (await GetFiguresAsync(scenario, id)).Series,
+            (await scenario.ReadAsync<PagedListDto<SeriesFiguresDto>>("/statistics/series")).Items.Single().Series,
+        })
+        {
+            Assert.AreEqual((0L, 12, 7), (series.RunningSeconds, series.UsedThreads, series.Done));
+            Assert.AreEqual(0.123456 / 7, series.SecondsPerEpisode!.Value, Tolerance);
+        }
+
+        const long seed = 4711;
+        scenario.Brain.Know(seed, 5);
+        var stopped = await SavedRows.InsertSeriesAsync(scenario, [won, won, won], state: 3, left: 2, seed: seed);
+        await scenario.ExecuteAsync(
+            $"UPDATE simulation.series SET running_time = '100.000001 s', used_threads = 7 WHERE id = {stopped}");
+        Assert.AreEqual(100.000001 / 3, (await scenario.GetAsync(stopped)).SecondsPerEpisode!.Value, Tolerance);
+
+        using var body = System.Net.Http.Json.JsonContent.Create(new { threads = 2 });
+        Assert.AreEqual(
+            (HttpStatusCode.NoContent, null), await scenario.SendForCodeAsync(HttpMethod.Post, $"/{stopped}/resume", body));
+        var resumed = await scenario.WaitForStateAsync(stopped, "Completed");
+
+        var microseconds = long.Parse(
+            (await scenario.QueryAsync(
+                $"SELECT (extract(epoch FROM running_time) * 1000000)::bigint::text FROM simulation.series WHERE id = {stopped}")).Single(),
+            System.Globalization.CultureInfo.InvariantCulture);
+        Assert.IsGreaterThan(100_000_001, microseconds);
+        Assert.AreEqual((2, 5), (resumed.UsedThreads, resumed.Done));
+        Assert.AreEqual(microseconds / 5e6, resumed.SecondsPerEpisode!.Value, Tolerance);
+
+        var none = await SavedRows.InsertSeriesAsync(scenario, [], state: 3, left: 5);
+        Assert.IsNull((await scenario.GetAsync(none)).SecondsPerEpisode);
     }
 
     /// <summary>The largest values of one episode, often enough for sums above 32 bits.</summary>
@@ -101,7 +177,7 @@ public sealed class SeriesFiguresTests
         Assert.AreEqual(0.5, figures.SuccessRate);
         AssertSpread(100_000, 100_000, 100_000, 100_000, figures.WonSteps);
         AssertSpread(10_000, 10_000, 10_000, 10_000, figures.WonTurns);
-        Assert.AreEqual(0.75, figures.BlockedStepShare!.Value, Tolerance);
+        Assert.AreEqual(0.75, figures.BlockedSteps.Value!.Value, Tolerance);
         Assert.AreEqual(100_000, figures.PathRatio!.Value, Tolerance);
     }
 
@@ -121,7 +197,7 @@ public sealed class SeriesFiguresTests
             Assert.IsNull(empty.SuccessRate);
             Assert.IsNull(empty.WonSteps);
             Assert.IsNull(empty.WonTurns);
-            Assert.IsNull(empty.BlockedStepShare);
+            Assert.IsNull(empty.BlockedSteps.Value);
             Assert.IsNull(empty.PathRatio);
         }
 
@@ -130,7 +206,7 @@ public sealed class SeriesFiguresTests
         Assert.AreEqual(2, figures.Losses.Single(loss => loss.Outcome == "TurnLimitReached").Episodes);
         Assert.IsNull(figures.WonSteps);
         Assert.IsNull(figures.WonTurns);
-        Assert.AreEqual(0.25, figures.BlockedStepShare);
+        Assert.AreEqual(0.25, figures.BlockedSteps.Value);
         Assert.IsNull(figures.PathRatio);
     }
 
@@ -268,7 +344,7 @@ public sealed class SeriesFiguresTests
         Assert.AreEqual(
             (before.Series.Won + 1, before.Series.Lost + 1), (after.Series.Won, after.Series.Lost));
         Assert.AreEqual(after.Series.Lost, after.Losses.Single(loss => loss.Outcome == "TurnLimitReached").Episodes);
-        Assert.AreNotEqual(before.BlockedStepShare, after.BlockedStepShare);
+        Assert.AreNotEqual(before.BlockedSteps.Value, after.BlockedSteps.Value);
     }
 
     [TestMethod]

@@ -1,5 +1,6 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.Host.Trainings;
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using FluentValidation;
 
@@ -64,7 +65,12 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
     private static bool HasValidCount(IReadOnlyList<StartTrainingStageDto?>? stages) =>
         stages is null or { Count: >= TrainingLimits.MinStages and <= TrainingLimits.MaxStages };
 
-    private static int GetEnemyCount(StartTrainingDto dto) => dto.Enemies?.Count ?? Defaults.Enemies.Count;
+    /// <summary>Null when it is not valid by itself, so it has an error of its own.</summary>
+    private static EnemyAmount? FindAmount(StartTrainingDto dto) =>
+        EnemyAmountRules.Find(dto.Enemies?.Way, dto.Enemies?.Count, dto.Enemies?.Value);
+
+    private static string GetPathOfAmount(EnemyAmount amount) => GetPathOfEnemies(
+        amount.Way == EnemyWay.FixedNumber ? nameof(EnemySettingsDto.Count) : nameof(EnemySettingsDto.Value));
 
     /// <summary>False also when the mode is not valid.</summary>
     private static bool Learns(StartTrainingDto dto, ActorSide side) =>
@@ -78,18 +84,20 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
             return;
         }
 
-        var count = GetEnemyCount(dto);
-        if (TrainingRules.GetErrorOfCount(mode, count) is { } wrongCount)
+        var amount = FindAmount(dto);
+        if (amount is not null && TrainingRules.GetErrorOfAmount(mode, amount) is { } wrongAmount)
         {
-            context.AddFailure(GetPathOfEnemies(nameof(EnemySettingsDto.Count)), wrongCount);
+            context.AddFailure(GetPathOfAmount(amount), wrongAmount);
         }
 
-        // With a wrong number of enemies the other errors are those of a right one.
-        var defaults = TrainingSettings.GetDefaults(mode, mode.NeedsEnemies() ? Math.Max(count, 1) : count);
+        // With a wrong number of enemies the other errors are those of a right one: with enemies, unless there are clearly none.
+        var hasEnemies = mode.NeedsEnemies()
+            || (amount is null ? dto.Enemies?.Count is not < 0 && dto.Enemies?.Value is not < 0 : amount.Value > 0);
+        var defaults = TrainingSettings.GetDefaults(mode, hasEnemies);
         Check(nameof(dto.LearningsPerPhase), dto.LearningsPerPhase, defaults.LearningsPerPhase);
         Check(nameof(dto.Brain), dto.Brain, defaults.ActorBrain);
         Check(nameof(dto.ModelId), GetModel(dto.Brain, dto.ModelId), defaults.ActorBrain);
-        if (defaults.Enemies.Count > 0)
+        if (defaults.HasEnemies)
         {
             // Without enemies their brain has no effect, but is no error, as in the other settings of episodes.
             Check(GetPathOfEnemies(nameof(EnemySettingsDto.Brain)), dto.Enemies?.Brain, defaults.Enemies.Brain);
@@ -123,17 +131,17 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
     /// </summary>
     private static void CheckStages(StartTrainingDto dto, ValidationContext<StartTrainingDto> context)
     {
-        var count = GetEnemyCount(dto);
-        if (!TrainingRules.TryGetMode(dto.Learns, out var mode)
-            || count is < EpisodeLimits.MinEnemies or > EpisodeLimits.MaxEnemies)
+        if (!TrainingRules.TryGetMode(dto.Learns, out var mode) || FindAmount(dto) is not { } amount)
         {
             return;
         }
 
+        var hasEnemies = amount.Value > 0;
         var distance = dto.Enemies?.Distance ?? Defaults.Enemies.Distance;
         if (dto.Stages is not { } stages)
         {
-            CheckDistance(count > 0 ? [TrainingLimits.DefaultWidth] : []);
+            CheckNumber(TrainingLimits.DefaultWidth, TrainingLimits.DefaultHeight, "the largest proposed map");
+            CheckDistance(hasEnemies ? [TrainingLimits.DefaultWidth] : []);
             return;
         }
 
@@ -147,9 +155,19 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
         }
 
         // A mark that is wrong by itself has its own error.
-        if (count > 0 && !mode.NeedsEnemies() && stages.All(stage => stage?.WithEnemies is false))
+        if (hasEnemies && !mode.NeedsEnemies() && stages.All(stage => stage?.WithEnemies is false))
         {
             context.AddFailure(nameof(dto.Stages), "Must have at least one stage with enemies.");
+        }
+
+        // The error names the stage with the most cells: what is possible there is possible in every stage.
+        var largest = Enumerable.Range(0, stages.Count)
+            .Where(index => stages[index] is { } stage && HasEnemies(stage) && TrainingRules.IsSize(stage.Width, stage.Height))
+            .OrderByDescending(index => stages[index]!.Width * stages[index]!.Height)
+            .Take(1);
+        foreach (var index in largest)
+        {
+            CheckNumber(stages[index]!.Width!.Value, stages[index]!.Height!.Value, $"a map of stage {index + 1}");
         }
 
         CheckDistance(
@@ -161,11 +179,19 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
                 .Where(width => width >= TrainingLimits.MinWidth),
         ]);
 
-        bool HasEnemies(StartTrainingStageDto stage) => count > 0 && stage.WithEnemies is not false;
+        bool HasEnemies(StartTrainingStageDto stage) => hasEnemies && stage.WithEnemies is not false;
+
+        void CheckNumber(int width, int height, string map)
+        {
+            if (EnemyAmountRules.GetErrorOfNumber(amount, width, height, map) is { } wrong)
+            {
+                context.AddFailure(GetPathOfAmount(amount), wrong);
+            }
+        }
 
         void CheckMark(StartTrainingStageDto stage, string field)
         {
-            if (stage.WithEnemies is true && count == 0)
+            if (stage.WithEnemies is true && !hasEnemies)
             {
                 context.AddFailure(field, "Must be omitted or false: the training has no enemies.");
             }
@@ -180,7 +206,7 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
             var settings = Defaults with
             {
                 ActorSpeed = dto.ActorSpeed ?? Defaults.ActorSpeed,
-                Enemies = Defaults.Enemies with { Count = count, Speed = dto.Enemies?.Speed ?? Defaults.Enemies.Speed },
+                Enemies = Defaults.Enemies with { Amount = amount, Speed = dto.Enemies?.Speed ?? Defaults.Enemies.Speed },
             };
             if (!IsSpeed(settings.ActorSpeed)
                 || !IsSpeed(settings.Enemies.Speed)
@@ -190,13 +216,24 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
             }
 
             var steps = turns * mode.GetSides().Max(settings.GetSpeed);
-            var allSteps = turns * settings.GetStepsPerTurn(HasEnemies(stage));
             if (steps > TrainingLimits.MaxEpisodeSteps)
             {
                 context.AddFailure(
                     field, $"Turns x speed must be at most {TrainingLimits.MaxEpisodeSteps}, but is {steps}.");
+                return;
             }
-            else if (allSteps > EpisodeLimits.MaxEpisodeSteps)
+
+            // Without a valid size only a fixed number is known, and too many enemies have an error of their own.
+            var isSize = TrainingRules.IsSize(stage.Width, stage.Height);
+            if (!isSize && amount.Way != EnemyWay.FixedNumber)
+            {
+                return;
+            }
+
+            var (width, height) = isSize ? (stage.Width!.Value, stage.Height!.Value) : default;
+            var allSteps = turns * settings.GetStepsPerTurn(width, height, HasEnemies(stage));
+            if (allSteps > EpisodeLimits.MaxEpisodeSteps
+                && settings.GetEnemyCount(width, height, HasEnemies(stage)) <= EpisodeLimits.MaxEnemies)
             {
                 context.AddFailure(
                     field, $"The steps of all actors must be at most {EpisodeLimits.MaxEpisodeSteps}, but are {allSteps}.");

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using static AiSandBox.Host.UnitTests.SeriesApi;
 
@@ -73,7 +74,7 @@ public sealed class EnemiesApiTests
 
         await StartSeriesAsync("""{"episodes":1,"enemies":{"count":50,"distance":100,"speed":1,"visionRadius":-1,"brain":"random"}}""");
         var settings = host.Commands.Started!.Settings;
-        Assert.AreEqual(new MapSettings { EnemyCount = 50, EnemyDistance = 100 }, settings.Map);
+        Assert.AreEqual((new MapSettings { EnemyDistance = 100 }, EnemyAmount.Fixed(50)), (settings.Map, settings.EnemyAmount));
         Assert.AreEqual(new EnemySettings { Speed = 1, VisionRadius = -1, Brain = BrainKind.Random }, settings.Enemies);
 
         await StartSeriesAsync("""{"episodes":1,"enemies":{"count":2,"brain":"trainedModel","modelId":3}}""");
@@ -87,7 +88,7 @@ public sealed class EnemiesApiTests
 
         await StartSeriesAsync("""{"episodes":1,"enemies":{"count":2}}""");
         settings = host.Commands.Started!.Settings;
-        Assert.AreEqual((new MapSettings { EnemyCount = 2 }, new EnemySettings()), (settings.Map, settings.Enemies));
+        Assert.AreEqual((new MapSettings(), EnemyAmount.Fixed(2), new EnemySettings()), (settings.Map, settings.EnemyAmount, settings.Enemies));
 
         await StartSeriesAsync(
             $$$"""{"episodes":1,"map":{{{ReadyMap}}},"enemies":{"speed":7},"recording":{"outcome":"caught"}}""");
@@ -179,7 +180,9 @@ public sealed class EnemiesApiTests
         }
         while (ended.Outcome != "Caught" || ended.Steps < 4);
 
-        Assert.AreEqual(new EnemiesDto { Count = 4, Distance = 5, Speed = 3, VisionRadius = 6, Brain = "Chaser" }, ended.Enemies);
+        Assert.AreEqual(
+            new EnemiesDto { Way = "FixedNumber", Value = null, Count = 4, Distance = 5, Speed = 3, VisionRadius = 6, Brain = "Chaser" },
+            ended.Enemies);
         Assert.IsGreaterThan(ended.Steps, ended.AllSteps);
         var path = $"/api/live-runs/{ended.Id}";
         var all = await GetStepsAsync("?take=100");

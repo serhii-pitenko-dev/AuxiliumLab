@@ -1,5 +1,7 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.Series;
+using AiSandBox.UI.Web.Features.Training;
 using AiSandBox.UI.Web.Shell;
 using Microsoft.AspNetCore.Components;
 
@@ -7,22 +9,23 @@ namespace AiSandBox.UI.Web.Features.EpisodeForms;
 
 /// <summary>
 /// The base of a page with forms of episode settings (<see cref="EpisodeSettingsFields"/>): it reads the options, the presets
-/// and the trained models. Without the options nothing can be sent; without the others the forms work.
+/// and the trained models. Without the options nothing can be sent; without the others the forms work, unless they are filled from
+/// something that exists.
 /// </summary>
-public abstract class EpisodeFormPage : PollingComponent
+public abstract class EpisodeFormPage : FilledFormPage
 {
     private Poller presetPoller = null!;
 
-    /// <summary>The model of the address was chosen in the form, or it cannot be.</summary>
-    private bool isModelDone;
+    /// <summary>What was read of the source and is not in the form yet.</summary>
+    private Func<OptionsDto, EpisodeValues>? values;
 
-    /// <summary>The trained model that the page is opened with, if any.</summary>
-    [SupplyParameterFromQuery(Name = Routes.ModelParameter)]
-    public long? Model { get; set; }
+    /// <summary>The id of the training whose models play. A text, as <see cref="FilledFormPage.Like"/>.</summary>
+    [SupplyParameterFromQuery(Name = Routes.TrainingParameter)]
+    public string? TrainingId { get; set; }
 
-    /// <summary>The side that this model plays. Null: the hero.</summary>
-    [SupplyParameterFromQuery(Name = Routes.ModelSideParameter)]
-    public string? ModelSide { get; set; }
+    /// <summary>The number of its stage whose conditions the form gets.</summary>
+    [SupplyParameterFromQuery(Name = Routes.StageParameter)]
+    public string? Stage { get; set; }
 
     /// <summary>Null until they have been read.</summary>
     private protected OptionsDto? Options { get; private set; }
@@ -33,6 +36,7 @@ public abstract class EpisodeFormPage : PollingComponent
 
     protected override void OnInitialized()
     {
+        base.OnInitialized();
         Poll(
             Api.GetOptionsAsync,
             answer =>
@@ -50,14 +54,7 @@ public abstract class EpisodeFormPage : PollingComponent
                 Start();
             },
             untilSuccess: true);
-        Poll(
-            token => ReadAsync(Api.GetModelsAsync, Models.ReportFailure, token),
-            answer =>
-            {
-                Models.Show(answer);
-                Start();
-            },
-            untilSuccess: true);
+        Poll(token => ReadAsync(Api.GetModelsAsync, Models.ReportFailure, token), Models.Show, untilSuccess: true);
     }
 
     /// <summary>
@@ -66,38 +63,76 @@ public abstract class EpisodeFormPage : PollingComponent
     /// </summary>
     private protected abstract void StartForms(OptionsDto options);
 
-    /// <summary>Chooses a model in the first form. Called once, after <see cref="StartForms"/> has got the presets.</summary>
-    /// <param name="model">The model.</param>
-    /// <param name="side">The one of <see cref="ActorSides"/> that it plays.</param>
-    private protected abstract void ChooseModel(BrainChoice model, string side);
+    /// <summary>Fills the first form with the source. Called once for each, right after <see cref="StartForms"/>.</summary>
+    private protected abstract void FillForms(EpisodeValues source);
+
+    /// <summary>Removes the forms: <see cref="StartForms"/> will create new ones.</summary>
+    private protected abstract void DropForms();
 
     /// <summary>After a preset was saved or deleted, or when that could not be confirmed.</summary>
     protected void ReadPresetsAgain() => presetPoller.ReadNow();
 
-    /// <summary>With what is there until now; the answers come in any order.</summary>
-    private void Start()
+    private protected override FormSource? FindSource() =>
+        Like is not null ? FormSource.OfSeries(Like)
+        : TrainingId is not null || Stage is not null ? FormSource.OfStage(TrainingId, Stage)
+        : null;
+
+    private protected override async Task<Action> ReadSourceAsync(FormSource source, long id, CancellationToken cancellationToken)
     {
-        if (Options is null)
+        if (source.IsSeries)
+        {
+            var series = await ReadSourceAsync(source, token => Api.GetSeriesAsync(id, token), cancellationToken);
+            return () => Take(source, series);
+        }
+
+        var training = await ReadSourceAsync(source, token => Api.GetTrainingAsync(id, token), cancellationToken);
+        return () => Take(source, training);
+    }
+
+    private protected override void DropForm()
+    {
+        values = null;
+        DropForms();
+    }
+
+    private protected override void Start()
+    {
+        if (Options is null || Source is { IsPending: true })
         {
             return;
         }
 
         StartForms(Options);
-        // The model comes after the default preset, which fills only a form that nobody has changed.
-        if (Model is not { } id || isModelDone || !Presets.IsAvailable || !Models.IsAvailable)
+        if (values is not null)
         {
+            var source = values(Options);
+            values = null;
+            Source!.Describe(source.Remarks);
+            FillForms(source);
+        }
+    }
+
+    private void Take(FormSource source, SeriesDto series)
+    {
+        if (SeriesTexts.GetReasonNotToRepeat(series) is { } reason)
+        {
+            source.Refuse($"{source.Title}: {reason}");
             return;
         }
 
-        isModelDone = true;
-        var side = ModelSide ?? ActorSides.Hero;
-        if (Models.Find(id, side) is null)
+        source.Accept($"series {series.Id}");
+        values = _ => EpisodeValues.From(series);
+    }
+
+    private void Take(FormSource source, TrainingDto training)
+    {
+        if (training.Stages.FirstOrDefault(item => item.Number == source.Stage) is not { } stage)
         {
-            Notifications.Warning($"Model {id} cannot be chosen, or no longer.");
+            source.Refuse($"Training {training.Name} has no stage {source.Address.Stage}".TrimEnd() + ".");
+            return;
         }
-        else
-        {
-            ChooseModel(BrainChoice.Of(id), side);
-        }
+
+        source.Accept($"training {training.Name}, stage {TrainingTexts.GetStage(stage)}", Routes.GetTraining(training.Id));
+        values = options => EpisodeValues.From(training, stage, options);
     }
 }

@@ -84,6 +84,21 @@ internal sealed class FakeApi : IApiClient
     /// <summary>Done at once by default.</summary>
     public Func<CancellationToken, Task> DeleteRecordings { get; set; } = _ => Task.CompletedTask;
 
+    /// <summary>Of one episode. Done at once by default.</summary>
+    public Func<CancellationToken, Task> DeleteRecording { get; set; } = _ => Task.CompletedTask;
+
+    /// <summary>Of the trainings. By default those of the list.</summary>
+    public Func<CancellationToken, Task<IReadOnlyList<ListedRowDto>>>? TrainingIds { get; set; }
+
+    /// <summary>Of the series with the filter. By default those of the list.</summary>
+    public Func<SeriesFilterDto, CancellationToken, Task<IReadOnlyList<ListedRowDto>>>? SeriesIds { get; set; }
+
+    /// <summary>Of the completed series. By default those of the list.</summary>
+    public Func<CancellationToken, Task<IReadOnlyList<ListedRowDto>>>? FiguresIds { get; set; }
+
+    /// <summary>Of the recordings of a series. By default those of the list.</summary>
+    public Func<long, CancellationToken, Task<IReadOnlyList<ListedRowDto>>>? RecordingIds { get; set; }
+
     /// <summary>Of a live run or a recording: from, take.</summary>
     public Func<int, int, CancellationToken, Task<PagedListDto<ViewedStepDto>>>? Steps { get; set; }
 
@@ -144,8 +159,9 @@ internal sealed class FakeApi : IApiClient
     public Task<IReadOnlyList<ProposedStageDto>> GetProposedStagesAsync(
         ProposedStagesQueryDto query, CancellationToken cancellationToken)
     {
-        var enemies = query.EnemyCount > 0
-            ? $" {query.Learns}, {query.EnemyCount} enemies, speed {query.EnemySpeed}, distance {query.EnemyDistance}"
+        var amount = query.EnemyWay is null ? $"{query.EnemyCount}" : $"{query.EnemyWay} {query.EnemyValue}";
+        var enemies = (query.EnemyValue ?? query.EnemyCount) > 0
+            ? $" {query.Learns}, {amount} enemies, speed {query.EnemySpeed}, distance {query.EnemyDistance}"
             : "";
         return Record($"propose {query.Width}x{query.Height} {query.ActorSpeed}{enemies}", ProposedStages)(
             query, cancellationToken);
@@ -217,6 +233,26 @@ internal sealed class FakeApi : IApiClient
 
     public Task DeleteRecordingsAsync(long seriesId, CancellationToken cancellationToken) =>
         Record($"delete recordings {seriesId}", DeleteRecordings)(cancellationToken);
+
+    public Task DeleteRecordingAsync(long seriesId, int episode, CancellationToken cancellationToken) =>
+        Record($"delete recording {seriesId} {episode}", DeleteRecording)(cancellationToken);
+
+    public Task<IReadOnlyList<ListedRowDto>> GetTrainingIdsAsync(CancellationToken cancellationToken) =>
+        Record("training ids", TrainingIds ?? (async token =>
+            [.. (await Trainings!(0, int.MaxValue, token)).Items.Select(ListedRows.Of)]))(cancellationToken);
+
+    public Task<IReadOnlyList<ListedRowDto>> GetSeriesIdsAsync(SeriesFilterDto filter, CancellationToken cancellationToken) =>
+        Record($"ids {filter.Origin}", SeriesIds ?? (async (asked, token) =>
+            [.. (await SeriesList!(asked, 0, int.MaxValue, token)).Items.Select(ListedRows.Of)]))(filter, cancellationToken);
+
+    public Task<IReadOnlyList<ListedRowDto>> GetFiguresIdsAsync(CancellationToken cancellationToken) =>
+        Record("figures ids", FiguresIds ?? (async token =>
+            [.. (await FiguresList!(0, int.MaxValue, token)).Items.Select(item => ListedRows.Of(item.Series))]))(
+            cancellationToken);
+
+    public Task<IReadOnlyList<ListedRowDto>> GetRecordingIdsAsync(long seriesId, CancellationToken cancellationToken) =>
+        Record($"recording ids {seriesId}", RecordingIds ?? (async (id, token) =>
+            [.. (await Recordings!(id, 0, int.MaxValue, token)).Items.Select(ListedRows.Of)]))(seriesId, cancellationToken);
 
     public Task<SeriesComparisonDto> GetFiguresAsync(
         IReadOnlyList<long> seriesIds, CancellationToken cancellationToken) =>

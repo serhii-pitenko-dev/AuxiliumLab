@@ -18,6 +18,9 @@ public sealed record TrainingStageDto
     /// <summary>Never in a training without enemies.</summary>
     public required bool WithEnemies { get; init; }
 
+    /// <summary>The number that follows from the setting for a map of this size. 0 without enemies.</summary>
+    public required int EnemyCount { get; init; }
+
     /// <summary>The success in whole percent that marks the stage as Reached. Null when both sides learn.</summary>
     public required int? ThresholdPercent { get; init; }
 
@@ -45,8 +48,25 @@ public sealed record TrainingStageDto
     /// <summary>The share of those that the turn limit has ended, like <see cref="FoundExitRate"/>.</summary>
     public required double? TurnLimitRate { get; init; }
 
+    /// <summary>
+    /// Blocked steps / all steps of the hero in the same episodes. Null, like the two below, when it was not counted: the stage has
+    /// not played yet, or did before this was counted.
+    /// </summary>
+    public required CountedShareDto? BlockedSteps { get; init; }
+
+    /// <summary>
+    /// Episodes that the hero ended by entering the cell of an enemy that it saw before / all caught ones among these episodes.
+    /// </summary>
+    public required CountedShareDto? WalkedIntoEnemy { get; init; }
+
+    /// <summary>Steps of enemies that another enemy has blocked / all steps of enemies in these episodes.</summary>
+    public required CountedShareDto? EnemiesInEachOthersWay { get; init; }
+
     /// <summary>Of the won ones among these episodes. Null when none was won.</summary>
     public required double? AverageWonSteps { get; init; }
 
     public required long RunningSeconds { get; init; }
+
+    /// <summary>The exact running time / <see cref="Episodes"/>, not rounded. Null when none has ended.</summary>
+    public required double? SecondsPerEpisode { get; init; }
 }

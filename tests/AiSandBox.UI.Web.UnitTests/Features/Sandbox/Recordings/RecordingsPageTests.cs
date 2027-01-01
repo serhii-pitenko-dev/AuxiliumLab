@@ -36,7 +36,7 @@ public sealed class RecordingsPageTests
         Assert.HasCount(12, page.FindAll("tbody tr"));
         CollectionAssert.AreEqual(
             new List<string> { "1", "exit reached", "20", "40", "7" },
-            page.Find("tbody tr").QuerySelectorAll("td").Take(5).Select(cell => cell.TextContent.Trim())
+            page.Find("tbody tr").QuerySelectorAll("td").Skip(1).Take(5).Select(cell => cell.TextContent.Trim())
                 .ToList());
     }
 
@@ -197,7 +197,7 @@ public sealed class RecordingsPageTests
 
         await BackToRecordingsAsync(context, page);
         page.WaitForAssertion(() => Assert.HasCount(20, page.FindAll("tbody tr")));
-        Assert.AreEqual("21", page.Find("tbody td").TextContent.Trim());
+        Assert.AreEqual("21", page.Find("tbody td:nth-child(2)").TextContent.Trim());
     }
 
     /// <summary>So that Back of the browser goes from the player to the list, however many recordings were looked at.</summary>
@@ -240,7 +240,7 @@ public sealed class RecordingsPageTests
         Assert.DoesNotContain("list 0 20", context.Api.Calls);
         await BackToRecordingsAsync(context, page);
         page.WaitForAssertion(() => Assert.Contains(
-            $"{number}", page.FindAll("tbody tr").Select(row => row.QuerySelector("td")!.TextContent.Trim())));
+            $"{number}", page.FindAll("tbody tr").Select(row => row.QuerySelector("td:nth-child(2)")!.TextContent.Trim())));
         page.WaitForAssertion(() => Assert.Contains("list 0 20", context.Api.Calls));
     }
 
@@ -310,7 +310,7 @@ public sealed class RecordingsPageTests
         GetButton(page, "Next").Click();
         await WaitForEpisodeAsync(page, 2100);
         await BackToRecordingsAsync(context, page);
-        page.WaitForAssertion(() => Assert.AreEqual("2100", page.Find("tbody td").TextContent.Trim()));
+        page.WaitForAssertion(() => Assert.AreEqual("2100", page.Find("tbody td:nth-child(2)").TextContent.Trim()));
     }
 
     /// <summary>It is then on the page of the opened one, and no longer on the page before.</summary>
@@ -465,7 +465,7 @@ public sealed class RecordingsPageTests
         await AdvanceAsync(context, page, 5);
 
         page.WaitForAssertion(() =>
-            Assert.AreEqual("21", page.Find("tbody td").TextContent.Trim()));
+            Assert.AreEqual("21", page.Find("tbody td:nth-child(2)").TextContent.Trim()));
         Assert.HasCount(5, page.FindAll("tbody tr"));
         Assert.Contains("25 of 100 recorded", page.Markup);
         Assert.AreEqual("recordings 16 20 20", context.Api.Calls[^1]);

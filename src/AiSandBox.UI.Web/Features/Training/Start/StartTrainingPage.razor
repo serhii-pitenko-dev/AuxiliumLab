@@ -1,13 +1,13 @@
 @attribute [Route(Routes.StartTraining)]
 @using AiSandBox.SharedKernel
 @using AiSandBox.UI.Web.Api
-@inherits PollingComponent
+@inherits FilledFormPage
 @inject IDialogService Dialogs
 @inject NavigationManager Navigation
 
 <PageHeader Title="New training">
     <BusyButton Text="Start" Variant="Variant.Filled" Size="Size.Medium" Busy="@(form is { IsSending: true })"
-                Disabled="@(form is null or { IsLocked: true })" OnClick="StartAsync" />
+                Disabled="@(form is null or { IsLocked: true } || !CanSend(models))" OnClick="StartAsync" />
     <MudLink Href="@Routes.Trainings">Trainings</MudLink>
 </PageHeader>
 
@@ -19,9 +19,13 @@
     </MudAlert>
 }
 
+<SourceRemark Source="Source" Models="models" TryAgain="ReadSourceAgain" />
 @if (form is null)
 {
-    <MudText>Reading the limits and defaults...</MudText>
+    @if (Source is not { IsPending: true })
+    {
+        <MudText>Reading the limits and defaults...</MudText>
+    }
 }
 else
 {
@@ -56,98 +60,101 @@ else
         </MudAlert>
     }
 
-    @* Two forms, because the fields for the proposal stand between them. Every change checks the fields of both: the turns of a
+    @* Three forms, because the fields for the proposal stand between them. Every change checks the fields of all: the turns of a
        stage depend on the speed. *@
     <MudForm @ref="settings" Disabled="form.AreSettingsLocked" FieldChanged="FollowSettingsAsync">
         <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0">
             <MudText Typo="Typo.h6" HtmlTag="h2">Settings</MudText>
-            <MudGrid Spacing="4">
-                <MudItem xs="12" sm="8" md="4">
-                    <MudTextField @ref="nameField" T="string" Label="Name" Value="form.Name" ValueChanged="SetNameAsync"
-                                  HelperText="@NameHint"
-                                  Validation="@(new Func<string?, string?>(form.GetNameError))" />
-                </MudItem>
-                <MudItem xs="6" sm="4" md="2">
-                    <LimitedNumberField Label="Block share, %" Limits="form.Options.BlockSharePercent" Required="true"
-                                        @bind-Value="form.BlockSharePercent"
-                                        Check="@(value => form.GetRefusal(
-                                            "blockSharePercent", sent => sent.BlockSharePercent, value))" />
-                </MudItem>
-                <MudItem xs="6" sm="4" md="2">
-                    <LimitedNumberField Label="Actor speed, steps per turn" Limits="form.Options.ActorSpeed"
-                                        Required="true" @bind-Value="form.ActorSpeed"
-                                        Check="@(value =>
-                                            form.GetRefusal("actorSpeed", sent => sent.ActorSpeed, value))" />
-                </MudItem>
-                <MudItem xs="6" sm="4" md="2">
-                    @* A new field when it is locked, so that a text that is no number does not stay in it. *@
-                    <LimitedNumberField @key="@($"radius {form.IsVisionRadiusFixed}")" Label="Vision radius"
-                                        Limits="form.VisionRadiusLimits" Required="true" Disabled="form.IsVisionRadiusFixed"
-                                        Reason="@(form.IsVisionRadiusFixed ? RadiusOfModel : null)"
-                                        Hint="@GetRadiusHint(form.VisionRadiusLimits)" @bind-Value="form.VisionRadius"
-                                        Check="@(value =>
-                                            form.GetRefusal("visionRadius", sent => sent.VisionRadius, value))" />
-                </MudItem>
-                <MudItem xs="12" sm="6" md="4">
-                    <SeedField Label="Seed" @bind-Value="form.Seed" />
-                </MudItem>
-                <MudItem xs="6" sm="4" md="3">
-                    <MudSelect T="string" Label="Who learns" Value="form.Mode.Learns" ValueChanged="SetMode"
+            <div class="row-fields">
+                <FieldPlace Setting="SettingTexts.Name" Layout="FieldLayout.Row" Width="13rem" MaxWidth="24rem" Shown="@form.Name"
+                            Hint="@NameHint" Error="@form.GetNameError(form.Name)">
+                    <MudTextField @ref="nameField" T="string" @attributes="context" Value="form.Name" ValueChanged="SetNameAsync"
+                                  @oninput="form.KeepTypedName" Validation="@(new Func<string?, string?>(form.GetNameError))" />
+                </FieldPlace>
+                <SettingHelp Setting="SettingTexts.KeepName" Class="row-check">
+                    <MudCheckBox T="bool" Label="@SettingTexts.KeepName.RowLabel" LabelPlacement="Placement.Start"
+                                 @bind-Value="form.KeepsName" Dense="true" Color="Color.Primary"
+                                 aria-label="@SettingTexts.KeepName.Label" aria-describedby="@context" />
+                </SettingHelp>
+                <FieldPlace Setting="SettingTexts.Learns" Layout="FieldLayout.Row" Width="7.5rem"
+                            Shown="@NameTexts.GetMode(form.Mode.Learns)" Error="@GetModeError(form.Mode.Learns)"
+                            IsListOpen="isModeOpen">
+                    <MudSelect T="string" @attributes="context" Value="form.Mode.Learns" ValueChanged="SetMode"
+                               OpenChanged="@(value => isModeOpen = value)" RelativeWidth="DropdownWidth.Adaptive"
+                               ToStringFunc="@(learns => learns is null ? null : NameTexts.GetMode(learns))"
                                Validation="@(new Func<string?, string?>(GetModeError))">
                         @foreach (var mode in form.Options.Modes)
                         {
-                            <MudSelectItem @key="mode.Learns" T="string" Value="mode.Learns" />
+                            <MudSelectItem @key="mode.Learns" T="string" Value="mode.Learns">
+                                @NameTexts.GetModeInList(mode.Learns)
+                            </MudSelectItem>
                         }
                     </MudSelect>
-                </MudItem>
-                <MudItem xs="6" sm="4" md="2">
-                    <LimitedNumberField Label="Number of enemies" Limits="form.EnemyCountLimits" Required="true"
-                                        Value="form.EnemyCount" ValueChanged="form.SetEnemyCount"
-                                        Check="@(value =>
-                                            form.GetRefusal("enemies.count", sent => sent.Enemies?.Count ?? 0, value))" />
-                </MudItem>
-                @if (form.Meaning.LearningsPerPhase is not null)
-                {
-                    <MudItem xs="6" sm="4" md="3">
-                        <LimitedNumberField Label="Learnings per phase" Limits="form.Options.LearningsPerPhase" Required="true"
+                </FieldPlace>
+                <LimitedNumberField Setting="SettingTexts.BlockShare" Layout="FieldLayout.Row" Width="3.5rem"
+                                    Limits="form.Options.BlockSharePercent" Required="true" @bind-Value="form.BlockSharePercent"
+                                    Check="@(value => form.GetRefusal(
+                                        "blockSharePercent", sent => sent.BlockSharePercent, value))" />
+                <LimitedNumberField Setting="SettingTexts.HeroSpeed" Layout="FieldLayout.Row" Width="3.5rem"
+                                    Limits="form.Options.ActorSpeed" Required="true" @bind-Value="form.ActorSpeed"
+                                    Check="@(value => form.GetRefusal("actorSpeed", sent => sent.ActorSpeed, value))" />
+                @* A new field when it is locked, so that a text that is no number does not stay in it. *@
+                <LimitedNumberField @key="@($"radius {form.IsVisionRadiusFixed}")" Setting="SettingTexts.VisionRadius"
+                                    Layout="FieldLayout.Row" Width="3.5rem"
+                                    Limits="form.VisionRadiusLimits" Required="true" Disabled="form.IsVisionRadiusFixed"
+                                    Reason="@(form.IsVisionRadiusFixed ? RadiusOfModel : null)"
+                                    Hint="@SeriesTexts.GetHintOfVision(form.VisionRadiusLimits)" @bind-Value="form.VisionRadius"
+                                    Check="@(value => form.GetRefusal("visionRadius", sent => sent.VisionRadius, value))" />
+                <SeedField Layout="FieldLayout.Row" @bind-Value="form.Seed"
+                           Remark="@(Source is { Name: not null } ? EqualSeed : null)" />
+                <div class="row-group">
+                    <EnemyWayField Layout="FieldLayout.Row" Options="form.EnemyOptions" Value="form.EnemyWay"
+                                   ValueChanged="form.SetEnemyWay" GetError="form.GetEnemyWayError" />
+                    <EnemyValueField Layout="FieldLayout.Row" Options="form.EnemyOptions" Way="form.EnemyWay"
+                                     Value="form.EnemyValue" ValueChanged="form.SetEnemyValue" NeedsEnemies="form.NeedsEnemies"
+                                     GetError="form.GetEnemyValueError" Remark="@form.ProposalRemark" />
+                </div>
+            </div>
+            @if (form.HasEnemies)
+            {
+                <div class="row-fields">
+                    @if (form.Meaning.LearningsPerPhase is not null)
+                    {
+                        <LimitedNumberField Setting="SettingTexts.LearningsPerPhase" Layout="FieldLayout.Row" Width="3.75rem"
+                                            Limits="form.Options.LearningsPerPhase" Required="true"
                                             Hint="@($"{LimitTexts.GetHint(form.Options.LearningsPerPhase)}, then the other side learns; the hero begins")"
                                             @bind-Value="form.LearningsPerPhase"
                                             Check="@(value => form.GetRefusal(
                                                 "learningsPerPhase", sent => sent.LearningsPerPhase, value))" />
-                    </MudItem>
-                }
-                @if (form.Meaning.Brain is not null)
-                {
-                    <MudItem xs="12" sm="6" md="3">
-                        <BrainField Label="Brain of the hero" Value="form.Brain" ValueChanged="@(brain => form.Choose(brain, models))"
+                    }
+                    @if (form.Meaning.Brain is not null)
+                    {
+                        <BrainField Setting="SettingTexts.BrainOfHero" Layout="FieldLayout.Row" Width="17rem" MaxWidth="26rem"
+                                    Value="form.Brain" ValueChanged="@(brain => form.Choose(brain, models))"
                                     Choices="form.HeroBrains.GetChoices(models)" Hint="@models.Hint"
                                     GetText="@(brain => form.HeroBrains.GetLabel(brain, models))"
                                     GetError="@(brain => form.GetBrainError(brain, models))" />
-                    </MudItem>
-                }
-            </MudGrid>
-            @if (form.HasEnemies)
-            {
-                <div class="compact-fields mt-4">
-                    <MudText Class="compact-title">Enemies</MudText>
-                    <LimitedNumberField Label="Smallest distance of the enemies to the hero at the start" ShortLabel="Distance"
-                                        Width="5.5rem" Limits="form.EnemyOptions.Distance" Required="true"
-                                        @bind-Value="form.EnemyDistance" Check="form.GetEnemyDistanceError" />
-                    <LimitedNumberField Label="Enemy speed, steps per turn" ShortLabel="Speed" Width="4.5rem"
+                    }
+                    <LimitedNumberField Setting="SettingTexts.EnemyDistance" Layout="FieldLayout.Row" Width="3.75rem"
+                                        Limits="form.EnemyOptions.Distance" Required="true" @bind-Value="form.EnemyDistance"
+                                        Check="form.GetEnemyDistanceError" />
+                    <LimitedNumberField Setting="SettingTexts.EnemySpeed" Layout="FieldLayout.Row" Width="3.5rem"
                                         Limits="form.EnemyOptions.Speed" Required="true" @bind-Value="form.EnemySpeed"
                                         Check="@(value =>
                                             form.GetRefusal("enemies.speed", sent => sent.Enemies?.Speed, value))" />
-                    <LimitedNumberField @key="@($"enemy radius {form.IsEnemyVisionRadiusFixed}")" Label="Enemy vision radius"
-                                        ShortLabel="Radius" Width="6rem" Limits="form.EnemyVisionRadiusLimits" Required="true"
+                    <LimitedNumberField @key="@($"enemy radius {form.IsEnemyVisionRadiusFixed}")"
+                                        Setting="SettingTexts.EnemyVisionRadius" Layout="FieldLayout.Row" Width="3.75rem"
+                                        Limits="form.EnemyVisionRadiusLimits" Required="true"
                                         Disabled="form.IsEnemyVisionRadiusFixed"
                                         Reason="@(form.IsEnemyVisionRadiusFixed ? RadiusOfModel : null)"
-                                        Hint="@GetRadiusHint(form.EnemyVisionRadiusLimits)" @bind-Value="form.EnemyVisionRadius"
+                                        Hint="@SeriesTexts.GetHintOfVision(form.EnemyVisionRadiusLimits)"
+                                        @bind-Value="form.EnemyVisionRadius"
                                         Check="@(value =>
                                             form.GetRefusal("enemies.visionRadius", sent => sent.Enemies?.VisionRadius, value))" />
                     @if (form.Meaning.EnemyBrain is not null)
                     {
-                        <BrainField Label="Enemy brain" IsCompact="true" Value="form.EnemyBrain"
-                                    ValueChanged="@(brain => form.ChooseForEnemies(brain, models))"
+                        <BrainField Setting="SettingTexts.EnemyBrain" Layout="FieldLayout.Row" Width="15rem" MaxWidth="24rem"
+                                    Value="form.EnemyBrain" ValueChanged="@(brain => form.ChooseForEnemies(brain, models))"
                                     Choices="form.EnemyBrains.GetChoices(models)" Hint="@models.Hint"
                                     GetText="@(brain => form.EnemyBrains.GetLabel(brain, models))"
                                     GetError="@(brain => form.GetEnemyBrainError(brain, models))" />
@@ -160,72 +167,47 @@ else
             <MudText Typo="Typo.h6" HtmlTag="h2">Reward</MudText>
             @if (form.HeroLearns)
             {
-                @if (form.EnemiesLearn)
-                {
-                    <MudText Typo="Typo.subtitle1" HtmlTag="h3">Hero</MudText>
-                }
-                <MudGrid Spacing="4">
-                    <MudItem xs="6" sm="4" md="3">
-                        <RewardField Label="Plus: reward for the exit" Limits="form.Options.ExitReward"
-                                     Decimals="form.Options.RewardDecimals" @bind-Value="form.ExitReward"
-                                     GetError="form.GetExitRewardError" />
-                    </MudItem>
+                <div class="row-fields">
+                    @if (form.EnemiesLearn)
+                    {
+                        <MudText Class="row-title" Typo="Typo.subtitle1" HtmlTag="h3">Hero</MudText>
+                    }
+                    <RewardField Setting="SettingTexts.ExitReward" Limits="form.Options.ExitReward" Decimals="form.Options.RewardDecimals"
+                                 @bind-Value="form.ExitReward" GetError="form.GetExitRewardError" />
                     @if (form.Meaning.CaughtPenalty is not null)
                     {
-                        <MudItem xs="6" sm="4" md="3">
-                            <RewardField Label="Minus: hero is caught" Limits="form.Options.Penalty"
-                                         Decimals="form.Options.RewardDecimals" @bind-Value="form.CaughtPenalty"
-                                         GetError="form.GetCaughtPenaltyError" />
-                        </MudItem>
+                        <RewardField Setting="SettingTexts.CaughtPenalty" Limits="form.Options.Penalty" Decimals="form.Options.RewardDecimals"
+                                     @bind-Value="form.CaughtPenalty" GetError="form.GetCaughtPenaltyError" />
                     }
-                    <MudItem xs="6" sm="4" md="3">
-                        <RewardField Label="Minus: whole episode without the exit" Limits="form.Options.Penalty"
-                                     Decimals="form.Options.RewardDecimals" @bind-Value="form.Penalty"
-                                     GetError="form.GetPenaltyError" />
-                    </MudItem>
-                    <MudItem xs="12" md="6">
-                        <MudText Typo="Typo.body2">
-                            Every step costs its part of the minus. An exit after half of the longest episode gives
-                            <b class="halfway-reward">@Show(form.HalfwayReward)</b>.
-                        </MudText>
-                    </MudItem>
-                </MudGrid>
+                    <RewardField Setting="SettingTexts.Penalty" Limits="form.Options.Penalty" Decimals="form.Options.RewardDecimals"
+                                 @bind-Value="form.Penalty" GetError="form.GetPenaltyError" />
+                </div>
+                <MudText Typo="Typo.body2">
+                    Every step costs its part of the minus. An exit after half of the longest episode gives
+                    <b class="halfway-reward">@Show(form.HalfwayReward)</b>.
+                </MudText>
             }
             @if (form.EnemiesLearn)
             {
-                @if (form.HeroLearns)
-                {
-                    <MudText Class="mt-4" Typo="Typo.subtitle1" HtmlTag="h3">Enemies</MudText>
-                }
-                <MudGrid Spacing="4">
-                    <MudItem xs="6" sm="4" md="3">
-                        <RewardField Label="Plus: catch, for every enemy" Limits="form.Options.ExitReward"
-                                     Decimals="form.Options.RewardDecimals" @bind-Value="form.CatchReward"
-                                     GetError="form.GetCatchRewardError" />
-                    </MudItem>
-                    <MudItem xs="6" sm="4" md="3">
-                        <RewardField Label="Plus: bonus of the one that catches" Limits="form.Options.CatchBonus"
-                                     Decimals="form.Options.RewardDecimals" @bind-Value="form.CatchBonus"
-                                     GetError="form.GetCatchBonusError" />
-                    </MudItem>
-                    <MudItem xs="6" sm="4" md="3">
-                        <RewardField Label="Minus: hero reaches the exit" Limits="form.Options.Penalty"
-                                     Decimals="form.Options.RewardDecimals" @bind-Value="form.ExitPenalty"
-                                     GetError="form.GetExitPenaltyError" />
-                    </MudItem>
-                    <MudItem xs="6" sm="4" md="3">
-                        <RewardField Label="Minus: whole episode without a catch" Limits="form.Options.Penalty"
-                                     Decimals="form.Options.RewardDecimals" @bind-Value="form.EnemyPenalty"
-                                     GetError="form.GetEnemyPenaltyError" />
-                    </MudItem>
-                    <MudItem xs="12">
-                        <MudText Typo="Typo.body2">
-                            Every step of an enemy costs its part of the minus. A catch after half of the longest episode gives
-                            every enemy <b class="halfway-catch-reward">@Show(form.HalfwayCatchReward)</b>, and the one that
-                            catches the bonus in addition.
-                        </MudText>
-                    </MudItem>
-                </MudGrid>
+                <div class="row-fields @(form.HeroLearns ? "mt-2" : null)">
+                    @if (form.HeroLearns)
+                    {
+                        <MudText Class="row-title" Typo="Typo.subtitle1" HtmlTag="h3">Enemies</MudText>
+                    }
+                    <RewardField Setting="SettingTexts.CatchReward" Limits="form.Options.ExitReward" Decimals="form.Options.RewardDecimals"
+                                 @bind-Value="form.CatchReward" GetError="form.GetCatchRewardError" />
+                    <RewardField Setting="SettingTexts.CatchBonus" Limits="form.Options.CatchBonus" Decimals="form.Options.RewardDecimals"
+                                 @bind-Value="form.CatchBonus" GetError="form.GetCatchBonusError" />
+                    <RewardField Setting="SettingTexts.ExitPenalty" Limits="form.Options.Penalty" Decimals="form.Options.RewardDecimals"
+                                 @bind-Value="form.ExitPenalty" GetError="form.GetExitPenaltyError" />
+                    <RewardField Setting="SettingTexts.EnemyPenalty" Limits="form.Options.Penalty" Decimals="form.Options.RewardDecimals"
+                                 @bind-Value="form.EnemyPenalty" GetError="form.GetEnemyPenaltyError" />
+                </div>
+                <MudText Typo="Typo.body2">
+                    Every step of an enemy costs its part of the minus. A catch after half of the longest episode gives every enemy
+                    <b class="halfway-catch-reward">@Show(form.HalfwayCatchReward)</b>, and the one that catches the bonus in
+                    addition.
+                </MudText>
             }
         </MudPaper>
     </MudForm>
@@ -249,17 +231,31 @@ else
             }
         </MudText>
 
-        @* Outside of the forms: a wrong size here must not hinder the start. *@
-        <div class="compact-fields">
-            <MudText Style="margin-top: 1.125rem" Typo="Typo.body1">Propose stages for a map of</MudText>
-            <LimitedNumberField Label="Width" Width="6.5rem" Limits="form.Options.Width" Required="true"
-                                Disabled="form.IsLocked" @bind-Value="form.ProposalWidth" />
-            <LimitedNumberField Label="Height" Width="6.5rem" Limits="form.Options.Height" Required="true"
-                                Disabled="form.IsLocked" @bind-Value="form.ProposalHeight" />
-            <div style="margin-top: 1.125rem">
-                <BusyButton Text="Propose stages" Busy="form.IsProposing" Disabled="@(!form.CanPropose)"
-                            OnClick="ProposeAsync" />
+        <div class="row-fields">
+            @* Outside of the forms: a wrong size here must not hinder the start. *@
+            <div class="row-group">
+                <MudText Class="row-text" Typo="Typo.body2">Propose stages for a map of</MudText>
+                <LimitedNumberField Setting="SettingTexts.ProposalWidth" Layout="FieldLayout.Row" Width="3.75rem"
+                                    Limits="form.Options.Width" Required="true" Disabled="form.IsLocked"
+                                    @bind-Value="form.ProposalWidth" />
+                <LimitedNumberField Setting="SettingTexts.ProposalHeight" Layout="FieldLayout.Row" Width="3.75rem"
+                                    Limits="form.Options.Height" Required="true" Disabled="form.IsLocked"
+                                    @bind-Value="form.ProposalHeight" />
+                <BusyButton Text="Propose stages" Busy="form.IsProposing" Disabled="@(!form.CanPropose)" OnClick="ProposeAsync" />
             </div>
+            <MudForm @ref="forAllStages" Class="compact-form" Disabled="form.IsLocked" FieldChanged="ValidateAsync">
+                @if (HasThreshold)
+                {
+                    <LimitedNumberField Setting="Threshold" Layout="FieldLayout.Row" Width="3.75rem"
+                                        Limits="form.Options.ThresholdPercent" Required="true" @bind-Value="form.ThresholdPercent"
+                                        Typed="form.KeepThreshold"
+                                        Check="@(value => form.GetRefusal(
+                                            "thresholdPercent", sent => sent.ThresholdPercent, value))" />
+                }
+                <LimitedNumberField Setting="SettingTexts.EpisodesPerStage" Layout="FieldLayout.Row" Width="6rem"
+                                    Limits="form.Options.Episodes" Required="true" @bind-Value="form.EpisodesPerStage"
+                                    Left="form.ApplyEpisodesPerStage" />
+            </MudForm>
         </div>
         @if (form.ProposalFailure is { } proposalFailure)
         {
@@ -277,40 +273,26 @@ else
         }
 
         <MudForm @ref="stages" Disabled="form.IsLocked" FieldChanged="ValidateAsync">
-            @if (HasThreshold)
-            {
-                <MudGrid Spacing="4">
-                    <MudItem xs="6" sm="4" md="3">
-                        <LimitedNumberField Label="@TrainingTexts.GetThresholdLabel(form.Mode.Sides)" Limits="form.Options.ThresholdPercent"
-                                            Required="true" @bind-Value="form.ThresholdPercent"
-                                            Check="@(value => form.GetRefusal(
-                                                "thresholdPercent", sent => sent.ThresholdPercent, value))" />
-                    </MudItem>
-                </MudGrid>
-            }
-            <div class="mt-4" style="max-width: 14rem">
-                <LimitedNumberField Label="Episodes per stage" Limits="form.Options.Episodes" Required="true"
-                                    @bind-Value="form.EpisodesPerStage" Left="form.ApplyEpisodesPerStage" />
-            </div>
-            <MudSimpleTable Class="mt-4 new-stages" Dense="true" Elevation="0">
+            <MudSimpleTable Class="new-stages" Dense="true" Elevation="0">
                 <thead>
                     <tr>
                         <th scope="col">Stage</th>
-                        <th scope="col" style="min-width: 7rem">Width</th>
-                        <th scope="col" style="min-width: 7rem">Height</th>
-                        <th scope="col" style="min-width: 9rem">Episodes</th>
-                        <th scope="col" style="min-width: 9rem">Maximum turns</th>
+                        <th scope="col" style="min-width: 7rem"><SettingName Setting="SettingTexts.StageWidth" /></th>
+                        <th scope="col" style="min-width: 7rem"><SettingName Setting="SettingTexts.StageHeight" /></th>
+                        <th scope="col" style="min-width: 9rem"><SettingName Setting="SettingTexts.StageEpisodes" /></th>
+                        <th scope="col" style="min-width: 9rem"><SettingName Setting="SettingTexts.StageMaxTurns" /></th>
                         @if (form.HasMarks)
                         {
-                            <th scope="col">With enemies</th>
+                            <th scope="col"><SettingName Setting="SettingTexts.StageWithEnemies" /></th>
                         }
-                        <th scope="col" style="text-align: right">Longest episode, steps@(OfBothSides)</th>
-                        <th scope="col" style="text-align: right">Penalty per step@(OfBothSides)</th>
+                        <th scope="col" style="text-align: right"><SettingName Setting="SettingTexts.StageEnemies" /></th>
+                        <th scope="col" style="text-align: right"><SettingName Setting="OfBothSides(SettingTexts.StageLongestEpisode)" /></th>
+                        <th scope="col" style="text-align: right"><SettingName Setting="OfBothSides(SettingTexts.StagePenaltyPerStep)" /></th>
                         @if (!form.HasEnemies)
                         {
-                            <th scope="col" style="text-align: right">Steps per game in a rollout</th>
+                            <th scope="col" style="text-align: right"><SettingName Setting="SettingTexts.StageStepsPerGame" /></th>
                         }
-                        <th scope="col" style="text-align: right">Games at the same time</th>
+                        <th scope="col" style="text-align: right"><SettingName Setting="SettingTexts.StageGames" /></th>
                         <th scope="col">Change the list</th>
                     </tr>
                 </thead>
@@ -321,35 +303,43 @@ else
                         <tr @key="stage">
                             <th scope="row">@number</th>
                             <td>
-                                <LimitedNumberField Label="@($"Width of stage {number}")" Limits="form.Options.Width"
+                                <LimitedNumberField Setting="@(SettingTexts.StageWidth with { Label = $"Width of stage {number}" })"
+                                                    Layout="FieldLayout.Wide" Limits="form.Options.Width"
                                                     Required="true" @bind-Value="stage.Width"
                                                     Check="@(value => form.GetStageRefusal(
                                                         stage, "width", sent => sent.Width, value))" />
                             </td>
                             <td>
-                                <LimitedNumberField Label="@($"Height of stage {number}")" Limits="form.Options.Height"
+                                <LimitedNumberField Setting="@(SettingTexts.StageHeight with { Label = $"Height of stage {number}" })"
+                                                    Layout="FieldLayout.Wide" Limits="form.Options.Height"
                                                     Required="true" @bind-Value="stage.Height"
                                                     Check="@(value => form.GetStageRefusal(
                                                         stage, "height", sent => sent.Height, value))" />
                             </td>
                             <td>
-                                <LimitedNumberField Label="@($"Episodes of stage {number}")" Limits="form.Options.Episodes"
+                                <LimitedNumberField Setting="@(SettingTexts.StageEpisodes with { Label = $"Episodes of stage {number}" })"
+                                                    Layout="FieldLayout.Wide" Limits="form.Options.Episodes"
                                                     Required="true" @bind-Value="stage.Episodes"
                                                     Check="@(value => form.GetStageRefusal(
                                                         stage, "episodes", sent => sent.Episodes, value))" />
                             </td>
                             <td>
-                                <LimitedNumberField Label="@($"Turns of stage {number}")" Limits="form.Options.MaxTurns"
+                                <LimitedNumberField Setting="@(SettingTexts.StageMaxTurns with { Label = $"Turns of stage {number}" })"
+                                                    Layout="FieldLayout.Wide" Limits="form.Options.MaxTurns"
                                                     Required="true" @bind-Value="stage.MaxTurns"
                                                     Check="@(value => form.GetTurnsError(stage, value))" />
                             </td>
                             @if (form.HasMarks)
                             {
                                 <td>
-                                    <MudCheckBox T="bool" @bind-Value="stage.IsMarked" Dense="true" Color="Color.Primary"
-                                                 aria-label="@($"Stage {number} with enemies")" />
+                                    <SettingHelp Setting="@(SettingTexts.StageWithEnemies with { Label = $"Stage {number} with enemies" })"
+                                                 IsHoverable="false" IsInline="true">
+                                        <MudCheckBox T="bool" @bind-Value="stage.IsMarked" Dense="true" Color="Color.Primary"
+                                                     aria-label="@($"Stage {number} with enemies")" aria-describedby="@context" />
+                                    </SettingHelp>
                                 </td>
                             }
+                            <td style="text-align: right">@Show(stage.EnemyCount)</td>
                             <td style="text-align: right">@ShowPerSide(side => Show(stage.GetLongestEpisode(side)))</td>
                             <td style="text-align: right">@ShowPerSide(side => Show(stage.GetPenaltyPerStep(side)))</td>
                             @if (!form.HasEnemies)
@@ -387,21 +377,45 @@ else
 @code {
     private const string RadiusOfModel = "The one of the model";
 
+    /// <summary>For a copied seed.</summary>
+    private const string EqualSeed =
+        "An equal seed gives equal maps for the first episodes, but not for later stages when their lengths or numbers of episodes "
+        + "change";
+
     private readonly ModelList models = new();
     private TrainingForm? form;
     private OptionsDto? options;
+    private Poller? formPoller;
+
+    /// <summary>What the form is filled with. Null: nothing, or not read yet.</summary>
+    private TrainingDto? copied;
+
     private MudForm settings = null!;
+    private MudForm forAllStages = null!;
     private MudForm stages = null!;
     private MudTextField<string> nameField = null!;
     private bool isTrainerOff;
+    private bool isModeOpen;
+
+    /// <summary>The text of the name is being replaced by the page, not by the user.</summary>
+    private bool isShowingName;
 
     /// <summary>Fields have come or gone or got other limits, and have not been checked since they were drawn.</summary>
     private bool haveFieldsChanged;
 
     protected override void OnInitialized()
     {
-        Poll(ReadFormAsync, untilSuccess: true);
-        Poll(token => ReadAsync(Api.GetModelsAsync, models.ReportFailure, token), models.Show, untilSuccess: true);
+        base.OnInitialized();
+        formPoller = Poll(ReadFormAsync, untilSuccess: true);
+        Poll(
+            token => ReadAsync(Api.GetModelsAsync, models.ReportFailure, token),
+            answer =>
+            {
+                models.Show(answer);
+                // A copied model can be deleted by now.
+                haveFieldsChanged |= Source is not null;
+            },
+            untilSuccess: true);
         Poll(
             Api.GetTrainerHealthAsync,
             answer => isTrainerOff = answer.Status != HealthDto.Healthy,
@@ -410,20 +424,69 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (haveFieldsChanged)
+        if (haveFieldsChanged && form is not null)
         {
             haveFieldsChanged = false;
             await ValidateAsync();
         }
     }
 
-    /// <summary>The form is there as soon as it has its first stages. What has been read is not read again.</summary>
+    /// <summary>
+    /// The form is there as soon as it has its first stages: those that Host proposes, unless it is filled from a training. What has
+    /// been read is not read again.
+    /// </summary>
     private async Task<Action> ReadFormAsync(CancellationToken cancellationToken)
     {
         options ??= await Reader.ReadAsync(
             Api.GetOptionsAsync, ApiReader.DefaultLimit, cancellationToken, needsDatabase: false);
+        if (Source is { Problem: null })
+        {
+            return Start;
+        }
+
         var proposed = await ReadProposalAsync(TrainingForm.GetFirstQuery(options), cancellationToken);
-        return () => form ??= new TrainingForm(options, proposed, Commands);
+        return () =>
+        {
+            // The address can have got a source meanwhile.
+            if (Source is null or { Problem: not null })
+            {
+                form ??= new TrainingForm(options, proposed, Commands);
+            }
+        };
+    }
+
+    private protected override FormSource? FindSource() => Like is null ? null : FormSource.OfTraining(Like);
+
+    private protected override async Task<Action> ReadSourceAsync(FormSource source, long id, CancellationToken cancellationToken)
+    {
+        var training = await ReadSourceAsync(source, token => Api.GetTrainingAsync(id, token), cancellationToken);
+        return () =>
+        {
+            source.Accept($"training {training.Name}", Routes.GetTraining(id));
+            copied = training;
+        };
+    }
+
+    private protected override void Start()
+    {
+        if (Source is { Problem: not null })
+        {
+            // Now the form needs the stages that Host proposes.
+            formPoller?.ReadNow();
+        }
+        else if (options is not null && copied is not null)
+        {
+            form = new TrainingForm(options, [], Commands);
+            Source!.Describe(form.FillWith(copied));
+            copied = null;
+            haveFieldsChanged = true;
+        }
+    }
+
+    private protected override void DropForm()
+    {
+        form = null;
+        copied = null;
     }
 
     private Task<IReadOnlyList<ProposedStageDto>> ReadProposalAsync(
@@ -434,27 +497,30 @@ else
             cancellationToken,
             needsDatabase: false);
 
-    private string NameHint => form!.HasNameOfHost
-        ? "The number of the training is added"
-        : $"Empty: {form.NameOfHost} with the number of the training";
+    private string NameHint => form switch
+    {
+        { KeepsName: true } => "Your name is kept, whatever setting changes",
+        { HasNameOfHost: true } => "Follows the settings. The number of the training is added",
+        _ => "Your name. The next change of a setting replaces it with the automatic one",
+    };
 
     private bool HasThreshold => form!.Meaning.ThresholdPercent is not null;
 
     private string HowBothLearn =>
         form!.Meaning.LearningsPerPhase is null ? "both at the same time, in the same games" : "in turns";
 
+    private SettingText Threshold =>
+        SettingTexts.GetThreshold(TrainingTexts.GetThresholdLabel(form!.Mode.Sides), form.Options.LatestEpisodes);
+
     /// <summary>For the header of a column with a value of each side that learns.</summary>
-    private string OfBothSides => form!.Mode.Sides.Count > 1 ? ", hero / enemy" : "";
+    private SettingText OfBothSides(SettingText setting) =>
+        form!.Mode.Sides.Count > 1 ? setting with { Label = $"{setting.Label}, hero / enemy" } : setting;
 
     private string ShowPerSide(Func<string, string> show) => string.Join(" / ", form!.Mode.Sides.Select(show));
 
     private static string Show(int? value) => value is { } number ? Format.Count(number) : Format.None;
 
     private static string Show(decimal? value) => value is { } number ? Format.ThreeDigits(number) : Format.None;
-
-    /// <summary>For the whole map there is a number only when the radius is not that of a model that learns.</summary>
-    private static string GetRadiusHint(LimitsDto limits) =>
-        limits.Min < 0 ? $"{LimitTexts.GetHint(limits)}, -1: the whole map" : LimitTexts.GetHint(limits);
 
     private string? GetModeError(string? learns) => form!.GetRefusal("learns", sent => sent.Learns, learns);
 
@@ -468,17 +534,25 @@ else
 
     private async Task SetNameAsync(string? name)
     {
+        if (isShowingName)
+        {
+            return;
+        }
+
         form!.Name = name;
-        if (form.Name != name)
+        if (form.HasNameOfHost)
         {
             // The field was emptied. When it had the name of Host before, its value stays the same, so it would stay empty.
+            isShowingName = true;
             await nameField.SetTextAsync(form.Name);
+            isShowingName = false;
         }
     }
 
     private async Task ValidateAsync()
     {
         await settings.ValidateAsync();
+        await forAllStages.ValidateAsync();
         await stages.ValidateAsync();
     }
 
@@ -531,7 +605,7 @@ else
         form!.DropFailure();
         form.ApplyEpisodesPerStage();
         await ValidateAsync();
-        if (settings.IsValid && stages.IsValid && form.GetMarksError() is null && !form.IsLocked)
+        if (settings.IsValid && forAllStages.IsValid && stages.IsValid && form.GetMarksError() is null && !form.IsLocked)
         {
             await SendAsync(form.StartAsync);
         }
@@ -543,6 +617,8 @@ else
 
     private async Task SendAsync(Func<Task<TrainingStartedDto?>> send)
     {
+        // The page can get another form while the start is on its way.
+        var form = this.form!;
         var closing = Closing;
         var sending = send();
         StateHasChanged();
@@ -559,7 +635,7 @@ else
             return;
         }
 
-        var failure = form!.Failure!;
+        var failure = form.Failure!;
         Notifications.Error(failure, "New training", form.IsNotConfirmed ? ErrorTexts.UnconfirmedTrainingStart : null);
         if (!closing.IsCancellationRequested)
         {

@@ -1,6 +1,7 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Training.Details;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
@@ -29,16 +30,24 @@ public sealed class TrainingPageTests
             TrainingStates.Running,
             TestData.CreateStage(1, TrainingStageStates.Reached, 10_412, 0.998),
             TestData.CreateStage(2, TrainingStageStates.Running, 4_100, 0.71),
-            TestData.CreateStage(3)));
+            TestData.CreateStage(3)) with { TimeLeft = new TimeLeftDto("Known", 720, 5100, 34, 3, 0.438) });
 
         var page = Render(context);
 
-        Assert.Contains("the model learns in stage 2. 20x20 now. The training has 3 stages", GetSummary(page));
+        Assert.Contains("the model learns in stage 2. 20x20 now. The training has 3 stages. ", GetSummary(page));
+        var timeLeft = page.Find(".training-summary [tabindex='0']");
+        Assert.AreEqual("Time left for the whole training: roughly 1 h 25 min.", timeLeft.TextContent);
+        Assert.StartsWith("Calculated from the latest 34 episodes and 3 learnings", page.GetExplanation(timeLeft));
+        var heads = page.FindAll($"{Stages} thead [tabindex='0']");
+        Assert.AreSequenceEqual(["Time per episode", "Time left"], heads.Select(head => head.TextContent));
+        Assert.Contains("up to about n times", page.GetExplanation(heads[0]));
+        Assert.StartsWith("Calculated from the latest 34 episodes", page.GetExplanation(heads[1]));
+        Assert.Contains("250 ms", page.Markup);
         Assert.Contains("The number of episodes is a minimum: the last rollout is played to its end.", page.Markup);
         var rows = page.GetRows(Stages);
-        Assert.AreSequenceEqual(["1. 10x10", "10,412 / 10,000", "99.8%", "12.3", "1 min 0 s", "reached"], rows[0]);
-        Assert.AreSequenceEqual(["2. 20x20", "4,100 / 10,000", "71.0%", "12.3", "1 min 0 s", "running"], rows[1]);
-        Assert.AreSequenceEqual(["3. 30x30", "0 / 10,000", "—", "—", "1 min 0 s", "waiting"], rows[2]);
+        Assert.AreSequenceEqual(["1. 10x10", "10,412 / 10,000", "99.8%", "12.5%", "12.3", "1 min 0 s", "12.5 ms", "—", "reached"], rows[0]);
+        Assert.AreSequenceEqual(["2. 20x20", "4,100 / 10,000", "71.0%", "12.5%", "12.3", "1 min 0 s", "12.5 ms", "about 12 min", "running"], rows[1]);
+        Assert.AreSequenceEqual(["3. 30x30", "0 / 10,000", "—", "—", "—", "1 min 0 s", "—", "roughly 1 h 15 min", "waiting"], rows[2]);
         Assert.AreSequenceEqual(
             ["100", "41", "0"], page.FindAll("[role=progressbar]").Select(bar => bar.GetAttribute("aria-valuenow")));
         Assert.StartsWith("2. 20x20", page.Find("[aria-current=step]").TextContent.Trim());
@@ -61,7 +70,8 @@ public sealed class TrainingPageTests
                 Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: 1_234, HasUsableModel: true, SeesEnemies: true)],
                 Enemies = new EnemiesDto
                 {
-                    Count = 3, Distance = 7, Speed = 4, VisionRadius = 9, Brain = "TrainedModel", ModelId = 8, ModelName = "Hunter",
+                    Way = "FixedNumber", Value = null, Count = 3,
+                    Distance = 7, Speed = 4, VisionRadius = 9, Brain = "TrainedModel", ModelId = 8, ModelName = "Hunter",
                     ModelDeleted = true,
                 },
                 ExitReward = 2.25m,
@@ -73,7 +83,8 @@ public sealed class TrainingPageTests
         var page = Render(context);
 
         Assert.AreSequenceEqual(
-            ["2. 20x20", "10,000 / 10,000", "20.0%", "70.0%", "10.0%", "12.3", "1 min 0 s", "not reached"], page.GetRows(Stages)[1]);
+            ["2. 20x20", "10,000 / 10,000", "20.0%", "70.0%", "10.0%", "12.5%", "—", "—", "12.3", "1 min 0 s", "12.5 ms", "—", "not reached", "Run Start series"],
+            page.GetRows(Stages)[1]);
         Assert.StartsWith("1. 10x10", page.GetRows(Stages)[0][0]);
         Assert.EndsWith("without enemies", page.GetRows(Stages)[0][0]);
         Assert.HasCount(1, page.FindAll("[aria-label='Below the threshold of 41%']"));
@@ -121,8 +132,7 @@ public sealed class TrainingPageTests
             Assert.Contains(text, page.Markup, text);
         }
 
-        Assert.IsNotNull(page.Find("a[href='/run?model=3&side=Enemy']"));
-        Assert.IsNotNull(page.Find("a[href='/series/start?model=3&side=Enemy']"));
+        AssertStagesToRun(page, last: 1, finished: 1);
     }
 
     /// <summary>Spec 0014, requirements 19 and 20. Only a side that has learned has a model.</summary>
@@ -159,12 +169,13 @@ public sealed class TrainingPageTests
 
         Assert.AreEqual("Completed: all stages are done.", GetSummary(page));
         Assert.AreSequenceEqual(
-            ["1. 10x10", "10,003 / 10,000", "59.0%", "31.0%", "10.0%", "12.3", "1 min 0 s", "finished"], page.GetRows(Stages)[0]);
+            ["1. 10x10", "10,003 / 10,000", "59.0%", "31.0%", "10.0%", "12.5%", "—", "—", "12.3", "1 min 0 s", "12.5 ms", "—", "finished", "Run Start series"],
+            page.GetRows(Stages)[0]);
         Assert.IsEmpty(page.FindAll("[aria-label^='Below the threshold']"));
         Assert.DoesNotContain("Threshold", page.Markup);
         foreach (var text in new[]
         {
-            mode, "Learnings of the hero", "1,234", "Learnings of the enemies", "-3.5",
+            NameTexts.GetMode(mode), "Learnings of the hero", "1,234", "Learnings of the enemies", "-3.5",
             "Reward of every enemy for a catch", haveEnemiesLearned ? "1,111" : "2 enemies",
         })
         {
@@ -173,12 +184,8 @@ public sealed class TrainingPageTests
 
         Assert.AreEqual(learningsPerPhase is not null, page.Markup.Contains("7, the hero begins", StringComparison.Ordinal));
         Assert.AreEqual(learningsPerPhase is not null, page.Markup.Contains("per phase", StringComparison.Ordinal));
-        Assert.AreSequenceEqual(
-            haveEnemiesLearned
-                ? ["Run with the hero", "Start series with the hero", "Run with the enemies", "Start series with the enemies"]
-                : ["Run with the hero", "Start series with the hero"],
-            page.FindAll("a[href*='model=3']").Select(link => link.TextContent.Trim()));
-        Assert.AreEqual(haveEnemiesLearned ? 1 : 0, page.FindAll("a[href='/run?model=3&side=Enemy']").Count);
+        // One button with both models, also when one of them is missing.
+        AssertStagesToRun(page, last: 1, finished: 1);
     }
 
     [TestMethod]
@@ -231,11 +238,10 @@ public sealed class TrainingPageTests
 
         Assert.StartsWith(expected, GetSummary(page));
         Assert.HasCount(2, page.FindAll("[aria-label='Below the threshold of 80%']"));
-        Assert.AreEqual("not reached", page.GetRows(Stages)[0][^1]);
+        Assert.AreEqual("not reached", page.GetRows(Stages)[0][^2]);
         Assert.IsEmpty(page.FindAll("[aria-current=step]"));
         AssertButtons(page, hasModel: true);
-        Assert.IsNotNull(page.Find("a[href='/run?model=3']"));
-        Assert.IsNotNull(page.Find("a[href='/series/start?model=3']"));
+        AssertStagesToRun(page, last: 2, finished: 2);
         await context.AdvanceAsync(page, 30);
         Assert.AreEqual(1, CountReads(context));
     }
@@ -259,7 +265,7 @@ public sealed class TrainingPageTests
         var page = Render(context);
 
         Assert.AreEqual("Failed.", GetSummary(page));
-        Assert.AreEqual("failed", page.GetRows(Stages)[1][^1]);
+        Assert.AreEqual("failed", page.GetRows(Stages)[1][^2]);
         Assert.Contains("The trainer reported an error", page.Markup);
         Assert.Contains("2. 20x20", page.Markup);
         Assert.Contains("0af7651916cd43dd8448eb211c80319c", page.Markup);
@@ -269,6 +275,44 @@ public sealed class TrainingPageTests
         Assert.IsEmpty(context.History.Entries);
         Assert.IsEmpty(page.FindComponents<NotificationMessage>());
         AssertButtons(page, hasModel: true);
+    }
+
+    /// <summary>
+    /// Spec 0021, AC-55 with enemies, whose table has more columns: both times are under their heads. When the training has failed, the
+    /// stage that is still Running has a dash too, and nothing on the page is a time left.
+    /// </summary>
+    [TestMethod]
+    [DataRow(TrainingStates.Running, "about 12 min", "roughly 3 min", "Time left for the whole training: roughly 15 min.")]
+    [DataRow(TrainingStates.Failed, "—", "—", null)]
+    public async Task TimesAreUnderTheirHeadsWithEnemies(string state, string running, string waiting, string? heading)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            state,
+            TestData.CreateStage(1, TrainingStageStates.Running, 4_100, 0.71) with { WithEnemies = true },
+            TestData.CreateStage(2) with { WithEnemies = true, EpisodesToPlay = 300 }) with
+            {
+                TimeLeft = state == TrainingStates.Running ? new TimeLeftDto("Known", 720, 870, 34, 3, 0.5) : null,
+            });
+
+        var page = Render(context);
+
+        var heads = page.FindAll($"{Stages} thead th").Select(GetVisible).ToList();
+        var first = heads.IndexOf("Running time");
+        Assert.AreSequenceEqual(["Running time", "Time per episode", "Time left"], heads.Skip(first).Take(3));
+        var rows = page.GetRows(Stages);
+        Assert.AreSequenceEqual(["1 min 0 s", "12.5 ms", running], rows[0].Skip(first).Take(3));
+        Assert.AreSequenceEqual(["1 min 0 s", "—", waiting], rows[1].Skip(first).Take(3));
+        Assert.AreEqual(heading is not null, GetSummary(page).EndsWith(heading ?? "Time left", StringComparison.Ordinal));
+        Assert.AreEqual(heading is null ? 0 : 1, page.FindAll("*").Count(
+            item => item.Children.Length == 0 && item.TextContent.StartsWith("Time left for", StringComparison.Ordinal)));
+        Assert.DoesNotContain("played to its end", page.Markup);
+
+        var labels = page.FindAll(".mud-typography-caption").Select(GetVisible).ToList();
+        Assert.AreEqual("Average time per episode", labels[labels.IndexOf("Running time") + 1]);
+
+        // Without the explanation for screen readers.
+        static string GetVisible(IElement item) => (item.QuerySelector("[tabindex='0']") ?? item).TextContent.Trim();
     }
 
     /// <summary>AC-10 of spec 0015: the number tells two stages of one size apart.</summary>
@@ -489,6 +533,41 @@ public sealed class TrainingPageTests
         page.WaitForAssertion(() => Assert.IsFalse(page.GetButton("Cancel").IsDisabled()));
     }
 
+    /// <summary>AC-38 of spec 0021. A stage that failed or still waits is no finished one.</summary>
+    [TestMethod]
+    [DataRow(TrainingStageStates.Reached, true, 1)]
+    [DataRow(TrainingStageStates.Reached, false, 0)]
+    [DataRow(TrainingStageStates.Running, false, 0)]
+    public async Task FailedTrainingRunsItsLastFinishedStageOrSaysWhyNot(string first, bool hasModel, int finished)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(
+            3, TrainingStates.Failed, TestData.CreateStage(1, first, 10_000, 0.9), TestData.CreateStage(2, TrainingStageStates.Running)) with
+            {
+                Sides = [new TrainingSideDto(ActorSides.Hero, Learnings: hasModel ? 3 : 0, hasModel, SeesEnemies: false)],
+            });
+
+        var page = Render(context);
+
+        AssertStagesToRun(page, last: 1, finished);
+        Assert.AreEqual(
+            !hasModel && first == TrainingStageStates.Reached,
+            page.Markup.Contains("ended without any learning", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [DataRow(TrainingStates.Queued)]
+    [DataRow(TrainingStates.Completed)]
+    public async Task StartSimilarOpensTheFormAndSendsNothing(string state)
+    {
+        await using var context = CreateContext(TestData.CreateTraining(3, state));
+        var page = Render(context);
+
+        page.Click("Start similar");
+
+        Assert.EndsWith("/trainings/start?like=3", context.Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.AreSequenceEqual(["training 3"], context.Api.Calls);
+    }
+
     [TestMethod]
     public async Task TrainingThatDoesNotExistIsSaidOnceAndNotReadAgain()
     {
@@ -501,6 +580,35 @@ public sealed class TrainingPageTests
         Assert.AreEqual(1, CountReads(context));
         Assert.IsEmpty(context.History.Entries);
         Assert.IsFalse(page.HasButton("Cancel"));
+    }
+
+    /// <summary>Spec 0021, AC-42: the parameters as the trainer reports them today, and one of a later version.</summary>
+    [TestMethod]
+    public async Task LearningParametersHaveTheirTextsAndAnUnknownOneHasNone()
+    {
+        string[] known =
+        [
+            "algorithm", "policy", "net_arch", "activation_fn", "optimizer", "learning_rate", "batch_size", "n_epochs", "gamma",
+            "gae_lambda", "clip_range", "clip_range_vf", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "target_kl",
+        ];
+        await using var context = CreateContext(TestData.CreateTraining(3, TrainingStates.Running) with
+        {
+            LearningParameters = known.Append("new_parameter").ToDictionary(name => name, name => $"value of {name}"),
+        });
+
+        var page = Render(context);
+
+        var tooltips = page.FindComponents<SettingHelp>().Select(help => help.Instance.Setting).ToDictionary(setting => setting.Label);
+        string[] others = ["Time per episode", "Time left", "Average time per episode"];
+        Assert.AreSequenceEqual(known.Concat(others).Order(StringComparer.Ordinal), tooltips.Keys.Order(StringComparer.Ordinal));
+        Assert.Contains("counts about 37%", tooltips["gamma"].Explanation);
+        Assert.AreEqual(tooltips["policy"].Explanation, tooltips["net_arch"].Explanation);
+        foreach (var name in known.Append("new_parameter"))
+        {
+            Assert.Contains($"value of {name}", page.Markup);
+        }
+
+        Assert.Contains("new_parameter", page.FindAll("span, p").Select(item => item.TextContent.Trim()));
     }
 
     private UiTestContext CreateContext(TrainingDto? shown)
@@ -524,6 +632,18 @@ public sealed class TrainingPageTests
     {
         Assert.IsTrue(page.HasButton("Rename"));
         Assert.IsTrue(page.HasButton("Cancel"));
-        Assert.HasCount(hasModel ? 2 : 0, page.FindAll("a[href*='?model=']"));
+        Assert.AreEqual(hasModel, page.FindAll("a[href^='/run?']").Count > 0);
+        Assert.AreEqual(hasModel, page.FindAll("a[href^='/series/start?']").Count > 0);
+    }
+
+    /// <summary>Both buttons for the last finished stage, and both in the row of every finished one.</summary>
+    private static void AssertStagesToRun(IRenderedComponent<MainLayout> page, int last, int finished)
+    {
+        foreach (var form in new[] { "/run", "/series/start" })
+        {
+            string[] expected = finished == 0 ? [] :
+                [$"{form}?training=3&stage={last}", .. Enumerable.Range(1, finished).Select(stage => $"{form}?training=3&stage={stage}")];
+            Assert.AreSequenceEqual(expected, page.FindAll($"a[href^='{form}?']").Select(link => link.GetAttribute("href")));
+        }
     }
 }

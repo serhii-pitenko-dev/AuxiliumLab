@@ -95,9 +95,13 @@ else
             <div class="d-flex flex-wrap align-center gap-4 mb-2">
                 <MudText>@RecordingTexts.GetTotals(list)</MudText>
                 <BusyButton Text="Delete all recordings" Color="Color.Error" Busy="isDeleting"
-                            Disabled="@(series.State == SeriesStates.Running || list.Total == 0)"
+                            Disabled="@(series.State == SeriesStates.Running || list.Total == 0 || deletion.IsBusy)"
                             OnClick="@(() => DeleteAsync(series.Id, list.Total))" />
             </div>
+            <SelectionBar @key="pages" Selection="pages.Selection" Deletion="deletion" Paging="pages.Paging"
+                          ReadAll="@(token => Api.GetRecordingIdsAsync(id, token))" Disabled="isDeleting"
+                          Reason="@(series.State == SeriesStates.Running ? "Not while the series is running" : null)"
+                          OnChange="StateHasChanged" OnDelete="@(() => DeleteSelectedAsync(id))" />
             @if (list.Total == 0)
             {
                 <MudText>There are no recordings@(series.State is SeriesStates.Queued or SeriesStates.Running ? " yet" : "").</MudText>
@@ -108,6 +112,10 @@ else
                           Breakpoint="Breakpoint.None" RowClass="cursor-pointer"
                           OnRowClick="@(click => GoTo(click.Item))">
                     <HeaderContent>
+                        <MudTh>
+                            <PageTick Selection="pages.Selection" Rows="@([.. list.Items.Select(ListedRows.Of)])"
+                                      OnChange="StateHasChanged" />
+                        </MudTh>
                         <MudTh>Episode</MudTh>
                         <MudTh>Outcome</MudTh>
                         <MudTh Style="text-align: right">Turns</MudTh>
@@ -116,6 +124,10 @@ else
                         <MudTh>Saved</MudTh>
                     </HeaderContent>
                     <RowTemplate>
+                        <MudTd>
+                            <RowTick Selection="pages.Selection" Row="ListedRows.Of(context)" OnChange="StateHasChanged"
+                                     Label="@($"episode {context.Episode}")" />
+                        </MudTd>
                         <MudTd>@context.Episode</MudTd>
                         <MudTd>@SeriesTexts.GetOutcome(context.Outcome, context.CaughtBy)</MudTd>
                         <MudTd Style="text-align: right">@Format.Count(context.Turns)</MudTd>
@@ -161,6 +173,11 @@ else
     private bool isMissing;
 
     private bool isDeleting;
+    private BulkDeletion deletion = null!;
+
+    /// <summary>Cancelled when another series is chosen or the page is left: no further recording is deleted then.</summary>
+    private CancellationTokenSource seriesLeft = new();
+
     private OpenedRecording? opened;
 
     /// <summary>1 or -1 while the page of the list with the next or the previous recording is being read.</summary>
@@ -183,6 +200,7 @@ else
     {
         shown = (SeriesId, Episode);
         pages = CreatePages();
+        deletion = new BulkDeletion(Dialogs, Commands, Notifications, StateHasChanged);
         newestSeries = Poll(ReadNewestAsync);
         chosen = Poll(ReadChosenAsync);
     }
@@ -204,6 +222,9 @@ else
             series = null;
             pages = CreatePages();
             isGone = false;
+            seriesLeft.Cancel();
+            seriesLeft.Dispose();
+            seriesLeft = new CancellationTokenSource();
         }
         else if (Episode is { } episode && pages?.Find(episode) is { } recording)
         {
@@ -220,6 +241,8 @@ else
         if (disposing)
         {
             Close();
+            seriesLeft.Cancel();
+            seriesLeft.Dispose();
         }
 
         base.Dispose(disposing);
@@ -274,7 +297,17 @@ else
                 (_, { } number) when direction != 0 => await list.ReadNeighbourAsync(number, direction, cancellationToken),
                 (_, { } number) => await list.ReadPageOfAsync(number, cancellationToken),
             };
-            return () => Show(answer, page);
+            var checkTicks = page is null || episode is not null
+                ? () => { }
+                : await list.Selection.CheckAsync(
+                    [.. page.List.Items.Select(ListedRows.Of)],
+                    page.List.Total,
+                    () => Reader.ReadAsync(token => Api.GetRecordingIdsAsync(id, token), cancellationToken));
+            return () =>
+            {
+                checkTicks();
+                Show(answer, page);
+            };
         }
         catch (ApiException exception) when (exception.Code == ErrorCodes.SeriesNotFound)
         {
@@ -408,6 +441,20 @@ else
 
         isDeleting = false;
         chosen.ReadNow();
+    }
+
+    private async Task DeleteSelectedAsync(long id)
+    {
+        if (await deletion.RunAsync(
+                DeletedKind.Recordings,
+                pages!.Selection,
+                (episode, token) => Api.DeleteRecordingAsync(id, (int)episode, token),
+                seriesLeft.Token))
+        {
+            // The choice of the series has the number of recordings.
+            newestSeries.ReadNow();
+            chosen.ReadNow();
+        }
     }
 
     private sealed record OpenedRecording(long SeriesId, RecordingSummaryDto Summary, EpisodePlayer Player);

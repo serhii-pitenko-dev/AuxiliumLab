@@ -37,6 +37,9 @@ internal sealed class TrainingPoint
     /// <summary>The steps of the hero in the episodes of this point, from the start of each.</summary>
     public required long Steps { get; init; }
 
+    /// <summary>In the same episodes. Null when the point was saved before feature 0021.</summary>
+    public required CollisionSums? Collisions { get; init; }
+
     /// <summary>Null when the hero does not learn.</summary>
     public required PointOfSide? Hero { get; init; }
 

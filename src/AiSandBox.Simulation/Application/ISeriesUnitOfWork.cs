@@ -67,6 +67,9 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
     /// </summary>
     Task<int> RemoveRecordingsAsync(long seriesId, CancellationToken cancellationToken);
 
+    /// <summary>The same for the recording of one episode. False when there is none.</summary>
+    Task<bool> RemoveRecordingAsync(long seriesId, int number, CancellationToken cancellationToken);
+
     /// <summary>
     /// All presets. Until this unit is disposed nobody else can change them: the next unit that asks waits, a query does
     /// not. Called before anything else.

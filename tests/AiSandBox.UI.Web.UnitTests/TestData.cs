@@ -26,7 +26,10 @@ internal static class TestData
         Threads = new LimitsDto(1, 24, 12),
         Enemies = new EnemyOptionsDto
         {
+            Ways = ["FixedNumber", "PercentOfCells", "Per10x10ByArea", "Per10x10BySide"],
             Count = new LimitsDto(0, 50, 0),
+            Value = new DecimalLimitsDto(0, 50, 0),
+            ValueDecimals = 2,
             Distance = new LimitsDto(1, 100, 5),
             Speed = new LimitsDto(1, 10, 2),
             VisionRadius = new LimitsDto(-1, 100, 5),
@@ -55,7 +58,7 @@ internal static class TestData
                     WithoutEnemies = new TrainingDefaultsDto
                     {
                         LearningsPerPhase = null, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = null, Penalty = -1,
-                        EnemyRewards = null, ThresholdPercent = 80,
+                        EnemyRewards = null, ThresholdPercent = 55,
                     },
                     WithEnemies = new TrainingDefaultsDto
                     {
@@ -114,7 +117,9 @@ internal static class TestData
             Penalty = new DecimalLimitsDto(-100m, 0m, -1m),
             CatchBonus = new DecimalLimitsDto(0m, 100m, 0.2m),
             RewardDecimals = 2,
-            ThresholdPercent = new LimitsDto(1, 100, 80),
+            ThresholdPercent = new LimitsDto(1, 100, 55),
+            ThresholdPercentWithoutEnemies = 80,
+            LatestEpisodes = 1000,
             Episodes = new LimitsDto(100, 1_000_000, 10_000),
             MaxTurns = new LimitsDto(1, 10_000, null),
             MaxEpisodeSteps = 20_000,
@@ -124,11 +129,11 @@ internal static class TestData
     };
 
     public static readonly EnemiesDto NoEnemies =
-        new() { Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
+        new() { Way = "FixedNumber", Value = null, Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" };
 
     /// <summary>What Host proposes for 30x30.</summary>
     public static readonly IReadOnlyList<ProposedStageDto> ProposedStages =
-        [new(10, 10, 10_000, 200, false), new(20, 20, 10_000, 400, false), new(30, 30, 10_000, 600, false)];
+        [new(10, 10, 10_000, 200, false, 0), new(20, 20, 10_000, 400, false, 0), new(30, 30, 10_000, 600, false, 0)];
 
     public static SeriesDto CreateSeries(long id, string state) => new()
     {
@@ -151,12 +156,15 @@ internal static class TestData
         Enemies = NoEnemies,
         Seed = long.MinValue,
         Threads = null,
+        RequestedThreads = null,
+        UsedThreads = null,
         Done = 250,
         Left = 750,
         Won = 200,
         Lost = 49,
         Failed = 1,
         RunningSeconds = 125,
+        SecondsPerEpisode = 0.5,
         EpisodesPerSecond = 1234.56,
         SecondsLeft = null,
         Created = Now,
@@ -191,7 +199,10 @@ internal static class TestData
         Losses = [new LossCountDto("TurnLimitReached", series.Lost)],
         WonSteps = new ValueSpreadDto(1000.25 + series.Id, 900.5, 7, 4321),
         WonTurns = new ValueSpreadDto(33.33, 30, 3, 1441),
-        BlockedStepShare = 0.12345,
+        BlockedSteps = new CountedShareDto(12_345, 100_000),
+        EpisodesWithCollisions = series.Won + series.Lost,
+        WalkedIntoEnemy = new CountedShareDto(0, 0),
+        EnemiesInEachOthersWay = new CountedShareDto(0, 0),
         PathRatio = 1.2367,
     };
 
@@ -231,6 +242,8 @@ internal static class TestData
         Started = null,
         Ended = null,
         RunningSeconds = 125,
+        SecondsPerEpisode = 0.25,
+        TimeLeft = null,
         Points = 0,
         ThresholdNotReached = false,
         Failure = null,
@@ -248,6 +261,7 @@ internal static class TestData
         EpisodesToPlay = 10_000,
         MaxTurns = number * 200,
         WithEnemies = false,
+        EnemyCount = 0,
         ThresholdPercent = 80,
         Games = 8,
         StepsPerGame = 2048,
@@ -256,8 +270,12 @@ internal static class TestData
         FoundExitRate = found,
         CaughtRate = found is null ? null : 0,
         TurnLimitRate = 1 - found,
+        BlockedSteps = found is null ? null : new CountedShareDto(1, 8),
+        WalkedIntoEnemy = found is null ? null : new CountedShareDto(0, 0),
+        EnemiesInEachOthersWay = found is null ? null : new CountedShareDto(0, 0),
         AverageWonSteps = found is null ? null : 12.34,
         RunningSeconds = 60,
+        SecondsPerEpisode = episodes == 0 ? null : 0.0125,
     };
 
     /// <summary>What the client throws when a series does not exist.</summary>

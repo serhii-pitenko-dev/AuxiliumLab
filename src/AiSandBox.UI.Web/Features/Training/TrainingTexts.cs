@@ -2,6 +2,7 @@ using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Series;
+using AiSandBox.UI.Web.Features.Statistics;
 using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.Training;
@@ -55,6 +56,32 @@ internal static class TrainingTexts
     /// <summary>99.8%</summary>
     public static string GetShare(double? share) => share is { } value ? Format.Percent(value) : Format.None;
 
+    /// <summary>A figure of <see cref="CollisionTexts"/> over the latest episodes of a stage, like the found exits.</summary>
+    /// <param name="name">Of the figure.</param>
+    public static FigureText GetCollisions(TrainingStageDto stage, string name)
+    {
+        const string suffix = " in the latest episodes";
+        if (stage.Episodes == 0)
+        {
+            return new FigureText(Format.None, "no ended episodes yet");
+        }
+
+        if (name == CollisionTexts.BlockedSteps)
+        {
+            return CollisionTexts.GetBlockedSteps(stage.BlockedSteps, "no steps", suffix);
+        }
+
+        if (!stage.WithEnemies)
+        {
+            return new FigureText(Format.None, CollisionTexts.NoEnemies);
+        }
+
+        return name == CollisionTexts.WalkedIntoEnemy
+            ? CollisionTexts.GetWalkedIntoEnemy(stage.WalkedIntoEnemy, CollisionTexts.NoCaughtEpisode + suffix, suffix)
+            : CollisionTexts.GetEnemiesInEachOthersWay(
+                stage.EnemiesInEachOthersWay, CollisionTexts.NoEnemySteps + suffix, suffix);
+    }
+
     /// <summary><c>10,412 / 10,000</c></summary>
     public static string GetEpisodes(TrainingStageDto stage) =>
         $"{Format.Count(stage.Episodes)} / {Format.Count(stage.EpisodesToPlay)}";
@@ -73,6 +100,21 @@ internal static class TrainingTexts
         TrainingStageStates.Finished => "finished",
         _ => stage.State,
     };
+
+    /// <summary>The stage was played to its end, whatever its success.</summary>
+    public static bool IsFinished(TrainingStageDto stage) =>
+        stage.State is TrainingStageStates.Reached or TrainingStageStates.NotReached or TrainingStageStates.Finished;
+
+    /// <summary>The last finished stage in their order, when at least one side has a model to play it. Null: nothing to run.</summary>
+    public static TrainingStageDto? GetStageToRun(TrainingDto training) =>
+        training.Sides.Any(side => side.HasUsableModel) ? training.Stages.LastOrDefault(IsFinished) : null;
+
+    /// <summary>Why an ended training with a finished stage has no model to run. Null: it has one, or its state says enough.</summary>
+    public static string? GetReasonNotToRun(TrainingDto training) =>
+        training.State is TrainingStates.Completed or TrainingStates.Failed
+            && training.Stages.Any(IsFinished) && !training.Sides.Any(side => side.HasUsableModel)
+            ? "It cannot be run: its stages ended without any learning, so it has no model."
+            : null;
 
     /// <summary>The stage that is played now, null when nothing learns.</summary>
     public static TrainingStageDto? GetCurrentStage(TrainingDto training) =>
@@ -128,7 +170,7 @@ internal static class TrainingTexts
     public static IReadOnlyList<(string Label, string Value)> GetSettings(TrainingDto training, TimeZoneInfo zone) =>
     [
         ("Id", training.Id.ToString(Format.Culture)),
-        ("Who learns", training.Learns),
+        (SettingTexts.Learns.Label, NameTexts.GetMode(training.Learns)),
         .. training.LearningsPerPhase is { } perPhase
             ? [("Learnings per phase", $"{Format.Count(perPhase)}, the hero begins")]
             : NoLines,
@@ -137,7 +179,7 @@ internal static class TrainingTexts
             side.Learnings is { } learnings ? Format.Count(learnings) : Format.None)),
         .. training.Sides.Any(side => side.SeesEnemies) ? NoLines : [("Model", ModelList.SeesNoEnemies)],
         ("Block share", $"{training.BlockSharePercent}%"),
-        ("Actor speed", $"{training.ActorSpeed} steps per turn"),
+        (SettingTexts.HeroSpeed.Label, $"{training.ActorSpeed} steps per turn"),
         ("Vision radius", SeriesTexts.GetVision(training.VisionRadius)),
         .. training.Brain is { } brain
             ? [("Brain of the hero", SeriesTexts.GetBrain(brain, training.ModelName, training.ModelDeleted))]
@@ -158,6 +200,7 @@ internal static class TrainingTexts
         ("Started", GetTime(training.Started, zone)),
         ("Ended", GetTime(training.Ended, zone)),
         ("Running time", Format.Duration(training.RunningSeconds)),
+        (EpisodeTimeTexts.Average.Label, EpisodeTimeTexts.Get(training.SecondsPerEpisode)),
     ];
 
     /// <summary>What the trainer has reported, by name. Empty before the first stage.</summary>

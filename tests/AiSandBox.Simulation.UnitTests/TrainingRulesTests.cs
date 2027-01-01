@@ -77,7 +77,7 @@ public sealed class TrainingRulesTests
     {
         var training = Create(new StartTrainingCommand(new TrainingSettings(), 5));
 
-        Assert.AreEqual("PPO 30x30 b20 r5 #3", training.Name);
+        Assert.AreEqual("PPO 30x30 b20 r5 s3 #3", training.Name);
         Assert.AreSequenceEqual(
             [
                 (new TrainingStageSettings(10, 10, 10_000, 200), 8, 2048),
@@ -99,7 +99,7 @@ public sealed class TrainingRulesTests
                 .Select(size => new TrainingStageSettings(size[0], size[1], 100, 1)),
         ];
 
-        Assert.AreEqual($"PPO {largest} b20 r5 #3", Create(new StartTrainingCommand(new TrainingSettings(), 1, stages)).Name);
+        Assert.AreEqual($"PPO {largest} b20 r5 s3 #3", Create(new StartTrainingCommand(new TrainingSettings(), 1, stages)).Name);
     }
 
     private static readonly ActorId Hero = new(0);
@@ -172,10 +172,10 @@ public sealed class TrainingRulesTests
     }
 
     [TestMethod]
-    [DataRow("80 80 80", "Reached Reached Reached", false)]
-    [DataRow("79 79", "NotReached NotReached Waiting", true)]
-    [DataRow("79 80 79", "NotReached Reached NotReached", false)]
-    [DataRow("80 79 79", "Reached NotReached NotReached", true)]
+    [DataRow("55 55 55", "Reached Reached Reached", false)]
+    [DataRow("54 54", "NotReached NotReached Waiting", true)]
+    [DataRow("54 55 54", "NotReached Reached NotReached", false)]
+    [DataRow("55 54 54", "Reached NotReached NotReached", true)]
     public void TwoStagesOneAfterAnotherBelowTheThresholdEndTheTraining(string percents, string states, bool isReason)
     {
         var training = CreateRunning();
@@ -191,8 +191,8 @@ public sealed class TrainingRulesTests
     }
 
     [TestMethod]
-    [DataRow(800, TrainingStageState.Reached)]
-    [DataRow(799, TrainingStageState.NotReached)]
+    [DataRow(550, TrainingStageState.Reached)]
+    [DataRow(549, TrainingStageState.NotReached)]
     public void ShareIsNotRoundedForTheThreshold(int won, TrainingStageState expected)
     {
         var training = CreateRunning();
@@ -209,13 +209,16 @@ public sealed class TrainingRulesTests
     {
         var outcomes = new StageOutcomes();
         Add(1500, EpisodeOutcome.ExitReached, 50);
-        Assert.AreEqual(new StageCounts(1500, 1000, 1000, 50_000), outcomes.Counts);
+        Assert.AreEqual(Counts(1500, 1000, 1000, 50_000, steps: 50_000), outcomes.Counts);
 
         Add(600, EpisodeOutcome.TurnLimitReached, 7);
-        Assert.AreEqual(new StageCounts(2100, 1000, 400, 20_000), outcomes.Counts);
+        Assert.AreEqual(Counts(2100, 1000, 400, 20_000, steps: 24_200), outcomes.Counts);
 
         Add(100, EpisodeOutcome.ExitReached, 3);
-        Assert.AreEqual(new StageCounts(2200, 1000, 400, 15_300), outcomes.Counts);
+        Assert.AreEqual(Counts(2200, 1000, 400, 15_300, steps: 19_500), outcomes.Counts);
+
+        static StageCounts Counts(long episodes, int latest, int won, long wonSteps, long steps) =>
+            new(episodes, latest, won, wonSteps) { LatestSteps = steps, LatestCollisions = CollisionSums.Zero };
 
         void Add(int count, EpisodeOutcome outcome, int steps)
         {

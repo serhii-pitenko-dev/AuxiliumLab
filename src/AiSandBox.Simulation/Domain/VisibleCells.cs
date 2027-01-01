@@ -43,6 +43,9 @@ internal sealed class VisibleCells(
         }
     }
 
+    /// <param name="cell">The index of a cell of the grid.</param>
+    public bool Contains(int cell) => SeesWholeMap || Array.BinarySearch(GetView().Visible!, cell) >= 0;
+
     public IEnumerator<VisibleCell> GetEnumerator()
     {
         for (var index = 0; index < Count; index++)

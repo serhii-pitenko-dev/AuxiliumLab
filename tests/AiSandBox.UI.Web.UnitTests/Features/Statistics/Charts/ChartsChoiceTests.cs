@@ -114,6 +114,69 @@ public sealed class ChartsChoiceTests : ChartsPageTestBase
             new TrainingChoice(new TrainingSet()).CanTick(ChartData.Summary(1, state, points), ActorSides.Hero));
     }
 
+    /// <summary>Spec 0021, AC-24: 0 is drawn, a missing value is left out, and a training without any is named with the reason.</summary>
+    [TestMethod]
+    public async Task CollisionsHaveALineOrAReason()
+    {
+        await using var context = CreateContext();
+        const long many = 5_000_000_000;
+        AddTraining(
+            1,
+            TrainingStates.Completed,
+            ChartData.Point(1, 5) with { Collisions = new CollisionSumsDto(0, 5, 2 * many, many) },
+            ChartData.Point(2, 10) with { Collisions = new CollisionSumsDto(50, 0, 0, 0) },
+            ChartData.Point(3, 0) with { Collisions = new CollisionSumsDto(100, 5, many, 0) });
+        AddTraining(2, TrainingStates.Completed, ChartData.Point(1, 5) with { Collisions = null });
+        AddTraining(3, TrainingStates.Completed, ChartData.Point(1, 10));
+        MakeJoint(1, [.. Points[1]]);
+        var page = Open(context, "?training=1");
+        await AddAsync(page, "Training 2, hero");
+        await AddAsync(page, "Training 3, hero");
+        const string old = "No line for PPO 30x30 b20 r5 #2, id 2: not recorded, because it was played before this was counted.";
+
+        // One line for both sides; the axis goes from 0 at 292 to 100% at 20.
+        await ChooseAsync(page, 0, TrainingValue.BlockedSteps);
+        page.WaitForAssertion(() => Assert.AreSequenceEqual([old], GetTexts(page, ".chart-not-drawn")));
+        Assert.AreSequenceEqual([292.0, 156, 20], GetHeights(page));
+
+        await ChooseAsync(page, 0, TrainingValue.WalkedIntoEnemy);
+        Assert.AreSequenceEqual([20.0, 156], GetHeights(page));
+        Assert.AreSequenceEqual(
+            [old, "No line for PPO 30x30 b20 r5 #3, id 3: no caught episode."], GetTexts(page, ".chart-not-drawn"));
+
+        await ChooseAsync(page, 0, TrainingValue.EnemiesInEachOthersWay);
+        Assert.AreSequenceEqual([156.0, 292], GetHeights(page));
+
+        page.Find("[aria-label$=', id 1, hero']").Click();
+        Assert.AreSequenceEqual([156.0, 292], GetHeights(page));
+
+        // Of the first line: the vertical places in M x y L x y x y.
+        static double[] GetHeights(IRenderedComponent<MainLayout> page) =>
+        [
+            .. GetPaths(page)[0]!.Split([' ', 'M', 'L'], StringSplitOptions.RemoveEmptyEntries)
+                .Where((_, index) => index % 2 == 1)
+                .Select(text => double.Parse(text, System.Globalization.CultureInfo.InvariantCulture)),
+        ];
+    }
+
+    /// <summary>Spec 0021, requirement 43: the average time per episode is in no chart, on no axis. Nor is the time left.</summary>
+    [TestMethod]
+    public void NoChartOffersTheTimePerEpisode()
+    {
+        string[] offered =
+        [
+            .. TrainingAxis.All.Select(axis => axis.Name), .. TrainingValue.All.Select(value => value.Name),
+            .. RunAxis.All.Select(axis => axis.Name), .. RunValue.All.Select(value => value.Name),
+        ];
+
+        Assert.Contains("Training time", offered);
+        Assert.Contains("Average steps of won episodes", offered);
+        Assert.IsEmpty(offered.Where(name => name != "Training time"
+            && (name.Contains("time", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("per episode", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("second", StringComparison.OrdinalIgnoreCase))));
+    }
+
     /// <summary>The place of a point is another one on every axis.</summary>
     [TestMethod]
     public async Task ChartsFollowTheAxisAndTheTrainingsAndLinesKeepTheirColours()

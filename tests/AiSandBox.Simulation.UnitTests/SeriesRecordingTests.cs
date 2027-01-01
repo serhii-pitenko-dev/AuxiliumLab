@@ -255,6 +255,31 @@ public sealed class SeriesRecordingTests
         Assert.IsEmpty(host.Store.GetRecordings(id));
     }
 
+    [TestMethod]
+    public async Task DeletionOfOneFreesOnlyItsPlace()
+    {
+        await using var host = new SeriesTestHost();
+        await host.StartReadyWorkerAsync();
+        host.Brain.Holds = key => key.Number > 2;
+        var id = await host.StartAsync(episodes: 6, Seed, threads: 1, new RecordingSettings { Maximum = 2 });
+        await host.Brain.UntilStartedAsync(3);
+        await Assert.ThrowsExactlyAsync<SeriesStateException>(() => host.DeleteRecordingAsync(id, 1));
+        await host.StopAsync(id);
+        AssertRecorded(host, id, 1, 2);
+
+        await host.DeleteRecordingAsync(id, 1);
+
+        AssertRecorded(host, id, 2);
+        host.AssertResults(id, [1, 2]);
+        await Assert.ThrowsExactlyAsync<RecordingNotFoundException>(() => host.DeleteRecordingAsync(id, 1));
+        await Assert.ThrowsExactlyAsync<SeriesNotFoundException>(() => host.DeleteRecordingAsync(99, 1));
+
+        host.Brain.Holds = _ => false;
+        await host.ResumeAsync(id);
+        await host.Store.UntilStateAsync(id, SeriesState.Completed);
+        AssertRecorded(host, id, 2, 3);
+    }
+
     private static void AssertRecorded(SeriesTestHost host, long id, params int[] numbers) => CollectionAssert.AreEqual(
         numbers, host.Store.GetRecordings(id).Select(recording => recording.Number).ToArray());
 

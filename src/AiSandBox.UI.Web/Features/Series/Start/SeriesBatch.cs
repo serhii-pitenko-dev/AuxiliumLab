@@ -65,6 +65,23 @@ public sealed class SeriesBatch
         }
     }
 
+    /// <summary>
+    /// Fills the first row of a new batch, and from a series also the seed and the recording. A stage of a training has none of them,
+    /// and no number of episodes or threads.
+    /// </summary>
+    internal void FillWith(EpisodeValues source)
+    {
+        rows[0].Form.FillWith(source);
+        if (source.Series is { } series)
+        {
+            rows[0].Episodes = series.Episodes;
+            rows[0].Threads = series.RequestedThreads;
+            HasSameSeed = true;
+            Seed = series.Seed;
+            Recording.FillWith(series.Recording);
+        }
+    }
+
     /// <summary>Adds a new row with the same values after this one.</summary>
     internal void Duplicate(BatchRow row) => rows.Insert(rows.IndexOf(row) + 1, row.Copy());
 

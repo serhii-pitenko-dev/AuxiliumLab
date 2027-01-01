@@ -1,4 +1,5 @@
 using AiSandBox.Host.Trainings;
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using FluentValidation;
 
@@ -26,9 +27,16 @@ internal static class TrainingRules
         return true;
     }
 
-    /// <summary>What is wrong with the number of enemies in this mode. Null: nothing.</summary>
-    public static string? GetErrorOfCount(LearningMode mode, int count) =>
-        count == 0 && mode.NeedsEnemies() ? $"Must be at least 1 when {mode} learns." : null;
+    /// <summary>What is wrong with the setting of the enemies in this mode. Null: nothing.</summary>
+    public static string? GetErrorOfAmount(LearningMode mode, EnemyAmount amount) =>
+        amount.Value > 0 || !mode.NeedsEnemies() ? null
+        : amount.Way == EnemyWay.FixedNumber ? $"Must be at least 1 when {mode} learns."
+        : $"Must be above 0 when {mode} learns.";
+
+    /// <summary>Both are given and within the limits of a stage.</summary>
+    public static bool IsSize(int? width, int? height) =>
+        width is >= TrainingLimits.MinWidth and <= TrainingLimits.MaxWidth
+        && height is >= TrainingLimits.MinHeight and <= TrainingLimits.MaxHeight;
 
     /// <summary>What is wrong with the distance for a map of this width. Null: nothing.</summary>
     public static string? GetErrorOfDistance(int distance, int width) =>

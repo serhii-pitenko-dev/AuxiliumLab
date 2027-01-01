@@ -1,0 +1,19 @@
+@* A button that opens a page. While it cannot, its tooltip says why: around the button, because a disabled button does not get the
+   mouse. *@
+@inject NavigationManager Navigation
+
+<span title="@Reason">
+    <BusyButton Text="@Text" Disabled="@(Reason is not null)" OnClick="@(() => Navigation.NavigateTo(Href))" />
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = "";
+
+    /// <summary>Why the page cannot be opened now. Null when it can.</summary>
+    [Parameter]
+    public string? Reason { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = "";
+}

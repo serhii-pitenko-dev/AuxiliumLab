@@ -31,7 +31,7 @@ public sealed class TrainingQueueTests
         host.Brain.Finish(new EpisodeKey(100, 1));
         await training.Reached;
         Assert.AreEqual(
-            new QueuePlace(1, new QueueHolder(QueueItemKind.Training, b, $"PPO 10x10 b0 r10 #{b}", QueueHolderState.Running)),
+            new QueuePlace(1, new QueueHolder(QueueItemKind.Training, b, $"PPO 10x10 b0 r10 s1 #{b}", QueueHolderState.Running)),
             (await host.GetAsync(c)).Queue);
         Assert.HasCount(1, host.Brain.Started);
 
@@ -230,8 +230,8 @@ public sealed class TrainingQueueTests
         await Assert.ThrowsExactlyAsync<TrainingNotFoundException>(() => host.RenameTrainingAsync(99, "x"));
 
         // Somebody has taken the default name of the next training.
-        await host.RenameTrainingAsync(first, $"ppo 10X10 b0 r10 #{second + 1}");
-        Assert.AreEqual($"PPO 10x10 b0 r10 #{second + 2}", (await host.StartTrainingForAnswerAsync(Short)).Name);
+        await host.RenameTrainingAsync(first, $"ppo 10X10 b0 r10 s1 #{second + 1}");
+        Assert.AreEqual($"PPO 10x10 b0 r10 s1 #{second + 2}", (await host.StartTrainingForAnswerAsync(Short)).Name);
     }
 
     [TestMethod]

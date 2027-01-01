@@ -8,6 +8,13 @@ internal readonly record struct ResultRow(bool Won, int Turns, int Steps, int Bl
 /// <summary>Writes rows as the program would have saved them.</summary>
 internal static class SavedRows
 {
+    /// <summary>The columns of feature 0021 in the results of episodes. Null in all rows of before.</summary>
+    public const string CollisionsOfResults = "walked_into_enemy,enemy_steps_blocked_by_enemy";
+
+    /// <summary>The same in the stages of trainings.</summary>
+    public const string CollisionsOfStages =
+        "latest_steps,latest_blocked_steps,latest_walked_into_enemy,latest_enemy_steps,latest_enemy_steps_blocked_by_enemy";
+
     /// <summary>Saves a series with results from number 1 on and returns its id.</summary>
     /// <param name="state">The number in the database: 3 is Stopped, 5 Completed, 6 Failed.</param>
     /// <param name="recordingMaximum">Null: the series does not record.</param>
@@ -28,11 +35,11 @@ internal static class SavedRows
                     seed, used_threads, state, queue_position, won, lost, failed, running_time, latest_run_episodes,
                     latest_run_time, created, first_started, ended, actor_brain, actor_speed, vision_radius,
                     episodes, max_turns, map_block_share_percent, map_height, map_width,
-                    map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain,
+                    map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain, enemy_way, enemy_value,
                     recording_maximum)
                 SELECT {seed}, 1, {state}, coalesce(max(queue_position), 0) + 1, {won}, {results.Count - won}, {failed},
                     '1 s', 1, '1 s', now(), now(), {(state is 5 or 6 ? "now()" : "NULL")}, 1, 3, 5,
-                    {results.Count + failed + left}, 200, 20, 10, 10, 0, 5, 2, 5, 4, {ToSql(recordingMaximum)}
+                    {results.Count + failed + left}, 200, 20, 10, 10, 0, 5, 2, 5, 4, 1, 0, {ToSql(recordingMaximum)}
                 FROM simulation.series
                 RETURNING id::text
                 """)).Single(),

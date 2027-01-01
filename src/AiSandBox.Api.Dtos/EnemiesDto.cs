@@ -5,8 +5,19 @@ namespace AiSandBox.Api.Dtos;
 /// </summary>
 public sealed record EnemiesDto
 {
-    /// <summary>The set number, or the number on the map when it is not generated.</summary>
-    public required int Count { get; init; }
+    /// <summary>
+    /// How the number is set, one of <see cref="EnemyOptionsDto.Ways"/>. Null when the map is not generated.
+    /// </summary>
+    public required string? Way { get; init; }
+
+    /// <summary>What was set. Null with the way FixedNumber, which has only the number, and without a way.</summary>
+    public required decimal? Value { get; init; }
+
+    /// <summary>
+    /// The number that follows from the setting for the size of the map, or the number on the map when it is not generated. Null
+    /// only in a training without a fixed number: there every stage has its own, see <see cref="TrainingStageDto.EnemyCount"/>.
+    /// </summary>
+    public required int? Count { get; init; }
 
     /// <summary>The smallest distance to the hero at the start. Null when the map is not generated.</summary>
     public required int? Distance { get; init; }

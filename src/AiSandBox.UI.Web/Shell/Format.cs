@@ -55,6 +55,49 @@ internal static class Format
         };
     }
 
+    /// <summary>
+    /// A time that can be far below a second, with three significant digits: 0.416 ms, 12.3 ms, 1.50 s, 59.9 s. The unit is that of
+    /// the rounded value: 999.5 ms is 1.00 s. From 1 minute on, also when it is only rounded to it, like <see cref="Duration"/>.
+    /// </summary>
+    public static string ShortDuration(double seconds)
+    {
+        if (seconds < 0.000001)
+        {
+            return "less than 0.001 ms";
+        }
+
+        if (seconds >= 60)
+        {
+            return Duration((long)seconds);
+        }
+
+        var milliseconds = RoundToThreeDigits((decimal)seconds * 1000);
+        if (milliseconds < 1000)
+        {
+            return $"{Write(milliseconds)} ms";
+        }
+
+        var value = RoundToThreeDigits((decimal)seconds);
+        return value < 60 ? $"{Write(value)} s" : Duration(60);
+
+        // Twice, because 9.996 gets a digit more in front of the point.
+        static decimal RoundToThreeDigits(decimal value) => Round(Round(value));
+
+        static decimal Round(decimal value) => Math.Round(value, GetDecimals(value), MidpointRounding.AwayFromZero);
+
+        static string Write(decimal value) => value.ToString($"F{GetDecimals(value)}", Culture);
+
+        static int GetDecimals(decimal value) => value switch
+        {
+            < 0.01m => 5,
+            < 0.1m => 4,
+            < 1 => 3,
+            < 10 => 2,
+            < 100 => 1,
+            _ => 0,
+        };
+    }
+
     private static CultureInfo CreatePointOnly()
     {
         var culture = (CultureInfo)Culture.Clone();

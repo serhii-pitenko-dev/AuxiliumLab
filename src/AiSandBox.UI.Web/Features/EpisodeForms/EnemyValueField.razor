@@ -1,0 +1,47 @@
+@* The value of the way in EnemyWayField. A compact field also shows the number of enemies that follows from it: it is the
+   adornment, because the text under the field gives way to an error. *@
+@using AiSandBox.SharedKernel
+<FieldPlace Setting="SettingTexts.EnemyValue" Layout="Layout" Width="@(IsCompact ? "6rem" : "4rem")" Shown="@ShownCount"
+            Hint="@(Remark ?? EnemyAmounts.GetHint(Options, Way, NeedsEnemies))" IsHintPinned="@(Remark is not null)"
+            Error="@GetError(Value)">
+    <MudNumericField T="decimal?" @attributes="context" Value="Value" ValueChanged="ValueChanged" Culture="Format.PointOnly"
+                     HideSpinButtons="true" Adornment="@(IsCompact ? Adornment.End : Adornment.None)"
+                     AdornmentText="@(IsCompact ? $"= {(Count is { } count ? Format.Count(count) : Format.None)}" : null)"
+                     Validation="GetError" />
+</FieldPlace>
+
+@code {
+    [Parameter, EditorRequired]
+    public EnemyOptionsDto Options { get; set; } = null!;
+
+    [Parameter]
+    public FieldLayout Layout { get; set; } = FieldLayout.Compact;
+
+    [Parameter, EditorRequired]
+    public EnemyWay Way { get; set; }
+
+    [Parameter, EditorRequired]
+    public decimal? Value { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<decimal?> ValueChanged { get; set; }
+
+    /// <summary>The value 0 is not possible.</summary>
+    [Parameter]
+    public bool NeedsEnemies { get; set; }
+
+    /// <summary>The number for the size of the map, shown in a compact field. Null while it is not known.</summary>
+    [Parameter]
+    public int? Count { get; set; }
+
+    [Parameter, EditorRequired]
+    public Func<decimal?, string?> GetError { get; set; } = null!;
+
+    /// <summary>Something about the value that is no error, so it does not hinder the start. Always shown, instead of the hint.</summary>
+    [Parameter]
+    public string? Remark { get; set; }
+
+    private bool IsCompact => Layout == FieldLayout.Compact;
+
+    private string? ShownCount => IsCompact && Count is { } count ? $"{EnemyAmounts.GetText(count)} on the map" : null;
+}

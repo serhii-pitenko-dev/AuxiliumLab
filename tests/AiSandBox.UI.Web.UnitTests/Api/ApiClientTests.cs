@@ -216,6 +216,11 @@ public sealed class ApiClientTests
             () => client.DeleteRecordingsAsync(16, token),
             () => client.GetFiguresAsync([16, 15], token),
             () => client.GetFiguresListAsync(30, 30, token),
+            () => client.DeleteRecordingAsync(16, 4, token),
+            () => client.GetTrainingIdsAsync(token),
+            () => client.GetSeriesIdsAsync(new SeriesFilterDto { Origin = SeriesOrigins.LiveRun }, token),
+            () => client.GetRecordingIdsAsync(16, token),
+            () => client.GetFiguresIdsAsync(token),
         ];
 
         foreach (var call in calls)
@@ -253,6 +258,11 @@ public sealed class ApiClientTests
             "DELETE /api/series/16/recordings",
             "GET /api/statistics?seriesId=16&seriesId=15",
             "GET /api/statistics/series?skip=30&take=30",
+            "DELETE /api/series/16/recordings/4",
+            "GET /api/trainings/ids",
+            "GET /api/series/ids?origin=LiveRun",
+            "GET /api/series/16/recordings/ids",
+            "GET /api/statistics/series/ids",
         ];
         CollectionAssert.AreEqual(expected, requests);
     }

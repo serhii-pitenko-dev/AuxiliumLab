@@ -24,6 +24,17 @@ public sealed class RecordingsController : ControllerBase
         return (await listRecordings.ExecuteAsync(id, page.Skip, page.Take, cancellationToken)).ToDto();
     }
 
+    /// <summary>All recordings of the series at one moment, by episode number.</summary>
+    [HttpGet("ids")]
+    public async Task<ActionResult<IReadOnlyList<ListedRowDto>>> ListIds(
+        long id,
+        [FromServices] IListRecordingIds listIds,
+        CancellationToken cancellationToken)
+    {
+        var episodes = await listIds.ExecuteAsync(id, cancellationToken);
+        return episodes.Select(episode => new ListedRowDto(episode, Name: null, State: null)).ToArray();
+    }
+
     [HttpGet("{number}")]
     public async Task<ActionResult<RecordingDto>> Get(
         long id,
@@ -68,6 +79,17 @@ public sealed class RecordingsController : ControllerBase
         CancellationToken cancellationToken)
     {
         await deleteRecordings.ExecuteAsync(id, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpDelete("{number}")]
+    public async Task<IActionResult> DeleteOne(
+        long id,
+        int number,
+        [FromServices] IDeleteRecording deleteRecording,
+        CancellationToken cancellationToken)
+    {
+        await deleteRecording.ExecuteAsync(id, number, cancellationToken);
         return NoContent();
     }
 }

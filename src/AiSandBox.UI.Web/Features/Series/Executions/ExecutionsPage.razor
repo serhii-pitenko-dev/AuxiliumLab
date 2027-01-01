@@ -12,9 +12,17 @@
     </MudToggleGroup>
 </PageHeader>
 
+<SelectionBar @key="table" Selection="table.Selection" Deletion="deletion" Paging="table.Paging"
+              ReadAll="@(token => Api.GetSeriesIdsAsync(table.Filter, token))" OnChange="StateHasChanged"
+              OnDelete="DeleteSelectedAsync" />
+
 <MudTable Items="@(table.Rows ?? [])" Loading="@(table.Rows is null)" Hover="true" Dense="true"
           Breakpoint="Breakpoint.None" T="SeriesRow" OnRowClick="@(click => Toggle(click.Item))">
     <HeaderContent>
+        <MudTh>
+            <PageTick Selection="table.Selection" Rows="@([.. (table.Rows ?? []).Select(row => ListedRows.Of(row.Series))])"
+                      OnChange="StateHasChanged" />
+        </MudTh>
         <MudTh>Id</MudTh>
         <MudTh>State</MudTh>
         <MudTh>Brain</MudTh>
@@ -26,6 +34,10 @@
         <MudTh></MudTh>
     </HeaderContent>
     <RowTemplate>
+        <MudTd>
+            <RowTick Selection="table.Selection" Row="ListedRows.Of(context.Series)" OnChange="StateHasChanged"
+                     Label="@($"series {context.Series.Id}")" />
+        </MudTd>
         <MudTd>@context.Series.Id</MudTd>
         <MudTd>
             <span class="d-inline-flex align-center gap-1">
@@ -59,10 +71,14 @@
                 @foreach (var command in SeriesCommands.GetAllowed(context.Series.State))
                 {
                     <BusyButton @key="command" Text="@command.ToString()" Busy="@(context.Waiting == command)"
-                                Disabled="@(context.Waiting is not null)"
+                                Disabled="@(context.Waiting is not null || deletion.Has(context.Series.Id))"
                                 Color="@(command == SeriesCommand.Cancel ? Color.Error : Color.Primary)"
                                 OnClick="@(() => StartAsync(context, command))" />
                 }
+                <ReasonButton Text="Start similar" Reason="@SeriesTexts.GetReasonNotToRepeat(context.Series)"
+                              Href="@(table == liveRuns
+                                  ? Routes.GetRunLike(context.Series.Id)
+                                  : Routes.GetStartSeriesLike(context.Series.Id))" />
             </div>
         </MudTd>
     </RowTemplate>
@@ -70,7 +86,7 @@
         @if (context.IsOpen)
         {
             <MudTr>
-                <td colspan="9">
+                <td colspan="10">
                     <SeriesCard Series="context.Series" />
                 </td>
             </MudTr>
@@ -106,11 +122,13 @@
     private SeriesTable table = null!;
 
     private Poller series = null!;
+    private BulkDeletion deletion = null!;
     private bool isStoppingAll;
 
     protected override void OnInitialized()
     {
         table = seriesRuns;
+        deletion = new BulkDeletion(Dialogs, Commands, Notifications, StateHasChanged);
         series = Poll(ReadAsync);
     }
 
@@ -142,8 +160,13 @@
             cancellationToken);
         var unfinished = await Reader.ReadAsync(
             token => Api.GetSeriesListAsync(other.UnfinishedFilter, 0, 1, token), cancellationToken);
+        var checkTicks = await shown.Selection.CheckAsync(
+            [.. answer.Items.Select(ListedRows.Of)],
+            answer.Total,
+            () => Reader.ReadAsync(token => Api.GetSeriesIdsAsync(shown.Filter, token), cancellationToken));
         return () =>
         {
+            checkTicks();
             other.HasUnfinished = unfinished.Total > 0;
             if (!shown.Show(answer))
             {
@@ -165,6 +188,15 @@
     {
         table.Paging.GoTo(page);
         series.ReadNow();
+    }
+
+    /// <summary>Only of the shown list; the ticks of the other one stay.</summary>
+    private async Task DeleteSelectedAsync()
+    {
+        if (await deletion.RunAsync(DeletedKind.Series, table.Selection, Api.CancelSeriesAsync, Closing))
+        {
+            series.ReadNow();
+        }
     }
 
     private static void Toggle(SeriesRow? row)

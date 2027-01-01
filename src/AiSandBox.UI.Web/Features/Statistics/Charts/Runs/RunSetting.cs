@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Series;
 using AiSandBox.UI.Web.Shell;
 
@@ -11,6 +12,14 @@ namespace AiSandBox.UI.Web.Features.Statistics.Charts.Runs;
 /// <param name="Axis">With this horizontal axis there is no warning.</param>
 public sealed record RunSetting(string Name, Func<SeriesDto, string?> Get, string? Warning = null, RunAxis? Axis = null)
 {
+    /// <summary>A ready map has none.</summary>
+    public static readonly RunSetting EnemySetting = new(
+        "Setting of the enemies",
+        series => EnemyAmounts.Get(series.Enemies) is { } amount ? EnemyAmounts.GetText(amount) : null);
+
+    public static readonly RunSetting EnemyCount =
+        new("Number of enemies", series => Format.Count(series.Enemies.Count ?? 0));
+
     public static readonly IReadOnlyList<RunSetting> All =
     [
         new("Map size", series => $"{series.Width}x{series.Height}", "The map sizes are different.", RunAxis.MapSize),
@@ -34,11 +43,9 @@ public sealed record RunSetting(string Name, Func<SeriesDto, string?> Get, strin
             series => SeriesTexts.GetVision(series.VisionRadius),
             "The vision radii of the hero are different.",
             RunAxis.VisionRadius),
-        new(
-            "Number of enemies",
-            series => Format.Count(series.Enemies.Count),
-            "The numbers of enemies are different.",
-            RunAxis.EnemyCount),
+        // The warning about both is in RunDifferences.
+        EnemySetting,
+        EnemyCount,
         new(
             "Speed of the enemies",
             series => OfEnemies(series, enemies => Format.Count(enemies.Speed)),

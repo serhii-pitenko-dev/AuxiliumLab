@@ -1,6 +1,6 @@
-@* Everything about the figures of a series that the table has no column for. *@
+@* The figures of a series that are not in the table, and blocked steps next to the collisions. *@
 <div class="pa-4">
-    <LabeledValues Lines="Lines" />
+    <LabeledValues Lines="Lines" GetSetting="EpisodeTimeTexts.Find" />
     <MudSimpleTable Class="mt-4" Style="max-width: 48rem" Dense="true" Elevation="0" Outlined="true">
         <thead>
             <tr>
@@ -24,9 +24,16 @@
             }
         </tbody>
     </MudSimpleTable>
-    <MudText Class="mt-4" Typo="Typo.body2">
-        Share of blocked steps: <FigureValue Figure="FigureTexts.GetBlockedStepShare(Figures)" />
-    </MudText>
+    <div class="mt-4">
+        @foreach (var (name, figure) in Collisions)
+        {
+            <MudText @key="name" Typo="Typo.body2"><FigureName Name="@name" />: <FigureValue Figure="figure" /></MudText>
+        }
+    </div>
+    @if (FigureTexts.GetCollisionRemark(Figures) is { } remark)
+    {
+        <MudText Typo="Typo.body2">@remark</MudText>
+    }
     @if (Figures.Series.Enemies.Count > 0)
     {
         <MudText Typo="Typo.body2">@SeriesTexts.OnlyHeroCounts</MudText>
@@ -45,6 +52,14 @@
         ("Failed", Format.Count(Figures.Series.Failed)),
         .. Figures.Losses.Select(loss =>
             ($"Lost: {SeriesTexts.GetOutcome(loss.Outcome)}", Format.Count(loss.Episodes))),
+        (EpisodeTimeTexts.Average.Label, EpisodeTimeTexts.Get(Figures.Series)),
+    ];
+
+    private IReadOnlyList<(string Name, FigureText Figure)> Collisions =>
+    [
+        (CollisionTexts.BlockedSteps, FigureTexts.GetBlockedSteps(Figures)),
+        (CollisionTexts.WalkedIntoEnemy, FigureTexts.GetWalkedIntoEnemy(Figures)),
+        (CollisionTexts.EnemiesInEachOthersWay, FigureTexts.GetEnemiesInEachOthersWay(Figures)),
     ];
 
     private IReadOnlyList<(string Label, ValueSpreadDto? Spread)> Spreads =>

@@ -18,10 +18,11 @@ internal sealed class PresetList(IEnumerable<SavedPreset> saved)
     {
         UserGivenName.Check(
             name, nameof(Preset.Name), "preset", PresetLimits.MinNameLength, PresetLimits.MaxNameLength);
+        var (map, amount) = EnemyRules.Calculate(settings.Map, settings.EnemyAmount);
         EpisodeSetupValidator.Validate(new EpisodeSetup
         {
             Seed = 0,
-            Map = settings.Map,
+            Map = map,
             MaxTurns = settings.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
             VisionRadius = settings.VisionRadius,
@@ -30,8 +31,8 @@ internal sealed class PresetList(IEnumerable<SavedPreset> saved)
         });
         ModelChoice.Check(settings.ActorBrain, settings.ModelId, settings.Enemies);
 
-        var (map, enemies) = EnemyRules.ToSaved(settings.Map, settings.Enemies, settings.Map.EnemyCount);
-        var added = new SavedPreset(name, settings with { Map = map!, Enemies = enemies });
+        (map, var enemies) = EnemyRules.ToSaved(map, settings.Enemies);
+        var added = new SavedPreset(name, settings with { Map = map, EnemyAmount = amount, Enemies = enemies });
         if (presets.Any(preset => preset.NormalizedName == added.NormalizedName))
         {
             throw new PresetNameTakenException();

@@ -1,3 +1,4 @@
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
 
@@ -27,7 +28,7 @@ public sealed class EnemyTrainingRulesTests
     [
         Case(Hero with { Learns = 0 }, "Learns"),
         Case(Hero with { Learns = (LearningMode)5 }, "Learns"),
-        Case(TrainingSettings.GetDefaults(LearningMode.BothAtOnce, 0), "Enemies.Count"),
+        Case(TrainingDefaults.Get(LearningMode.BothAtOnce, 0), "Enemies.Count"),
         Case(AtOnce with { LearningsPerPhase = 3 }, "LearningsPerPhase"),
         Case(AtOnce with { ActorBrain = BrainKind.GoRight }, "ActorBrain"),
         Case(AtOnce with { Enemies = AtOnce.Enemies with { Brain = BrainKind.Chaser } }, "Enemies.Brain"),
@@ -37,7 +38,7 @@ public sealed class EnemyTrainingRulesTests
         Case(AtOnce with { EnemyRewards = null }, "EnemyRewards"),
         Case(AtOnce with { ThresholdPercent = 30 }, "ThresholdPercent"),
         Case(AtOnce, "Stages[1].WithEnemies", Marked, Unmarked),
-        Case(TrainingSettings.GetDefaults(LearningMode.BothInTurns, 0), "Enemies.Count"),
+        Case(TrainingDefaults.Get(LearningMode.BothInTurns, 0), "Enemies.Count"),
         Case(InTurns with { LearningsPerPhase = null }, "LearningsPerPhase"),
         Case(InTurns with { LearningsPerPhase = 0 }, "LearningsPerPhase"),
         Case(InTurns with { LearningsPerPhase = 101 }, "LearningsPerPhase"),
@@ -51,9 +52,9 @@ public sealed class EnemyTrainingRulesTests
         Case(InTurns with { EnemyRewards = null }, "EnemyRewards"),
         Case(InTurns with { ThresholdPercent = 30 }, "ThresholdPercent"),
         Case(InTurns, "Stages[1].WithEnemies", Marked, Unmarked),
-        Case(TrainingSettings.GetDefaults(LearningMode.Enemies, 0), "Enemies.Count"),
-        Case(With(new TrainingEnemySettings { Count = 51 }), "Enemies.Count"),
-        Case(With(new TrainingEnemySettings { Count = -1 }), "Enemies.Count"),
+        Case(TrainingDefaults.Get(LearningMode.Enemies, 0), "Enemies.Count"),
+        Case(With(new TrainingEnemySettings { Amount = EnemyAmount.Fixed(51) }), "Enemies.Count"),
+        Case(With(new TrainingEnemySettings { Amount = EnemyAmount.Fixed(-1) }), "Enemies.Count"),
         Case(With(Hero.Enemies with { Distance = 0 }), "Enemies.Distance"),
         Case(With(Hero.Enemies with { Speed = 11 }), "Enemies.Speed"),
         Case(With(Hero.Enemies with { VisionRadius = 101 }), "Enemies.VisionRadius"),
@@ -92,19 +93,19 @@ public sealed class EnemyTrainingRulesTests
         Case(With(Hero.Enemies with { Distance = 20 }), "Enemies.Distance", Unmarked, Marked),
 
         // The hero alone is within its limit, and so are the enemies; all together have 100,100 steps (13 in a turn).
-        Case(With(Hero.Enemies with { Count = 5 }), "Stages[1].MaxTurns", Unmarked, Marked with { MaxTurns = 7700 }),
+        Case(With(Hero.Enemies with { Amount = EnemyAmount.Fixed(5) }), "Stages[1].MaxTurns", Unmarked, Marked with { MaxTurns = 7700 }),
         Case(
-            Enemies with { ActorSpeed = 1, Enemies = Enemies.Enemies with { Count = 1, Speed = 3 } },
+            Enemies with { ActorSpeed = 1, Enemies = Enemies.Enemies with { Amount = EnemyAmount.Fixed(1), Speed = 3 } },
             "Stages[0].MaxTurns",
             Marked with { MaxTurns = 6667 }),
 
         // Both sides learn, so each has its limit.
         Case(
-            InTurns with { ActorSpeed = 1, Enemies = InTurns.Enemies with { Count = 1, Speed = 3 } },
+            InTurns with { ActorSpeed = 1, Enemies = InTurns.Enemies with { Amount = EnemyAmount.Fixed(1), Speed = 3 } },
             "Stages[0].MaxTurns",
             Marked with { MaxTurns = 6667 }),
         Case(
-            InTurns with { ActorSpeed = 3, Enemies = InTurns.Enemies with { Count = 1, Speed = 1 } },
+            InTurns with { ActorSpeed = 3, Enemies = InTurns.Enemies with { Amount = EnemyAmount.Fixed(1), Speed = 1 } },
             "Stages[0].MaxTurns",
             Marked with { MaxTurns = 6667 }),
     ];
@@ -125,7 +126,7 @@ public sealed class EnemyTrainingRulesTests
         Create(With(Hero.Enemies with { VisionRadius = EpisodeLimits.WholeMapVision }), [Marked]);
         Create(Enemies with { VisionRadius = 100, ActorSpeed = 10 }, [Marked with { MaxTurns = 5000 }]);
         Create(
-            With(Hero.Enemies with { Count = 1, Speed = 10 }) with { ActorSpeed = 2 }, [Marked with { MaxTurns = 8333 }]);
+            With(Hero.Enemies with { Amount = EnemyAmount.Fixed(1), Speed = 10 }) with { ActorSpeed = 2 }, [Marked with { MaxTurns = 8333 }]);
     }
 
     [TestMethod]
@@ -152,7 +153,7 @@ public sealed class EnemyTrainingRulesTests
     [DataRow(LearningMode.Enemies, 5, 5, "10x10 30000 200 True, 20x20 30000 400 True, 30x30 30000 600 True")]
     public void ProposalHasTheStagesThatTheEnemiesFitInto(LearningMode learns, int count, int distance, string expected)
     {
-        var settings = TrainingSettings.GetDefaults(learns, count);
+        var settings = TrainingDefaults.Get(learns, count);
         settings = settings with { Enemies = settings.Enemies with { Distance = distance } };
 
         var training = Create(settings, null);
@@ -164,11 +165,11 @@ public sealed class EnemyTrainingRulesTests
     [TestMethod]
     public void ProposalLowersTheTurnsToTheStepsOfAllActors()
     {
-        var stages = ProposedStages.Create(150, 100, TrainingSettings.GetDefaults(LearningMode.Hero, 50));
+        var stages = ProposedStages.Create(150, 100, TrainingDefaults.Get(LearningMode.Hero, 50));
 
         // 100,000 / (3 + 50 x 2), rounded down. Without enemies only the hero counts.
         Assert.AreSequenceEqual([200, 760, 970, 970, 970], stages.Select(stage => stage.MaxTurns));
-        Create(TrainingSettings.GetDefaults(LearningMode.Hero, 50), [.. stages]);
+        Create(TrainingDefaults.Get(LearningMode.Hero, 50), [.. stages]);
     }
 
     [TestMethod]
@@ -184,7 +185,7 @@ public sealed class EnemyTrainingRulesTests
     [TestMethod]
     public void DefaultsNeedNothingElse()
     {
-        Assert.AreEqual(new TrainingSettings(), TrainingSettings.GetDefaults(LearningMode.Hero, 0));
+        Assert.AreEqual(new TrainingSettings(), TrainingDefaults.Get(LearningMode.Hero, 0));
         Assert.AreEqual((30, -1m, 1m), (Hero.ThresholdPercent, Hero.CaughtPenalty, Hero.ExitReward));
         Assert.AreEqual(BrainKind.Chaser, Hero.Enemies.Brain);
         Assert.AreEqual((30, BrainKind.GoRight), (Enemies.ThresholdPercent, Enemies.ActorBrain));
@@ -321,24 +322,73 @@ public sealed class EnemyTrainingRulesTests
                 number < 900 ? EpisodeOutcome.Caught : EpisodeOutcome.TurnLimitReached, 1, 1, 0, 1, 1));
         }
 
-        Assert.AreEqual(new StageCounts(1500, 1000, 0, 0, 400), outcomes.Counts);
+        Assert.AreEqual(
+            new StageCounts(1500, 1000, 0, 0, 400) { LatestSteps = 1000, LatestCollisions = CollisionSums.Zero },
+            outcomes.Counts);
     }
 
+    /// <summary>Spec 0021, AC-18: an episode that leaves the latest ones takes its numbers with it.</summary>
     [TestMethod]
-    [DataRow(LearningMode.Hero, 20, "PPO hero 20x20 b20 r7 e20 #3")]
-    [DataRow(LearningMode.Enemies, 2, "PPO enemies 20x20 b20 r6 e2 #3")]
-    [DataRow(LearningMode.BothInTurns, 2, "PPO both 20x20 b20 r7 e2 #3")]
-    [DataRow(LearningMode.BothAtOnce, 2, "PPO both 20x20 b20 r7 e2 #3")]
-    [DataRow(LearningMode.Hero, 0, "PPO 20x20 b20 r7 #3")]
-    public void DefaultNameSaysWhoLearns(LearningMode learns, int count, string expected)
+    public void OnlyTheLatestCollisionsCount()
     {
-        var settings = TrainingSettings.GetDefaults(learns, count) with { VisionRadius = 7 };
-        settings = settings with { Enemies = settings.Enemies with { VisionRadius = 6 } };
+        var outcomes = new StageOutcomes();
+        for (var number = 1; number <= 1500; number++)
+        {
+            outcomes.Add(new EpisodeResult(EpisodeOutcome.Caught, 1, number, number % 3, 1, 1)
+            {
+                AllSteps = 3 * number, WalkedIntoEnemy = number % 2 == 0, EnemyStepsBlockedByEnemy = number % 5,
+            });
+        }
 
-        Assert.AreEqual(expected, Create(settings, [count > 0 ? Marked : Unmarked]).Name);
+        var latest = Enumerable.Range(501, 1000).ToList();
+        Assert.AreEqual(latest.Sum(number => (long)number), outcomes.Counts.LatestSteps);
+        Assert.AreEqual(
+            new CollisionSums(
+                latest.Sum(number => number % 3),
+                latest.Count(number => number % 2 == 0),
+                latest.Sum(number => 2L * number),
+                latest.Sum(number => number % 5)),
+            outcomes.Counts.LatestCollisions);
     }
 
-    private static TrainingSettings Get(LearningMode learns) => TrainingSettings.GetDefaults(learns, enemyCount: 3);
+    /// <summary>The form makes the same names, see TrainingFormTests.</summary>
+    [TestMethod]
+    [DynamicData(nameof(TrainingNameCase.Keys), typeof(TrainingNameCase))]
+    public void DefaultNameIsMadeFromTheSettings(string key)
+    {
+        var item = TrainingNameCase.Get(key);
+        var settings = TrainingDefaults.Get(Enum.Parse<LearningMode>(item.Learns), new EnemyAmount(item.Way, item.Enemies)) with
+        {
+            BlockSharePercent = item.BlockSharePercent,
+            VisionRadius = item.HeroRadius,
+            ActorSpeed = item.HeroSpeed,
+        };
+        settings = settings with
+        {
+            Enemies = settings.Enemies with { VisionRadius = item.EnemyRadius, Speed = item.EnemySpeed },
+        };
+        var stages = item.Sizes.Select(size => new TrainingStageSettings(size.Width, size.Height, 100, 1, item.Enemies > 0)).ToArray();
+
+        var name = Training.Create(999_999_999, new StartTrainingCommand(settings, 1, stages), 1, Now).Name;
+
+        Assert.AreEqual($"{item.Name} #999999999", name);
+        Assert.IsLessThanOrEqualTo(TrainingNameCase.MaxLength, item.Name.Length);
+    }
+
+    /// <summary>AC-14: the 80% of a stage without enemies are not the default of a training without them.</summary>
+    [TestMethod]
+    public void StageWithoutEnemiesHasAThresholdOfItsOwn()
+    {
+        var training = Start(Hero, [Unmarked, Marked]);
+
+        Finish(training, won: 60, caught: 0);
+
+        Assert.AreEqual(TrainingStageState.NotReached, training.Stages[0].State);
+        Assert.AreEqual(55, new TrainingSettings().ThresholdPercent);
+        Assert.AreEqual((80, 30), (Hero.GetThreshold(Unmarked), Hero.GetThreshold(Marked)));
+    }
+
+    private static TrainingSettings Get(LearningMode learns) => TrainingDefaults.Get(learns, enemies: 3);
 
     private static TrainingSettings With(TrainingEnemySettings enemies) => Hero with { Enemies = enemies };
 

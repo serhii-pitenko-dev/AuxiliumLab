@@ -18,6 +18,7 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Caught | The end of an episode in which the hero and an enemy are in the same cell: a loss. | |
 | DecisionMaker ("brain") | Chooses the next action for an actor: Random, GoRight (goes right, around blocks, to the exit when it has seen it), A*, Scripted, a trained model. | "Policy" is not used for this in .NET code. |
 | Observation | What an actor knows before a step: its position, the steps left, its previous result, the grid size and the visible cells; input to a DecisionMaker. | |
+| Setting of the enemies | A way and a value, from which the number of enemies on a map is calculated (`EnemyAmount`), rounded to the nearest whole number and at least 1 when the value is above 0. *Fixed number*: the value, on every map. *% of cells*: this percent of all cells. *Per 10x10, by area*: the value for every 100 cells, the same numbers as *% of cells*. *Per 10x10, by side*: the value on 10x10; twice the width and height gives twice as many. | The number of enemies: at most 50 on a map |
 | Vision radius | How far an actor sees, in cells; a setting of the episode. -1: the whole map, also behind blocks; 0: only its own cell. | |
 | Visible cell | A cell that an actor sees: within its vision radius and not hidden behind an object that is not transparent. | Explored cell |
 | Explored cell | A cell that the hero has seen in the episode up to the shown step. Only for the viewer. | Visible cell; the memory of a brain |
@@ -36,7 +37,10 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Episode number | The position of an episode in its series, from 1. | |
 | Failed episode | An episode ended by an exception; it has no result. | A lost episode (turn limit reached or caught), which is a valid result |
 | Shortest path | The smallest number of steps from the actor to the exit on the initial map of an episode; turns do not matter. | The best result of a series |
-| Figures | What Statistics calculates from the saved results of a series: success rate, losses by reason, steps, turns, share of blocked steps, path compared with the shortest. | Progress of a series |
+| Figures | What Statistics calculates from the saved results of a series: success rate, losses by reason, steps, turns, share of blocked steps, how often the hero walked into an enemy, how often enemies were in each other's way, path compared with the shortest. | Progress of a series |
+| Blocked step | A step of the hero into a block or over the edge: it stays in its cell and the episode goes on. As a figure: blocked steps / all steps of the hero. | A step into an enemy: a move, which ends the episode |
+| Walked into an enemy | The hero entered the cell of an enemy that was in its view before this step. As a figure: such episodes / all caught ones. | Caught in another way: by a step of an enemy, or by an enemy that the hero did not see |
+| In each other's way | A step of an enemy that another enemy blocked. As a figure: such steps / all steps of the enemies. | A step of an enemy into a block, over the edge or into the exit, which is not counted |
 | Same conditions | Series that differ at most in the brains of one side: equal episode settings (also the vision radius and those of the enemies), number of episodes and maps, and either all brains of the hero or all brains of the enemies are the same. A model is a part of its brain. | |
 | Recording | The initial state and all steps of one episode, saved to be viewed step by step without a brain. | The result of an episode, which is always saved |
 | Recording filter | The conditions, given at the start of a series, under which its episodes are recorded. | |

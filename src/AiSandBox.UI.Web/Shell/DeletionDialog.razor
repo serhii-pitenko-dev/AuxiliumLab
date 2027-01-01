@@ -1,0 +1,45 @@
+@* The question before several rows are deleted. Open it with AskAsync. *@
+<MudDialog>
+    <DialogContent>
+        <MudText>Delete @Kind.GetCount(Rows.Count)? @Kind.Consequence This cannot be undone.</MudText>
+        <ul class="my-2 ps-6">
+            @foreach (var name in DeletionTexts.GetNames(Kind, Rows))
+            {
+                <li>@name</li>
+            }
+        </ul>
+        @if (DeletionTexts.GetUnfinished(Kind, Rows) is { } unfinished)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true">@unfinished</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog.Cancel())">Back</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">
+            Delete
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public DeletedKind Kind { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ListedRowDto> Rows { get; set; } = [];
+
+    /// <summary>True only when the user pressed the button that deletes.</summary>
+    internal static async Task<bool> AskAsync(IDialogService dialogs, DeletedKind kind, IReadOnlyList<ListedRowDto> rows)
+    {
+        var parameters = new DialogParameters<DeletionDialog>
+        {
+            { dialog => dialog.Kind, kind },
+            { dialog => dialog.Rows, rows },
+        };
+        var dialog = await dialogs.ShowAsync<DeletionDialog>("Delete selected", parameters);
+        return await dialog.Result is { Canceled: false };
+    }
+}

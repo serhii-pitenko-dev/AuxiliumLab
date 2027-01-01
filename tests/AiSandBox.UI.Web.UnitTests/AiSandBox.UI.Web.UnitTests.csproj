@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\TrainingNameCases.cs" Link="Shared\TrainingNameCases.cs" />
     <Compile Include="..\Shared\VisionCases.cs" Link="Shared\VisionCases.cs" />
     <None Include="..\..\specs\0009-actor-vision\vision-cases.md" Link="Fixtures\vision-cases.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -58,7 +58,10 @@ public sealed class LiveRunsApiTests
                 ModelName = null,
                 ModelDeleted = false,
                 Seed = long.MinValue,
-                Enemies = new EnemiesDto { Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser" },
+                Enemies = new EnemiesDto
+                {
+                    Way = "FixedNumber", Value = null, Count = 0, Distance = 5, Speed = 2, VisionRadius = 5, Brain = "Chaser",
+                },
                 Steps = ended.Steps,
                 AllSteps = ended.Steps,
                 Turns = ended.Turns,

@@ -47,6 +47,15 @@ public sealed class TrainingsController : ControllerBase
             [.. trainings.Items.Select(training => training.ToDto())], trainings.Total);
     }
 
+    /// <summary>All trainings at one moment, the highest id first.</summary>
+    [HttpGet("ids")]
+    public async Task<ActionResult<IReadOnlyList<ListedRowDto>>> ListIds(
+        [FromServices] IListTrainingIds listIds, CancellationToken cancellationToken)
+    {
+        var trainings = await listIds.ExecuteAsync(cancellationToken);
+        return trainings.Select(training => training.ToDto()).ToArray();
+    }
+
     /// <summary>The stages for a new training with these settings on a map of this size. Needs neither the database nor the trainer.</summary>
     [HttpGet("proposed-stages")]
     public ActionResult<IReadOnlyList<ProposedStageDto>> ProposeStages(
@@ -55,10 +64,11 @@ public sealed class TrainingsController : ControllerBase
     {
         validator.ValidateAndThrow(query);
 
+        var settings = query.ToSettings();
         ProposedStageDto[] stages =
         [
-            .. ProposedStages.Create(query.Width!.Value, query.Height!.Value, query.ToSettings())
-                .Select(stage => stage.ToDto()),
+            .. ProposedStages.Create(query.Width!.Value, query.Height!.Value, settings)
+                .Select(stage => stage.ToDto(settings.GetEnemyCount(stage))),
         ];
         return stages;
     }

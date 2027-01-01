@@ -15,9 +15,13 @@
 
 @* It keeps its content when it is collapsed, so the fields can still be validated. *@
 <MudCollapse id="@SettingsId" Expanded="areSettingsOpen">
+    <SourceRemark Source="Source" Models="Models" TryAgain="ReadSourceAgain" />
     @if (form is null)
     {
-        <MudText Class="mb-4">Reading the limits and defaults...</MudText>
+        @if (Source is not { IsPending: true })
+        {
+            <MudText Class="mb-4">Reading the limits and defaults...</MudText>
+        }
     }
     else
     {
@@ -27,7 +31,8 @@
                                        Models="Models" Disabled="isStarting">
                     <BeforeNumbers>
                         <MudForm @ref="seedForm" Class="compact-form" Disabled="isStarting">
-                            <SeedField Label="Seed" IsCompact="true" @bind-Value="seed" />
+                            <SeedField @bind-Value="seed"
+                                       Remark="@(Source is { IsCopy: true, Name: not null } ? SeriesTexts.EqualSeed : null)" />
                         </MudForm>
                         <div class="compact-break"></div>
                     </BeforeNumbers>
@@ -98,13 +103,14 @@ else if (!isLooking)
 
     /// <summary>Not while Host is known to play one, or while it is not known whether it does.</summary>
     private bool CanRun =>
-        form is not null && !isStarting && !isLooking && live is not ({ IsRunning: true } or { IsCancelling: true });
+        form is not null && CanSend(Models) && !isStarting && !isLooking
+        && live is not ({ IsRunning: true } or { IsCancelling: true });
 
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        // Opened to start one with this model: the form is not hidden behind a live run that is still kept.
-        areSettingsChosen = Model is not null;
+        // Opened to start one with these settings: the form is not hidden behind a live run that is still kept.
+        areSettingsChosen = Source is not null;
         state = Poll(ReadStateAsync);
     }
 
@@ -127,12 +133,18 @@ else if (!isLooking)
         }
     }
 
-    private protected override void ChooseModel(BrainChoice model, string side)
+    private protected override void FillForms(EpisodeValues source)
     {
-        if (!isStarting)
-        {
-            form!.Choose(model, side, Models);
-        }
+        form!.FillWith(source);
+        seed = source.Series?.Seed;
+    }
+
+    private protected override void DropForms()
+    {
+        form = null;
+        seed = null;
+        areSettingsOpen = true;
+        areSettingsChosen = true;
     }
 
     /// <summary>Also keeps the live run in the memory of Host for as long as the page is open.</summary>
@@ -237,7 +249,9 @@ else if (!isLooking)
 
     private async Task RunAsync()
     {
-        form!.Refusal = null;
+        // The page can get another form while the start is on its way.
+        var form = this.form!;
+        form.Refusal = null;
         await seedForm.ValidateAsync();
         if (!await fields.ValidateAsync() || !seedForm.IsValid)
         {

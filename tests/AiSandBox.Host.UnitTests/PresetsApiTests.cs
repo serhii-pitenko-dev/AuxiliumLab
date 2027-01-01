@@ -1,4 +1,5 @@
 using System.Net;
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using static AiSandBox.Host.UnitTests.SeriesApi;
@@ -19,7 +20,7 @@ public sealed class PresetsApiTests
 
         Assert.AreEqual(
             """
-            [{"id":1,"name":"Default","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random","modelId":null,"modelName":null,"enemies":{"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}}]
+            [{"id":1,"name":"Default","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random","modelId":null,"modelName":null,"enemies":{"way":"FixedNumber","value":null,"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}}]
             """,
             await host.GetAsync("/api/presets", TestContext.CancellationToken));
     }
@@ -27,13 +28,13 @@ public sealed class PresetsApiTests
     [TestMethod]
     [DataRow(
         """{"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"visionRadius":0,"brain":"random"}""",
-        """{"id":5,"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"visionRadius":0,"brain":"Random","modelId":null,"modelName":null,"enemies":{"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}}""")]
+        """{"id":5,"name":"Large map","width":100,"height":1,"blockSharePercent":0,"maxTurns":10000,"actorSpeed":10,"visionRadius":0,"brain":"Random","modelId":null,"modelName":null,"enemies":{"way":"FixedNumber","value":null,"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}}""")]
     [DataRow(
         """{"name":"x"}""",
-        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random","modelId":null,"modelName":null,"enemies":{"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}}""")]
+        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":5,"brain":"Random","modelId":null,"modelName":null,"enemies":{"way":"FixedNumber","value":null,"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}}""")]
     [DataRow(
         """{"name":"x","brain":"trainedModel","modelId":3}""",
-        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":7,"brain":"TrainedModel","modelId":3,"modelName":"Mine","enemies":{"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}}""",
+        """{"id":5,"name":"x","width":10,"height":10,"blockSharePercent":20,"maxTurns":200,"actorSpeed":3,"visionRadius":7,"brain":"TrainedModel","modelId":3,"modelName":"Mine","enemies":{"way":"FixedNumber","value":null,"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":"Chaser","modelId":null,"modelName":null,"modelDeleted":false}}""",
         DisplayName = "The radius is the one of the model")]
     public async Task SaveReturnsThePreset(string body, string answer)
     {
@@ -141,7 +142,7 @@ public sealed class PresetsApiTests
             .AddSingleton<IDeletePreset>(this);
 
         public Task<IReadOnlyList<Preset>> ExecuteAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<Preset>>([new Preset(1, "Default", new PresetSettings())]);
+            Task.FromResult<IReadOnlyList<Preset>>([new Preset(1, "Default", new PresetSettings { EnemyAmount = EnemyAmount.Fixed(0) })]);
 
         /// <summary>The model has the radius 7.</summary>
         public Task<AddedPreset> ExecuteAsync(

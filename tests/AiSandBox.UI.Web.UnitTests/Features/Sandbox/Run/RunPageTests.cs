@@ -510,7 +510,7 @@ public sealed class RunPageTests
 
         // The other one first, so that the default alone is not enough.
         UiTestContext.ChooseBrain(page, page, brain == "Random" ? "GoRight" : "Random");
-        Assert.AreSequenceEqual(["Random", "GoRight"], UiTestContext.ChooseBrain(page, page, brain));
+        Assert.AreSequenceEqual([UiTestContext.RandomInList, UiTestContext.GoRightInList], UiTestContext.ChooseBrain(page, page, brain));
         Click(page, "Run");
 
         page.WaitForAssertion(() => Assert.HasCount(1, starts));

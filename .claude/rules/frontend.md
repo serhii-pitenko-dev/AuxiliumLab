@@ -16,5 +16,5 @@ paths:
 - Reads are retried (1, 2, 4 seconds), then the bar *unavailable* stays until a read succeeds. Commands are never sent twice; the only exceptions are the starts of a series and of a training, which have a request key.
 - Never show the text of an exception or a stack trace: the error code in words, from the one table of codes, and a step and a TraceId where there is one. Errors of the program are only in the log of Host. One exception: the text of the trainer on the page of its training, as plain text, never as markup and never in a notification (ADR 0006).
 - All texts of the UI are in English, with the terms of the glossary; numbers in the English format, times local. Time comes from `TimeProvider`.
-- Uses `ErrorCodes` from `AiSandBox.SharedKernel` (reached through Api.Dtos) and no other SharedKernel type.
+- Uses from `AiSandBox.SharedKernel` (reached through Api.Dtos) only `ErrorCodes`, and `EnemyAmount` and `EnemyWay` for the number of enemies on a map; no other SharedKernel type.
 - The API client turns an error `ProblemDetails` into one `ApiException(code)`; the UI switches on the code. No exception type per error.

@@ -1,0 +1,76 @@
+@* The tooltip of a setting, with the mouse and with the focus of the keyboard. Screen readers get the explanation as the
+   description of what is in it, which has to refer to the id in the context; hidden, it is not read as a part of the text around it. Something locked gets no focus, so its label gets it. *@
+<MudTooltip Class="setting-tooltip" RootClass="@Class" RootStyle="@Style" Inline="IsInline" Placement="Placement.Top" Delay="500"
+            ShowOnHover="IsHoverable" Disabled="IsSuppressed">
+    <ChildContent>
+        <span hidden id="@Id">@Setting.Explanation</span>
+        @if (IsLocked || IsParentLocked)
+        {
+            <span class="setting-locked" role="note" tabindex="0" aria-label="@Setting.Label"
+                  aria-describedby="@(DescribedBy ?? Id)"></span>
+        }
+        @ChildContent(Id)
+    </ChildContent>
+    <TooltipContent>
+        <div class="setting-tooltip-content">
+            <div class="setting-tooltip-title">@Setting.Label</div>
+            <div>@Setting.Explanation</div>
+            @if (!string.IsNullOrEmpty(Value))
+            {
+                <div>Now: @Value</div>
+            }
+            @if (!string.IsNullOrEmpty(Note))
+            {
+                <div>@Note</div>
+            }
+        </div>
+    </TooltipContent>
+</MudTooltip>
+
+@code {
+    [Parameter, EditorRequired]
+    public SettingText Setting { get; set; } = null!;
+
+    /// <summary>Of the explanation.</summary>
+    [Parameter]
+    public string Id { get; set; } = $"help-{Guid.NewGuid():N}";
+
+    /// <summary>What is chosen, when it can be cut in the field.</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>The error or the hint of the field.</summary>
+    [Parameter]
+    public string? Note { get; set; }
+
+    [Parameter]
+    public bool IsLocked { get; set; }
+
+    /// <summary>All ids of the description, when there are more than that of the explanation.</summary>
+    [Parameter]
+    public string? DescribedBy { get; set; }
+
+    /// <summary>False in a table, where the head of the column has the tooltip.</summary>
+    [Parameter]
+    public bool IsHoverable { get; set; } = true;
+
+    /// <summary>The list of the field is open: the tooltip would cover it.</summary>
+    [Parameter]
+    public bool IsSuppressed { get; set; }
+
+    [Parameter]
+    public bool IsInline { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public string? Style { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment<string> ChildContent { get; set; } = null!;
+
+    /// <summary>The form around it is locked.</summary>
+    [CascadingParameter(Name = "ParentDisabled")]
+    private bool IsParentLocked { get; set; }
+}

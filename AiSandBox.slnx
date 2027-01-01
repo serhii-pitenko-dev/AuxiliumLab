@@ -12,6 +12,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AiSandBox.Decision.UnitTests/AiSandBox.Decision.UnitTests.csproj" />
+    <Project Path="tests/AiSandBox.Heavy.IntegrationTests/AiSandBox.Heavy.IntegrationTests.csproj" />
     <Project Path="tests/AiSandBox.Host.UnitTests/AiSandBox.Host.UnitTests.csproj" />
     <Project Path="tests/AiSandBox.IntegrationTests/AiSandBox.IntegrationTests.csproj" />
     <Project Path="tests/AiSandBox.Integrations.AI.UnitTests/AiSandBox.Integrations.AI.UnitTests.csproj" />

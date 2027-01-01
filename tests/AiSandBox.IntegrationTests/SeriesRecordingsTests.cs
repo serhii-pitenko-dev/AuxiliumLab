@@ -18,17 +18,8 @@ public sealed class SeriesRecordingsTests
     public required TestContext TestContext { get; init; }
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     /// <summary>What the brain saw before every step is the state that the API gives after the step before it.</summary>
     [TestMethod]
@@ -413,6 +404,63 @@ public sealed class SeriesRecordingsTests
                 .Where(entry => entry.MessageTemplate.Text.Contains("recordings of series", StringComparison.Ordinal))
                 .Select(entry => entry.RenderMessage(System.Globalization.CultureInfo.InvariantCulture)),
         ];
+    }
+
+    /// <summary>
+    /// Spec 0021, AC-8: a stopped series with all its recordings loses two of them, and gets exactly these two places again.
+    /// </summary>
+    [TestMethod]
+    public async Task SingleRecordingsAreDeletedAndTheirPlacesFilledAgain()
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        scenario.Brain.Holds = key => key.Number > 5;
+        var id = (await scenario.StartSeriesAsync(new StartSeriesDto
+        {
+            Episodes = 12, Seed = 3, Threads = 1, Recording = new RecordingSettingsDto { Maximum = 4 },
+        })).Id;
+        await scenario.Host.WaitForSeriesAsync(id, series => series.Done == 5, TestContext.CancellationToken);
+        Assert.AreEqual((HttpStatusCode.Conflict, "SeriesStateConflict"), await DeleteAsync(2));
+        Assert.AreSequenceEqual([1, 2, 3, 4], await GetRecordedAsync(scenario, id));
+        Assert.AreEqual("Running", (await scenario.GetAsync(id)).State);
+        Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Post, $"/{id}/stop"));
+        var results = await scenario.GetSnapshotAsync(id);
+        var others = await GetOthersAsync();
+        var figures = await scenario.ReadAsync<JsonElement>("/statistics/series");
+
+        Assert.AreEqual((HttpStatusCode.NoContent, null), await DeleteAsync(2));
+        Assert.AreEqual((HttpStatusCode.NoContent, null), await DeleteAsync(3));
+
+        Assert.AreSequenceEqual([1, 4], await GetRecordedAsync(scenario, id));
+        Assert.AreSequenceEqual([1L, 4], (await scenario.ReadAsync<ListedRowDto[]>($"/series/{id}/recordings/ids")).Select(row => row.Id));
+        Assert.AreSequenceEqual(results, await scenario.GetSnapshotAsync(id));
+        Assert.AreSequenceEqual(others, await GetOthersAsync());
+        Assert.AreEqual($"{figures}", $"{await scenario.ReadAsync<JsonElement>("/statistics/series")}");
+
+        // It cannot be deleted, watched or played any more. The first answer is what the UI counts as deleted.
+        Assert.AreEqual((HttpStatusCode.NotFound, "RecordingNotFound"), await DeleteAsync(2));
+        Assert.AreEqual(
+            (HttpStatusCode.NotFound, "RecordingNotFound"), await scenario.SendForCodeAsync(HttpMethod.Get, $"/{id}/recordings/2/steps"));
+        var (status, body) = await scenario.PostSeriesAsync(
+            $$$"""{"episodes":1,"startFrom":{"seriesId":{{{id}}},"episode":2,"step":0}}""");
+        Assert.AreEqual(HttpStatusCode.NotFound, status);
+        Assert.Contains("\"RecordingNotFound\"", body);
+
+        // Resumed between two deletions.
+        scenario.Brain.Release(key => key.Number > 10);
+        Assert.AreEqual(HttpStatusCode.NoContent, await scenario.SendAsync(HttpMethod.Post, $"/{id}/resume"));
+        Assert.AreEqual((HttpStatusCode.Conflict, "SeriesStateConflict"), await DeleteAsync(4));
+        await scenario.Host.WaitForSeriesAsync(id, series => series.Done == 10, TestContext.CancellationToken);
+        Assert.AreSequenceEqual([1, 4, 6, 7], await GetRecordedAsync(scenario, id));
+        scenario.Brain.Release();
+        Assert.AreEqual(4, (await scenario.WaitForStateAsync(id, "Completed")).Recordings);
+        Assert.AreSequenceEqual([1, 4, 6, 7], await GetRecordedAsync(scenario, id));
+        Assert.AreEqual((HttpStatusCode.NotFound, "SeriesNotFound"), await scenario.SendForCodeAsync(HttpMethod.Delete, "/99/recordings/1"));
+
+        Task<(HttpStatusCode, string?)> DeleteAsync(int number) =>
+            scenario.SendForCodeAsync(HttpMethod.Delete, $"/{id}/recordings/{number}");
+
+        Task<string[]> GetOthersAsync() => scenario.QueryAsync(
+            "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.recordings item WHERE number IN (1, 4) ORDER BY number");
     }
 
     /// <summary>The unit tests hold each of the two back in the middle; here the database decides.</summary>

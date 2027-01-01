@@ -31,6 +31,8 @@ internal static class SeriesMapping
         States = dto.Unfinished is true ? Unfinished : null,
     };
 
+    public static ListedRowDto ToDto(this ListedSeries series) => new(series.Id, Name: null, series.State.ToString());
+
     public static SeriesDto ToDto(this SeriesProgress progress) => new()
     {
         Id = progress.Id,
@@ -50,15 +52,19 @@ internal static class SeriesMapping
         ModelId = progress.Settings.ModelId,
         ModelName = progress.Model?.Name,
         ModelDeleted = progress.Model?.IsDeleted is true,
-        Enemies = progress.Settings.Enemies.ToDto(progress.Settings.Map, progress.EnemyModel, progress.ReadyMap),
+        Enemies = progress.Settings.Enemies.ToDto(
+            progress.Settings.EnemyAmount, progress.Settings.Map, progress.EnemyModel, progress.ReadyMap),
         Seed = progress.Seed,
         Threads = progress.Threads,
+        RequestedThreads = progress.RequestedThreads,
+        UsedThreads = progress.UsedThreads,
         Done = progress.Done,
         Left = progress.Left,
         Won = progress.Won,
         Lost = progress.Lost,
         Failed = progress.Failed,
         RunningSeconds = progress.RunningSeconds,
+        SecondsPerEpisode = progress.SecondsPerEpisode,
         EpisodesPerSecond = progress.EpisodesPerSecond,
         SecondsLeft = progress.SecondsLeft,
         Created = progress.Created,
@@ -72,9 +78,11 @@ internal static class SeriesMapping
     private static SeriesSettings ToSettings(this StartSeriesDto dto)
     {
         var defaults = new SeriesSettings { Episodes = dto.Episodes!.Value };
+        var isGenerated = dto.StartFrom is null && dto.Map is null;
         return defaults with
         {
-            Map = dto.StartFrom is not null || dto.Map is not null ? null : dto.ToMap(),
+            Map = isGenerated ? dto.ToMap() : null,
+            EnemyAmount = isGenerated ? dto.ToAmount() : null,
             MaxTurns = dto.MaxTurns ?? defaults.MaxTurns,
             ActorSpeed = dto.ActorSpeed ?? defaults.ActorSpeed,
             VisionRadius = dto.VisionRadius ?? defaults.VisionRadius,

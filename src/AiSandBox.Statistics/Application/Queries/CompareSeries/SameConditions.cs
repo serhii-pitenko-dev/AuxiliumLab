@@ -24,7 +24,8 @@ internal static class SameConditions
 
     /// <summary>
     /// Without the brains of both sides. The whole records, so that a setting that is added later is compared too. The model is
-    /// a part of the brain.
+    /// a part of the brain. Also without the way in which the number of the enemies was set: the number itself is a setting of the
+    /// map.
     /// </summary>
     private static bool HaveSameSettings(SeriesResults one, SeriesResults other)
     {
@@ -33,6 +34,7 @@ internal static class SameConditions
         {
             ActorBrain = others.ActorBrain,
             ModelId = others.ModelId,
+            EnemyAmount = others.EnemyAmount,
             Enemies = settings.Enemies with
             {
                 Brain = others.Enemies.Brain,

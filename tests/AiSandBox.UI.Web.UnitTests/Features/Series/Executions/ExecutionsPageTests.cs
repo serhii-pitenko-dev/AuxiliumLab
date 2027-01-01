@@ -5,6 +5,7 @@ using AiSandBox.UI.Web.Features.Series.Executions;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 
@@ -14,6 +15,8 @@ namespace AiSandBox.UI.Web.UnitTests.Features.Series.Executions;
 [TestClass]
 public sealed class ExecutionsPageTests
 {
+    private const string StartSimilar = "Start similar";
+
     /// <summary>The series runs.</summary>
     private List<SeriesDto> list = [];
 
@@ -56,6 +59,44 @@ public sealed class ExecutionsPageTests
         Assert.IsFalse(GetButtons(page, 16).Any(button => button.IsDisabled()));
         CollectionAssert.AreEqual(new List<string> { "list Series 0 20", "stop 16", "list Series 0 20" }, GetCalls(context));
         Assert.IsEmpty(context.History.Entries);
+    }
+
+    /// <summary>Spec 0021, requirement 11.</summary>
+    [TestMethod]
+    [DataRow(SeriesStates.Queued, false, "/series/start?like=16")]
+    [DataRow(SeriesStates.Failed, false, "/series/start?like=16")]
+    [DataRow(SeriesStates.Completed, true, "/run?like=16")]
+    public async Task StartSimilarOpensTheFormOfItsKindAndSendsNothing(string state, bool isLiveRun, string expected)
+    {
+        await using var context = CreateContext(isLiveRun ? [] : [TestData.CreateSeries(16, state)]);
+        liveRuns = isLiveRun ? [TestData.CreateSeries(16, state)] : [];
+        var page = context.RenderPage<ExecutionsPage>();
+        if (isLiveRun)
+        {
+            page.Click("Live runs");
+            page.WaitForAssertion(() => Assert.IsTrue(page.HasButton(StartSimilar)));
+        }
+
+        Click(page, 16, StartSimilar);
+
+        Assert.EndsWith(expected, context.Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.IsTrue(context.Api.Calls.All(call => call.StartsWith("list", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public async Task SeriesOnAReadyMapSaysWhyItCannotBeRepeated()
+    {
+        await using var context = CreateContext(TestData.CreateSeries(16, SeriesStates.Completed) with
+        {
+            MapSource = new MapSourceDto(MapSourceDto.Recording, 3, 1, 0), BlockSharePercent = null,
+        });
+        var page = context.RenderPage<ExecutionsPage>();
+
+        var button = page.GetButton(StartSimilar);
+
+        Assert.IsTrue(button.IsDisabled());
+        Assert.AreEqual(
+            "A series on a ready map cannot be started here yet.", button.Closest("[title]")!.GetAttribute("title"));
     }
 
     [TestMethod]
@@ -401,7 +442,7 @@ public sealed class ExecutionsPageTests
 
         var page = context.RenderPage<ExecutionsPage>();
 
-        Assert.AreEqual(expected, GetRow(page, 16).QuerySelectorAll("td")[2].TextContent.Trim());
+        Assert.AreEqual(expected, GetRow(page, 16).QuerySelectorAll("td")[3].TextContent.Trim());
     }
 
     [TestMethod]
@@ -569,10 +610,11 @@ public sealed class ExecutionsPageTests
                 .Select(row => row.Series.Id).ToArray());
 
     private static IElement GetRow(IRenderedComponent<MainLayout> page, long id) =>
-        page.FindAll("tbody tr").Single(row => row.QuerySelector("td")?.TextContent == $"{id}");
+        page.FindAll("tbody tr").Single(row => row.QuerySelector("td:nth-child(2)")?.TextContent == $"{id}");
 
+    /// <summary>Those of the commands on the series.</summary>
     private static IReadOnlyList<IElement> GetButtons(IRenderedComponent<MainLayout> page, long id) =>
-        [.. GetRow(page, id).QuerySelectorAll("button")];
+        [.. GetRow(page, id).QuerySelectorAll("button").Where(button => GetText(button) != StartSimilar)];
 
     private static string GetButtonTexts(IRenderedComponent<MainLayout> page, long id) =>
         string.Join(',', GetButtons(page, id).Select(GetText));
@@ -583,7 +625,7 @@ public sealed class ExecutionsPageTests
 
     // Not the asynchronous Click: it waits for the end of the command, which the test holds back.
     private static void Click(IRenderedComponent<MainLayout> page, long id, string button) =>
-        GetButtons(page, id).Single(element => GetText(element) == button).Click();
+        GetRow(page, id).QuerySelectorAll("button").Single(element => GetText(element) == button).Click();
 
     private static void ClickDialog(IRenderedComponent<MainLayout> page, string button) =>
         page.FindAll(".mud-dialog button").Single(element => GetText(element) == button).Click();

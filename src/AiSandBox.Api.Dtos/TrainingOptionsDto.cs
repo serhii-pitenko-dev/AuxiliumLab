@@ -39,6 +39,14 @@ public sealed record TrainingOptionsDto
     /// <summary>The default is that of the hero without enemies, see <see cref="Modes"/>.</summary>
     public required LimitsDto ThresholdPercent { get; init; }
 
+    /// <summary>
+    /// What marks a stage without enemies in a training with them, whatever the threshold of the training is. Not a setting.
+    /// </summary>
+    public required int ThresholdPercentWithoutEnemies { get; init; }
+
+    /// <summary>The success of a stage is that of its latest episodes, at most this many. Not a setting.</summary>
+    public required int LatestEpisodes { get; init; }
+
     /// <summary>Of a stage. The default is that of the hero.</summary>
     public required LimitsDto Episodes { get; init; }
 

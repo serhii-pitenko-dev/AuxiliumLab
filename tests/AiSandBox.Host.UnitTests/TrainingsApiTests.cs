@@ -20,7 +20,7 @@ public sealed class TrainingsApiTests
         Name = "Mine",
         State = TrainingState.Failed,
         // As the database gives them back.
-        Settings = new TrainingSettings { ExitReward = 2.50m, Penalty = -1.00m },
+        Settings = new TrainingSettings { ExitReward = 2.50m, Penalty = -1.00m, ThresholdPercent = 80 },
         Seed = -5,
         Stages =
         [
@@ -35,8 +35,12 @@ public sealed class TrainingsApiTests
                 FoundExitRate = 0.25,
                 CaughtRate = 0,
                 TurnLimitRate = 0.75,
+                BlockedSteps = new CountedShare(1, 4),
+                WalkedIntoEnemy = new CountedShare(0, 0),
+                EnemiesInEachOthersWay = null,
                 AverageWonSteps = 12.5,
                 RunningSeconds = 61,
+                SecondsPerEpisode = 0.5125,
             },
         ],
         Trainer = new TrainerStarted(
@@ -45,6 +49,8 @@ public sealed class TrainingsApiTests
         Started = Time,
         Ended = Time,
         RunningSeconds = 61,
+        SecondsPerEpisode = 0.75,
+        TimeLeft = new TimeLeft(TimeLeftState.Finishing, null, 90.5, 34, 3, 0.25),
         Points = 7,
         ThresholdNotReached = false,
         Failure = new TrainingFailure(
@@ -67,14 +73,16 @@ public sealed class TrainingsApiTests
             {"id":7,"name":"Mine","state":"Failed","learns":"Hero","learningsPerPhase":null,
             "sides":[{"side":"Hero","learnings":3,"hasUsableModel":false,"seesEnemies":false}],
             "blockSharePercent":20,"actorSpeed":3,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false,
-            "enemies":{"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false},
+            "enemies":{"way":"FixedNumber","value":null,"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false},
             "exitReward":2.5,"caughtPenalty":null,"penalty":-1,"enemyRewards":null,"thresholdPercent":80,"seed":-5,
-            "stages":[{"number":1,"width":10,"height":20,"episodesToPlay":100,"maxTurns":200,"withEnemies":false,"thresholdPercent":80,
+            "stages":[{"number":1,"width":10,"height":20,"episodesToPlay":100,"maxTurns":200,"withEnemies":false,"enemyCount":0,"thresholdPercent":80,
             "games":8,"stepsPerGame":2048,"state":"Running",
-            "episodes":120,"foundExitRate":0.25,"caughtRate":0,"turnLimitRate":0.75,"averageWonSteps":12.5,"runningSeconds":61}],
+            "episodes":120,"foundExitRate":0.25,"caughtRate":0,"turnLimitRate":0.75,
+            "blockedSteps":{"count":1,"of":4,"value":0.25},"walkedIntoEnemy":{"count":0,"of":0,"value":null},"enemiesInEachOthersWay":null,
+            "averageWonSteps":12.5,"runningSeconds":61,"secondsPerEpisode":0.5125}],
             "learningParameters":{"batch_size":"256"},"versions":{"torch":"2.16.0"},
             "created":"2026-12-22T10:00:00+00:00","started":"2026-12-22T10:00:00+00:00","ended":"2026-12-22T10:00:00+00:00",
-            "runningSeconds":61,"points":7,"thresholdNotReached":false,
+            "runningSeconds":61,"secondsPerEpisode":0.75,"timeLeft":{"state":"Finishing","stageSeconds":null,"trainingSeconds":90.5,"episodes":34,"learnings":3,"secondsPerEpisode":0.25},"points":7,"thresholdNotReached":false,
             "failure":{"code":"TrainerFailed","time":"2026-12-22T10:00:00+00:00","stage":1,"episodes":120,
             "traceId":"0123456789abcdef0123456789abcdef","trainerText":"<b>text</b>"},
             "hasUsableModel":false,"queue":null}
@@ -103,6 +111,7 @@ public sealed class TrainingsApiTests
             """
             [{"number":3,"stage":2,"runningMilliseconds":61234,"totalEpisodes":5000000000,"totalSteps":70000000000,
             "episodes":10,"exits":3,"catches":5,"turnLimits":2,"steps":140,
+            "collisions":{"blockedSteps":5000000000,"walkedIntoEnemy":1,"enemySteps":6000000000,"enemyStepsBlockedByEnemy":7},
             "sides":[{"side":"Hero","rewardSum":-1.5,"rewardEpisodes":10,"randomness":0.625,"prediction":null},
             {"side":"Enemy","rewardSum":0,"rewardEpisodes":0,"randomness":0,"prediction":-3}]}]
             """.ReplaceLineEndings(""),
@@ -238,8 +247,8 @@ public sealed class TrainingsApiTests
 
         Assert.AreEqual(
             """
-            [{"width":38,"height":25,"episodes":10000,"maxTurns":760,"withEnemies":false},{"width":75,"height":50,"episodes":10000,"maxTurns":1500,"withEnemies":false},
-            {"width":113,"height":75,"episodes":10000,"maxTurns":2000,"withEnemies":false},{"width":150,"height":100,"episodes":10000,"maxTurns":2000,"withEnemies":false}]
+            [{"width":38,"height":25,"episodes":10000,"maxTurns":760,"withEnemies":false,"enemyCount":0},{"width":75,"height":50,"episodes":10000,"maxTurns":1500,"withEnemies":false,"enemyCount":0},
+            {"width":113,"height":75,"episodes":10000,"maxTurns":2000,"withEnemies":false,"enemyCount":0},{"width":150,"height":100,"episodes":10000,"maxTurns":2000,"withEnemies":false,"enemyCount":0}]
             """.ReplaceLineEndings(""),
             await host.GetAsync($"{Path}/proposed-stages?width=150&height=100&actorSpeed=10", TestContext.CancellationToken));
     }
@@ -393,7 +402,7 @@ public sealed class TrainingsApiTests
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
         Assert.AreEqual(
             new StartSeriesCommand(
-                new SeriesSettings { Episodes = 1, ActorBrain = BrainKind.TrainedModel, ModelId = 3 },
+                new SeriesSettings { Episodes = 1, ActorBrain = BrainKind.TrainedModel, ModelId = 3, EnemyAmount = EnemyAmount.Fixed(0) },
                 1,
                 null,
                 UseRadiusOfModel: usesRadiusOfModel),
@@ -422,7 +431,7 @@ public sealed class TrainingsApiTests
                 VisionRadius = 6,
                 Enemies = new TrainingEnemySettings
                 {
-                    Count = 3, Distance = 7, Speed = 5, VisionRadius = -1, Brain = BrainKind.TrainedModel, ModelId = 9,
+                    Amount = EnemyAmount.Fixed(3), Distance = 7, Speed = 5, VisionRadius = -1, Brain = BrainKind.TrainedModel, ModelId = 9,
                 },
                 ExitReward = 2.25m,
                 CaughtPenalty = -3.5m,
@@ -460,7 +469,7 @@ public sealed class TrainingsApiTests
                 VisionRadius = -1,
                 ActorBrain = BrainKind.TrainedModel,
                 ModelId = 9,
-                Enemies = new TrainingEnemySettings { Count = 4, Distance = 6, Speed = 3, VisionRadius = 8 },
+                Enemies = new TrainingEnemySettings { Amount = EnemyAmount.Fixed(4), Distance = 6, Speed = 3, VisionRadius = 8 },
                 ExitReward = null,
                 CaughtPenalty = null,
                 Penalty = null,
@@ -496,7 +505,7 @@ public sealed class TrainingsApiTests
                 BlockSharePercent = 12,
                 ActorSpeed = 2,
                 VisionRadius = 4,
-                Enemies = new TrainingEnemySettings { Count = 4, Distance = 6, Speed = 3, VisionRadius = 8 },
+                Enemies = new TrainingEnemySettings { Amount = EnemyAmount.Fixed(4), Distance = 6, Speed = 3, VisionRadius = 8 },
                 ExitReward = 2.25m,
                 CaughtPenalty = -3.5m,
                 Penalty = -0.75m,
@@ -521,7 +530,7 @@ public sealed class TrainingsApiTests
         var started = await StartAsync(body);
 
         Assert.AreEqual(
-            new StartTrainingCommand(TrainingSettings.GetDefaults(Enum.Parse<LearningMode>(mode), 2), started.Seed), started);
+            new StartTrainingCommand(TrainingDefaults.Get(Enum.Parse<LearningMode>(mode), 2), started.Seed), started);
     }
 
     [TestMethod]
@@ -609,11 +618,11 @@ public sealed class TrainingsApiTests
     {
         using var training = await GetAsync(Failed with
         {
-            Settings = TrainingSettings.GetDefaults(LearningMode.Hero, 3) with
+            Settings = TrainingDefaults.Get(LearningMode.Hero, 3) with
             {
                 Enemies = new TrainingEnemySettings
                 {
-                    Count = 3, Distance = 7, Speed = 5, VisionRadius = -1, Brain = BrainKind.TrainedModel, ModelId = 9,
+                    Amount = EnemyAmount.Fixed(3), Distance = 7, Speed = 5, VisionRadius = -1, Brain = BrainKind.TrainedModel, ModelId = 9,
                 },
                 CaughtPenalty = -3.50m,
                 ThresholdPercent = 41,
@@ -633,7 +642,7 @@ public sealed class TrainingsApiTests
         Assert.AreEqual(
             """[{"side":"Hero","learnings":3,"hasUsableModel":false,"seesEnemies":true}]""", root.GetProperty("sides").GetRawText());
         Assert.AreEqual(
-            """{"count":3,"distance":7,"speed":5,"visionRadius":-1,"brain":"TrainedModel","modelId":9,"modelName":"Hunter","modelDeleted":true}""",
+            """{"way":"FixedNumber","value":null,"count":3,"distance":7,"speed":5,"visionRadius":-1,"brain":"TrainedModel","modelId":9,"modelName":"Hunter","modelDeleted":true}""",
             root.GetProperty("enemies").GetRawText());
         Assert.AreEqual(
             ("Hero", "-3.5", "41", "null", "false"),
@@ -655,7 +664,7 @@ public sealed class TrainingsApiTests
     {
         using var training = await GetAsync(Failed with
         {
-            Settings = TrainingSettings.GetDefaults(LearningMode.Enemies, 2) with
+            Settings = TrainingDefaults.Get(LearningMode.Enemies, 2) with
             {
                 ActorBrain = BrainKind.TrainedModel,
                 ModelId = 9,
@@ -676,7 +685,7 @@ public sealed class TrainingsApiTests
             "\"Enemies\"", "\"TrainedModel\"", "9", "\"Runner\"", "false", "null", "null", "null",
             """{"catchReward":1.5,"catchBonus":0.35,"exitPenalty":-2,"penalty":-0.45}""",
             """[{"side":"Enemy","learnings":5,"hasUsableModel":true,"seesEnemies":true}]""",
-            """{"count":2,"distance":5,"speed":2,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false}""",
+            """{"way":"FixedNumber","value":null,"count":2,"distance":5,"speed":2,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false}""",
         ];
         Assert.AreSequenceEqual(expected, names.Select(name => root.GetProperty(name).GetRawText()));
     }
@@ -688,7 +697,7 @@ public sealed class TrainingsApiTests
     {
         using var training = await GetAsync(Failed with
         {
-            Settings = TrainingSettings.GetDefaults(mode, 2) with { LearningsPerPhase = learningsPerPhase },
+            Settings = TrainingDefaults.Get(mode, 2) with { LearningsPerPhase = learningsPerPhase },
             Sides =
             [
                 new LearningSideProgress(ActorSide.Hero, 14, HasUsableModel: true),
@@ -722,7 +731,7 @@ public sealed class TrainingsApiTests
     public async Task ProposalUsesEveryInput(string query, string mode, int count, int speed, int distance)
     {
         await using var host = new SeriesApi();
-        var defaults = TrainingSettings.GetDefaults(Enum.Parse<LearningMode>(mode), count);
+        var defaults = TrainingDefaults.Get(Enum.Parse<LearningMode>(mode), count);
         var expected = ProposedStages.Create(
             30, 30, defaults with { Enemies = defaults.Enemies with { Speed = speed, Distance = distance } });
 
@@ -850,6 +859,7 @@ public sealed class TrainingsApiTests
                         Catches = 5,
                         TurnLimits = 2,
                         Steps = 140,
+                        Collisions = new CollisionSums(5_000_000_000, 1, 6_000_000_000, 7),
                         Sides =
                         [
                             new PointSideFigures(ActorSide.Hero, -1.5, 10, 0.625, null),

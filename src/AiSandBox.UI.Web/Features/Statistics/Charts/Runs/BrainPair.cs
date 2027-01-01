@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Statistics.Charts.Drawing;
 
 namespace AiSandBox.UI.Web.Features.Statistics.Charts.Runs;
@@ -28,6 +29,6 @@ public sealed record BrainPair(SideBrain Hero, SideBrain? Enemies)
 
         string GetBrain(string brain, long? modelId, string? modelName, bool isDeleted) => modelId is { } id
             ? getModel(modelName ?? brain, id, isDeleted ? " (deleted)" : "")
-            : brain;
+            : NameTexts.GetBrain(brain);
     }
 }

@@ -1,3 +1,5 @@
+using AiSandBox.SharedKernel;
+
 namespace AiSandBox.Simulation.Contracts;
 
 /// <summary>The limits of the settings of an episode, each value included.</summary>
@@ -19,7 +21,7 @@ public static class EpisodeLimits
     public const int MaxVisionRadius = 100;
 
     public const int MinEnemies = 0;
-    public const int MaxEnemies = 50;
+    public const int MaxEnemies = EnemyAmount.MaxCount;
     public const int MinEnemyDistance = 1;
     public const int MaxEnemyDistance = 100;
 

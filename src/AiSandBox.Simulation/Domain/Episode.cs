@@ -24,6 +24,10 @@ internal sealed class Episode
     private int allSteps;
     private int heroSteps;
     private int heroBlockedSteps;
+    private int enemyStepsBlockedByEnemy;
+
+    /// <summary>In the last step, which then has ended the episode.</summary>
+    private bool walkedIntoEnemy;
 
     public Episode(World world, EpisodeSetup setup)
     {
@@ -62,14 +66,12 @@ internal sealed class Episode
         {
             result = StepResult.Stayed;
         }
-        else if (world.TryMove(current, action, out var change))
-        {
-            result = StepResult.Moved;
-            changes = [change];
-        }
         else
         {
-            result = StepResult.Blocked;
+            walkedIntoEnemy = current == World.Hero && world.HeroWouldEnterVisibleEnemy(action, Current.VisionRadius);
+            var moved = world.TryMove(current, action, out var change);
+            enemyStepsBlockedByEnemy += moved == MoveResult.BlockedByEnemy ? 1 : 0;
+            (result, changes) = moved == MoveResult.Moved ? (StepResult.Moved, [change]) : (StepResult.Blocked, changes);
         }
 
         allSteps++;
@@ -130,6 +132,8 @@ internal sealed class Episode
             AllSteps = allSteps,
             CaughtBy = caughtBy is { } enemy ? world.GetId(enemy) : null,
             CaughtByNumber = caughtBy,
+            WalkedIntoEnemy = walkedIntoEnemy,
+            EnemyStepsBlockedByEnemy = enemyStepsBlockedByEnemy,
         };
 
     private static ActorSetup CreateActor(ActorId id, int actor, EpisodeSetup setup) => actor == World.Hero

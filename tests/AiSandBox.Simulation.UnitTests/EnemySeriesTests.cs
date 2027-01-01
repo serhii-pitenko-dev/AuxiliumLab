@@ -1,3 +1,4 @@
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 
 namespace AiSandBox.Simulation.UnitTests;
@@ -69,6 +70,7 @@ public sealed class EnemySeriesTests
         var settings = new LiveRunSettings
         {
             Map = new MapSettings { EnemyCount = 3, EnemyDistance = 4 }, MaxTurns = 2, Enemies = Enemies,
+            EnemyAmount = EnemyAmount.Fixed(3),
         };
 
         var id = host.StartLiveRun(settings, Seed);
@@ -131,7 +133,7 @@ public sealed class EnemySeriesTests
         var series = (await host.GetAsync(generated)).Settings;
         Assert.AreEqual((new MapSettings(), new EnemySettings()), (series.Map, series.Enemies));
         Assert.AreEqual(new EnemySettings(), (await host.GetAsync(ready)).Settings.Enemies);
-        Assert.AreEqual(new PresetSettings(), preset.Settings);
+        Assert.AreEqual(new PresetSettings { EnemyAmount = EnemyAmount.Fixed(0) }, preset.Settings);
     }
 
     /// <summary>10,000 turns x (hero 10 + 1 enemy x 1) are more than 100,000 steps.</summary>

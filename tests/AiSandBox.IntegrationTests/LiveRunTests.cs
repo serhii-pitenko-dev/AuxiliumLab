@@ -27,17 +27,8 @@ public sealed class LiveRunTests
     public required TestContext TestContext { get; init; }
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     [TestMethod]
     public async Task SavedLiveRunIsOneSeriesWhoseRecordingHasTheSameSteps()
@@ -82,6 +73,53 @@ public sealed class LiveRunTests
         }
 
         Assert.HasCount(2, GetMessages(scenario, liveRun.Id).Where(entry => entry.Contains(" saved as ")));
+    }
+
+    /// <summary>
+    /// Spec 0021, AC-15 and AC-33: a saved live run keeps the way and the value, also over a restart. A run with its settings and
+    /// its seed, as "Start similar" sends them, has the same first map.
+    /// </summary>
+    [TestMethod]
+    [DataRow("FixedNumber", null, 3, 3)]
+    [DataRow("PercentOfCells", "3", null, 12)]
+    [DataRow("Per10x10ByArea", "3", null, 12)]
+    [DataRow("Per10x10BySide", "3", null, 6)]
+    [DataRow("Per10x10BySide", "0", null, 0)]
+    public async Task RepeatedSavedRunHasItsEnemiesAndItsFirstMap(string way, string? value, int? count, int expected)
+    {
+        await using var scenario = await SeriesScenario.StartAsync(server, TestContext.CancellationToken);
+        decimal? number = value is null ? null : decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+        var first = await PlayAsync(scenario, new StartLiveRunDto
+        {
+            Width = 20, Height = 20, BlockSharePercent = 13, MaxTurns = 4, ActorSpeed = 2, VisionRadius = 7, Seed = long.MinValue,
+            Enemies = new EnemySettingsDto { Way = way, Value = number, Count = count, Distance = 3, Speed = 1, VisionRadius = 4, Brain = "Random" },
+        });
+        Assert.AreEqual((way, number, expected), (first.Enemies.Way, first.Enemies.Value, first.Enemies.Count));
+        var map = await ReadMapAsync($"/live-runs/{first.Id}");
+        var id = (await SaveAsync(scenario, first.Id)).Series!.Id;
+        await scenario.WaitForStateAsync(id, "Completed");
+        await scenario.RestartAsync();
+
+        var saved = await scenario.GetAsync(id);
+        Assert.AreEqual(first.Enemies, saved.Enemies);
+        Assert.AreEqual(map, await ReadMapAsync($"/series/{id}/recordings/1"));
+        var again = await PlayAsync(scenario, new StartLiveRunDto
+        {
+            Width = saved.Width, Height = saved.Height, BlockSharePercent = saved.BlockSharePercent, MaxTurns = saved.MaxTurns,
+            ActorSpeed = saved.ActorSpeed, VisionRadius = saved.VisionRadius, Brain = saved.Brain, Seed = saved.Seed,
+            Enemies = new EnemySettingsDto
+            {
+                Way = saved.Enemies.Way, Value = saved.Enemies.Value, Count = way == "FixedNumber" ? saved.Enemies.Count : null,
+                Distance = saved.Enemies.Distance, Speed = saved.Enemies.Speed, VisionRadius = saved.Enemies.VisionRadius,
+                Brain = saved.Enemies.Brain,
+            },
+        });
+
+        Assert.AreEqual(map, await ReadMapAsync($"/live-runs/{again.Id}"));
+        Assert.HasCount(expected, JsonElement.Parse(map).GetProperty("objects").EnumerateArray()
+            .Where(item => item.GetProperty("kind").GetString() == "enemy"));
+
+        async Task<string> ReadMapAsync(string path) => (await scenario.ReadAsync<JsonElement>($"{path}/state?step=0")).GetRawText();
     }
 
     /// <summary>Whichever is first: a series that was made is whole, and a refused save has made none.</summary>

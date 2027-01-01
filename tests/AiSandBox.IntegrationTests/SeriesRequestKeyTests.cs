@@ -18,17 +18,8 @@ public sealed class SeriesRequestKeyTests
     public required TestContext TestContext { get; init; }
 
     [ClassInitialize]
-    public static async Task StartServer(TestContext context) =>
-        server = await PostgresServer.StartAsync(context.CancellationToken);
-
-    [ClassCleanup]
-    public static async Task RemoveServer()
-    {
-        if (server is not null)
-        {
-            await server.DisposeAsync();
-        }
-    }
+    public static async Task GetServer(TestContext context) =>
+        server = await PostgresServer.GetSharedAsync(context.CancellationToken);
 
     [TestMethod]
     public async Task SameKeyGivesTheSameSeriesAndSeed()
@@ -98,8 +89,8 @@ public sealed class SeriesRequestKeyTests
             $"""
             {Insert} (id, seed, state, queue_position, won, lost, failed, running_time, latest_run_episodes, latest_run_time,
                 created, actor_brain, actor_speed, vision_radius, episodes, max_turns, map_block_share_percent, map_height,
-                map_width, map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain, request_key)
-            VALUES (500, -42, 3, 50, 0, 0, 0, '0', 0, '0', now(), 1, 3, 5, 1, 200, 20, 10, 10, 0, 5, 2, 5, 4, '{key}')
+                map_width, map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain, enemy_way, enemy_value, request_key)
+            VALUES (500, -42, 3, 50, 0, 0, 0, '0', 0, '0', now(), 1, 3, 5, 1, 200, 20, 10, 10, 0, 5, 2, 5, 4, 1, 0, '{key}')
             """,
             TestContext.CancellationToken);
 

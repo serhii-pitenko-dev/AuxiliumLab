@@ -83,16 +83,17 @@ internal sealed class World
     /// <param name="actor">The place in the list: <see cref="Hero"/>, then the enemies.</param>
     public ActorId GetId(int actor) => new(actors[actor].Id);
 
-    /// <summary>Moves an actor one cell. Returns false, and changes nothing, when it cannot enter the target cell.</summary>
+    /// <summary>Moves an actor one cell. Changes nothing when it cannot enter the target cell.</summary>
     /// <param name="actor">See <see cref="GetId"/>.</param>
-    public bool TryMove(int actor, ActorAction move, out ObjectMove change)
+    public MoveResult TryMove(int actor, ActorAction move, out ObjectMove change)
     {
         var moved = actors[actor];
         var target = Movement.Target(moved.Position, move);
-        if (!CanEnter(moved, target))
+        var result = CheckEntry(moved, target);
+        if (result != MoveResult.Moved)
         {
             change = default;
-            return false;
+            return result;
         }
 
         var cell = size.IndexOf(target);
@@ -105,7 +106,21 @@ internal sealed class World
         actorCells[actor] = cell;
         moved.MoveTo(target);
         change = new ObjectMove(moved.Id, target);
-        return true;
+        return result;
+    }
+
+    /// <summary>
+    /// Whether the hero sees an enemy in the cell that it would enter. Asked before the move: afterwards both are in one cell. The
+    /// sight costs nothing unless there is an enemy.
+    /// </summary>
+    /// <param name="visionRadius">Of the hero, see <see cref="EpisodeSetup.VisionRadius"/>.</param>
+    public bool HeroWouldEnterVisibleEnemy(ActorAction move, int visionRadius)
+    {
+        var target = Movement.Target(actors[Hero].Position, move);
+        return enemyInCell is not null
+            && size.Contains(target)
+            && enemyInCell[size.IndexOf(target)] != 0
+            && See(Hero, visionRadius).Contains(size.IndexOf(target));
     }
 
     /// <summary>What an actor sees from its cell now. It stays as it is when the actors move on.</summary>
@@ -119,19 +134,30 @@ internal sealed class World
             previousResult,
             size.Width,
             size.Height,
-            new VisibleCells(size, cells, opaque, visibleActors, [.. actorCells], actor, visionRadius));
+            See(actor, visionRadius));
+
+    private VisibleCells See(int actor, int visionRadius) =>
+        new(size, cells, opaque, visibleActors, [.. actorCells], actor, visionRadius);
 
     /// <summary>
     /// The one rule who can enter which cell. Blocks and the edge stop everybody; the exit and other enemies stop only an
     /// enemy. The hero and an enemy can enter the cell of each other, which ends the episode.
     /// </summary>
-    private bool CanEnter(Actor actor, Position target)
+    /// <returns><see cref="MoveResult.Moved"/> when it can.</returns>
+    private MoveResult CheckEntry(Actor actor, Position target)
     {
         if (!size.Contains(target) || closed[size.IndexOf(target)])
         {
-            return false;
+            return MoveResult.BlockedByWall;
         }
 
-        return actor.Side == ActorSide.Hero || (target != exit.Position && enemyInCell![size.IndexOf(target)] == 0);
+        if (actor.Side == ActorSide.Hero)
+        {
+            return MoveResult.Moved;
+        }
+
+        return target == exit.Position ? MoveResult.BlockedByExit
+            : enemyInCell![size.IndexOf(target)] != 0 ? MoveResult.BlockedByEnemy
+            : MoveResult.Moved;
     }
 }

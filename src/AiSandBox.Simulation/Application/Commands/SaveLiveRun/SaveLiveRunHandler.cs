@@ -20,6 +20,7 @@ internal sealed class SaveLiveRunHandler(
                 {
                     Episodes = 1,
                     Map = settings.Map,
+                    EnemyAmount = settings.EnemyAmount,
                     MaxTurns = settings.MaxTurns,
                     ActorSpeed = settings.ActorSpeed,
                     VisionRadius = settings.VisionRadius,

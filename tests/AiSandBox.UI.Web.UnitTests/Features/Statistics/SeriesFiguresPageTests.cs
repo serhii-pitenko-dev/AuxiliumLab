@@ -30,12 +30,15 @@ public sealed class SeriesFiguresPageTests
         var page = context.RenderPage<SeriesFiguresPage>();
 
         CollectionAssert.AreEqual(
-            new List<string> { "2", "Random", "1,000", "80.3%", "1,002.3", "1.24" }, GetCells(page, 2));
+            new List<string> { "2", "Random", "1,000", "80.3%", "1,002.3", "1.24", "12.3%" }, GetCells(page, 2));
         CollectionAssert.AreEqual(
-            new List<string> { "1", "Random", "1,000", "80.3%", "—", "—" }, GetCells(page, 1));
+            new List<string> { "1", "Random", "1,000", "80.3%", "—", "—", "12.3%" }, GetCells(page, 1));
         CollectionAssert.AreEqual(
             new List<string?> { "no won episodes yet", "no won episodes yet" },
-            page.FindComponents<MudTooltip>().Select(tooltip => tooltip.Instance.Text).ToList());
+            page.FindComponents<MudTooltip>().Select(tooltip => tooltip.Instance.Text)
+                .Where(text => text!.StartsWith("no ", StringComparison.Ordinal)).ToList());
+        Assert.HasCount(
+            2, page.FindComponents<MudTooltip>().Where(tooltip => tooltip.Instance.Text == "12,345 of 100,000 steps of the hero"));
     }
 
     [TestMethod]
@@ -55,6 +58,26 @@ public sealed class SeriesFiguresPageTests
 
         await GetRow(page, 16).ClickAsync();
         Assert.IsEmpty(page.FindComponents<FiguresPanel>());
+    }
+
+    /// <summary>Spec 0021, requirement 43.</summary>
+    [TestMethod]
+    [DataRow(0.012345, 12, "12.3 ms with 12 threads")]
+    [DataRow(75.0, 1, "1 min 15 s with 1 thread")]
+    [DataRow(0.012345, null, "12.3 ms")]
+    [DataRow(null, 12, "—")]
+    public async Task AverageTimePerEpisodeHasItsThreads(double? seconds, int? threads, string expected)
+    {
+        await using var context = CreateContext(16);
+        list[0] = list[0] with { SecondsPerEpisode = seconds, UsedThreads = threads };
+        var page = context.RenderPage<SeriesFiguresPage>();
+
+        await GetRow(page, 16).ClickAsync();
+
+        var panel = page.FindComponent<FiguresPanel>();
+        var label = panel.FindAll("[tabindex='0']").Single(item => item.TextContent == "Average time per episode");
+        Assert.Contains("up to about n times", panel.GetExplanation(label));
+        Assert.AreEqual(expected, label.Closest(".mud-grid-item")!.LastElementChild!.TextContent);
     }
 
     /// <summary>Spec 0013, requirement 11.</summary>
