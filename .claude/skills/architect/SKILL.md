@@ -46,6 +46,11 @@ flowchart TD
     IM -. "spec conflict / out of plan" .-> BL
     TS -. "round limit / repeated finding" .-> BL
     RV -. "round limit / repeated finding" .-> BL
+    TS -. "returned defect" .-> ER["external review<br/>Codex + Architect"]
+    RV -. "returned defect" .-> ER
+    FR -. "returned defect" .-> ER
+    ER --> IM
+    ER -. "no answer" .-> BL
 ```
 
 ### Stages
@@ -62,7 +67,7 @@ flowchart TD
 
 - Test and review loops are counted separately, max **6 rounds each**; counters in `state.md`.
 - Findings get stable ids (`TD-<n>` tester, `RV-<n>` reviewer) in `state.md`. Tester and reviewer check against spec and plan only.
-- **Repeated findings**: a new finding with the same location and the same problem as a finding marked fixed (Architect decides):
+- **Repeated findings**: a new finding with the same location and the same problem as a finding marked fixed, also when one is a `TD` and the other an `RV` (Architect decides). Its summary in `state.md` begins with `returned (<earlier id>)`. A blocker or major finding in production code: [codex-review.md](codex-review.md#returned-defects) says whether web-research, an external review or a blocker follows. Every other one:
   - code that uses a third-party library: the next implementer round starts with web-research (say so in the delegation prompt); if it comes back again, blocker;
   - any other code: blocker.
 - Spec and spec-review always need the user. Preflight to done run without the user in batch mode.
@@ -78,7 +83,8 @@ A blocker stops work on the feature:
 - preflight FAIL, or an environment problem found later (missing SDK, browser, service, tool);
 - a feasibility check of the plan stage fails;
 - a test or review loop needs a 7th round;
-- a repeated finding (see Repeated findings).
+- a repeated finding, when Repeated findings or [codex-review.md](codex-review.md#returned-defects) says so;
+- a mandatory external review about a defect gets no answer.
 
 Interactive mode: stop and ask the user. Batch mode: park the feature (see `stages/batch.md`).
 
@@ -90,8 +96,8 @@ Interactive mode: stop and ask the user. Batch mode: park the feature (see `stag
 - Commit on the feature branch at the end of preflight, plan, implement, each loop round and done.
 - Commits on `main` (only these): the spec folder `specs/<feature>/` while it is drafted and reviewed (`Draft spec <id>`) and at approval (`Approve spec <id>`, with `specs/queue.md` if the plan changed, `docs/architecture/glossary.md` if the spec added a term and `docs/review-log.md` if it got rows).
 - Batch branch `batch/<yyyy-MM-dd-HHmm>`: one per run, from `main`. It gets only merges of the features the run finished and the run summary `specs/runs/<file>.md`.
-- Changes to `docs/` or `.claude/` that belong to no feature (an ADR, a workflow fix) go on a branch `architecture/<topic>` or `process/<topic>` from `main`, merged into `main` with `--no-ff` after the user's go-ahead.
-- An external review of something else than a spec (a plan, the workflow): the commit that applies it has in its message, per finding, id, label, the error in one sentence and the decision, because the files in `.review/` are deleted. The same commit updates `docs/review-log.md` by the rules at its top.
+- Changes to `docs/` or `.claude/` that belong to no feature (an ADR, a workflow fix) go on a branch `architecture/<topic>` or `process/<topic>` from `main`, merged into `main` with `--no-ff` after the user's go-ahead. Before that, compare the change with the triggers in [codex-review.md](codex-review.md#when) and tell the user the result.
+- An architecture or workflow review: the commit that applies it has in its message, per finding, id, label, the error in one sentence and the decision, because the files in `.review/` are deleted. The same commit updates `docs/review-log.md` by the rules at its top.
 - Merge into `main` only with `pwsh -NoProfile -File engineering/full-tests.ps1 merge <branch>`: it refuses without a passed full run that covers the branch (a change only in documents and scripts needs none, except files that a test project uses, such as a table of cases in `specs/`). Never judge a test run with a check of your own; push only after its exit code 0, in a command of its own.
 - Never open a PR. Never push or merge into `main` without the user's go-ahead. Merging dependency branches into a new feature branch (above) and finished features into the batch branch of the run (only with `scripts/batch.ps1`) needs no go-ahead.
 
@@ -100,7 +106,7 @@ Interactive mode: stop and ask the user. Batch mode: park the feature (see `stag
 - Update `specs/<feature>/state.md` at the end of every stage and before any pause, before the commit that ends the stage, so the commit includes it and the working tree stays clean.
 - Only the user approves a spec. An approved `spec.md` is read-only (hook `guard-specs`).
 - Before spec and plan, read `docs/architecture/overview.md` and `docs/architecture/glossary.md`. Open an ADR only when the feature touches or questions that decision; find it through the ADR index in `overview.md`.
-- Propose an ADR for decisions with long-term impact; check them against `docs/product-vision.md`, so that a decision does not block a planned direction or build for it early. When an ADR is added or superseded, update the ADR index in the same change; mark a superseded ADR `Superseded by NNNN` in its file and drop it from the index.
+- Propose an ADR for decisions with long-term impact; check them against `docs/product-vision.md`, so that a decision does not block a planned direction or build for it early. Some ADRs need an external review before the user approves them: [codex-review.md](codex-review.md#when). When an ADR is added or superseded, update the ADR index in the same change; mark a superseded ADR `Superseded by NNNN` in its file and drop it from the index.
 - Keep `overview.md` under 300 lines; move details into ADRs.
 - Specs and plans use the terms from `docs/architecture/glossary.md`. A spec that introduces a new term adds it to the glossary in the same change. The implementer gets terms through the plan.
 - `.claude/rules/` holds only project-specific decisions and conventions, not general best practices. Propose a new rule only after an agent actually got something wrong; the user approves it.

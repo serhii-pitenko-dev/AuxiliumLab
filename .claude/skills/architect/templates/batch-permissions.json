@@ -33,6 +33,7 @@
       "Bash(docker start aisandbox-postgres)",
       "Bash(pwsh -NoProfile -File .claude/skills/architect/scripts/preflight.ps1)",
       "Bash(pwsh -NoProfile -File .claude/skills/architect/scripts/batch.ps1 *)",
+      "Bash(pwsh -NoProfile -File .claude/skills/architect/scripts/external-review.ps1 *)",
       "Bash(pwsh -NoProfile -File engineering/check-references.ps1)",
       "Bash(pwsh -NoProfile -File engineering/setup-local-db.ps1)"
     ],

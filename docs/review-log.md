@@ -1,6 +1,6 @@
 # Review log
 
-Critical errors that ChatGPT found in specs, plans and workflow documents written by Claude. Purpose: to see over time what kind of errors Claude makes and the external review catches. This file has only the critical findings; all findings on specs with their decisions are in `specs/<feature>/reports/spec-review.md`.
+Critical errors that ChatGPT found in specs, plans and workflow documents written by Claude. Purpose: to see over time what kind of errors Claude makes and the external review catches. The sections *Specs* and *Workflow* have only the critical findings, *Other reviews* has one row per review; all findings on specs with their decisions are in `specs/<feature>/reports/spec-review.md`.
 
 **What goes in.** A finding that turned out to be real and
 - is marked `blocker`; or
@@ -18,7 +18,7 @@ Not in the log: rejected findings and rejected parts, unclear wording and missin
 | Contract | data, a rule or an ability is missing, or two of them contradict each other |
 | Algorithm | the method itself does not do what the text promises |
 
-**How it is kept.** One row per finding: what Claude proposed, and what was wrong with it, with the consequence. Two or three sentences, facts only. The Architect adds the rows when a spec is approved (`.claude/skills/architect/stages/spec-review.md`, step 7) and, for any other external review (a plan, the workflow), in the commit that applies it. A finding that already has a row is updated, not added again. No critical finding: no row. New rows go to the end.
+**How it is kept.** One row per finding: what Claude proposed, and what was wrong with it, with the consequence. Two or three sentences, facts only. The Architect adds the rows when a spec is approved (`.claude/skills/architect/stages/spec-review.md`, step 7) and, for an architecture or workflow review, in the commit that applies it. A review about a defect gives no row in these two sections, because it is no error in a spec, a plan or a workflow document. A finding that already has a row is updated, not added again. No critical finding: no row. New rows go to the end.
 
 **Who.** *Written by*: Claude's model and effort when the reviewed draft was written. *Reviewed by*: the model and effort of the reviewer. Claude's values up to 0013 were read from the local session records on 2026-12-24; ChatGPT's are what the user named on that day, they were not recorded at the time of the reviews. 0005 was drafted with one model and checked once more with another before the review. 0013 was written with xhigh, the discussion before it ran with medium.
 
@@ -155,3 +155,12 @@ Reviews of the development workflow itself (`.claude/skills/architect/`). The lo
 | BB-2, [b64f237](https://github.com/serhii-pitenko-dev/AuxiliumLab/commit/b64f237) | blocker | False pass | Opus 5.5 high | ChatGPT Astra medium | No merge is proposed when the final tests are red; the run summary and the recovery propose one anyway. | The user could be asked to accept a run that failed its tests or never ran them. |
 | BB-3, [b64f237](https://github.com/serhii-pitenko-dev/AuxiliumLab/commit/b64f237) | blocker | Contract | Opus 5.5 high | ChatGPT Astra medium | The user can accept only the first features of a run; a parked feature goes on from its own branch. | That branch also contains the features that were not accepted, so merging it later brings them into `main`. |
 | FL-2, [a7b1b41](https://github.com/serhii-pitenko-dev/AuxiliumLab/commit/a7b1b41) | blocker | False pass | Opus 5.6 high | ChatGPT Astra medium | A code review without major findings leads to *done*; from round 2 only the changes since the last reviewed commit are checked. | A review whose mandatory check never ran also has no major findings, so it could lead to *done*. This gap was old; the new rule made it worse, because the next round would not look at that code again. |
+
+## Other reviews
+
+One row for every answered external review that is not a spec review, also with zero findings (`.claude/skills/architect/codex-review.md`). *Limits after*: used share of the 5-hour and of the weekly limit after the review, for orientation.
+
+**When this table has ten rows**, the Architect shows them to the user, who keeps, changes or drops each kind. The decision with its date goes below the table.
+
+| Date | Id | Kind | Findings | Accepted | Critical | Limits after |
+|---|---|---|---|---|---|---|
