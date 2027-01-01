@@ -46,6 +46,16 @@ internal sealed class FakeApi : IApiClient
     /// <summary>Rename and cancel. Done at once by default.</summary>
     public Func<CancellationToken, Task> TrainingCommand { get; set; } = _ => Task.CompletedTask;
 
+    /// <summary>Skip, take.</summary>
+    public Func<int, int, CancellationToken, Task<PagedListDto<ExperimentSummaryDto>>>? Experiments { get; set; }
+
+    public Func<long, CancellationToken, Task<ExperimentDto>>? Experiment { get; set; }
+
+    public Func<StartExperimentDto, string, CancellationToken, Task<ExperimentStartedDto>>? StartExperiment { get; set; }
+
+    /// <summary>Stop and delete. Done at once by default.</summary>
+    public Func<CancellationToken, Task> ExperimentCommand { get; set; } = _ => Task.CompletedTask;
+
     /// <summary>The trainer can be reached by default.</summary>
     public Func<CancellationToken, Task<HealthDto>> TrainerHealth { get; set; } =
         _ => Task.FromResult(new HealthDto(HealthDto.Healthy));
@@ -177,6 +187,23 @@ internal sealed class FakeApi : IApiClient
 
     public Task CancelTrainingAsync(long id, CancellationToken cancellationToken) =>
         Record($"cancel training {id}", TrainingCommand)(cancellationToken);
+
+    public Task<PagedListDto<ExperimentSummaryDto>> GetExperimentsAsync(
+        int skip, int take, CancellationToken cancellationToken) =>
+        Record($"experiments {skip} {take}", Experiments)(skip, take, cancellationToken);
+
+    public Task<ExperimentDto> GetExperimentAsync(long id, CancellationToken cancellationToken) =>
+        Record($"experiment {id}", Experiment)(id, cancellationToken);
+
+    public Task<ExperimentStartedDto> StartExperimentAsync(
+        StartExperimentDto experiment, string requestKey, CancellationToken cancellationToken) =>
+        Record($"start experiment {requestKey}", StartExperiment)(experiment, requestKey, cancellationToken);
+
+    public Task StopExperimentAsync(long id, CancellationToken cancellationToken) =>
+        Record($"stop experiment {id}", ExperimentCommand)(cancellationToken);
+
+    public Task DeleteExperimentAsync(long id, CancellationToken cancellationToken) =>
+        Record($"delete experiment {id}", ExperimentCommand)(cancellationToken);
 
     public Task<IReadOnlyList<ModelDto>> GetModelsAsync(CancellationToken cancellationToken) =>
         Record("models", Models)(cancellationToken);

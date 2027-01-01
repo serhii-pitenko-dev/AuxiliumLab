@@ -64,6 +64,69 @@ public sealed class ApiClientTests
     }
 
     [TestMethod]
+    public async Task UsersOfEveryVariantReachTheCaller()
+    {
+        var client = CreateClient(_ => Answer(
+            HttpStatusCode.Conflict,
+            """
+            {"status":409,"code":"ExperimentInUse","variants":[
+              {"trainingId":12,"variant":1,"name":"Exits v1","seriesIds":[3],"presetNames":["Large"],"trainingNames":[]},
+              {"trainingId":14,"variant":3,"name":"Exits v3","seriesIds":[],"presetNames":[],"trainingNames":["Next"]}]}
+            """));
+
+        var exception = await Assert.ThrowsExactlyAsync<ApiException>(
+            () => client.DeleteExperimentAsync(7, TestContext.CancellationToken));
+
+        Assert.AreEqual(ErrorCodes.ExperimentInUse, exception.Code);
+        Assert.AreSequenceEqual(
+            [(12L, 1, "Exits v1"), (14L, 3, "Exits v3")],
+            exception.Variants.Select(variant => (variant.TrainingId, variant.Variant, variant.Name)));
+        Assert.AreSequenceEqual([3L], exception.Variants[0].SeriesIds);
+        Assert.AreSequenceEqual(["Large"], exception.Variants[0].PresetNames);
+        Assert.AreSequenceEqual(["Next"], exception.Variants[1].TrainingNames);
+        Assert.IsNull(exception.TakenExperimentName);
+    }
+
+    [TestMethod]
+    public async Task TakenNameOfAnExperimentReachesTheCaller()
+    {
+        var client = CreateClient(_ => Answer(
+            HttpStatusCode.Conflict,
+            """{"status":409,"code":"ExperimentNameTaken","name":"Exits v2","isOfTraining":true}"""));
+
+        var exception = await Assert.ThrowsExactlyAsync<ApiException>(
+            () => client.StartExperimentAsync(new StartExperimentDto(), "key", TestContext.CancellationToken));
+
+        Assert.AreEqual(new TakenExperimentName("Exits v2", IsOfTraining: true), exception.TakenExperimentName);
+    }
+
+    [TestMethod]
+    public async Task StartOfAnExperimentSendsItsKeyAndItsRows()
+    {
+        string? key = null;
+        string? body = null;
+        var client = CreateClient(request =>
+        {
+            key = request.Headers.GetValues("Idempotency-Key").Single();
+            body = request.Content!.ReadAsStringAsync(TestContext.CancellationToken).GetAwaiter().GetResult();
+            return Answer(HttpStatusCode.Created, """{"id":7,"name":"Exits","seed":-9223372036854775808}""");
+        });
+
+        var started = await client.StartExperimentAsync(
+            new StartExperimentDto
+            {
+                Variants = 2,
+                Settings = [new VaryingSettingDto { Setting = VaryingSettings.VisionRadius, Numbers = [7, null] }],
+            },
+            "key-1",
+            TestContext.CancellationToken);
+
+        Assert.AreEqual(new ExperimentStartedDto(7, "Exits", long.MinValue), started);
+        Assert.AreEqual("key-1", key);
+        Assert.Contains("\"setting\":\"VisionRadius\",\"numbers\":[7,null]", body!);
+    }
+
+    [TestMethod]
     public async Task ProposalIsAskedWithTheGivenInputs()
     {
         List<string> requests = [];
@@ -222,6 +285,11 @@ public sealed class ApiClientTests
             () => client.GetSeriesIdsAsync(new SeriesFilterDto { Origin = SeriesOrigins.LiveRun }, token),
             () => client.GetRecordingIdsAsync(16, token),
             () => client.GetFiguresIdsAsync(token),
+            () => client.GetExperimentsAsync(20, 20, token),
+            () => client.GetExperimentAsync(7, token),
+            () => client.StartExperimentAsync(new StartExperimentDto(), "key", token),
+            () => client.StopExperimentAsync(7, token),
+            () => client.DeleteExperimentAsync(7, token),
         ];
 
         foreach (var call in calls)
@@ -264,6 +332,11 @@ public sealed class ApiClientTests
             "GET /api/series/ids?origin=LiveRun",
             "GET /api/series/16/recordings/ids",
             "GET /api/statistics/series/ids",
+            "GET /api/experiments?skip=20&take=20",
+            "GET /api/experiments/7",
+            "POST /api/experiments",
+            "POST /api/experiments/7/stop",
+            "DELETE /api/experiments/7",
         ];
         CollectionAssert.AreEqual(expected, requests);
     }

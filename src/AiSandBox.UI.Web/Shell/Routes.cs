@@ -16,6 +16,11 @@ internal static class Routes
     /// <summary>The page of one training, see <see cref="GetTraining"/>.</summary>
     public const string Training = "/trainings/{Id:long}";
 
+    public const string Experiments = "/experiments";
+
+    /// <summary>The page of one experiment, see <see cref="GetExperiment"/>.</summary>
+    public const string Experiment = "/experiments/{Id:long}";
+
     public const string SeriesFigures = "/statistics";
     public const string Charts = "/charts";
     public const string NotFound = "/not-found";
@@ -33,8 +38,8 @@ internal static class Routes
     public const string CompareParameter = "compare";
 
     /// <summary>
-    /// The same in the address of <see cref="Charts"/> with the id of a training to show. In that of <see cref="Run"/> and
-    /// <see cref="StartSeries"/> the training whose models play, together with <see cref="StageParameter"/>.
+    /// The same in the address of <see cref="Charts"/> with the id of a training to show, once for every one. In that of
+    /// <see cref="Run"/> and <see cref="StartSeries"/> the training whose models play, together with <see cref="StageParameter"/>.
     /// </summary>
     public const string TrainingParameter = "training";
 
@@ -46,6 +51,9 @@ internal static class Routes
     /// series or training whose settings the form gets.
     /// </summary>
     public const string LikeParameter = "like";
+
+    /// <summary>The same in the address of <see cref="StartTraining"/> with the id of the experiment whose settings the form gets.</summary>
+    public const string LikeExperimentParameter = "likeExperiment";
 
     public static string GetTraining(long id) => $"{Trainings}/{id}";
 
@@ -62,6 +70,12 @@ internal static class Routes
 
     public static string GetStartTrainingLike(long trainingId) => $"{StartTraining}?{LikeParameter}={trainingId}";
 
+    public static string GetExperiment(long id) => $"{Experiments}/{id}";
+
+    /// <summary>The form of a new training with the settings and variants of an experiment.</summary>
+    public static string GetStartTrainingLikeExperiment(long experimentId) =>
+        $"{StartTraining}?{LikeExperimentParameter}={experimentId}";
+
     /// <summary>The recordings page with a series chosen.</summary>
     public static string GetRecordings(long seriesId) => $"{Recordings}?{SeriesParameter}={seriesId}";
 
@@ -73,7 +87,11 @@ internal static class Routes
     public static string GetComparison(long seriesId) => $"{SeriesFigures}?{CompareParameter}={seriesId}";
 
     /// <summary>The charts with a training added.</summary>
-    public static string GetTrainingCharts(long trainingId) => $"{Charts}?{TrainingParameter}={trainingId}";
+    public static string GetTrainingCharts(long trainingId) => GetTrainingCharts([trainingId]);
+
+    /// <summary>The charts with these trainings added, in this order.</summary>
+    public static string GetTrainingCharts(IEnumerable<long> trainingIds) =>
+        $"{Charts}?{string.Join('&', trainingIds.Select(id => $"{TrainingParameter}={id}"))}";
 
     /// <summary>The charts of runs with these series added.</summary>
     public static string GetRunCharts(IEnumerable<long> seriesIds) =>

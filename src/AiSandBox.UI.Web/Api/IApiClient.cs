@@ -51,6 +51,26 @@ internal interface IApiClient
     /// <summary>Deletes the training with its model. The answer comes when a running one has ended.</summary>
     Task CancelTrainingAsync(long id, CancellationToken cancellationToken);
 
+    /// <summary>The newest first.</summary>
+    Task<PagedListDto<ExperimentSummaryDto>> GetExperimentsAsync(int skip, int take, CancellationToken cancellationToken);
+
+    /// <summary>The experiment with all its trainings at one moment.</summary>
+    Task<ExperimentDto> GetExperimentAsync(long id, CancellationToken cancellationToken);
+
+    /// <param name="experiment">The new experiment.</param>
+    /// <param name="requestKey">As for <see cref="StartSeriesAsync"/>, but among the experiments.</param>
+    /// <param name="cancellationToken">Ends the request.</param>
+    Task<ExperimentStartedDto> StartExperimentAsync(
+        StartExperimentDto experiment, string requestKey, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes the trainings that wait or run and keeps those that have ended. The answer comes when a running one has ended.
+    /// </summary>
+    Task StopExperimentAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the experiment with all its trainings and models. The answer comes when a running one has ended.</summary>
+    Task DeleteExperimentAsync(long id, CancellationToken cancellationToken);
+
     /// <summary>All that can be chosen as a brain, highest id first.</summary>
     Task<IReadOnlyList<ModelDto>> GetModelsAsync(CancellationToken cancellationToken);
 

@@ -38,7 +38,7 @@ internal static class TrainingTexts
         + "those of all enemies together.";
 
     /// <param name="sides">Those that learn. A threshold is there only when it is one.</param>
-    public static string GetThresholdLabel(IReadOnlyList<string> sides) => $"Threshold, % of {GetWins(sides)}";
+    public static string GetThresholdLabel(IReadOnlyList<string> sides) => $"{SettingTexts.ThresholdLabel} of {GetWins(sides)}";
 
     /// <summary>What the success of a side is measured by: <c>found exits</c> or <c>catches</c>.</summary>
     private static string GetWins(IReadOnlyList<string> sides) => sides is [ActorSides.Enemy] ? "catches" : "found exits";

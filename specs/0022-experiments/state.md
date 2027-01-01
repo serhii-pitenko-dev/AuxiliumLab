@@ -13,7 +13,7 @@ baseline: 3702 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- T-6 and T-7 (implementer).
+- T-8 (implementer), commit of its own, then T-9 and T-10 by the same session.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -37,3 +37,4 @@ updated: 2027-01-01
 - 2027-01-01: plan confirmed by the user ("Давай, запускай разработку"), also that AC-26 is checked only in the light theme, because the UI has no dark one. Not covered: merge into `main`, push, migration of the local database
 - 2027-01-01: T-1 to T-3 done (`reports/implement-1.md`); build, references and 3788 unit tests green, 77 integration tests of six classes passed. Accepted: all deviations of the report. For TT-3, TT-5: the section "What my tests do not prove yet" (real transactions against each other, Host down between the two steps, retry after a taken name). For T-5: `ApiExceptionHandler` does not map the new codes yet
 - 2027-01-01: T-4 and T-5 done (`reports/implement-2.md`); build, references and 3875 unit tests green, 90 integration tests of six classes passed. Accepted: all deviations. Requirement 19: R is 0 only while the last stage is finishing; with stages waiting it is the time of the whole training. For TT-3: the page and the list on PostgreSQL (snapshot), a repeated start and the 409 answers through HTTP with the real commands, a deleted model at a cell
+- 2027-01-01: T-6 and T-7 done (`reports/implement-3.md`); build, references, 1247 UI unit tests green; the implementer ran all affected tests, green. Accepted: all deviations. For T-14: `.claude/rules/frontend.md` names two starts that are sent again, the start of an experiment is the third

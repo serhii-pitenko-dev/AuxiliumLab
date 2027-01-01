@@ -41,6 +41,10 @@ internal sealed class CommandSender(IApiClient api, TimeProvider time)
     public Task<TrainingStartedDto> StartTrainingAsync(TrainingStart start) =>
         StartAsync(start, token => api.StartTrainingAsync(start.Training, start.RequestKey, token));
 
+    /// <inheritdoc cref="StartSeriesAsync"/>
+    public Task<ExperimentStartedDto> StartExperimentAsync(ExperimentStart start) =>
+        StartAsync(start, token => api.StartExperimentAsync(start.Experiment, start.RequestKey, token));
+
     private async Task<T> StartAsync<T>(RepeatableStart start, Func<CancellationToken, Task<T>> send)
     {
         for (var retry = 0; ; retry++)

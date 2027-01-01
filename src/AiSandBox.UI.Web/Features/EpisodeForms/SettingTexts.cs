@@ -1,3 +1,4 @@
+using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.Series;
 using AiSandBox.UI.Web.Shell;
 
@@ -299,6 +300,33 @@ internal static class SettingTexts
     private const string Network =
         "The neural network: its kind, the size of its hidden layers, and the function between them.";
 
+    /// <summary>The settings that can vary in an experiment, except the threshold: see <see cref="FindVarying"/>.</summary>
+    private static readonly Dictionary<string, SettingText> Varying = new(StringComparer.Ordinal)
+    {
+        [VaryingSettings.BlockSharePercent] = BlockShare,
+        [VaryingSettings.ActorSpeed] = HeroSpeed,
+        [VaryingSettings.VisionRadius] = VisionRadius,
+        [VaryingSettings.ActorBrain] = BrainOfHero,
+        [VaryingSettings.LearningsPerPhase] = LearningsPerPhase,
+        [VaryingSettings.ExitReward] = ExitReward,
+        [VaryingSettings.CaughtPenalty] = CaughtPenalty,
+        [VaryingSettings.Penalty] = Penalty,
+        [VaryingSettings.WallPenalty] = WallPenalty,
+        [VaryingSettings.EnemyValue] = EnemyValue,
+        [VaryingSettings.EnemyDistance] = EnemyDistance,
+        [VaryingSettings.EnemySpeed] = EnemySpeed,
+        [VaryingSettings.EnemyVisionRadius] = EnemyVisionRadius,
+        [VaryingSettings.EnemyBrain] = EnemyBrain,
+        [VaryingSettings.EnemyCatchReward] = CatchReward,
+        [VaryingSettings.EnemyCatchBonus] = CatchBonus,
+        [VaryingSettings.EnemyExitPenalty] = ExitPenalty,
+        [VaryingSettings.EnemyPenalty] = EnemyPenalty,
+        [VaryingSettings.EnemyWallPenalty] = EnemyWallPenalty,
+    };
+
+    /// <summary>For a place that does not know whose success is meant. Elsewhere that follows it, see <see cref="GetThreshold"/>.</summary>
+    public const string ThresholdLabel = "Threshold, %";
+
     /// <param name="label">Says whose success it is.</param>
     /// <param name="latestEpisodes">The most episodes that the success is calculated from.</param>
     public static SettingText GetThreshold(string label, int latestEpisodes) => new(
@@ -306,6 +334,18 @@ internal static class SettingTexts
         $"How many of the latest episodes (at most {Format.Count(latestEpisodes)}) must be a success for the stage to count as "
         + "reached. After two stages one after another below it the training ends early; stages without enemies in a training with "
         + "enemies do not count for that. It does not change how the model learns.");
+
+    /// <summary>The label and explanation of a setting that varies in an experiment, the same as those of its field.</summary>
+    /// <param name="setting">One of <see cref="VaryingSettings"/>.</param>
+    /// <returns>
+    /// Null for the threshold, whose text depends on the training (<see cref="GetThreshold"/>), and for a setting that is not known.
+    /// </returns>
+    public static SettingText? FindVarying(string setting) => Varying.GetValueOrDefault(setting);
+
+    /// <summary>The full label of a setting that varies in an experiment. One that is not known keeps the name of the API.</summary>
+    /// <param name="setting">One of <see cref="VaryingSettings"/>.</param>
+    public static string GetVaryingLabel(string setting) =>
+        setting == VaryingSettings.ThresholdPercent ? ThresholdLabel : FindVarying(setting)?.Label ?? setting;
 
     /// <summary>Null for a parameter that is not known, for example of a later version of the trainer.</summary>
     public static SettingText? FindLearningParameter(string name) =>

@@ -1,3 +1,4 @@
+using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 
 namespace AiSandBox.UI.Web.Api;
@@ -45,6 +46,15 @@ internal sealed class ApiException(
     /// Only of <see cref="ErrorCodes.ModelInUse"/>: the queued and running trainings in which the opponent plays with the model.
     /// </summary>
     public IReadOnlyList<string> TrainingNames { get; init; } = [];
+
+    /// <summary>
+    /// Only of <see cref="ErrorCodes.ExperimentInUse"/>: every variant whose model is used, with everything that uses it. Of
+    /// <see cref="ErrorCodes.ExperimentPartlyDeleted"/>: the same of the one that is left.
+    /// </summary>
+    public IReadOnlyList<VariantInUseDto> Variants { get; init; } = [];
+
+    /// <summary>Only of <see cref="ErrorCodes.ExperimentNameTaken"/>.</summary>
+    public TakenExperimentName? TakenExperimentName { get; init; }
 
     /// <summary>
     /// The server or its database cannot be used now. The same request can succeed later. Not when only the trainer is off:

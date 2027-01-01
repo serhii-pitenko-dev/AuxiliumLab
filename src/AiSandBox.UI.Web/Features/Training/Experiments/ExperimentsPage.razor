@@ -1,0 +1,74 @@
+@attribute [Route(Routes.Experiments)]
+@inherits PollingComponent
+@inject NavigationManager Navigation
+
+<PageHeader Title="Experiments">
+    <MudLink Href="@Routes.StartTraining">New training</MudLink>
+</PageHeader>
+
+<MudTable Items="@(list.Rows ?? [])" Loading="@(list.Rows is null)" Hover="true" Dense="true"
+          Breakpoint="Breakpoint.None" T="ExperimentRow" OnRowClick="@(click => Open(click.Item))"
+          RowStyle="cursor: pointer">
+    <HeaderContent>
+        <MudTh>Name</MudTh>
+        <MudTh>What varies</MudTh>
+        <MudTh Style="text-align: right">Variants</MudTh>
+        <MudTh>State</MudTh>
+        <MudTh>Created</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd>
+            @* A link too, for the keyboard. The click of the row would open the page a second time. *@
+            <span @onclick:stopPropagation="true">
+                <MudLink Href="@Routes.GetExperiment(context.Experiment.Id)">@context.Experiment.Name</MudLink>
+            </span>
+        </MudTd>
+        <MudTd>@ExperimentTexts.GetVaryingSettings(context.Experiment.VaryingSettings)</MudTd>
+        <MudTd Style="text-align: right">@Format.Count(context.Experiment.Status.Variants)</MudTd>
+        <MudTd>@ExperimentTexts.GetStatus(context.Experiment.Status)</MudTd>
+        <MudTd>@Format.LocalTime(context.Experiment.Created, Time.LocalTimeZone)</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>
+            There are no experiments yet. <MudLink Href="@Routes.StartTraining">New training</MudLink> starts one with several variants.
+        </MudText>
+    </NoRecordsContent>
+    <LoadingContent>
+        <MudText>Loading...</MudText>
+    </LoadingContent>
+</MudTable>
+
+@if (list.Paging.PageCount > 1)
+{
+    <MudPagination Class="mt-4" Count="list.Paging.PageCount" Selected="list.Paging.Page" SelectedChanged="GoTo" />
+}
+
+@code {
+    private readonly ExperimentList list = new();
+    private Poller experiments = null!;
+
+    protected override void OnInitialized() =>
+        experiments = Poll(
+            token => Api.GetExperimentsAsync(list.Paging.Skip, list.Paging.Size, token),
+            answer =>
+            {
+                if (!list.Show(answer))
+                {
+                    experiments.ReadNow();
+                }
+            });
+
+    private void GoTo(int page)
+    {
+        list.Paging.GoTo(page);
+        experiments.ReadNow();
+    }
+
+    private void Open(ExperimentRow? row)
+    {
+        if (row is not null)
+        {
+            Navigation.NavigateTo(Routes.GetExperiment(row.Experiment.Id));
+        }
+    }
+}

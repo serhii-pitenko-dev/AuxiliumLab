@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
+using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Sandbox.Run;
 using AiSandBox.UI.Web.Features.Series.Start;
@@ -84,6 +85,34 @@ public sealed partial class SettingsOfPagesTests
             SettingTexts.StageLongestEpisode, SettingTexts.StagePenaltyPerStep, SettingTexts.StageGames,
         ];
         AssertColumns(page, mode.StartsWith("Both", StringComparison.Ordinal), columns);
+    }
+
+    /// <summary>Spec 0022: every setting that can vary is called like its field, with the same explanation.</summary>
+    [TestMethod]
+    [DataRow("Hero")]
+    [DataRow("Enemies")]
+    [DataRow("BothInTurns")]
+    [DataRow("BothAtOnce")]
+    public async Task VaryingSettingsAreCalledLikeTheirFields(string mode)
+    {
+        await using var context = CreateContext();
+        var page = await RenderNewTrainingAsync(context, mode);
+        var varying = TestData.Options.Training.Modes.Single(item => item.Learns == mode).WithEnemies!.VaryingSettings;
+
+        foreach (var setting in varying)
+        {
+            var label = SettingTexts.GetVaryingLabel(setting);
+            if (setting == VaryingSettings.ThresholdPercent)
+            {
+                // The field also says whose success it is.
+                Assert.HasCount(1, page.FindAll($"input[aria-label^='{label} of ']"), setting);
+                continue;
+            }
+
+            Assert.AreEqual(SettingTexts.FindVarying(setting), page.GetHelp(label).Setting, setting);
+        }
+
+        Assert.HasCount(varying.Count, varying.Select(SettingTexts.GetVaryingLabel).Distinct());
     }
 
     /// <summary>One column more: only here it is known how many steps a game has before a learning.</summary>
