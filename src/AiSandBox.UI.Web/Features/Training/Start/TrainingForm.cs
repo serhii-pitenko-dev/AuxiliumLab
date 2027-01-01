@@ -94,8 +94,8 @@ public sealed class TrainingForm
         EnemyPenalty = GetFirst(defaults => defaults.EnemyRewards?.Penalty);
 
         EpisodesPerStage = appliedEpisodes = Mode.Episodes;
-        ProposalWidth = Options.Width.Default;
-        ProposalHeight = Options.Height.Default;
+        ProposalWidth = Options.ProposalWidth.Default;
+        ProposalHeight = Options.ProposalHeight.Default;
         asked = GetQuery(ProposalWidth, ProposalHeight);
         SetStages(proposed);
     }
@@ -349,8 +349,8 @@ public sealed class TrainingForm
     /// <summary>For the stages that the form begins with.</summary>
     internal static ProposedStagesQueryDto GetFirstQuery(OptionsDto options) => new()
     {
-        Width = options.Training.Width.Default,
-        Height = options.Training.Height.Default,
+        Width = options.Training.ProposalWidth.Default,
+        Height = options.Training.ProposalHeight.Default,
         ActorSpeed = options.Training.ActorSpeed.Default,
         Learns = options.Training.Modes[0].Learns,
         EnemyWay = FirstEnemyWay.ToString(),
@@ -784,8 +784,8 @@ public sealed class TrainingForm
     /// All values are within their own limits. What they have to do with each other is a question for Host, which says what is wrong.
     /// </summary>
     private bool IsValid(ProposedStagesQueryDto query) =>
-        LimitTexts.GetErrorOfRequired(Options.Width, query.Width) is null
-        && LimitTexts.GetErrorOfRequired(Options.Height, query.Height) is null
+        LimitTexts.GetErrorOfRequired(Options.ProposalWidth, query.Width) is null
+        && LimitTexts.GetErrorOfRequired(Options.ProposalHeight, query.Height) is null
         && LimitTexts.GetErrorOfRequired(Options.ActorSpeed, query.ActorSpeed) is null
         && EnemyAmounts.GetError(EnemyOptions, EnemyWay, EnemyValue, NeedsEnemies) is null
         && (!HasEnemies

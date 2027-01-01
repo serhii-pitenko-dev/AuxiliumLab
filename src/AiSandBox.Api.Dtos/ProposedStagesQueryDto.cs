@@ -29,4 +29,10 @@ public sealed record ProposedStagesQueryDto
 
     /// <summary>Stages that are too narrow for it are left out. The map itself must be wider.</summary>
     public int? EnemyDistance { get; init; }
+
+    /// <summary>
+    /// In whole percent, as <see cref="StartTrainingDto.BlockSharePercent"/>. Only for the room for the enemies: stages without it
+    /// are left out, and the map itself must have it.
+    /// </summary>
+    public int? BlockSharePercent { get; init; }
 }

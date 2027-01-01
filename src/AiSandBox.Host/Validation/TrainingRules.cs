@@ -38,6 +38,11 @@ internal static class TrainingRules
         width is >= TrainingLimits.MinWidth and <= TrainingLimits.MaxWidth
         && height is >= TrainingLimits.MinHeight and <= TrainingLimits.MaxHeight;
 
+    /// <summary>Both are within their limits, so the most enemies of a map can be calculated.</summary>
+    public static bool IsRoomKnown(int distance, int blockSharePercent) =>
+        distance is >= EpisodeLimits.MinEnemyDistance and <= EpisodeLimits.MaxEnemyDistance
+        && blockSharePercent is >= EpisodeLimits.MinBlockSharePercent and <= EpisodeLimits.MaxBlockSharePercent;
+
     /// <summary>What is wrong with the distance for a map of this width. Null: nothing.</summary>
     public static string? GetErrorOfDistance(int distance, int width) =>
         distance >= width ? $"Must be smaller than the width of every map with enemies, but one has {width}." : null;

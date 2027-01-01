@@ -21,6 +21,7 @@ internal sealed class TrainingStageMapping : IEntityTypeConfiguration<TrainingSt
             settings.Property(item => item.Episodes).HasColumnName("wanted_episodes");
             settings.Property(item => item.MaxTurns).HasColumnName("max_turns");
             settings.Property(item => item.WithEnemies).HasColumnName("with_enemies");
+            settings.Property(item => item.EnemyCount).HasColumnName("typed_enemy_count");
         });
         builder.Property(stage => stage.Games).HasColumnName("games");
         builder.Property(stage => stage.StepsPerGame).HasColumnName("steps_per_game");
@@ -33,6 +34,7 @@ internal sealed class TrainingStageMapping : IEntityTypeConfiguration<TrainingSt
         builder.Property(stage => stage.LatestSteps).HasColumnName("latest_steps");
         builder.ComplexProperty(
             stage => stage.LatestCollisions, collisions => collisions.HasCollisionColumns(prefix: "latest_"));
+        builder.Property(stage => stage.GamesWithFewerEnemies).HasColumnName("games_with_fewer_enemies");
         builder.Property(stage => stage.RunningTime).HasColumnName("running_time");
     }
 }

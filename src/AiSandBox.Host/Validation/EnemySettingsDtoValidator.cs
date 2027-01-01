@@ -4,7 +4,8 @@ using FluentValidation;
 
 namespace AiSandBox.Host.Validation;
 
-/// <summary>The limits hold also with 0 enemies. The sum of the steps of all actors is a question for Simulation.</summary>
+/// <summary>The limits hold also with 0 enemies. The room for the enemies and the sum of the steps of all
+/// actors are questions for Simulation.</summary>
 internal sealed class EnemySettingsDtoValidator : AbstractValidator<EnemySettingsDto>
 {
     // The rules accept null: an omitted setting gets its default.

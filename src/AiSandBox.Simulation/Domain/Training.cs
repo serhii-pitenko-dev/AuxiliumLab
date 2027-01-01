@@ -95,14 +95,7 @@ internal sealed class Training
     /// </exception>
     public static Training Create(long id, StartTrainingCommand command, long queuePosition, DateTimeOffset now)
     {
-        var settings = command.Settings;
-        TrainingSettingsValidator.CheckCommon(settings);
-        settings = TrainingSettingsValidator.ToSaved(settings);
-
-        // The proposal needs valid settings.
-        var stageSettings = command.Stages ?? ProposedStages.Create(
-            TrainingLimits.DefaultWidth, TrainingLimits.DefaultHeight, settings);
-        TrainingSettingsValidator.CheckStages(settings, stageSettings);
+        var (settings, stageSettings) = TrainingSettingsValidator.Check(command);
         if (command.RequestKey is { } requestKey)
         {
             EpisodeSetupValidator.CheckLimits(
@@ -257,7 +250,7 @@ internal sealed class Training
                 LearningMode.Hero => "hero ",
                 LearningMode.Enemies => "enemies ",
                 _ => "both ",
-            }, $" e{settings.Enemies.Amount.ToShortText()}");
+            }, $" e{settings.Enemies.Amount.ToShortText()}{(stages.Any(stage => stage.EnemyCount is not null) ? "m" : "")}");
         // Of the hero when both sides learn.
         var side = settings.Learns.GetSides()[0];
         var (radius, speed) = (settings.GetVisionRadius(side), settings.GetSpeed(side));

@@ -9,7 +9,8 @@ namespace AiSandBox.Simulation.Contracts;
 public sealed record TrainingEnemySettings
 {
     /// <summary>
-    /// How the number in a stage with enemies follows from the size of its map, at most 50 in each. Above 0 when they learn.
+    /// How the number in a stage with enemies follows from the size of its map, unless the stage has a number of its own (see
+    /// <see cref="TrainingStageSettings.EnemyCount"/>). At most 50 in each, and as many as have room. Above 0 when they learn.
     /// </summary>
     public EnemyAmount Amount { get; init; } = EnemyAmount.Fixed(0);
 

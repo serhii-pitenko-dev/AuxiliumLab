@@ -14,6 +14,7 @@ internal sealed class TrainingStage
         Games = rollout.Games;
         StepsPerGame = rollout.StepsPerGame;
         State = TrainingStageState.Waiting;
+        GamesWithFewerEnemies = settings.WithEnemies ? 0 : null;
     }
 
     /// <summary>For EF Core.</summary>
@@ -50,6 +51,12 @@ internal sealed class TrainingStage
 
     public CollisionSums? LatestCollisions { get; private set; }
 
+    /// <summary>
+    /// See <see cref="StageCounts.GamesWithFewerEnemies"/>. Null also when the stage was created before feature 0023 and has not
+    /// played since.
+    /// </summary>
+    public long? GamesWithFewerEnemies { get; private set; }
+
     public TimeSpan RunningTime { get; private set; }
 
     /// <summary>It has a result, and the models that have learned were saved with it.</summary>
@@ -70,6 +77,7 @@ internal sealed class TrainingStage
         ArgumentOutOfRangeException.ThrowIfLessThan(elapsed, TimeSpan.Zero);
         (Episodes, LatestEpisodes, LatestWon, LatestWonSteps, LatestCaught) = counts;
         (LatestSteps, LatestCollisions) = (counts.LatestSteps, counts.LatestCollisions);
+        GamesWithFewerEnemies = counts.GamesWithFewerEnemies;
         RunningTime += elapsed;
     }
 

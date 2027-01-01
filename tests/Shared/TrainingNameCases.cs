@@ -37,7 +37,7 @@ internal sealed record TrainingNameCase(
         new("Hero", "30x30", 20, 5, 3, 3, 6, 2, "PPO hero 30x30 b20 r5 s3 e3a", EnemyWay.Per10x10ByArea),
         new("BothInTurns", "30x30", 20, 5, 3, 1.50m, 6, 2, "PPO both 30x30 b20 r5 s3 e1.5s", EnemyWay.Per10x10BySide),
         new("Hero", "30x30", 20, 5, 3, 0, 5, 2, "PPO 30x30 b20 r5 s3", EnemyWay.Per10x10BySide),
-        new("Enemies", "10x10", 50, 10, 10, 49.99m, 10, 10, "PPO enemies 10x10 b50 r10 s10 e49.99%", EnemyWay.PercentOfCells),
+        new("Enemies", "10x10", 50, 10, 10, 27.49m, 10, 10, "PPO enemies 10x10 b50 r10 s10 e27.49%", EnemyWay.PercentOfCells),
     ];
 
     /// <summary><see cref="Stages"/> as numbers.</summary>

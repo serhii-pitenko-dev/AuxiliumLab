@@ -25,6 +25,9 @@ internal sealed class StartTrainingHandler(
             return earlier;
         }
 
+        // After the key: a repeated start is never refused. Before the trainer: what is wrong is said also when that is off.
+        TrainingSettingsValidator.Check(command);
+
         // Without the lock: other commands do not have to wait for its answer.
         if (!(await trainer.GetStatusAsync(cancellationToken)).IsReachable)
         {
@@ -72,7 +75,6 @@ internal sealed class StartTrainingHandler(
     private async Task<Training> CreateAsync(
         StartTrainingCommand command, ISeriesUnitOfWork unitOfWork, CancellationToken cancellationToken)
     {
-        TrainingSettingsValidator.CheckCommon(command.Settings);
         command = command with { Settings = await AddRadiusOfModelAsync(command, unitOfWork, cancellationToken) };
         var endOfQueue = await unitOfWork.GetEndOfQueueAsync(cancellationToken);
         while (true)

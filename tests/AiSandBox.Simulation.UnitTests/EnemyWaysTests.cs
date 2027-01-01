@@ -116,7 +116,7 @@ public sealed class EnemyWaysTests
         PresetSettings Preset(EnemyAmount amount) => new() { Map = map, EnemyAmount = amount };
 
         static Training Training(EnemyAmount amount) => Create(
-            TrainingDefaults.Get(LearningMode.Enemies, amount), [new(10, 10, 100, 10, true), new(50, 50, 100, 10, true)]);
+            TrainingDefaults.Get(LearningMode.Enemies, amount), [new(20, 20, 100, 10, true), new(50, 50, 100, 10, true)]);
 
         static (EnemyAmount?, int) Get(EnemyAmount? amount, MapSettings map) => (amount, map.EnemyCount);
 
@@ -201,6 +201,9 @@ public sealed class EnemyWaysTests
     {
         var settings = WithSpeeds(TrainingDefaults.Get(LearningMode.Hero, Amount(way, value)), 2, 2);
 
+        // With a larger one the map has no room for 49.
+        settings = settings with { Enemies = settings.Enemies with { Distance = 1 } };
+
         Create(settings, [new(10, 10, 100, 1000, true)]);
 
         Assert.AreEqual(
@@ -231,7 +234,7 @@ public sealed class EnemyWaysTests
                     .Stages.Select(stage => stage.Settings));
                 foreach (var stage in ProposedStages.Create(150, 100, settings).Concat(started))
                 {
-                    var turns = ProposedStages.GetDefaultTurns(stage.Width, stage.Height, settings, stage.WithEnemies);
+                    var turns = ProposedStages.GetDefaultTurns(stage.Width, stage.Height, settings, stage.WithEnemies, stage.EnemyCount);
                     Assert.AreEqual(turns, stage.MaxTurns);
                     var count = stage.WithEnemies ? settings.Enemies.Amount.GetCount(stage.Width, stage.Height) : 0;
                     var ofAll = hero + (count * enemy);

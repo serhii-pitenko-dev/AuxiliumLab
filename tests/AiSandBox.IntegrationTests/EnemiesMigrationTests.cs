@@ -32,7 +32,7 @@ public sealed class EnemiesMigrationTests
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.recordings item ORDER BY series_id, number",
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.ready_maps item ORDER BY series_id",
         $"SELECT (to_jsonb(item) - '{{{NewTrainingColumns}}}'::text[])::text FROM simulation.trainings item ORDER BY id",
-        $"SELECT (to_jsonb(item) - '{{with_enemies,latest_caught,{SavedRows.CollisionsOfStages}}}'::text[])::text FROM simulation.training_stages item ORDER BY training_id, number",
+        $"SELECT (to_jsonb(item) - '{{with_enemies,latest_caught,{SavedRows.LaterColumnsOfStages}}}'::text[])::text FROM simulation.training_stages item ORDER BY training_id, number",
         "SELECT (to_jsonb(item) - '{side}'::text[])::text FROM simulation.trained_models item ORDER BY training_id",
     ];
 
@@ -61,7 +61,7 @@ public sealed class EnemiesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 6), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 7), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         var after = await ReadOldRowsAsync();
         foreach (var (rows, expected, actual) in OldRows.Zip(before, after))
         {

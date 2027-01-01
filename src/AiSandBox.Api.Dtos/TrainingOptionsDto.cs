@@ -9,10 +9,18 @@ public sealed record TrainingOptionsDto
     /// <summary>The default is that of the mode that has this setting, see <see cref="Modes"/>.</summary>
     public required LimitsDto LearningsPerPhase { get; init; }
 
-    /// <summary>Of the map of a stage. The defaults of width and height are the size that stages are proposed for first.</summary>
+    /// <summary>Of the map of a stage, as the height. There is no default.</summary>
     public required LimitsDto Width { get; init; }
 
     public required LimitsDto Height { get; init; }
+
+    /// <summary>
+    /// Of the map that stages are proposed for, as the height: its smallest size is larger than that of a stage. The defaults are
+    /// the size that they are proposed for first.
+    /// </summary>
+    public required LimitsDto ProposalWidth { get; init; }
+
+    public required LimitsDto ProposalHeight { get; init; }
 
     /// <summary>How many a training can have.</summary>
     public required LimitsDto Stages { get; init; }

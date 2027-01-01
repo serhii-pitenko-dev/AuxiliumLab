@@ -17,6 +17,11 @@ internal readonly record struct StageCounts(
     /// <summary>Of the last ones. Null when they were not counted.</summary>
     public CollisionSums? LatestCollisions { get; init; }
 
+    /// <summary>
+    /// In how many of all ended ones the first state had fewer enemies than the number of the stage. Null without enemies.
+    /// </summary>
+    public long? GamesWithFewerEnemies { get; init; }
+
     /// <summary>How many of the last ones were a success of the side.</summary>
     public int GetLatestSuccess(ActorSide side) => side == ActorSide.Hero ? LatestWon : LatestCaught;
 }

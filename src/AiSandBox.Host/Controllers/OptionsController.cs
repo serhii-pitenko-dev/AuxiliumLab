@@ -73,8 +73,10 @@ public sealed class OptionsController : ControllerBase
                 TrainingLimits.MinLearningsPerPhase,
                 TrainingLimits.MaxLearningsPerPhase,
                 TrainingSettings.GetDefaults(LearningMode.BothInTurns, hasEnemies: true).LearningsPerPhase),
-            Width = new LimitsDto(TrainingLimits.MinWidth, TrainingLimits.MaxWidth, TrainingLimits.DefaultWidth),
-            Height = new LimitsDto(TrainingLimits.MinHeight, TrainingLimits.MaxHeight, TrainingLimits.DefaultHeight),
+            Width = new LimitsDto(TrainingLimits.MinWidth, TrainingLimits.MaxWidth, Default: null),
+            Height = new LimitsDto(TrainingLimits.MinHeight, TrainingLimits.MaxHeight, Default: null),
+            ProposalWidth = new LimitsDto(ProposedStages.MinWidth, TrainingLimits.MaxWidth, TrainingLimits.DefaultWidth),
+            ProposalHeight = new LimitsDto(ProposedStages.MinHeight, TrainingLimits.MaxHeight, TrainingLimits.DefaultHeight),
             Stages = new LimitsDto(TrainingLimits.MinStages, TrainingLimits.MaxStages, Default: null),
             BlockSharePercent = new LimitsDto(
                 EpisodeLimits.MinBlockSharePercent, EpisodeLimits.MaxBlockSharePercent, defaults.BlockSharePercent),

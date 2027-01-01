@@ -71,7 +71,7 @@ internal static class EnemyAmounts
     public static string? GetErrorOfNumber(EnemyAmount amount, int width, int height, string map) =>
         amount.GetCount(width, height) is var count and > EnemyAmount.MaxCount
             ? $"Gives {Format.Count(count)} enemies {map} with {width}x{height}, but at most {EnemyAmount.MaxCount} are possible. "
-                + $"The largest value there is {Show(amount.GetLargestValue(width, height))}."
+                + $"The largest value there is {Show(amount.GetLargestValue(width, height, EnemyAmount.MaxCount))}."
             : null;
 
     /// <summary>

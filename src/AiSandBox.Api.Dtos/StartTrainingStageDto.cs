@@ -3,10 +3,10 @@ namespace AiSandBox.Api.Dtos;
 /// <summary>A stage of a <see cref="StartTrainingDto"/>. Only the size of its map is required.</summary>
 public sealed record StartTrainingStageDto
 {
-    /// <summary>10 to 150.</summary>
+    /// <summary>2 to 150.</summary>
     public int? Width { get; init; }
 
-    /// <summary>10 to 100.</summary>
+    /// <summary>1 to 100.</summary>
     public int? Height { get; init; }
 
     public int? Episodes { get; init; }
@@ -19,4 +19,10 @@ public sealed record StartTrainingStageDto
     /// with enemies has them.
     /// </summary>
     public bool? WithEnemies { get; init; }
+
+    /// <summary>
+    /// The number of enemies in this stage, 1 to 50, as many as have room on its map. Omitted: it follows from the setting of the
+    /// training. Must be omitted in a stage without enemies.
+    /// </summary>
+    public int? EnemyCount { get; init; }
 }

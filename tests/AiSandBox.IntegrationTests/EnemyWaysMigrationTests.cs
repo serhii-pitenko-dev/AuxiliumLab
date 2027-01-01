@@ -42,7 +42,7 @@ public sealed class EnemyWaysMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 2), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 3), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
 
         // The answers of Host have only the number, so a wrong value would not be seen there.
         Assert.AreSequenceEqual(

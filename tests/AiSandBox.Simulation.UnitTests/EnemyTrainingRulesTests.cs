@@ -315,11 +315,11 @@ public sealed class EnemyTrainingRulesTests
     [TestMethod]
     public void OnlyTheLatestCatchesCount()
     {
-        var outcomes = new StageOutcomes();
+        var outcomes = new StageOutcomes(enemyCount: 0);
         for (var number = 0; number < 1500; number++)
         {
             outcomes.Add(new EpisodeResult(
-                number < 900 ? EpisodeOutcome.Caught : EpisodeOutcome.TurnLimitReached, 1, 1, 0, 1, 1));
+                number < 900 ? EpisodeOutcome.Caught : EpisodeOutcome.TurnLimitReached, 1, 1, 0, 1, 1), placedEnemies: 0);
         }
 
         Assert.AreEqual(
@@ -331,13 +331,13 @@ public sealed class EnemyTrainingRulesTests
     [TestMethod]
     public void OnlyTheLatestCollisionsCount()
     {
-        var outcomes = new StageOutcomes();
+        var outcomes = new StageOutcomes(enemyCount: 0);
         for (var number = 1; number <= 1500; number++)
         {
             outcomes.Add(new EpisodeResult(EpisodeOutcome.Caught, 1, number, number % 3, 1, 1)
             {
                 AllSteps = 3 * number, WalkedIntoEnemy = number % 2 == 0, EnemyStepsBlockedByEnemy = number % 5,
-            });
+            }, placedEnemies: 0);
         }
 
         var latest = Enumerable.Range(501, 1000).ToList();

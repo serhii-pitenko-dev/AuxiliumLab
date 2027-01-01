@@ -1,3 +1,4 @@
+using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using static AiSandBox.Simulation.Contracts.TrainingLimits;
 
@@ -6,6 +7,23 @@ namespace AiSandBox.Simulation.Domain;
 /// <summary>Checks <see cref="TrainingLimits"/> and which settings a training has.</summary>
 internal static class TrainingSettingsValidator
 {
+    /// <summary>
+    /// Checks a new training and returns what is saved of it: its settings, and its stages or the proposed ones. Only for new work:
+    /// what was saved before plays on with the rules of its time.
+    /// </summary>
+    /// <exception cref="InvalidEpisodeSetupException">A setting, a stage or the number of stages is not valid.</exception>
+    public static (TrainingSettings Settings, IReadOnlyList<TrainingStageSettings> Stages) Check(StartTrainingCommand command)
+    {
+        CheckCommon(command.Settings);
+        var settings = ToSaved(command.Settings);
+
+        // The proposal needs valid settings.
+        var stages = command.Stages
+            ?? ProposedStages.Create(TrainingLimits.DefaultWidth, TrainingLimits.DefaultHeight, settings);
+        CheckStages(settings, stages);
+        return (settings, stages);
+    }
+
     /// <summary>What all stages have in common.</summary>
     /// <exception cref="InvalidEpisodeSetupException">
     /// A setting is outside its limits, missing, or given although it has no meaning in this training.
@@ -107,20 +125,19 @@ internal static class TrainingSettingsValidator
             CheckLimits(GetPath(index, nameof(stage.Height)), stage.Height, MinHeight, MaxHeight);
             CheckLimits(GetPath(index, nameof(stage.Episodes)), stage.Episodes, MinEpisodes, MaxEpisodes);
             CheckLimits(GetPath(index, nameof(stage.MaxTurns)), stage.MaxTurns, MinTurns, MaxTurns);
+            if (stage.EnemyCount is { } count)
+            {
+                CheckLimits(GetPath(index, nameof(stage.EnemyCount)), count, MinEnemyCount, MaxEnemyCount);
+            }
         }
 
+        // In this order: a distance that is too large leaves no room, and with too many enemies the turns are too many too.
         CheckMarks(settings, stages);
+        CheckDistance(settings, stages);
         CheckNumbers(settings, stages);
         for (var index = 0; index < stages.Count; index++)
         {
             CheckLength(settings, stages[index], GetPath(index, nameof(TrainingStageSettings.MaxTurns)));
-            if (stages[index].WithEnemies && settings.Enemies.Distance >= stages[index].Width)
-            {
-                throw Invalid(
-                    GetPathOfEnemies(nameof(TrainingEnemySettings.Distance)),
-                    $"is {settings.Enemies.Distance}, but must be smaller than the width of every stage with enemies, "
-                    + $"and stage {index + 1} has {stages[index].Width}");
-            }
         }
     }
 
@@ -180,6 +197,12 @@ internal static class TrainingSettingsValidator
             {
                 throw Invalid(setting, "is false, but only a training of the hero can have stages without enemies");
             }
+
+            if (!stages[index].WithEnemies && stages[index].EnemyCount is not null)
+            {
+                throw Invalid(
+                    GetPath(index, nameof(TrainingStageSettings.EnemyCount)), "is given, but the stage has no enemies");
+            }
         }
 
         if (hasEnemies && !stages.Any(stage => stage.WithEnemies))
@@ -188,21 +211,57 @@ internal static class TrainingSettingsValidator
         }
     }
 
+    /// <summary>The error names the narrowest stage: a distance that is possible there is possible in every stage.</summary>
+    private static void CheckDistance(TrainingSettings settings, IReadOnlyList<TrainingStageSettings> stages)
+    {
+        var distance = settings.Enemies.Distance;
+        var narrowest = Enumerable.Range(0, stages.Count)
+            .Where(index => stages[index].WithEnemies && distance >= stages[index].Width)
+            .OrderBy(index => stages[index].Width)
+            .Take(1);
+        foreach (var index in narrowest)
+        {
+            throw Invalid(
+                GetPathOfEnemies(nameof(TrainingEnemySettings.Distance)),
+                $"is {distance}, but must be smaller than the width of every stage with enemies, and stage {index + 1} has "
+                + $"{stages[index].Width}: set a smaller distance, a wider stage, or a stage without enemies");
+        }
+    }
+
     /// <summary>
-    /// The number of enemies in every stage with them. The error names the one with the most cells: what is possible there is
-    /// possible in every stage.
+    /// Whether every stage with enemies has room for its number. Where the number follows from the setting of the training, the
+    /// error names the stage with the smallest possible value: that one is possible in every stage.
     /// </summary>
     private static void CheckNumbers(TrainingSettings settings, IReadOnlyList<TrainingStageSettings> stages)
     {
-        var largest = Enumerable.Range(0, stages.Count)
-            .Where(index => stages[index].WithEnemies)
-            .OrderByDescending(index => stages[index].Width * stages[index].Height)
-            .Take(1);
-        foreach (var index in largest)
+        var calculated = new List<(int Index, MapSettings Map)>();
+        for (var index = 0; index < stages.Count; index++)
         {
-            EnemyRules.CheckNumber(
-                settings.Enemies.Amount, stages[index].Width, stages[index].Height, $"a map of stage {index + 1}");
+            var (stage, map) = (stages[index], settings.GetMap(stages[index]));
+            if (stage.EnemyCount is { } given)
+            {
+                EnemyRules.CheckNumber(
+                    EnemyAmount.Fixed(given),
+                    map,
+                    GetNameOfMap(index),
+                    GetPath(index, nameof(TrainingStageSettings.EnemyCount)));
+            }
+            else if (stage.WithEnemies)
+            {
+                calculated.Add((index, map));
+            }
         }
+
+        var amount = settings.Enemies.Amount;
+        var smallest = calculated
+            .OrderBy(stage => amount.GetLargestValue(stage.Map.Width, stage.Map.Height, EnemyRules.GetLimit(stage.Map)))
+            .Take(1);
+        foreach (var (index, map) in smallest)
+        {
+            EnemyRules.CheckNumber(amount, map, GetNameOfMap(index), EnemyRules.GetSettingOfValue(amount));
+        }
+
+        static string GetNameOfMap(int index) => $"a map of stage {index + 1}";
     }
 
     private static void CheckLength(TrainingSettings settings, TrainingStageSettings stage, string setting)
@@ -216,7 +275,8 @@ internal static class TrainingSettingsValidator
             }
         }
 
-        var allSteps = stage.MaxTurns * settings.GetStepsPerTurn(stage.Width, stage.Height, stage.WithEnemies);
+        var allSteps = stage.MaxTurns * settings.GetStepsPerTurn(
+            stage.Width, stage.Height, stage.WithEnemies, stage.EnemyCount);
         if (allSteps > EpisodeLimits.MaxEpisodeSteps)
         {
             throw Invalid(

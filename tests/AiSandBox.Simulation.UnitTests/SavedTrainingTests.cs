@@ -57,6 +57,7 @@ public sealed class SavedTrainingTests
         LatestCaught = 0,
         LatestSteps = null,
         LatestCollisions = null,
+        GamesWithFewerEnemies = null,
         RunningTime = TimeSpan.FromSeconds(seconds),
     };
 

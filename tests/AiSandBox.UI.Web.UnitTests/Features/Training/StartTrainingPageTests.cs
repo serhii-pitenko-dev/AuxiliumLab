@@ -78,7 +78,7 @@ public sealed class StartTrainingPageTests
         await using var context = CreateContext();
         StartAll(context);
         var page = context.RenderPage<StartTrainingPage>();
-        await page.SetAsync("Width of stage 2", "9");
+        await page.SetAsync("Width of stage 2", "1");
         await page.SetAsync("Width", "151");
         Assert.IsTrue(page.GetButton("Propose stages").IsDisabled());
         page.Click("Start");

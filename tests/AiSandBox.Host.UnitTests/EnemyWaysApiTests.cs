@@ -40,11 +40,12 @@ public sealed class EnemyWaysApiTests
         Assert.IsNull(host.Commands.Started);
     }
 
-    /// <summary>2.02% of 50x50 are 51 enemies.</summary>
+    /// <summary>
+    /// 2.02% of 50x50 are 51 enemies. Of Simulation, after the lookup of the request key: a series and a preset need the database
+    /// before.
+    /// </summary>
     [TestMethod]
     [DataRow("/api/live-runs", "\"width\":50,\"height\":50")]
-    [DataRow("/api/series", "\"episodes\":1,\"width\":50,\"height\":50")]
-    [DataRow("/api/presets", "\"name\":\"x\",\"width\":50,\"height\":50")]
     [DataRow("/api/trainings", "\"stages\":[{\"width\":10,\"height\":10},{\"width\":50,\"height\":50}]")]
     public async Task TooManyEnemiesAreRefusedWithTheLargestValue(string path, string start)
     {
@@ -108,6 +109,9 @@ public sealed class EnemyWaysApiTests
     [DataRow("enemyWay=PercentOfCells&enemyValue=1&enemyCount=0", "enemyCount")]
     [DataRow("enemyWay=Many", "enemyWay")]
     [DataRow("enemyWay=PercentOfCells&enemyValue=5.62", "enemyValue")]
+    [DataRow("enemyCount=25&enemyDistance=29", "enemyCount")]
+    [DataRow("enemyCount=1&enemyDistance=30&blockSharePercent=50", "enemyDistance")]
+    [DataRow("enemyCount=1&blockSharePercent=51", "blockSharePercent")]
     public async Task ProposalIsRefusedForTheSameReasons(string query, string field)
     {
         await using var host = new SeriesApi();

@@ -17,7 +17,7 @@ public sealed class TrainingPointsMigrationTests
         {
             "trainings", "training_stages", "trained_models", "series", "presets", "episode_results",
         }.Select(table =>
-            $"SELECT concat_ws(' ', to_jsonb(item) - '{{enemy_way,enemy_value,{SavedRows.CollisionsOfResults},{SavedRows.CollisionsOfStages}}}'::text[], "
+            $"SELECT concat_ws(' ', to_jsonb(item) - '{{enemy_way,enemy_value,{SavedRows.CollisionsOfResults},{SavedRows.LaterColumnsOfStages}}}'::text[], "
             + $"{(table is "trainings" or "series" or "presets" ? "NULL" : "xmin")}) FROM simulation.{table} item ORDER BY 1"),
     ];
 
@@ -64,7 +64,7 @@ public sealed class TrainingPointsMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 3), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 4), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);
@@ -93,7 +93,7 @@ public sealed class TrainingPointsMigrationTests
                 $"""
                 SELECT concat_ws(' ',
                     (SELECT count(*) FROM simulation.episode_results WHERE num_nonnulls({SavedRows.CollisionsOfResults}) > 0),
-                    (SELECT count(*) FROM simulation.training_stages WHERE num_nonnulls({SavedRows.CollisionsOfStages}) > 0))
+                    (SELECT count(*) FROM simulation.training_stages WHERE num_nonnulls({SavedRows.LaterColumnsOfStages}) > 0))
                 """,
                 Token));
 

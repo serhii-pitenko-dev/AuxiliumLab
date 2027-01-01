@@ -286,7 +286,7 @@ public sealed class TrainingFormTests
 
         SetSize(form.Stages[1], 50, 10);
         Assert.AreEqual("PPO 30x30 b20 r5 s3", form.NameOfHost);
-        SetSize(form.Stages[1], 100, 9);
+        SetSize(form.Stages[1], 100, 101);
         Assert.AreEqual("PPO 30x30 b20 r5 s3", form.NameOfHost);
         SetSize(form.Stages[1], 90, 10);
         form.BlockSharePercent = 0;

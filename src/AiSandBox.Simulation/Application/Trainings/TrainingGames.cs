@@ -14,7 +14,7 @@ internal sealed class TrainingGames : IAsyncDisposable
     private readonly EpisodeSetup setup;
     private readonly long trainingSeed;
     private readonly Dictionary<ActorSide, TrainingReward> rewards;
-    private readonly StageOutcomes outcomes = new();
+    private readonly StageOutcomes outcomes;
     private readonly PointRecorder recorder;
     private readonly CancellationTokenSource cancellation;
     private readonly TrainingGame[] games;
@@ -50,6 +50,7 @@ internal sealed class TrainingGames : IAsyncDisposable
         rewards = sides.ToDictionary(
             side => side, side => TrainingReward.Create(side, settings, stage.Settings.MaxTurns));
         setup = CreateSetup(settings, stage.Settings, opponentModel);
+        outcomes = new StageOutcomes(settings.GetEnemyCount(stage.Settings));
 
         var version = settings.GetInputVersion();
         games =
@@ -125,17 +126,11 @@ internal sealed class TrainingGames : IAsyncDisposable
     private static EpisodeSetup CreateSetup(
         TrainingSettings settings, TrainingStageSettings stage, ITrainedModel? opponentModel)
     {
-        var map = new MapSettings
-        {
-            Width = stage.Width,
-            Height = stage.Height,
-            BlockSharePercent = settings.BlockSharePercent,
-        };
         var heroLearns = settings.Learns.Learns(ActorSide.Hero);
         var episode = new EpisodeSetup
         {
             Seed = 0,
-            Map = map,
+            Map = settings.GetMap(stage),
             MaxTurns = stage.MaxTurns,
             ActorSpeed = settings.ActorSpeed,
             VisionRadius = settings.VisionRadius,
@@ -151,7 +146,6 @@ internal sealed class TrainingGames : IAsyncDisposable
         var enemiesLearn = settings.Learns.Learns(ActorSide.Enemy);
         return episode with
         {
-            Map = map with { EnemyCount = settings.GetEnemyCount(stage), EnemyDistance = enemies.Distance },
             Enemies = new EnemySettings
             {
                 Speed = enemies.Speed,
@@ -174,7 +168,7 @@ internal sealed class TrainingGames : IAsyncDisposable
             Complete(index, learner, result);
         }
 
-        outcomes.Add(result);
+        outcomes.Add(result, games[index].PlacedEnemies);
 
         // The learners are all actors of their side that were placed in the episode, also those that have never decided. There is
         // one hero, so its average is its reward.

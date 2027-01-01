@@ -68,23 +68,27 @@ internal static partial class TrainingLog
             return;
         }
 
-        var (width, height, _, _, _) = training.Stages[stage - 1].Settings;
+        var settings = training.Stages[stage - 1].Settings;
         if (failure.TrainerText is { } text)
         {
             logger.TrainingFailedWithText(
-                exception, training.Id, failure.Reason, stage, width, height, failure.Episodes, text);
+                exception, training.Id, failure.Reason, stage, settings.Width, settings.Height, failure.Episodes, text);
         }
         else
         {
-            logger.TrainingFailed(exception, training.Id, failure.Reason, stage, width, height, failure.Episodes);
+            logger.TrainingFailed(
+                exception, training.Id, failure.Reason, stage, settings.Width, settings.Height, failure.Episodes);
         }
     }
 
     private static string Describe(TrainingStage stage)
     {
-        var (width, height, episodes, maxTurns, withEnemies) = stage.Settings;
+        var settings = stage.Settings;
+        var enemies = settings.EnemyCount is { } count ? FormattableString.Invariant($", {count} enemies")
+            : settings.WithEnemies ? ", enemies"
+            : "";
         return FormattableString.Invariant(
-            $"{stage.Number}. {width}x{height} ({episodes} episodes, {maxTurns} turns{(withEnemies ? ", enemies" : "")})");
+            $"{stage.Number}. {settings.Width}x{settings.Height} ({settings.Episodes} episodes, {settings.MaxTurns} turns{enemies})");
     }
 
     [LoggerMessage(LogLevel.Error, "Training {TrainingId} failed: {FailureReason}, and this could not be saved")]

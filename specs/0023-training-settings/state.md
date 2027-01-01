@@ -13,7 +13,7 @@ baseline: 3469 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- Implement T-1 to T-3, then the next groups in the order of `plan.md`, a commit after each.
+- Implement T-4 to T-6, then the next groups in the order of `plan.md`, a commit after each.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -35,3 +35,4 @@ updated: 2027-01-01
 - 2027-01-01: the user started 0023 before 0024. Preflight without FAIL (the container of the database was off; the tests start their own). Unit tests: 3469 tests in 6 projects, all green.
 - 2027-01-01: plan written. Two of the three assumptions of the spec are confirmed (2x1 with the real trainer, the real number of enemies); the size of the JSON is measured in OC-3. See Feasibility checks in `plan.md`.
 - 2027-01-01: plan confirmed by the user ("Да, я все подтверждаю. Начинай работу."), with all stages up to the checks without further questions. Not covered: merge into `main`, push, migrations on the local database.
+- 2027-01-01: T-1 to T-3 done (`reports/implement-1.md`); build, references and 3514 unit tests green. Accepted: the proposal query keeps its check of the room in Host (no request key there); a number without room has the code `InvalidEpisodeSetup`; API field `gamesWithFewerEnemies`. For TT-3: the refusal of series and presets over the API with its field path has no test yet.

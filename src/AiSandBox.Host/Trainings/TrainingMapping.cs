@@ -31,6 +31,7 @@ internal static class TrainingMapping
         var defaults = TrainingSettings.GetDefaults(ToMode(dto.Learns), hasEnemies: amount.Value > 0);
         return defaults with
         {
+            BlockSharePercent = dto.BlockSharePercent ?? defaults.BlockSharePercent,
             ActorSpeed = dto.ActorSpeed!.Value,
             Enemies = defaults.Enemies with
             {
@@ -211,8 +212,9 @@ internal static class TrainingMapping
             width,
             height,
             dto.Episodes ?? ProposedStages.GetDefaultEpisodes(settings.Learns),
-            dto.MaxTurns ?? ProposedStages.GetDefaultTurns(width, height, settings, withEnemies),
-            withEnemies);
+            dto.MaxTurns ?? ProposedStages.GetDefaultTurns(width, height, settings, withEnemies, dto.EnemyCount),
+            withEnemies,
+            dto.EnemyCount);
     }
 
     private static EnemiesDto ToDto(TrainingEnemySettings enemies, UsedModel? model) => new()
@@ -266,6 +268,7 @@ internal static class TrainingMapping
         MaxTurns = stage.Settings.MaxTurns,
         WithEnemies = stage.Settings.WithEnemies,
         EnemyCount = settings.GetEnemyCount(stage.Settings),
+        IsEnemyCountTyped = stage.Settings.EnemyCount is not null,
         ThresholdPercent = settings.GetThreshold(stage.Settings),
         Games = stage.Games,
         StepsPerGame = stage.StepsPerGame,
@@ -277,6 +280,7 @@ internal static class TrainingMapping
         BlockedSteps = stage.BlockedSteps?.ToDto(),
         WalkedIntoEnemy = stage.WalkedIntoEnemy?.ToDto(),
         EnemiesInEachOthersWay = stage.EnemiesInEachOthersWay?.ToDto(),
+        GamesWithFewerEnemies = stage.GamesWithFewerEnemies,
         AverageWonSteps = stage.AverageWonSteps,
         RunningSeconds = stage.RunningSeconds,
         SecondsPerEpisode = stage.SecondsPerEpisode,

@@ -129,6 +129,8 @@ internal sealed record SavedStage
 
     public required CollisionSums? LatestCollisions { get; init; }
 
+    public required long? GamesWithFewerEnemies { get; init; }
+
     public required TimeSpan RunningTime { get; init; }
 
     public TrainingStageProgress ToProgress() => new()
@@ -145,6 +147,7 @@ internal sealed record SavedStage
         BlockedSteps = LatestSteps is { } steps ? Share(sums => sums.BlockedSteps, steps) : null,
         WalkedIntoEnemy = Share(sums => sums.WalkedIntoEnemy, LatestCaught),
         EnemiesInEachOthersWay = Share(sums => sums.EnemyStepsBlockedByEnemy, LatestCollisions?.EnemySteps ?? 0),
+        GamesWithFewerEnemies = GamesWithFewerEnemies,
         AverageWonSteps = LatestWon == 0 ? null : (double)LatestWonSteps / LatestWon,
         RunningSeconds = RunningTime.Ticks / TimeSpan.TicksPerSecond,
         SecondsPerEpisode = EpisodeTime.GetSeconds(RunningTime, Episodes),

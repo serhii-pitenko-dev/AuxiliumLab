@@ -236,10 +236,10 @@ else
             <div class="row-group">
                 <MudText Class="row-text" Typo="Typo.body2">Propose stages for a map of</MudText>
                 <LimitedNumberField Setting="SettingTexts.ProposalWidth" Layout="FieldLayout.Row" Width="3.75rem"
-                                    Limits="form.Options.Width" Required="true" Disabled="form.IsLocked"
+                                    Limits="form.Options.ProposalWidth" Required="true" Disabled="form.IsLocked"
                                     @bind-Value="form.ProposalWidth" />
                 <LimitedNumberField Setting="SettingTexts.ProposalHeight" Layout="FieldLayout.Row" Width="3.75rem"
-                                    Limits="form.Options.Height" Required="true" Disabled="form.IsLocked"
+                                    Limits="form.Options.ProposalHeight" Required="true" Disabled="form.IsLocked"
                                     @bind-Value="form.ProposalHeight" />
                 <BusyButton Text="Propose stages" Busy="form.IsProposing" Disabled="@(!form.CanPropose)" OnClick="ProposeAsync" />
             </div>

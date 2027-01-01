@@ -277,7 +277,7 @@ public sealed class EnemiesTests
         var preset = await scenario.PostAsync("/presets", new SavePresetDto { Name = "both", Brain = "GoRight", Enemies = enemies });
         Assert.IsTrue(preset.Code is null, preset.Text);
 
-        // AC-3: every limit itself is accepted for a preset too.
+        // AC-3: every limit itself is accepted for a preset too, on a map with room for it.
         EnemiesDto[] limits =
         [
             new() { Way = "FixedNumber", Value = null, Count = 1, Distance = 100, Speed = 10, VisionRadius = 100, Brain = "Chaser" },
@@ -288,6 +288,8 @@ public sealed class EnemiesTests
             var answer = await scenario.PostAsync("/presets", new SavePresetDto
             {
                 Name = $"limit {limit.Count}",
+                Width = 150,
+                Height = 100,
                 Enemies = new EnemySettingsDto
                 {
                     Count = limit.Count, Distance = limit.Distance, Speed = limit.Speed,

@@ -15,6 +15,9 @@ internal static class SavedRows
     public const string CollisionsOfStages =
         "latest_steps,latest_blocked_steps,latest_walked_into_enemy,latest_enemy_steps,latest_enemy_steps_blocked_by_enemy";
 
+    /// <summary>All columns that the stages of trainings got from feature 0021 on. Null in all rows of before.</summary>
+    public const string LaterColumnsOfStages = CollisionsOfStages + ",typed_enemy_count,games_with_fewer_enemies";
+
     /// <summary>Saves a series with results from number 1 on and returns its id.</summary>
     /// <param name="state">The number in the database: 3 is Stopped, 5 Completed, 6 Failed.</param>
     /// <param name="recordingMaximum">Null: the series does not record.</param>
