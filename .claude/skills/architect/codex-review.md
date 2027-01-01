@@ -1,4 +1,74 @@
-# Exchange with the external reviewer (Codex)
+# External reviews (Codex)
+
+This file is the only place that says when Codex (ChatGPT) reviews something, how often, and how. Other files link here.
+
+## When
+
+There are these external reviews and no others: no reviews of plans, code or tests, no separate ML review, no audits by the calendar (user decision, 2027-01-01).
+
+| Kind | Trigger | Duty | Id |
+|---|---|---|---|
+| Spec | every spec | mandatory | the 4-digit id |
+| Architecture | an ADR is added or superseded that decides about boundaries of contexts, the stack, data storage or a protocol between processes | mandatory, before the user approves the ADR | `adr-<number>` |
+| Workflow | a change of a gate (hook, test script, condition that ends a stage, round limit), of the Git rules, of batch mode, of permissions, or of who approves what | mandatory, before the merge into `main` | `process-<topic>` |
+| Defect, returned | see Returned defects | mandatory | `<4-digit id>-defect` |
+| Defect, cause unknown | an implementer round ended and the cause of a blocker or major finding in production code is still not known | optional, the Architect decides | `<4-digit id>-defect` |
+| Audit | before a large rebuild: one narrow question | optional, only after the user's yes | `audit-<topic>` |
+
+- **Architecture**: when the decision belongs to a spec that is going to its review, the text of the ADR goes into the same request; no separate review.
+- **Workflow**: the diff of the branch is reviewed, without the parts that a reviewed spec already describes. Nothing left: no review. The Architect makes this comparison and names the result to the user before the merge. Wording, links, corrected facts and examples are no trigger.
+- **Who**: only the Architect starts a review, judges its findings and decides what follows. Subagents neither start one nor get its answer; the implementer gets the decision of the Architect as part of its task. An answer of Codex is never an approval.
+- **Batch mode**: the run itself makes reviews about defects, without asking, and no others. Another session does not use Codex in the same working copy during the run.
+
+### Returned defects
+A returned defect is a repeated finding (`SKILL.md`, Repeated findings) that is a blocker or major finding in production code, wherever it was found: test, review, full run or manual check.
+
+1. Before anything is started, sort **all** findings of the report. It is a blocker at once, without a review, when for one of them
+   - another rule says blocker, or the fix needs a change of the spec, or a package, project reference or architecture change outside the plan;
+   - the test or the review counter has reached its limit (with any extra rounds the user allowed): one more pass needs a round of both;
+   - the finding returns after an external review about it, mandatory or optional;
+   - it needs the external review (step 2) and the budget of the feature is used.
+2. Otherwise, per returned defect:
+   - code that uses a third-party library: first return, the next implementer round starts with web-research; next return, the external review;
+   - any other code: first return, the external review.
+3. All findings of the report that need the review go into **one** request. After the answer: one more pass through implement, test and review, as always, with the usual counters.
+
+*Blocker* as in `SKILL.md`: interactive mode, the user decides; batch mode, the feature is parked and the run goes on.
+
+## Budget
+- Defects: for one feature, from preflight to done, at most one external review, mandatory or optional. Only an answer uses the budget. Another mandatory one: blocker. Another optional one: not made.
+- Architecture and workflow: one round. A second one (id with `-2`) only when a finding marked `blocker` was accepted, and only about the change that answers it. Anything more: the user decides.
+- **No answer** (limit of the subscription used up, Codex cannot be reached, time limit, any other failure):
+  - optional review: skipped, with a line in the `Log` of `state.md`;
+  - mandatory review about a defect: blocker;
+  - architecture or workflow review: the user decides.
+
+  It is not tried again without the user, except after an interruption (step 5 below).
+
+## Making a review (every kind except the spec review)
+1. Write `.review/<id>-request.md` from `templates/external-review-prompt.md`. An id has only `a` to `z`, `0` to `9` and `-`, at most 60 characters. No secrets, no data of the local database, no personal details of the user.
+2. A review about a defect: write `external review: <finding ids> asked` into `state.md` and commit it with the report that has the findings.
+3. Start in the background, from the root of the repository:
+
+   ```bash
+   pwsh -NoProfile -File .claude/skills/architect/scripts/external-review.ps1 <id>
+   ```
+
+   It opens a new Codex session that can only read, without approvals, and ends after 30 minutes at the latest. The session in `.review/codex-session.txt` is not touched.
+4. End the turn; the end of the script wakes the session. Until then start nothing else in this working copy: no subagent, build, test, commit or switch of the branch.
+5. Exit code 0: the answer is in `.review/<id>-response.md`. 1: there is none, the output says why; see No answer. The output also has model, effort and the used share of both limits. `Cannot review:` in the answer is an answer without findings; the Architect decides what follows from the reason.
+   - Review about a defect: with an answer the field in `state.md` becomes `<finding ids> answered`, without one it is empty again.
+   - A session that resumes with `asked` uses the answer when it is there; otherwise it starts the script again under the same id.
+6. Judge every finding as in `stages/spec-review.md`, step 4: accepted, partly, rejected, with the reason; verify claims, do not believe them. Check that the answer has no secrets, no data of the local database and no personal details before it is committed.
+7. Record the result:
+   - defect: answer and decisions in `specs/<feature>/reports/external-review.md`; batch mode: the run summary names the review;
+   - architecture, workflow: in the message of the commit that applies it (`SKILL.md`, Git);
+   - audit: show the findings to the user; what is accepted becomes an ADR, a process change or a spec;
+   - every kind: one row in *Other reviews* of `docs/review-log.md`.
+
+   Then delete `.review/<id>-*`.
+
+# The spec review: exchange with the review session
 
 Claude sends the review request to a local Codex session and is woken by its answer. The user copies nothing and confirms nothing (user decision, 2026-12-30): opening a session, sending and the exchange of messages are automatic. The approval of a spec and the start of implementation stay with the user. Tested on 2026-12-24 with codex-cli 0.180.0 and Claude Code 2.1.358.
 
@@ -40,5 +110,5 @@ Claude sends the review request to a local Codex session and is woken by its ans
 - After the answer, check with `git status` that Codex changed nothing else.
 - The first line of the answer names the model, as the request asks. It cannot know its effort. Compare the model with the `turn_context` and tell the user model and effort with the findings.
 - *Reviewed by* in `docs/review-log.md`: `model` and `effort` of the last `turn_context` of the review session.
-- Do not use it while an unattended batch runs in the same working copy.
+- Not while an unattended batch runs in the same working copy (see When).
 - `codex queue` fails, or the user prefers it: the user carries the files, with a ready-to-copy prompt from Claude.

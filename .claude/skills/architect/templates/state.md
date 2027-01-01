@@ -9,6 +9,7 @@ reviewed commit:       # commit of the last complete review; empty before round 
 base commit:           # HEAD after the dependency merges; the reviewer diffs against it
 test round: 0          # max 6
 review round: 0        # max 6
+external review:       # about defects: <finding ids> asked | <finding ids> answered (budget used); empty: none. See codex-review.md
 baseline:              # unit tests before the feature, e.g. "128 passed, all green"
 updated: <date>
 

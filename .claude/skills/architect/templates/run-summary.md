@@ -11,6 +11,9 @@ All tests: <passed (n) / failed / not run> on commit <sha>. <Failing tests or th
 ## Parked
 - <id>: stage, reason, what you need to decide. Features blocked by it: ...
 
+## External reviews
+- <id>: finding ids, answered / no answer (reason), accepted findings in one sentence, `specs/<feature>/reports/external-review.md`.
+
 ## Denied actions
 - <id>: command (secrets replaced with `<secret>`), why it was needed, effect (skipped / feature parked). To discuss for `templates/batch-permissions.json`.
 

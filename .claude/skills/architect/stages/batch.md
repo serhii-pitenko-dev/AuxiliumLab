@@ -25,6 +25,7 @@ The Git steps where a mistake would be costly are in `scripts/batch.ps1`. It che
    - Before the next feature the working tree must be clean; if it is not, end the run and leave the files as they are.
 6. Finish (below).
 7. Do not ask the user anything after the start. Every decision that needs the user is a blocker.
+8. External reviews: the run makes those about defects itself, without asking, and no others ([codex-review.md](../codex-review.md#when)).
 
 ## Finish
 The same steps at the end of a run and, in an interactive session, after an interrupted one.
@@ -72,7 +73,7 @@ A parked or interrupted feature has `from: batch/<...>`: its branch contains the
 5. Test and review results from before the move do not count any more: a feature that was at `review` or `done` continues at `test`. The round counters and finding ids stay.
 
 ## Run summary
-Write `specs/runs/<yyyy-MM-dd-HHmm>.md` from `templates/run-summary.md`, with the date of the batch branch: per named feature done, parked, blocked or not started and why, branch, rounds used, minor findings left, criteria needing manual check, denied actions, the result of Finish. It is committed on the batch branch, which stays checked out, so that the user can look at the result. End the run by pointing the user to the file.
+Write `specs/runs/<yyyy-MM-dd-HHmm>.md` from `templates/run-summary.md`, with the date of the batch branch: per named feature done, parked, blocked or not started and why, branch, rounds used, minor findings left, criteria needing manual check, external reviews about defects, denied actions, the result of Finish. It is committed on the batch branch, which stays checked out, so that the user can look at the result. End the run by pointing the user to the file.
 
 ## Permissions
 The list is `templates/batch-permissions.json`. Only the user installs or changes the active settings: they copy it to `.claude/settings.local.json` (git-ignored, so it applies on every branch and does not make the tree dirty). If that file already has other entries, they add the rules by hand instead of overwriting it. Never change permission settings yourself.
