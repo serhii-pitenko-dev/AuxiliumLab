@@ -1,6 +1,6 @@
 # Prompt for a new review session (Codex)
 
-The user pastes the text below into a new Codex session, after their own introduction to the product. Claude fills in `<claude session id>` first (see `codex-review.md`).
+Claude lets a new Codex session read the section *Communication* (see `codex-review.md`). The connection test is only for a session that the user opens by hand and pastes the text into; Claude fills in `<claude session id>` first.
 
 ---
 
