@@ -286,8 +286,8 @@ internal static class TestData
     public static ApiException SeriesNotFound() => new(ErrorCodes.SeriesNotFound, 404);
 
     /// <summary>What the client throws when values are refused.</summary>
-    public static ApiException Refused(string field, string error) => new(
-        ErrorCodes.ValidationFailed,
+    public static ApiException Refused(string field, string error, string code = ErrorCodes.ValidationFailed) => new(
+        code,
         400,
         fieldErrors: new Dictionary<string, IReadOnlyList<string>> { [field] = [error] });
 

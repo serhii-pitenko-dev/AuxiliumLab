@@ -1,3 +1,4 @@
+using System.Globalization;
 using AiSandBox.SharedKernel;
 
 namespace AiSandBox.Tests.Shared;
@@ -7,7 +8,7 @@ namespace AiSandBox.Tests.Shared;
 /// name, so both are tested with these cases.
 /// </summary>
 /// <param name="Learns">The name of the mode.</param>
-/// <param name="Stages">The sizes of the maps, for example <c>10x10 30x20</c>.</param>
+/// <param name="Stages">The sizes of the maps, for example <c>10x10 30x20=4</c>: the second has the typed number 4.</param>
 /// <param name="Name">Without the number of the training.</param>
 internal sealed record TrainingNameCase(
     string Learns,
@@ -38,13 +39,20 @@ internal sealed record TrainingNameCase(
         new("BothInTurns", "30x30", 20, 5, 3, 1.50m, 6, 2, "PPO both 30x30 b20 r5 s3 e1.5s", EnemyWay.Per10x10BySide),
         new("Hero", "30x30", 20, 5, 3, 0, 5, 2, "PPO 30x30 b20 r5 s3", EnemyWay.Per10x10BySide),
         new("Enemies", "10x10", 50, 10, 10, 27.49m, 10, 10, "PPO enemies 10x10 b50 r10 s10 e27.49%", EnemyWay.PercentOfCells),
+        new("Hero", "10x10 20x20=6 30x30", 20, 5, 3, 3, 6, 2, "PPO hero 30x30 b20 r5 s3 e3sm", EnemyWay.Per10x10BySide),
+        new("BothAtOnce", "10x10=3 20x20=4", 20, 7, 3, 3, 6, 4, "PPO both 20x20 b20 r7 s3 e3m"),
     ];
 
     /// <summary><see cref="Stages"/> as numbers.</summary>
     public IReadOnlyList<(int Width, int Height)> Sizes =>
     [
-        .. Stages.Split(' ').Select(size => size.Split('x').Select(int.Parse).ToArray()).Select(size => (size[0], size[1])),
+        .. Stages.Split(' ').Select(stage => stage.Split('=')[0].Split('x').Select(int.Parse).ToArray())
+            .Select(size => (size[0], size[1])),
     ];
+
+    /// <summary>The typed numbers of enemies of <see cref="Stages"/>, null where there is none.</summary>
+    public IReadOnlyList<int?> TypedEnemies =>
+        [.. Stages.Split(' ').Select(stage => stage.Split('=') is [_, var typed] ? int.Parse(typed, CultureInfo.InvariantCulture) : (int?)null)];
 
     /// <summary>One text per case, for the rows of a test: a public method cannot have this type as a parameter.</summary>
     public static IEnumerable<string> Keys => All.Select(item => item.ToString());

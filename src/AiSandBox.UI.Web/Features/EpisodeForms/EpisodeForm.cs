@@ -53,6 +53,19 @@ public sealed class EpisodeForm
         LimitTexts.GetErrorOfRequired(Options.Width, Settings.Width) is null ? Settings.Width : null,
         LimitTexts.GetErrorOfRequired(Options.Height, Settings.Height) is null ? Settings.Height : null);
 
+    /// <summary>For the enemies on the map. Null while its size is not valid.</summary>
+    internal EnemyRoom? EnemyRoom =>
+        LimitTexts.GetErrorOfRequired(Options.Width, Settings.Width) is null
+            && LimitTexts.GetErrorOfRequired(Options.Height, Settings.Height) is null
+            ? new EnemyRoom(
+                Settings.Width!.Value,
+                Settings.Height!.Value,
+                Options.Enemies.Distance,
+                Settings.EnemyDistance,
+                Options.BlockSharePercent,
+                Settings.BlockSharePercent)
+            : null;
+
     /// <summary>The last request with these settings, if it was refused.</summary>
     internal Refusal? Refusal { get; set; }
 
@@ -156,13 +169,11 @@ public sealed class EpisodeForm
         }
 
         var amount = new EnemyAmount(way, value!.Value);
-        var isSize = LimitTexts.GetErrorOfRequired(Options.Width, Settings.Width) is null
-            && LimitTexts.GetErrorOfRequired(Options.Height, Settings.Height) is null;
-        return (isSize ? EnemyAmounts.GetErrorOfNumber(amount, Settings.Width!.Value, Settings.Height!.Value, "on a map") : null)
+        return EnemyRoom?.GetError(amount, "on a map")
             ?? GetRefusal(
                 EnemyAmounts.GetField(way),
-                sent => (EnemyAmounts.Get(sent.Enemies), sent.Width, sent.Height),
-                (amount, Settings.Width, Settings.Height));
+                sent => (EnemyAmounts.Get(sent.Enemies), sent.Width, sent.Height, sent.BlockSharePercent, sent.Enemies?.Distance),
+                (amount, Settings.Width, Settings.Height, Settings.BlockSharePercent, Settings.ToEnemies()?.Distance));
     }
 
     /// <summary>
@@ -173,7 +184,8 @@ public sealed class EpisodeForm
     {
         // Too many enemies are an error of their own.
         if (Settings is { ActorSpeed: { } speed, EnemySpeed: { } enemySpeed }
-            && EnemyCount is > 0 and <= EnemyAmount.MaxCount and { } count
+            && EnemyCount is > 0 and { } count
+            && count <= (EnemyRoom?.Limit ?? EnemyAmount.MaxCount)
             && turns * (speed + ((long)count * enemySpeed)) > Options.MaxEpisodeSteps)
         {
             return GetErrorOfAllSteps(Options.MaxEpisodeSteps, speed + ((long)count * enemySpeed));

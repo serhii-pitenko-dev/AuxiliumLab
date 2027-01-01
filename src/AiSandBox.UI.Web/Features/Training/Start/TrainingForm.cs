@@ -41,6 +41,9 @@ public sealed class TrainingForm
 
     private ProposedStagesQueryDto asked;
 
+    /// <summary>Raised by every change of a setting or a row, also by one that is taken back.</summary>
+    private int version;
+
     /// <summary>The proposal that is read was not asked for by the user, see <see cref="FollowSettingsAsync"/>.</summary>
     private bool isFollowing;
 
@@ -270,8 +273,8 @@ public sealed class TrainingForm
 
     /// <summary>
     /// The rows are still those of the last proposal, but the settings give others now. With enemies who learns, their number, their
-    /// distance and both speeds count. Without enemies nothing does: another speed never changes a row (spec 0015). Not with too many
-    /// enemies for the map either: the field of the value says so, and Host would refuse it.
+    /// distance, both speeds and the block share count. Without enemies nothing does: another speed never changes a row (spec 0015).
+    /// Not with more enemies than the map has room for either: a field says so, and Host would refuse it.
     /// </summary>
     internal bool NeedsProposal
     {
@@ -279,7 +282,7 @@ public sealed class TrainingForm
         {
             var query = GetQuery(asked.Width, asked.Height);
             return !IsLocked && query != asked && (HasEnemies || AsksForEnemies(asked)) && IsValid(query)
-                && !(GetEnemyCount(query.Width, query.Height) > EnemyAmount.MaxCount)
+                && !(GetEnemyCount(query.Width, query.Height) > GetEnemyRoom(query.Width!.Value, query.Height!.Value).Limit)
                 && !AreStagesChanged();
         }
     }
@@ -292,7 +295,8 @@ public sealed class TrainingForm
             var size = GetLargest(stages) is { } stage ? $"{TrainingTexts.GetSize(stage.Width, stage.Height)} " : "";
             var (learner, enemies) = HasEnemies
                 ? (Mode.Sides.Count > 1 ? "both " : HeroLearns ? "hero " : "enemies ",
-                    $" e{new EnemyAmount(EnemyWay, EnemyValue!.Value).ToShortText()}")
+                    $" e{new EnemyAmount(EnemyWay, EnemyValue!.Value).ToShortText()}"
+                        + (stages.Any(stage => stage is { WithEnemies: true, TypedEnemyCount: not null }) ? "m" : ""))
                 : ("", "");
             var (radius, speed) = HeroLearns ? (VisionRadius, ActorSpeed) : (EnemyVisionRadius, EnemySpeed);
             return $"PPO {learner}{size}b{BlockSharePercent} r{radius} s{speed}{enemies}";
@@ -357,6 +361,7 @@ public sealed class TrainingForm
         EnemyValue = options.Enemies.Value.Default,
         EnemySpeed = options.Enemies.Speed.Default,
         EnemyDistance = options.Enemies.Distance.Default,
+        BlockSharePercent = options.Training.BlockSharePercent.Default,
     };
 
     /// <summary>A mode that needs enemies gets one when there is none.</summary>
@@ -400,15 +405,20 @@ public sealed class TrainingForm
     internal int? GetEnemyCount(int? width, int? height) =>
         EnemyAmounts.GetCount(EnemyOptions, EnemyWay, EnemyValue, width, height);
 
+    /// <summary>On a map of this size, which is within its limits.</summary>
+    internal EnemyRoom GetEnemyRoom(int width, int height) =>
+        new(width, height, EnemyOptions.Distance, EnemyDistance, Options.BlockSharePercent, BlockSharePercent);
+
     /// <summary>The user has typed in the field of the threshold, perhaps the number that stands there already.</summary>
     internal void KeepThreshold() => (ownThresholdPercent, hasOwnThreshold) = (ThresholdPercent, true);
 
     /// <summary>
     /// The user has changed a setting or a stage: a typed name counts only when typing it was the last change. Not called for
-    /// stages that follow the settings by themselves.
+    /// stages that follow the settings by themselves. An automatic proposal that is being read is outdated by it.
     /// </summary>
     internal void FollowWithName()
     {
+        version++;
         if (!KeepsName)
         {
             ownName = null;
@@ -515,10 +525,20 @@ public sealed class TrainingForm
         proposed = [];
         stages.Clear();
         stages.AddRange(training.Stages.Select(stage => new TrainingStageFields(
-            this, stage.Width, stage.Height, stage.EpisodesToPlay, stage.MaxTurns, stage.WithEnemies || !HasEnemies)));
+            this,
+            stage.Width,
+            stage.Height,
+            stage.EpisodesToPlay,
+            stage.MaxTurns,
+            stage.WithEnemies || !HasEnemies,
+            stage.IsEnemyCountTyped ? stage.EnemyCount : null)));
         EpisodesPerStage = appliedEpisodes = Mode.Episodes;
         var largest = training.Stages.MaxBy(stage => stage.Width * stage.Height);
-        (ProposalWidth, ProposalHeight) = (largest?.Width, largest?.Height);
+
+        // The stages can be smaller than any proposal.
+        (ProposalWidth, ProposalHeight) = (
+            largest is null ? null : Math.Max(Options.ProposalWidth.Min, largest.Width),
+            largest is null ? null : Math.Max(Options.ProposalHeight.Min, largest.Height));
         asked = GetQuery(ProposalWidth, ProposalHeight);
         return remarks;
     }
@@ -548,7 +568,7 @@ public sealed class TrainingForm
 
     /// <summary>
     /// The same after a change of the settings, for the size of the last proposal and only while <see cref="NeedsProposal"/>, also
-    /// when the settings change again meanwhile.
+    /// when the settings change again meanwhile. An answer that comes after any change of a setting or a row is dropped.
     /// </summary>
     /// <inheritdoc cref="ProposeAsync(Func{ProposedStagesQueryDto, Task{IReadOnlyList{ProposedStageDto}}})"/>
     internal async Task FollowSettingsAsync(Func<ProposedStagesQueryDto, Task<IReadOnlyList<ProposedStageDto>>> read)
@@ -631,7 +651,7 @@ public sealed class TrainingForm
     internal string? GetEnemyWayError(EnemyWay way) =>
         GetRefusal("enemies.way", sent => EnemyAmounts.GetWay(sent.Enemies?.Way), way);
 
-    /// <summary>Of the value and of the number that it gives in the largest stage with enemies.</summary>
+    /// <summary>Of the value and of the numbers that it gives in the stages that have no typed one.</summary>
     internal string? GetEnemyValueError(decimal? value)
     {
         if (EnemyAmounts.GetError(EnemyOptions, EnemyWay, value, NeedsEnemies) is { } error)
@@ -640,21 +660,39 @@ public sealed class TrainingForm
         }
 
         var amount = new EnemyAmount(EnemyWay, value!.Value);
-        // What is possible there is possible in every stage.
-        var largest = GetLargest(stages.Where(stage => stage.WithEnemies));
-        return (largest is null ? null : EnemyAmounts.GetErrorOfNumber(
-                amount, largest.Width!.Value, largest.Height!.Value, $"in stage {stages.IndexOf(largest) + 1}"))
-            ?? GetRefusal(EnemyAmounts.GetField(EnemyWay), sent => EnemyAmounts.Get(sent.Enemies), amount);
+        // What is possible in the stage with the smallest possible value is possible in every stage.
+        var (index, room) = IsDistanceTooLarge
+            ? default
+            : stages.Index()
+                .Where(row => row.Item is { WithEnemies: true, TypedEnemyCount: null })
+                .Select(row => (row.Index, Room: row.Item.EnemyRoom))
+                .Where(row => row.Room is not null)
+                .OrderBy(row => row.Room!.GetLargestValue(amount))
+                .FirstOrDefault();
+        return room?.GetError(amount, $"in stage {index + 1}")
+            ?? GetRefusal(
+                EnemyAmounts.GetField(EnemyWay),
+                sent => (EnemyAmounts.Get(sent.Enemies), GetMaps(sent)),
+                (amount, GetMaps(ToDto())));
     }
 
-    /// <summary>For a value within its limits. Every stage with enemies has to be wider.</summary>
-    internal string? GetEnemyDistanceError(int? distance)
-    {
-        var widths = stages.Where(stage => stage.WithEnemies && stage.Cells is not null).Select(stage => stage.Width).ToArray();
-        return widths is not [] && distance >= widths.Min()
-            ? $"Must be smaller than the width of every stage with enemies, but one has {widths.Min()}."
-            : GetRefusal("enemies.distance", sent => sent.Enemies?.Distance, distance);
-    }
+    /// <summary>
+    /// For a value within its limits. Every stage with enemies has to be wider. It is the first error of the enemies: as long as it is
+    /// there, nothing is said about their number.
+    /// </summary>
+    internal string? GetEnemyDistanceError(int? distance) =>
+        GetErrorOfWidths(distance) ?? GetRefusal("enemies.distance", sent => sent.Enemies?.Distance, distance);
+
+    /// <summary>Of a typed number. The calculated one is a question of the value.</summary>
+    internal string? GetEnemyCountError(TrainingStageFields stage, decimal? typed) =>
+        EnemyAmounts.GetError(EnemyOptions, EnemyWay.FixedNumber, typed, needsEnemies: true)
+            ?? (IsDistanceTooLarge ? null : stage.EnemyRoom?.GetErrorOfTyped((int)typed!.Value))
+            ?? GetStageRefusal(
+                stage,
+                "enemyCount",
+                (training, sent) =>
+                    ((decimal?)sent.EnemyCount, sent.Width, sent.Height, training.BlockSharePercent, training.Enemies?.Distance),
+                (typed, stage.Width, stage.Height, BlockSharePercent, EnemyDistance));
 
     internal string? GetExitRewardError(decimal? value) =>
         GetRewardError(Options.ExitReward, value) ?? GetRefusal("exitReward", sent => sent.ExitReward, value);
@@ -685,8 +723,10 @@ public sealed class TrainingForm
             return $"Turns x speed must be at most {Format.Count(Options.MaxEpisodeSteps)}.";
         }
 
-        // Too many enemies are an error of their own.
-        var enemies = stage.EnemyCount is > EnemyAmount.MaxCount ? null : (long?)stage.EnemyCount;
+        // Too many enemies are an error of their own, and so is a distance that leaves no room for them.
+        var enemies = IsDistanceTooLarge || stage.EnemyCount > (stage.EnemyRoom?.Limit ?? EnemyAmount.MaxCount)
+            ? null
+            : (long?)stage.EnemyCount;
         var stepsPerTurn = ActorSpeed + (stage.WithEnemies ? enemies * EnemySpeed : 0);
         return turns * stepsPerTurn > episodeOptions.MaxEpisodeSteps
             ? EpisodeForm.GetErrorOfAllSteps(episodeOptions.MaxEpisodeSteps, stepsPerTurn!.Value)
@@ -699,23 +739,49 @@ public sealed class TrainingForm
 
     /// <summary>What the server said about a value of a stage, wherever its row is now.</summary>
     internal string? GetStageRefusal<T>(
-        TrainingStageFields stage, string field, Func<StartTrainingStageDto, T> getSent, T value)
+        TrainingStageFields stage, string field, Func<StartTrainingStageDto, T> getSent, T value) =>
+        GetStageRefusal(stage, field, (_, sent) => getSent(sent), value);
+
+    /// <inheritdoc cref="Refusal.GetError"/>
+    internal string? GetRefusal<T>(string field, Func<StartTrainingDto, T> getSent, T value) =>
+        Failure is null ? null : new Refusal(start!.Training, Failure).GetError(field, getSent, value);
+
+    /// <summary>The distance is valid, but not in the narrowest stage with enemies.</summary>
+    private bool IsDistanceTooLarge => GetErrorOfWidths(EnemyDistance) is not null;
+
+    private string? GetErrorOfWidths(int? distance)
+    {
+        var (index, stage) = stages.Index()
+            .Where(row => row.Item.WithEnemies && TrainingStageFields.IsWithin(Options.Width, row.Item.Width))
+            .OrderBy(row => row.Item.Width)
+            .FirstOrDefault();
+        return stage is not null && distance >= stage.Width
+            ? $"Is {distance}, but must be smaller than the width of every stage with enemies, and stage {index + 1} has {stage.Width}: "
+                + "set a smaller distance, a wider stage, or a stage without enemies."
+            : null;
+    }
+
+    /// <summary>Everything that the numbers of the enemies depend on, except the setting itself. To compare two starts.</summary>
+    private static string GetMaps(StartTrainingDto training)
+    {
+        var stages = training.Stages!.Select(stage => $"{stage!.Width}x{stage.Height} {stage.WithEnemies} {stage.EnemyCount}");
+        return $"{training.BlockSharePercent} {training.Enemies?.Distance}: {string.Join(", ", stages)}";
+    }
+
+    private string? GetStageRefusal<T>(
+        TrainingStageFields stage, string field, Func<StartTrainingDto, StartTrainingStageDto, T> getSent, T value)
     {
         for (var index = 0; index < sentStages.Count; index++)
         {
             if (sentStages[index] == stage)
             {
-                return GetRefusal($"stages[{index}].{field}", sent => getSent(sent.Stages![index]!), value);
+                return GetRefusal($"stages[{index}].{field}", sent => getSent(sent, sent.Stages![index]!), value);
             }
         }
 
         // It was added after the start.
         return null;
     }
-
-    /// <inheritdoc cref="Refusal.GetError"/>
-    internal string? GetRefusal<T>(string field, Func<StartTrainingDto, T> getSent, T value) =>
-        Failure is null ? null : new Refusal(start!.Training, Failure).GetError(field, getSent, value);
 
     private void FillWith(EnemiesDto enemies, List<string> remarks)
     {
@@ -777,6 +843,7 @@ public sealed class TrainingForm
             EnemyValue = amount.Value,
             EnemySpeed = EnemySpeed,
             EnemyDistance = EnemyDistance,
+            BlockSharePercent = BlockSharePercent,
         };
     }
 
@@ -790,22 +857,33 @@ public sealed class TrainingForm
         && EnemyAmounts.GetError(EnemyOptions, EnemyWay, EnemyValue, NeedsEnemies) is null
         && (!HasEnemies
             || (LimitTexts.GetErrorOfRequired(EnemyOptions.Speed, query.EnemySpeed) is null
-                && LimitTexts.GetErrorOfRequired(EnemyOptions.Distance, query.EnemyDistance) is null));
+                && LimitTexts.GetErrorOfRequired(EnemyOptions.Distance, query.EnemyDistance) is null
+                && LimitTexts.GetErrorOfRequired(Options.BlockSharePercent, query.BlockSharePercent) is null));
 
     private static bool AsksForEnemies(ProposedStagesQueryDto query) => (query.EnemyValue ?? query.EnemyCount) > 0;
 
     private async Task ProposeAsync(
         ProposedStagesQueryDto query, Func<ProposedStagesQueryDto, Task<IReadOnlyList<ProposedStageDto>>> read)
     {
-        // Without enemies their fields are hidden and can have any text.
-        var sent = AsksForEnemies(query) ? query : query with { EnemySpeed = null, EnemyDistance = null };
+        // Without enemies their fields are hidden and can have any text, and the blocks count only for the room of the enemies.
+        var sent = AsksForEnemies(query)
+            ? query
+            : query with { EnemySpeed = null, EnemyDistance = null, BlockSharePercent = null };
+        var (last, lastFailure, askedVersion) = (asked, ProposalFailure, version);
         asked = query;
         ProposalFailure = null;
         IsProposing = true;
         try
         {
             var before = GetRows();
-            SetStages(await read(sent));
+            var answer = await read(sent);
+            if (IsOutdated())
+            {
+                Forget();
+                return;
+            }
+
+            SetStages(answer);
             // Stages that only follow a setting are no change of the user, who can have typed a name meanwhile.
             if (!isFollowing && !GetRows().SequenceEqual(before))
             {
@@ -814,12 +892,24 @@ public sealed class TrainingForm
         }
         catch (ApiException exception)
         {
+            if (IsOutdated())
+            {
+                Forget();
+                return;
+            }
+
             ProposalFailure = exception;
         }
         finally
         {
             IsProposing = false;
         }
+
+        // Every form is locked while a proposal is read that the user has asked for.
+        bool IsOutdated() => isFollowing && version != askedVersion;
+
+        // As if it was never asked for, so it is asked for again when the rows still need it.
+        void Forget() => (asked, ProposalFailure) = (last, lastFailure);
     }
 
     /// <summary>The first of those with the most cells, null when no stage has a valid size.</summary>
@@ -847,10 +937,11 @@ public sealed class TrainingForm
     private bool AreStagesChanged() =>
         !GetRows().SequenceEqual(
             proposed.Select(stage =>
-                ((int?)stage.Width, (int?)stage.Height, GetEpisodes(stage), (int?)stage.MaxTurns, IsMarked(stage))));
+                ((int?)stage.Width, (int?)stage.Height, GetEpisodes(stage), (int?)stage.MaxTurns, IsMarked(stage), (decimal?)null)));
 
-    private (int? Width, int? Height, int? Episodes, int? MaxTurns, bool IsMarked)[] GetRows() =>
-        [.. stages.Select(stage => (stage.Width, stage.Height, stage.Episodes, stage.MaxTurns, stage.IsMarked))];
+    private (int? Width, int? Height, int? Episodes, int? MaxTurns, bool IsMarked, decimal? TypedEnemyCount)[] GetRows() =>
+        [.. stages.Select(stage =>
+            (stage.Width, stage.Height, stage.Episodes, stage.MaxTurns, stage.IsMarked, stage.TypedEnemyCount))];
 
     private int? GetEpisodes(ProposedStageDto stage) => hasEpisodesOfUser ? appliedEpisodes : stage.Episodes;
 
@@ -918,6 +1009,9 @@ public sealed class TrainingForm
                     Episodes = stage.Episodes,
                     MaxTurns = stage.MaxTurns,
                     WithEnemies = HasEnemies ? stage.WithEnemies : null,
+                    EnemyCount = stage.WithEnemies
+                        ? EnemyAmounts.ToDto(EnemyWay.FixedNumber, stage.TypedEnemyCount).Count
+                        : null,
                 }),
             ],
         };

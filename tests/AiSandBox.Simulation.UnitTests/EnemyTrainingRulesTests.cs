@@ -367,7 +367,8 @@ public sealed class EnemyTrainingRulesTests
         {
             Enemies = settings.Enemies with { VisionRadius = item.EnemyRadius, Speed = item.EnemySpeed },
         };
-        var stages = item.Sizes.Select(size => new TrainingStageSettings(size.Width, size.Height, 100, 1, item.Enemies > 0)).ToArray();
+        var stages = item.Sizes.Zip(item.TypedEnemies, (size, typed) => new TrainingStageSettings(
+            size.Width, size.Height, 100, 1, item.Enemies > 0, typed)).ToArray();
 
         var name = Training.Create(999_999_999, new StartTrainingCommand(settings, 1, stages), 1, Now).Name;
 

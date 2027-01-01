@@ -52,7 +52,8 @@ internal static class EnemyAmounts
             : LimitTexts.GetErrorOfRequired(options.Value, value) ?? LimitTexts.GetErrorOfDecimals(options.ValueDecimals, value);
     }
 
-    /// <summary>The number on a map of this size. Null while the value is not valid. Can be more than are possible.</summary>
+    /// <summary>The number on a map of this size. Null while the value is not valid. Can be more than are possible, see
+    /// <see cref="EnemyRoom"/>.</summary>
     /// <param name="options">The limits.</param>
     /// <param name="way">What the value means.</param>
     /// <param name="value">As it stands in the field.</param>
@@ -61,17 +62,6 @@ internal static class EnemyAmounts
     public static int? GetCount(EnemyOptionsDto options, EnemyWay way, decimal? value, int? width, int? height) =>
         GetError(options, way, value) is null && (way == EnemyWay.FixedNumber || (width is not null && height is not null))
             ? new EnemyAmount(way, value!.Value).GetCount(width ?? 0, height ?? 0)
-            : null;
-
-    /// <summary>What is wrong with a valid value on a map of this size. Null: nothing.</summary>
-    /// <param name="amount">The way and the value.</param>
-    /// <param name="width">Within the limits.</param>
-    /// <param name="height">Within the limits.</param>
-    /// <param name="map">Where: <c>on a map</c>, <c>in stage 3</c>.</param>
-    public static string? GetErrorOfNumber(EnemyAmount amount, int width, int height, string map) =>
-        amount.GetCount(width, height) is var count and > EnemyAmount.MaxCount
-            ? $"Gives {Format.Count(count)} enemies {map} with {width}x{height}, but at most {EnemyAmount.MaxCount} are possible. "
-                + $"The largest value there is {Show(amount.GetLargestValue(width, height, EnemyAmount.MaxCount))}."
             : null;
 
     /// <summary>
@@ -90,8 +80,8 @@ internal static class EnemyAmounts
     /// <summary><c>1 enemy</c>, <c>9 enemies</c></summary>
     public static string GetText(int count) => $"{Format.Count(count)} {(count == 1 ? "enemy" : "enemies")}";
 
+    public static string Show(decimal value) => value.ToString("0.##", Format.Culture);
+
     private static LimitsDto GetLimitsOfCount(EnemyOptionsDto options, bool needsEnemies) =>
         needsEnemies ? options.Count with { Min = Math.Max(1, options.Count.Min) } : options.Count;
-
-    private static string Show(decimal value) => value.ToString("0.##", Format.Culture);
 }

@@ -1,0 +1,88 @@
+@* The number of enemies of one stage: the calculated one, until the user types another. A typed one has a button that sets it back;
+   emptying the field does the same. *@
+@using AiSandBox.UI.Web.Features.EpisodeForms
+<FieldPlace Setting="@(SettingTexts.StageEnemies with { Label = $"Enemies of stage {Number}" })" Layout="FieldLayout.Wide"
+            Hint="@Hint" Error="@GetError(Shown)" IsHoverable="false">
+    <MudNumericField @ref="field" T="decimal?" @attributes="context" Value="Shown" ValueChanged="SetAsync" Culture="Format.PointOnly"
+                     HideSpinButtons="true" Adornment="@(IsTyped ? Adornment.End : Adornment.None)"
+                     AdornmentIcon="@Icons.Material.Filled.Undo" OnAdornmentClick="ResetAsync"
+                     AdornmentAriaLabel="@($"Calculate the enemies of stage {Number} again")"
+                     AdornmentTooltip="Typed. Click to get the calculated number again"
+                     Validation="@(new Func<decimal?, string?>(GetError))" @oninput="KeepAsync" />
+</FieldPlace>
+
+@code {
+    private MudNumericField<decimal?> field = null!;
+
+    /// <summary>The text is no number. It stays there with its error.</summary>
+    private bool isUnreadable;
+
+    /// <summary>The user has just emptied the field.</summary>
+    private bool isEmptied;
+
+    [Parameter, EditorRequired]
+    public TrainingForm Form { get; set; } = null!;
+
+    /// <summary>One with enemies.</summary>
+    [Parameter, EditorRequired]
+    public TrainingStageFields Stage { get; set; } = null!;
+
+    /// <summary>From 1.</summary>
+    [Parameter, EditorRequired]
+    public int Number { get; set; }
+
+    /// <summary>The number was typed or set back.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback Changed { get; set; }
+
+    private bool IsTyped => isUnreadable || Stage.TypedEnemyCount is not null;
+
+    private decimal? Shown => isUnreadable || isEmptied ? null : Stage.TypedEnemyCount ?? Stage.EnemyCount;
+
+    private string? Hint => string.Join(", ", new[] { IsTyped ? "typed" : null, Stage.EnemyRoom?.Hint }.OfType<string>());
+
+    private string? GetError(decimal? value) => IsTyped ? Form.GetEnemyCountError(Stage, value) : null;
+
+    /// <summary>The user is typing, perhaps the number that stands there already: that is no new value.</summary>
+    private async Task KeepAsync()
+    {
+        if (Stage is { TypedEnemyCount: null, EnemyCount: { } count })
+        {
+            Stage.TypedEnemyCount = count;
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task SetAsync(decimal? value)
+    {
+        isUnreadable = value is null && field.ConversionError;
+        if (!isUnreadable)
+        {
+            Stage.TypedEnemyCount = value;
+        }
+
+        if (!IsTyped)
+        {
+            // When the field had the calculated number before, its Value would not change, and it would stay empty. So it gets the empty
+            // value first. It is drawn with it at the first await: one event draws only once until then.
+            isEmptied = true;
+            await Task.Yield();
+            isEmptied = false;
+        }
+
+        await Changed.InvokeAsync();
+    }
+
+    private async Task ResetAsync()
+    {
+        if (isUnreadable)
+        {
+            // Its text goes even when there is no calculated number to replace it.
+            isUnreadable = false;
+            await field.ResetAsync();
+        }
+
+        Stage.TypedEnemyCount = null;
+        await Changed.InvokeAsync();
+    }
+}

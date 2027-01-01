@@ -285,7 +285,9 @@ else
                         {
                             <th scope="col"><SettingName Setting="SettingTexts.StageWithEnemies" /></th>
                         }
-                        <th scope="col" style="text-align: right"><SettingName Setting="SettingTexts.StageEnemies" /></th>
+                        <th scope="col" style="@(form.HasEnemies ? "min-width: 8rem" : "text-align: right")">
+                            <SettingName Setting="SettingTexts.StageEnemies" />
+                        </th>
                         <th scope="col" style="text-align: right"><SettingName Setting="OfBothSides(SettingTexts.StageLongestEpisode)" /></th>
                         <th scope="col" style="text-align: right"><SettingName Setting="OfBothSides(SettingTexts.StagePenaltyPerStep)" /></th>
                         @if (!form.HasEnemies)
@@ -339,7 +341,16 @@ else
                                     </SettingHelp>
                                 </td>
                             }
-                            <td style="text-align: right">@Show(stage.EnemyCount)</td>
+                            <td style="@(stage.WithEnemies ? null : "text-align: right")">
+                                @if (stage.WithEnemies)
+                                {
+                                    <StageEnemiesField Form="form" Stage="stage" Number="number" Changed="FollowSettingsAsync" />
+                                }
+                                else
+                                {
+                                    @Show(stage.EnemyCount)
+                                }
+                            </td>
                             <td style="text-align: right">@ShowPerSide(side => Show(stage.GetLongestEpisode(side)))</td>
                             <td style="text-align: right">@ShowPerSide(side => Show(stage.GetPenaltyPerStep(side)))</td>
                             @if (!form.HasEnemies)
@@ -556,7 +567,10 @@ else
         await stages.ValidateAsync();
     }
 
-    /// <summary>Every change of a setting. The stages follow it as long as they are those that Host has proposed.</summary>
+    /// <summary>
+    /// Every change of a setting, and of the number of enemies of a stage: once it is set back, the stages can follow again. They follow
+    /// the settings as long as they are those that Host has proposed.
+    /// </summary>
     private async Task FollowSettingsAsync()
     {
         await ValidateAsync();

@@ -20,6 +20,11 @@ internal static class TrainingTexts
     public const string EpisodesRemarkWithEnemies =
         "A stage ends as soon as it has its number of episodes. Episodes that end at the same moment count too.";
 
+    /// <summary>The head of the column with <see cref="GetFewerEnemies"/>.</summary>
+    public static readonly SettingText FewerEnemies = new(
+        "Fewer enemies",
+        "In how many of all ended games of the stage the map had fewer enemies than set, because its walls left no room for more.");
+
     /// <summary>50x10</summary>
     public static string GetSize(int? width, int? height) => $"{width}x{height}";
 
@@ -81,6 +86,20 @@ internal static class TrainingTexts
             : CollisionTexts.GetEnemiesInEachOthersWay(
                 stage.EnemiesInEachOthersWay, CollisionTexts.NoEnemySteps + suffix, suffix);
     }
+
+    /// <summary>The number of enemies on the maps of a stage: <c>9</c>, or <c>10 (typed)</c> when it does not follow the setting.</summary>
+    public static string GetEnemyCount(TrainingStageDto stage) =>
+        $"{Format.Count(stage.EnemyCount)}{(stage.IsEnemyCountTyped ? " (typed)" : "")}";
+
+    /// <summary><c>12 of 4,000 games</c>: all ended ones of the stage, not only the latest. No data is never 0.</summary>
+    public static FigureText GetFewerEnemies(TrainingStageDto stage) => stage switch
+    {
+        { WithEnemies: false } => new FigureText(Format.None, CollisionTexts.NoEnemies),
+        { Episodes: 0 } => new FigureText("no games yet"),
+        { GamesWithFewerEnemies: { } games } =>
+            new FigureText($"{Format.Count(games)} of {Format.Count(stage.Episodes)} {(stage.Episodes == 1 ? "game" : "games")}"),
+        _ => new FigureText(Format.None, CollisionTexts.NotRecorded),
+    };
 
     /// <summary><c>10,412 / 10,000</c></summary>
     public static string GetEpisodes(TrainingStageDto stage) =>

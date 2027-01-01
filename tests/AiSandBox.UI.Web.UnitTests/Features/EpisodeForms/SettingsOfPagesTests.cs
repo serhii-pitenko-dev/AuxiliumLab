@@ -49,6 +49,7 @@ public sealed partial class SettingsOfPagesTests
     [
         SettingTexts.StageWidth with { Label = "Width of stage #" }, SettingTexts.StageHeight with { Label = "Height of stage #" },
         SettingTexts.StageEpisodes with { Label = "Episodes of stage #" }, SettingTexts.StageMaxTurns with { Label = "Turns of stage #" },
+        SettingTexts.StageEnemies with { Label = "Enemies of stage #" },
     ];
 
     private static SettingText WithEnemies => SettingTexts.StageWithEnemies with { Label = "Stage # with enemies" };

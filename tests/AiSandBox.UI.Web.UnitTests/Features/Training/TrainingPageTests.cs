@@ -2,6 +2,7 @@ using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.EpisodeForms;
+using AiSandBox.UI.Web.Features.Statistics;
 using AiSandBox.UI.Web.Features.Training.Details;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
@@ -83,7 +84,7 @@ public sealed class TrainingPageTests
         var page = Render(context);
 
         Assert.AreSequenceEqual(
-            ["2. 20x20", "10,000 / 10,000", "20.0%", "70.0%", "10.0%", "12.5%", "—", "—", "12.3", "1 min 0 s", "12.5 ms", "—", "not reached", "Run Start series"],
+            ["2. 20x20", "10,000 / 10,000", "20.0%", "70.0%", "10.0%", "12.5%", "—", "—", "—", "12.3", "1 min 0 s", "12.5 ms", "—", "not reached", "Run Start series"],
             page.GetRows(Stages)[1]);
         Assert.StartsWith("1. 10x10", page.GetRows(Stages)[0][0]);
         Assert.EndsWith("without enemies", page.GetRows(Stages)[0][0]);
@@ -149,6 +150,7 @@ public sealed class TrainingPageTests
             TestData.CreateStage(1, TrainingStageStates.Finished, 10_003, 0.59) with
             {
                 WithEnemies = true, ThresholdPercent = null, CaughtRate = 0.31, TurnLimitRate = 0.1, StepsPerGame = null,
+                GamesWithFewerEnemies = 0,
             }) with
             {
                 Learns = mode,
@@ -169,7 +171,7 @@ public sealed class TrainingPageTests
 
         Assert.AreEqual("Completed: all stages are done.", GetSummary(page));
         Assert.AreSequenceEqual(
-            ["1. 10x10", "10,003 / 10,000", "59.0%", "31.0%", "10.0%", "12.5%", "—", "—", "12.3", "1 min 0 s", "12.5 ms", "—", "finished", "Run Start series"],
+            ["1. 10x10", "10,003 / 10,000", "59.0%", "31.0%", "10.0%", "12.5%", "—", "—", "0 of 10,003 games", "12.3", "1 min 0 s", "12.5 ms", "—", "finished", "Run Start series"],
             page.GetRows(Stages)[0]);
         Assert.IsEmpty(page.FindAll("[aria-label^='Below the threshold']"));
         Assert.DoesNotContain("Threshold", page.Markup);
@@ -313,6 +315,35 @@ public sealed class TrainingPageTests
 
         // Without the explanation for screen readers.
         static string GetVisible(IElement item) => (item.QuerySelector("[tabindex='0']") ?? item).TextContent.Trim();
+    }
+
+    /// <summary>Spec 0023, requirement 9: the two dashes say why, and no data is never 0.</summary>
+    [TestMethod]
+    public async Task GamesWithFewerEnemiesAndTypedNumbersAreShown()
+    {
+        var played = TestData.CreateStage(1, TrainingStageStates.Finished, 4_000, 0.5) with { WithEnemies = true, EnemyCount = 9 };
+        await using var context = CreateContext(TestData.CreateTraining(
+            3,
+            TrainingStates.Completed,
+            TestData.CreateStage(1, TrainingStageStates.Finished, 3_000, 0.9),
+            played with { Number = 2, EnemyCount = 10, IsEnemyCountTyped = true, GamesWithFewerEnemies = 12 },
+            played with { Number = 3, GamesWithFewerEnemies = 0 },
+            played with { Number = 4, GamesWithFewerEnemies = null },
+            played with { Number = 5, State = TrainingStageStates.Waiting, Episodes = 0, GamesWithFewerEnemies = 0 }) with
+            {
+                Enemies = TestData.NoEnemies with { Count = 9 },
+            });
+
+        var page = Render(context);
+
+        Assert.AreSequenceEqual(
+            ["—", "12 of 4,000 games", "0 of 4,000 games", "—", "no games yet"], page.GetRows(Stages).Select(row => row[8]));
+        Assert.IsNotNull(page.FindAll($"{Stages} tbody tr")[3].Children[8].QuerySelector($"[aria-label='{CollisionTexts.NotRecorded}']"));
+        Assert.IsNotNull(page.FindAll($"{Stages} tbody tr")[0].Children[8].QuerySelector($"[aria-label='{CollisionTexts.NoEnemies}']"));
+        var settings = page.FindAll("table").Single(table => table.TextContent.Contains("Games at the same time", StringComparison.Ordinal));
+        Assert.AreSequenceEqual(
+            ["0", "10 (typed)", "9", "9", "9"],
+            settings.QuerySelectorAll("tbody tr").Select(row => row.Children[3].TextContent.Trim()));
     }
 
     /// <summary>AC-10 of spec 0015: the number tells two stages of one size apart.</summary>

@@ -216,7 +216,7 @@ public sealed class StartSimilarTrainingTests
 
         // Copied: it does not follow the settings any more, and no proposal replaces the stages.
         await page.SetAsync("Enemies: the value", "2");
-        page.WaitForAssertion(() => Assert.AreEqual("2", page.GetRows(Stages)[2][6]));
+        page.WaitForAssertion(() => Assert.AreEqual("2", page.GetValue("Enemies of stage 3")));
         Assert.AreEqual("80", page.GetValue("Threshold, % of found exits"));
         await page.SetAsync("Enemies: the value", "0");
         page.Click("Start");

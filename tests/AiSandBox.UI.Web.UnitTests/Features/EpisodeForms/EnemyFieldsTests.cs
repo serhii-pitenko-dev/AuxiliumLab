@@ -108,6 +108,7 @@ public sealed class EnemyFieldsTests
         var page = Render(context, isRun: true);
         await page.SetAsync("Maximum turns", "1000");
         await page.SetAsync(Count, "50");
+        await page.SetAsync(Distance, "1");
 
         page.WaitForAssertion(() => Assert.AreEqual(
             "At most 970: all actors together can make 100,000 steps.",
@@ -229,6 +230,84 @@ public sealed class EnemyFieldsTests
 
         void AssertNumber(string expected) => page.WaitForAssertion(
             () => Assert.AreEqual(expected, page.Find(".mud-input-adornment-text, .mud-input-adornment p").TextContent.Trim()));
+    }
+
+    /// <summary>Spec 0023, AC-9 and AC-11: the limit follows the size, the distance and the block share at once.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task RoomOnTheMapIsShownAndMoreEnemiesAreAnError(bool isRun)
+    {
+        await using var context = CreateContext();
+        var page = Render(context, isRun);
+        AssertText("at most 44");
+        Assert.IsFalse(page.IsHintOnlyWithFocus(Count));
+        await page.SetAsync(Count, "44");
+        AssertText("at most 44");
+        await page.SetAsync(Distance, "9");
+        AssertText("Gives 44 enemies on a map with 10x10, but at most 8 are possible. The largest value there is 8.");
+        page.Click("Run");
+        await context.AdvanceAsync(page, 1);
+        Assert.IsEmpty(sent);
+
+        await page.SetAsync(Count, "8");
+        AssertText("at most 8");
+        await page.SetAsync("Block share, %", "0");
+        AssertText("at most 9");
+        await page.SetAsync("Width", "9");
+        AssertText("Gives 8 enemies on a map with 9x10, but no enemy fits there at the distance 9 from the hero.");
+        await page.SetAsync(Count, "0");
+        AssertText("no enemy fits");
+        await page.SetAsync("Width", "10");
+        await page.SetAsync("Block share, %", "20");
+        await page.ChooseWayAsync(EnemyWay.PercentOfCells);
+        AssertText("at most 8; 0 to 50, at most 2 decimals");
+        await page.SetAsync(Count, "8.5");
+        AssertText("Gives 9 enemies on a map with 10x10, but at most 8 are possible. The largest value there is 8.49.");
+
+        void AssertText(string expected) =>
+            page.WaitForAssertion(() => Assert.AreEqual(expected, page.GetDescription(Count).TextContent.Trim()));
+    }
+
+    /// <summary>Spec 0023: Simulation refuses the number with a code of its own.</summary>
+    [TestMethod]
+    [DataRow(true, EnemyWay.FixedNumber, "enemies.count")]
+    [DataRow(true, EnemyWay.Per10x10BySide, "enemies.value")]
+    [DataRow(false, EnemyWay.FixedNumber, "enemies.count")]
+    [DataRow(false, EnemyWay.Per10x10BySide, "enemies.value")]
+    public async Task RefusedNumberStandsAtItsFieldUntilTheRoomChanges(bool isRun, EnemyWay way, string field)
+    {
+        await using var context = CreateContext();
+        context.Api.StartLiveRun = (_, _) => throw Refuse();
+        context.Api.StartSeries = (_, _, _) => throw Refuse();
+        var page = Render(context, isRun);
+        await page.ChooseWayAsync(way);
+        await page.SetAsync(Count, "2");
+
+        page.Click("Run");
+
+        page.WaitForAssertion(() => Assert.StartsWith("Not this.", page.GetDescription(Count).TextContent.Trim()));
+        await page.SetAsync(Distance, "4");
+        page.WaitForAssertion(() => Assert.AreEqual("false", page.GetInput(Count).GetAttribute("aria-invalid")));
+
+        ApiException Refuse() => TestData.Refused(field, "Not this.", ErrorCodes.InvalidEpisodeSetup);
+    }
+
+    /// <inheritdoc cref="RefusedNumberStandsAtItsFieldUntilTheRoomChanges"/>
+    [TestMethod]
+    public async Task RefusedNumberOfAPresetStandsAtItsField()
+    {
+        await using var context = CreateContext();
+        context.Api.SavePreset = (_, _) =>
+            throw TestData.Refused("enemies.count", "Not this.", ErrorCodes.InvalidEpisodeSetup);
+        var page = Render(context, isRun: false);
+        await page.SetAsync(Count, "2");
+
+        page.Click("Save as preset");
+        await page.WaitForElement(".mud-dialog input").ChangeAsync("Mine");
+        page.ClickDialog("Save");
+
+        page.WaitForAssertion(() => Assert.StartsWith("Not this.", page.GetDescription(Count).TextContent.Trim()));
     }
 
     /// <summary>The way of the preset is not lost without enemies.</summary>

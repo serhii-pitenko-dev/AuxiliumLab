@@ -50,6 +50,7 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
             ("enemyValue", query.EnemyValue),
             ("enemySpeed", query.EnemySpeed),
             ("enemyDistance", query.EnemyDistance),
+            ("blockSharePercent", query.BlockSharePercent),
         ];
         var given = values.Where(value => value.Value is not null).Select(value => FormattableString.Invariant($"{value.Name}={value.Value}"));
         return GetAsync<IReadOnlyList<ProposedStageDto>>(

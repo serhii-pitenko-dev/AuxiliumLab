@@ -370,12 +370,15 @@ public sealed class TrainingWithEnemiesPageTests
 
         await page.SetAsync("Turns of stage 1", "2500");
         await page.SetAsync("Turns of stage 2", "2500");
-        await page.SetAsync(Distance, "10");
-
         page.WaitForAssertion(() => Assert.Contains("At most 2,325: all actors together", page.GetRows(Stages)[1][4]));
         Assert.DoesNotContain("At most", page.GetRows(Stages)[0][4]);
+
+        // The distance is the first error and the only one: nobody knows how many enemies there will be.
+        await page.SetAsync(Distance, "10");
+        page.WaitForAssertion(() => Assert.DoesNotContain("At most", page.GetRows(Stages)[1][4]));
         Assert.StartsWith(
-            "Must be smaller than the width of every stage with enemies, but one has 10.",
+            "Is 10, but must be smaller than the width of every stage with enemies, and stage 2 has 10: set a smaller distance, a wider "
+            + "stage, or a stage without enemies.",
             page.GetDescription(Distance).TextContent.Trim());
         page.Click("Start");
         await context.AdvanceAsync(page, 2);
@@ -463,8 +466,105 @@ public sealed class TrainingWithEnemiesPageTests
         void AssertNumbers(params string[] expected) => page.WaitForAssertion(() =>
         {
             var column = page.FindAll($"{Stages} thead th").Select(cell => (cell.QuerySelector("[tabindex]") ?? cell).TextContent.Trim()).ToList().IndexOf("Enemies");
-            Assert.AreSequenceEqual(expected, page.GetRows(Stages).Select(row => row[column]));
+            // Only a stage with enemies has a field.
+            Assert.AreSequenceEqual(
+                expected,
+                page.FindAll($"{Stages} tbody tr").Select(row => row.Children[column]).Select(cell =>
+                    cell.QuerySelector("input")?.GetAttribute("value") ?? cell.TextContent.Trim()));
         });
+    }
+
+    /// <summary>
+    /// Spec 0023, AC-2: typed through the field, also the number that stands there already. Emptying the field and its button set it
+    /// back, and then the stages follow the settings again.
+    /// </summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task NumberOfAStageIsTypedAndSetBack(bool isEmptied)
+    {
+        const string field = "Enemies of stage 3";
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync(Count, "3");
+        page.WaitForAssertion(() => Assert.AreEqual("9", page.GetValue(field)));
+        Assert.AreEqual("at most 50", page.GetDescription(field).TextContent.Trim());
+        Assert.IsEmpty(page.GetInputs("Enemies of stage 1"));
+        var asked = GetProposals(context).Length;
+
+        await page.GetInput(field).InputAsync("9");
+        page.WaitForAssertion(() => Assert.AreEqual("typed, at most 50", page.GetDescription(field).TextContent.Trim()));
+        Assert.EndsWith("e3sm", page.GetValue("Name")!);
+        await page.SetAsync(Count, "4");
+        page.WaitForAssertion(() => Assert.AreEqual("4", page.GetValue("Enemies of stage 2")));
+        Assert.AreEqual("9", page.GetValue(field));
+        Assert.HasCount(asked, GetProposals(context));
+        await page.SetAsync(field, "51");
+        page.WaitForAssertion(() => Assert.AreEqual("Must be 1 to 50.", page.GetDescription(field).TextContent.Trim()));
+        page.Click("Start");
+        await context.AdvanceAsync(page, 1);
+        Assert.IsEmpty(sent);
+
+        if (isEmptied)
+        {
+            await page.SetAsync(field, "");
+        }
+        else
+        {
+            page.Click("Calculate the enemies of stage 3 again");
+        }
+
+        page.WaitForAssertion(() => Assert.AreEqual("12", page.GetValue(field)));
+        page.WaitForAssertion(() => Assert.HasCount(asked + 1, GetProposals(context)));
+        page.WaitForAssertion(() => Assert.AreEqual("at most 50", page.GetDescription(field).TextContent.Trim()));
+        Assert.EndsWith("e4s", page.GetValue("Name")!);
+
+        // Nothing else has changed, so the field does not stay empty although its number is the same as before.
+        await page.SetAsync(field, "");
+        page.WaitForAssertion(() => Assert.AreEqual("12", page.GetValue(field)));
+        Assert.IsNull(Start(page).Stages![2]!.EnemyCount);
+    }
+
+    [TestMethod]
+    public async Task TextThatIsNoNumberStaysWithItsErrorUntilItIsSetBack()
+    {
+        const string field = "Enemies of stage 2";
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync(Count, "3");
+        page.WaitForAssertion(() => Assert.AreEqual("3", page.GetValue(field)));
+
+        await page.SetAsync(field, "many");
+        page.WaitForAssertion(() => Assert.AreEqual("true", page.GetInput(field).GetAttribute("aria-invalid")));
+        await page.SetAsync("Vision radius", "6");
+        page.WaitForAssertion(() => Assert.AreEqual("true", page.GetInput(field).GetAttribute("aria-invalid")));
+        page.Click("Start");
+        await context.AdvanceAsync(page, 1);
+        Assert.IsEmpty(sent);
+
+        page.Click("Calculate the enemies of stage 2 again");
+        page.WaitForAssertion(() => Assert.AreEqual(
+            ("3", "false"), (page.GetValue(field), page.GetInput(field).GetAttribute("aria-invalid"))));
+        Assert.IsNull(Start(page).Stages![1]!.EnemyCount);
+    }
+
+    /// <summary>Spec 0023: Simulation refuses them with a code of its own.</summary>
+    [TestMethod]
+    [DataRow("enemies.value", Count)]
+    [DataRow("enemies.distance", Distance)]
+    [DataRow("stages[1].enemyCount", "Enemies of stage 2")]
+    public async Task RefusalOfSimulationStandsAtItsField(string field, string label)
+    {
+        await using var context = CreateContext();
+        context.Api.StartTraining = (_, _, _) => throw TestData.Refused(field, "Not this.", ErrorCodes.InvalidEpisodeSetup);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync(Count, "3");
+        page.WaitForAssertion(() => Assert.AreEqual("3", page.GetValue("Enemies of stage 2")));
+        await page.SetAsync("Enemies of stage 2", "5");
+
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.StartsWith("Not this.", page.GetDescription(label).TextContent.Trim()));
     }
 
     /// <summary>The form begins with another way.</summary>

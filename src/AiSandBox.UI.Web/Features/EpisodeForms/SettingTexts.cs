@@ -185,7 +185,8 @@ internal static class SettingTexts
 
     public static readonly SettingText StageEnemies = new(
         "Enemies",
-        "The number of enemies on the map of this stage, calculated from the setting above.");
+        "The number of enemies on the map of this stage. It follows from the setting above until you type another one; then it stays. "
+        + "Empty the field or click its arrow to get the calculated number again. Where the map has too little room, a game gets fewer.");
 
     public static readonly SettingText StageLongestEpisode = new(
         "Longest episode, steps",

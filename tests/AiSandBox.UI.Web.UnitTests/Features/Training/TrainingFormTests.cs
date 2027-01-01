@@ -229,9 +229,10 @@ public sealed class TrainingFormTests
             form.Remove(form.Stages[^1]);
         }
 
-        foreach (var (stage, size) in form.Stages.Zip(item.Sizes))
+        foreach (var (stage, size, typed) in form.Stages.Zip(item.Sizes, item.TypedEnemies))
         {
             SetSize(stage, size.Width, size.Height);
+            stage.TypedEnemyCount = typed;
         }
 
         Assert.AreEqual(item.Name, form.Name);

@@ -76,13 +76,13 @@ public sealed class ApiClientTests
 
         await client.GetProposedStagesAsync(query, TestContext.CancellationToken);
         await client.GetProposedStagesAsync(
-            query with { Learns = "Enemies", EnemyCount = 2, EnemySpeed = 4, EnemyDistance = 6 }, TestContext.CancellationToken);
+            query with { Learns = "Enemies", EnemyCount = 2, EnemySpeed = 4, EnemyDistance = 6, BlockSharePercent = 35 }, TestContext.CancellationToken);
 
         Assert.AreSequenceEqual(
             [
                 "/api/trainings/proposed-stages?width=30&height=20&actorSpeed=3",
                 "/api/trainings/proposed-stages?width=30&height=20&actorSpeed=3"
-                    + "&learns=Enemies&enemyCount=2&enemySpeed=4&enemyDistance=6",
+                    + "&learns=Enemies&enemyCount=2&enemySpeed=4&enemyDistance=6&blockSharePercent=35",
             ],
             requests);
     }

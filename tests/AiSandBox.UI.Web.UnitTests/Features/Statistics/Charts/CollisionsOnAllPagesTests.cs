@@ -142,7 +142,8 @@ public sealed class CollisionsOnAllPagesTests : ChartsPageTestBase
         var row = page.GetRows(".training-stages").Single();
         Assert.AreEqual("90.0%", row[2]);
         Assert.AreSequenceEqual(["—", "—", "—"], row[5..8]);
-        Assert.HasCount(3, page.FindAll($".training-stages [aria-label='{CollisionTexts.NotRecorded}']"));
+        // The fourth one is the count of games with fewer enemies.
+        Assert.HasCount(4, page.FindAll($".training-stages [aria-label='{CollisionTexts.NotRecorded}']"));
     }
 
     private static string Normalize(string text) =>
