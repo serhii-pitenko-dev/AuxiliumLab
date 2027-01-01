@@ -1,0 +1,8 @@
+@* The ring around the chosen actor, under it and over the tinted areas. *@
+@inherits MapLayer<MapObject>
+
+@{
+    var (x, y) = Geometry.GetCenter(Shown.Cell);
+}
+<circle class="map-highlight" cx="@MapGeometry.Text(x)" cy="@MapGeometry.Text(y)"
+        r="@MapGeometry.Text(Geometry.HighlightRadius)" stroke-width="@MapGeometry.Text(Geometry.HighlightWidth)" />

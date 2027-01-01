@@ -28,7 +28,7 @@ public sealed class FilledFormsTests
     {
         Episodes = 77, Width = 31, Height = 21, BlockSharePercent = 13, MaxTurns = 432, ActorSpeed = 4, VisionRadius = 7,
         Brain = "TrainedModel", ModelId = 3, ModelName = TestData.Model.Name, Enemies = Enemies, Seed = -12, Threads = 8,
-        RequestedThreads = 5, Recording = new RecordingSettingsDto { Outcome = "ExitReached", StepsFrom = 3, PathTo = 2.5m, Maximum = 9 },
+        RequestedThreads = 5, Recording = new RecordingSettingsDto { Outcome = "ExitReached", StepsFrom = 3, PathTo = 2.5m, Maximum = 9, WithProbabilities = true },
     };
 
     private TrainingDto training = TestData.CreateTraining(

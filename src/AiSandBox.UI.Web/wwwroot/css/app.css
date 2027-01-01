@@ -229,7 +229,7 @@ h1:focus {
     text-transform: none;
 }
 
-/* The player: the map on the left, the journal next to it, or under it when there is no room. */
+/* The player: the map on the left, the chosen actor and its journal next to it, or under it when there is no room. */
 .player {
     display: flex;
     flex-wrap: wrap;
@@ -237,10 +237,10 @@ h1:focus {
 }
 
 /*
- * With its journal as high as the window below the title of the page, so that it can be watched without scrolling.
+ * With its side as high as the window below the title of the page, so that it can be watched without scrolling.
  * 8.5rem: app bar, paddings and title.
  */
-.player-map, .journal {
+.player-map, .player-side {
     height: calc(100vh - 8.5rem - var(--unavailable-bar-height, 0rem));
     min-height: 24rem;
     min-width: 0;
@@ -268,18 +268,43 @@ h1:focus {
  * the map is still much wider than its 26rem then. The basis of the map is without the gap and one more pixel, so that rounding
  * does not break the line. The map grows 1000 times as fast, so it gets that pixel.
  */
-.journal {
+.player-side {
     display: flex;
     flex: 1 1 25%;
     flex-direction: column;
+    gap: 0.5rem;
     min-width: min(18rem, 100%);
 }
 
-.journal-title {
+.journal {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* As high with a reason as with the numbers, so that the journal does not jump while the player plays. */
+.actor-panel-body {
+    min-height: 4.5rem;
+}
+
+/* The nine actions where they lead to, as on the map. */
+.actor-moves {
+    display: grid;
+    font-variant-numeric: tabular-nums;
+    gap: 0 0.5rem;
+    grid-template:
+        "up-left up up-right" 1.5rem
+        "left stay right" 1.5rem
+        "down-left down down-right" 1.5rem / 1fr 1fr 1fr;
+}
+
+/* The arrows can come from another font with another height. */
+.actor-moves > span {
     align-items: center;
     display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
+    gap: 0.25rem;
+    justify-content: center;
 }
 
 .journal-end {
@@ -313,6 +338,52 @@ h1:focus {
     width: 100%;
 }
 
+/* With a second line for the nine actions. This height is also in JournalList.razor. */
+.journal-line.journal-line-with-shares {
+    height: 56px;
+    padding: 0 0.25rem;
+}
+
+.journal-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Nine equal columns that are wide enough for 100% in the narrowest journal. */
+.journal-shares {
+    display: grid;
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+    grid-template-columns: repeat(9, 1fr);
+    height: 28px;
+    letter-spacing: 0;
+    line-height: 13px;
+}
+
+.journal-share {
+    border: 1px solid transparent;
+    border-radius: 3px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    text-align: center;
+}
+
+/* The action that was made: a frame, so not only a color. */
+.journal-share-made {
+    border-color: currentColor;
+    font-weight: 700;
+}
+
+.journal-no-data, .journal-empty {
+    color: var(--mud-palette-text-secondary);
+}
+
+.journal-empty {
+    padding: 0.25rem 0.5rem;
+}
+
 button.journal-line:hover {
     background: var(--mud-palette-action-default-hover);
 }
@@ -330,6 +401,8 @@ button.journal-line:hover {
     display: block;
     height: 100%;
     letter-spacing: 0;
+    /* The ring around an actor at the edge is a bit wider than its cell. */
+    overflow: visible;
     width: 100%;
 }
 
@@ -370,6 +443,12 @@ button.journal-line:hover {
 .map-vision {
     fill: var(--map-actor-color);
     fill-opacity: 0.22;
+}
+
+/* The chosen actor: a dark ring with a light inside, so that it is seen on every area and not only by its color. */
+.map-highlight {
+    fill: #ffeb3b;
+    stroke: #000000;
 }
 
 .map-actor {
@@ -419,6 +498,10 @@ button.journal-line:hover {
 
 .map-pointer {
     position: absolute;
+}
+
+.map-pointer-actor {
+    cursor: pointer;
 }
 
 .map-pointer-cell {

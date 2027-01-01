@@ -73,6 +73,10 @@ public sealed class EpisodePlayer : IDisposable
         created = time.GetTimestamp();
         Progress = progress;
         Journal = new Journal(this, source);
+        NextMove = new NextMove(this, source, () => Changed?.Invoke());
+
+        // Before everybody who shows it.
+        Changed += NextMove.Update;
     }
 
     /// <summary>Something that is shown has changed.</summary>
@@ -110,6 +114,18 @@ public sealed class EpisodePlayer : IDisposable
     internal bool CanStepForward => (Target ?? Shown) < Progress.Steps;
 
     internal Journal Journal { get; }
+
+    /// <summary>Of the chosen actor.</summary>
+    internal NextMove NextMove { get; }
+
+    /// <summary>The hero first, then the enemies by their numbers. Empty until the first map has been read.</summary>
+    internal IReadOnlyList<ViewedActorDto> Actors { get; private set; } = [];
+
+    /// <summary>Whose journal and next move are shown.</summary>
+    internal ActorChoice Choice { get; private set; } = ActorChoice.Hero;
+
+    /// <summary>Null for <see cref="ActorChoice.All"/>, and until the first map has been read.</summary>
+    internal ViewedActorDto? ChosenActor => Actors.FirstOrDefault(actor => ActorChoice.Of(actor) == Choice);
 
     /// <summary>Grows with every <see cref="GoToAsync"/>.</summary>
     internal int Jumps { get; private set; }
@@ -157,6 +173,18 @@ public sealed class EpisodePlayer : IDisposable
         place.Cancel();
         place.Dispose();
         Journal.Dispose();
+        NextMove.Dispose();
+    }
+
+    /// <summary>Another actor is chosen. Whatever is still being read for the one before is dropped.</summary>
+    internal void Choose(ActorChoice choice)
+    {
+        if (!isClosed && Choice != choice)
+        {
+            Choice = choice;
+            Journal.DropActor();
+            Changed?.Invoke();
+        }
     }
 
     /// <summary>Shows the initial state.</summary>
@@ -306,6 +334,7 @@ public sealed class EpisodePlayer : IDisposable
         if (map is not null)
         {
             Map = EpisodeMap.From(map);
+            Actors = map.Actors;
             if (step == 0)
             {
                 initial = Map;
@@ -543,7 +572,7 @@ public sealed class EpisodePlayer : IDisposable
     }
 
     /// <summary>Ends without a word when the token was cancelled, also when the read did not obey it.</summary>
-    private async Task RunAsync(Func<CancellationToken, Task> work, CancellationToken token)
+    internal async Task RunAsync(Func<CancellationToken, Task> work, CancellationToken token)
     {
         try
         {

@@ -5,13 +5,18 @@
     @if (Player.Map is { } map)
     {
         <MapView Map="map" Trail="Player.Trail" IsVisionShown="View.IsVisionShown"
-                 IsEnemyVisionShown="View.IsEnemyVisionShown" IsExploredShown="View.IsExploredShown" />
+                 IsEnemyVisionShown="View.IsEnemyVisionShown" IsExploredShown="View.IsExploredShown"
+                 ChosenActor="View.ChosenActor" ActorClicked="ActorChosen" />
     }
 </div>
 
 @code {
     [Parameter, EditorRequired]
     public PlayerView View { get; set; } = null!;
+
+    /// <summary>With a click on it.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<ActorChoice> ActorChosen { get; set; }
 
     /// <summary>Both are other objects after every step.</summary>
     protected override object GetShown() => (Player.Map, Player.Trail);

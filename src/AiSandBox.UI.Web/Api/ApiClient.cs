@@ -93,10 +93,10 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         Guid id, int from, int take, CancellationToken cancellationToken) =>
         GetAsync<PagedListDto<ViewedStepDto>>($"api/live-runs/{id}/steps?from={from}&take={take}", cancellationToken);
 
-    public Task<PagedListDto<ViewedStepDto>> GetLiveRunHeroStepsAsync(
-        Guid id, int before, int take, CancellationToken cancellationToken) =>
+    public Task<PagedListDto<ViewedStepDto>> GetLiveRunActorStepsAsync(
+        Guid id, StepRangeDto range, CancellationToken cancellationToken) =>
         GetAsync<PagedListDto<ViewedStepDto>>(
-            $"api/live-runs/{id}/steps?{GetHeroQuery(before, take)}", cancellationToken);
+            $"api/live-runs/{id}/steps?{GetQuery(range)}", cancellationToken);
 
     public Task<ViewedMapDto> GetLiveRunStateAsync(Guid id, int step, CancellationToken cancellationToken) =>
         GetAsync<ViewedMapDto>($"api/live-runs/{id}/state?step={step}", cancellationToken);
@@ -151,10 +151,10 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         GetAsync<PagedListDto<ViewedStepDto>>(
             $"api/series/{seriesId}/recordings/{episode}/steps?from={from}&take={take}", cancellationToken);
 
-    public Task<PagedListDto<ViewedStepDto>> GetRecordingHeroStepsAsync(
-        long seriesId, int episode, int before, int take, CancellationToken cancellationToken) =>
+    public Task<PagedListDto<ViewedStepDto>> GetRecordingActorStepsAsync(
+        long seriesId, int episode, StepRangeDto range, CancellationToken cancellationToken) =>
         GetAsync<PagedListDto<ViewedStepDto>>(
-            $"api/series/{seriesId}/recordings/{episode}/steps?{GetHeroQuery(before, take)}", cancellationToken);
+            $"api/series/{seriesId}/recordings/{episode}/steps?{GetQuery(range)}", cancellationToken);
 
     public Task<ViewedMapDto> GetRecordingStateAsync(
         long seriesId, int episode, int step, CancellationToken cancellationToken) =>
@@ -184,7 +184,13 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         .. filter.Unfinished == true ? ["unfinished=true"] : Array.Empty<string>(),
     ];
 
-    private static string GetHeroQuery(int before, int take) => $"before={before}&take={take}&actor={StepRangeDto.Hero}";
+    private static string GetQuery(StepRangeDto range)
+    {
+        (string Name, object? Value)[] values =
+            [("from", range.From), ("before", range.Before), ("take", range.Take), ("actor", range.Actor)];
+        return string.Join('&', values.Where(value => value.Value is not null)
+            .Select(value => FormattableString.Invariant($"{value.Name}={value.Value}")));
+    }
 
     private async Task<T> GetAsync<T>(string address, CancellationToken cancellationToken)
     {

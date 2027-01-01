@@ -1,5 +1,6 @@
 using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Features.EpisodeForms;
+using AiSandBox.UI.Web.Features.Sandbox.Player;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
 using Bunit;
@@ -76,6 +77,16 @@ internal static class PageParts
         {
             part.GetInput("Preset").Click();
             page.WaitForElement(".preset-lines button");
+        }
+
+        /// <summary>Opens the list of the actors in the player, clicks one and returns the texts of all that were in the list.</summary>
+        public string[] ChooseActor(string name)
+        {
+            page.FindComponent<MudSelect<ActorChoice>>().Find("div.mud-input-control").MouseDown();
+            var items = page.WaitForElements(".mud-popover-open .mud-list-item");
+            var texts = items.Select(item => item.TextContent.Trim()).ToArray();
+            items.Single(item => item.TextContent.Trim() == name).Click();
+            return texts;
         }
 
         public bool HasButton(string text) => page.FindAll("button").Any(button => button.TextContent.Trim() == text);

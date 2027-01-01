@@ -265,6 +265,11 @@ internal static class SettingTexts
         "Maximum recordings",
         "At most this many episodes of the series are recorded.");
 
+    public static readonly SettingText RecordMoveProbabilities = new(
+        "Record move probabilities",
+        "Saves with every step how likely each of the nine actions was for the trained model, so that the player can show it later. "
+        + "It works only for actors with a trained model. The recordings need more memory and space in the database.");
+
     /// <summary>By the name that the trainer reports.</summary>
     private static readonly Dictionary<string, string> LearningParameters = new(StringComparer.Ordinal)
     {

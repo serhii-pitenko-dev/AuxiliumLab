@@ -319,7 +319,8 @@ public sealed class DeleteInEveryListTests
         });
         // For the player of an opened recording.
         api.Map = (_, token) => TestData.NeverAsync<ViewedMapDto>(token);
-        api.Steps = api.HeroSteps = (_, _, token) => TestData.NeverAsync<PagedListDto<ViewedStepDto>>(token);
+        api.Steps = (_, _, token) => TestData.NeverAsync<PagedListDto<ViewedStepDto>>(token);
+        api.ActorSteps = (_, token) => TestData.NeverAsync<PagedListDto<ViewedStepDto>>(token);
         api.TrainingCommand = api.SeriesCommand = api.DeleteRecording = _ =>
         {
             var id = long.Parse(api.Calls[^1].Split(' ')[^1], System.Globalization.CultureInfo.InvariantCulture);

@@ -16,6 +16,14 @@ internal static class JournalTexts
     public static string GetLine(ViewedStepDto step, PositionDto? exit, EpisodeMap? map = null) =>
         $"Step {Format.Count(step.Number)} · Turn {Format.Count(step.Turn)} · {GetActor(step.Actor, map)}: {GetAction(step, exit)}";
 
+    /// <summary>The whole line, for when the list is too narrow, and its probabilities with the names of the actions.</summary>
+    public static string GetTooltip(JournalLine line) => line.Move switch
+    {
+        null => line.Text,
+        { Probabilities: { } probabilities } => $"{line.Text}\nProbabilities: {MoveShares.GetText(MoveShares.Get(probabilities))}",
+        _ => $"{line.Text}\nProbabilities: no data",
+    };
+
     /// <summary><c>Hero</c> or <c>Enemy 2</c>. Without enemies there is only one actor: <c>Actor 1</c>.</summary>
     public static string GetActor(int actor, EpisodeMap? map) =>
         map is not { HasEnemies: true } ? $"Actor {actor}"

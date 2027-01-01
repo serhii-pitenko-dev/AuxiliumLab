@@ -220,7 +220,31 @@ public sealed class StartSeriesPageTests
         Click(page, "Run");
 
         page.WaitForAssertion(() => Assert.HasCount(1, sent));
-        Assert.AreEqual(new RecordingSettingsDto { Maximum = 100 }, sent[0].Series.Recording);
+        Assert.AreEqual(new RecordingSettingsDto { Maximum = 100, WithProbabilities = false }, sent[0].Series.Recording);
+    }
+
+    [TestMethod]
+    public async Task ProbabilitiesAreSentWithEverySeriesAndOnlyWhenItRecords()
+    {
+        const string label = "Record move probabilities";
+        await using var context = CreateContext();
+        StartAll(context);
+        var page = context.RenderPage<StartSeriesPage>();
+        Click(page, "Add a row");
+        Assert.DoesNotContain(label, page.Markup);
+        await SwitchAsync(page, "Record episodes", isOn: true);
+        await SwitchAsync(page, label, isOn: true);
+
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(2, sent));
+        Assert.IsTrue(sent.All(start => start.Series.Recording!.WithProbabilities == true));
+
+        await SwitchAsync(page, "Record episodes", isOn: false);
+        Assert.DoesNotContain(label, page.FindComponent<BatchSettings>().Markup);
+        Click(page, "Add a row");
+        Click(page, "Run");
+        page.WaitForAssertion(() => Assert.HasCount(3, sent));
+        Assert.IsNull(sent[2].Series.Recording);
     }
 
     [TestMethod]

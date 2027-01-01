@@ -1,3 +1,4 @@
+using System.Globalization;
 using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.Sandbox.Player;
@@ -15,10 +16,12 @@ internal sealed class LiveRunSource(IApiClient api, ApiReader reader, Guid id, A
         reader.ReadUntilAvailableAsync(
             token => api.GetLiveRunStepsAsync(id, from, take, token), cancellationToken, needsDatabase: false);
 
-    public Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(
-        int before, int take, CancellationToken cancellationToken) =>
-        reader.ReadUntilAvailableAsync(
-            token => api.GetLiveRunHeroStepsAsync(id, before, take, token), cancellationToken, needsDatabase: false);
+    public Task<PagedListDto<ViewedStepDto>> ReadActorStepsAsync(
+        int actor, int before, int take, CancellationToken cancellationToken) =>
+        ReadActorStepsAsync(actor, new StepRangeDto { Before = before, Take = take }, cancellationToken);
+
+    public Task<PagedListDto<ViewedStepDto>> ReadNextStepAsync(int actor, int from, CancellationToken cancellationToken) =>
+        ReadActorStepsAsync(actor, new StepRangeDto { From = from, Take = 1 }, cancellationToken);
 
     public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
         reader.ReadUntilAvailableAsync(
@@ -31,5 +34,13 @@ internal sealed class LiveRunSource(IApiClient api, ApiReader reader, Guid id, A
         cancellationToken.ThrowIfCancellationRequested();
         show(liveRun);
         return ShownLiveRun.GetProgress(liveRun);
+    }
+
+    private Task<PagedListDto<ViewedStepDto>> ReadActorStepsAsync(
+        int actor, StepRangeDto range, CancellationToken cancellationToken)
+    {
+        var ofActor = range with { Actor = actor.ToString(CultureInfo.InvariantCulture) };
+        return reader.ReadUntilAvailableAsync(
+            token => api.GetLiveRunActorStepsAsync(id, ofActor, token), cancellationToken, needsDatabase: false);
     }
 }

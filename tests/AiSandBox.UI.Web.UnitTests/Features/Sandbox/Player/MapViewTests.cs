@@ -341,6 +341,108 @@ public sealed class MapViewTests
         }
     }
 
+    /// <summary>Spec 0023, requirement 15: over the areas and under the actors, and drawn again only when this actor has moved.</summary>
+    [TestMethod]
+    public async Task RingIsAroundTheChosenActorAlsoWhereTheHeroDoesNotSeeIt()
+    {
+        await using var context = new UiTestContext();
+        var state = CreateMapWithEnemies([new(0, 0, 3)]);
+        var map = Render(context, state, OneMove);
+        Assert.IsEmpty(map.FindAll(".map-highlight"));
+
+        // The hero sees only two cells below; enemy 2 is in the upper left corner.
+        map.Render(parameters => parameters.Add(view => view.ChosenActor, ActorChoice.Enemy(2)));
+        AssertRing("0.5", "0.5");
+        var all = map.FindAll("*").ToList();
+        string[] layers = [".map-enemy-vision", ".map-vision", ".map-highlight", ".map-enemy", ".map-actor", ".map-trail"];
+        var places = layers.Select(layer => all.FindIndex(item => item.Matches(layer))).ToList();
+        Assert.DoesNotContain(-1, places);
+        Assert.AreSequenceEqual(places.Order(), places);
+
+        var ring = map.FindComponent<MapHighlight>();
+        var before = ring.RenderCount;
+        state = state.Move([(4, new(3, 1))], state.Visible, state.Explored, state.EnemyView);
+        map.Render(parameters => parameters.Add(view => view.Map, state));
+        Assert.AreEqual(before, ring.RenderCount);
+        state = state.Move([(9, new(1, 2))], state.Visible, state.Explored, state.EnemyView);
+        map.Render(parameters => parameters.Add(view => view.Map, state));
+        AssertRing("1.5", "0.5");
+
+        map.Render(parameters => parameters.Add(view => view.ChosenActor, ActorChoice.Hero));
+        AssertRing("0.5", "2.5");
+        map.Render(parameters => parameters.Add(view => view.ChosenActor, ActorChoice.All));
+        Assert.IsEmpty(map.FindAll(".map-highlight"));
+
+        void AssertRing(string x, string y)
+        {
+            var drawn = map.FindAll(".map-highlight").Single();
+            Assert.AreEqual((x, y), (drawn.GetAttribute("cx"), drawn.GetAttribute("cy")));
+        }
+    }
+
+    [TestMethod]
+    [DataRow(2, 1)]
+    [DataRow(10, 10)]
+    [DataRow(150, 100)]
+    public void RingIsOutsideOfTheCornersOfAnEnemyAtEverySize(int width, int height)
+    {
+        var geometry = new MapGeometry(width, height);
+        var corner = Math.Sqrt(2) * geometry.EnemySize / 2;
+        Assert.IsGreaterThan(corner, geometry.HighlightRadius - (geometry.HighlightWidth / 2));
+    }
+
+    /// <summary>The position is that of the release, which has parts of a pixel: a cell here has 2.67 x 3 pixels.</summary>
+    [TestMethod]
+    public async Task ClickChoosesTheActorOfTheCellAndTheEnemyWhenItHasCaughtTheHero()
+    {
+        await using var context = new UiTestContext();
+        context.Services.AddScoped<IResizeObserverFactory, FixedSizeObserverFactory>();
+        var clicked = new List<ActorChoice>();
+        var state = EpisodeMap.From(new(
+            150,
+            100,
+            [
+                new MapObjectDto { Id = 1, Kind = "actor", X = 70, Y = 40 },
+                new MapObjectDto { Id = 2, Kind = "exit", X = 149, Y = 0 },
+                new MapObjectDto { Id = 5, Kind = "enemy", X = 72, Y = 40 },
+                new MapObjectDto { Id = 8, Kind = "enemy", X = 149, Y = 99 },
+            ],
+            Visible: [new(40, 70, 70)],
+            Explored: [new(40, 70, 70)],
+            new EnemyViewDto([], SeesWholeMap: false, SeesHero: false),
+            Actors: []));
+        var map = context.Render<MapView>(parameters => parameters
+            .Add(view => view.Map, state).Add(view => view.Trail, Trail.Empty)
+            .Add(view => view.ActorClicked, clicked.Add));
+        var pointer = map.FindComponent<MapPointer>();
+        var before = pointer.RenderCount;
+
+        await ClickAsync(70, 40);
+        await ClickAsync(71, 40);
+        await ClickAsync(72, 40);
+        await ClickAsync(149, 0);
+        await ClickAsync(149, 99);
+        Assert.AreSequenceEqual([ActorChoice.Hero, ActorChoice.Enemy(1), ActorChoice.Enemy(2)], clicked);
+        Assert.AreEqual(before, pointer.RenderCount);
+
+        map.Render(parameters => parameters.Add(
+            view => view.Map, state.Move([(8, new(70, 40))], state.Visible, state.Explored, state.EnemyView)));
+        await ClickAsync(70, 40);
+        Assert.AreEqual(ActorChoice.Enemy(2), clicked[^1]);
+
+        // At the far end of the cell, where whole pixels can belong to the one before.
+        async Task ClickAsync(int x, int y)
+        {
+            var element = map.Find(".map-pointer");
+            await element.TriggerEventAsync("onpointerup", new PointerEventArgs
+            {
+                OffsetX = (x + 0.02) * 400 / 150, OffsetY = (99 - y + 0.02) * 3,
+            });
+            await element.TriggerEventAsync("onpointerleave", new PointerEventArgs());
+            await element.ClickAsync();
+        }
+    }
+
     private static List<CellRunDto> ToRuns(HashSet<PositionDto> cells)
     {
         var runs = new List<CellRunDto>();
@@ -394,14 +496,14 @@ public sealed class MapViewTests
         Actors: []));
 
     /// <summary>Every element is 400 x 300 pixels.</summary>
-    private sealed class FixedSizeObserverFactory : IResizeObserverFactory
+    internal sealed class FixedSizeObserverFactory : IResizeObserverFactory
     {
         public IResizeObserver Create() => new FixedSizeObserver();
 
         public IResizeObserver Create(ResizeObserverOptions options) => new FixedSizeObserver();
     }
 
-    private sealed class FixedSizeObserver : IResizeObserver
+    internal sealed class FixedSizeObserver : IResizeObserver
     {
         private static readonly BoundingClientRect Size = new() { Width = 400, Height = 300 };
 

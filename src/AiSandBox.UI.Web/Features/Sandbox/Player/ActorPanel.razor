@@ -1,0 +1,33 @@
+@* The chosen actor and the probabilities of its next move, or why there are none. *@
+@inherits PlayerPart
+
+@if (Player.Map is not null)
+{
+    <section class="actor-panel" aria-label="Chosen actor">
+        <MudText Typo="Typo.subtitle2" HtmlTag="h2">@ActorPanelTexts.GetTitle(Player)</MudText>
+        <div class="@(Player.ChosenActor is { HasModel: true } ? "actor-panel-body" : null)">
+            @if (ActorPanelTexts.GetReason(Player.NextMove) is { } reason)
+            {
+                <MudText Typo="Typo.body2">@reason</MudText>
+            }
+            else if (Player.NextMove.Step is { Probabilities: { } probabilities })
+            {
+                <div class="actor-moves">
+                    @foreach (var share in MoveShares.Get(probabilities))
+                    {
+                        <span @key="share.Action" title="@share.Action" style="grid-area: @share.Action">
+                            <span aria-hidden="true">@share.Sign</span>
+                            <span class="mud-sr-only">@share.Action</span>
+                            @share.Percent
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    protected override object GetShown() => (Player.Map is null, Player.Choice, Player.NextMove.State, Player.NextMove.Step,
+        Player.NextMove.Failure);
+}

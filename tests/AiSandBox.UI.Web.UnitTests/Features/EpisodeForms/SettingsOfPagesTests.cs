@@ -130,6 +130,7 @@ public sealed partial class SettingsOfPagesTests
                 hasSameSeed ? SettingTexts.Seed with { Label = "Seed of all series" } : SettingTexts.Seed,
                 SettingTexts.RecordEpisodes, SettingTexts.RecordingOutcome, SettingTexts.RecordingStepsFrom, SettingTexts.RecordingStepsTo,
                 SettingTexts.RecordingPathFrom, SettingTexts.RecordingPathTo, SettingTexts.RecordingMaximum,
+                SettingTexts.RecordMoveProbabilities,
             ]));
 
         Task SwitchAsync(string label, bool isOn) => page.FindAll("label").Single(item => item.TextContent.Trim() == label)

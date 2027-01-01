@@ -1,0 +1,24 @@
+@* The list of the actors. A click on an actor of the map does the same. Apart from the panel, which changes with the steps. *@
+@inherits PlayerPart
+
+@if (Player.Map is { HasEnemies: true })
+{
+    <MudSelect T="ActorChoice" Label="Actor" Dense="true" Margin="Margin.Dense" Class="flex-grow-0"
+               Value="View.ChosenActor" ValueChanged="ActorChosen">
+        @foreach (var actor in ActorChoice.GetList(Player.Actors))
+        {
+            <MudSelectItem @key="actor" T="ActorChoice" Value="actor" />
+        }
+    </MudSelect>
+}
+
+@code {
+    /// <summary>Of the page, so it outlives this component.</summary>
+    [Parameter, EditorRequired]
+    public PlayerView View { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public EventCallback<ActorChoice> ActorChosen { get; set; }
+
+    protected override object GetShown() => (Player.Map is null, Player.Actors);
+}

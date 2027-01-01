@@ -5,7 +5,7 @@ namespace AiSandBox.UI.Web.UnitTests.Features.Sandbox;
 /// <summary>
 /// An episode as Host answers with it: actor 1 walks at random in a small map with a block and the exit. The map after a step
 /// is calculated from the steps here, not with code of the UI. There can be enemies with the ids 5, 6, 7..., which walk the same
-/// way and go through each other and through the actor.
+/// way and go through each other and through the actor. Actors with a trained model have probabilities, other ones at each step.
 /// </summary>
 internal sealed class TestEpisode
 {
@@ -20,11 +20,18 @@ internal sealed class TestEpisode
     /// <summary>Of all actors after each step, the hero first.</summary>
     private readonly List<PositionDto[]> cells;
 
+    private readonly bool heroHasModel;
+    private readonly bool enemiesHaveModel;
+
     /// <param name="steps">The length, over all actors.</param>
     /// <param name="speed">The most steps of an actor in a turn.</param>
     /// <param name="enemies">Their number.</param>
-    public TestEpisode(int steps, int speed = 3, int enemies = 0)
+    /// <param name="heroHasModel">The hero plays with a trained model.</param>
+    /// <param name="enemiesHaveModel">The same for the enemies.</param>
+    public TestEpisode(int steps, int speed = 3, int enemies = 0, bool heroHasModel = false, bool enemiesHaveModel = false)
     {
+        this.heroHasModel = heroHasModel;
+        this.enemiesHaveModel = enemiesHaveModel;
         cells = [[new(0, 0), .. Enumerable.Range(0, enemies).Select(index => new PositionDto(index % Width, 3))]];
         var random = new Random(steps);
         var turn = 1;
@@ -54,7 +61,8 @@ internal sealed class TestEpisode
             after[actor] = result == "moved" ? to : from;
             cells.Add(after);
             Steps.Add(new ViewedStepDto(
-                number, turn, id, from, action, result, changes, GetVisible(number), GetNewlySeen(number), GetEnemyView(number)));
+                number, turn, id, from, action, result, changes, GetVisible(number), GetNewlySeen(number), GetEnemyView(number),
+                (actor == 0 ? heroHasModel : enemiesHaveModel) ? GetProbabilities(number) : null));
             if (++inTurn == speed || action == "stay")
             {
                 actor = (actor + 1) % after.Length;
@@ -113,8 +121,8 @@ internal sealed class TestEpisode
         GetExplored(step),
         GetEnemyView(step),
         [
-            new(1, ActorSides.Hero, Number: null, HasModel: false),
-            .. cells[step].Skip(1).Select((_, index) => new ViewedActorDto(FirstEnemy + index, ActorSides.Enemy, index + 1, HasModel: false)),
+            new(1, ActorSides.Hero, Number: null, heroHasModel),
+            .. cells[step].Skip(1).Select((_, index) => new ViewedActorDto(FirstEnemy + index, ActorSides.Enemy, index + 1, enemiesHaveModel)),
         ]);
 
     /// <param name="from">The first step.</param>
@@ -126,13 +134,24 @@ internal sealed class TestEpisode
         return new PagedListDto<ViewedStepDto>([.. played.Skip(from - 1).Take(take)], played.Count);
     }
 
-    /// <summary>The last steps of the hero before a number.</summary>
-    public PagedListDto<ViewedStepDto> GetHeroSteps(int before, int take, int? total = null)
+    /// <summary>The steps of one actor, as Host answers.</summary>
+    public PagedListDto<ViewedStepDto> GetActorSteps(StepRangeDto range, int? total = null)
     {
         var played = Steps.Take(total ?? Steps.Count).ToList();
+        var ofActor = played.Where(step => $"{step.Actor}" == range.Actor);
         return new PagedListDto<ViewedStepDto>(
-            [.. played.Where(step => step.Actor == 1 && step.Number < before).TakeLast(take)], played.Count);
+            range.Before is { } before
+                ? [.. ofActor.Where(step => step.Number < before).TakeLast(range.Take!.Value)]
+                : [.. ofActor.Where(step => step.Number >= range.From).Take(range.Take!.Value)],
+            played.Count);
     }
+
+    /// <summary><c>actor 5 before 101 100</c> or <c>actor 5 from 101 1</c></summary>
+    public static string GetCall(StepRangeDto range) =>
+        $"actor {range.Actor} {(range.Before is { } before ? $"before {before}" : $"from {range.From}")} {range.Take}";
+
+    /// <summary>Nine different numbers, others at each step.</summary>
+    public static int[] GetProbabilities(int step) => [.. Enumerable.Range(0, 9).Select(index => ((step * 7) + (index * 11)) % 101)];
 
     private static IReadOnlyList<CellRunDto> GetNewlySeen(int step) => step < Width * Height ? GetVisible(step) : [];
 

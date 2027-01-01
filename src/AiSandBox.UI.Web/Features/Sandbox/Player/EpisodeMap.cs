@@ -121,7 +121,25 @@ public sealed class EpisodeMap
     internal bool IsSeenByAnEnemy(PositionDto cell) =>
         EnemyView is { } view && (view.SeesWholeMap || Has(view.Cells, cell));
 
-    internal bool IsHero(int actor) => Actors.Any(hero => hero.Id == actor);
+    /// <summary>Null for <see cref="ActorChoice.All"/>, or when it is not on the map.</summary>
+    internal MapObject? Find(ActorChoice choice) =>
+        choice == ActorChoice.Hero ? (Actors is [{ } hero, ..] ? hero : null)
+        : choice.EnemyNumber is { } number && number <= Enemies.Count ? Enemies[number - 1]
+        : null;
+
+    /// <summary>The actor in a cell, null when there is none. The enemy when it has caught the hero there.</summary>
+    internal ActorChoice? FindActorIn(PositionDto cell)
+    {
+        for (var index = 0; index < Enemies.Count; index++)
+        {
+            if (Enemies[index].Cell == cell)
+            {
+                return ActorChoice.Enemy(index + 1);
+            }
+        }
+
+        return Actors.Any(hero => hero.Cell == cell) ? ActorChoice.Hero : null;
+    }
 
     /// <summary>From 1. Null when it is no enemy.</summary>
     internal int? GetEnemyNumber(int actor)
