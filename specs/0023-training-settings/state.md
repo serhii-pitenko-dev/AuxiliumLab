@@ -1,6 +1,6 @@
 # State: 0023-training-settings
 
-stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: review          # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0023-training-settings
@@ -8,12 +8,12 @@ from: main             # main (plus merged dependency branches) | batch/<yyyy-MM
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 61cff9ba86ca3a7b0d70699b95e0db0bbfe1b915
 test round: 2          # max 6
-review round: 0        # max 6
+review round: 1        # max 6
 baseline: 3469 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- Fix TD-1 and TD-2, then test round 2 (affected UI tests; OC-2 again for the layout, and a new run on the same page).
+- Review round 1 of the whole feature, then the full run.
 - In the summary for the user: recordings with probabilities take 2.25 times the bytes in the database (4.2 to 9.4 MB for 100 episodes), 8% more memory; the UI has no dark theme.
 
 ## Findings
@@ -47,3 +47,4 @@ updated: 2027-01-01
 - 2027-01-01: T-16 done (`reports/implement-6.md`), all tasks implemented, 3667 unit tests green. Proposed for `.claude/rules` (the user decides at done): `EnemyAmount` also calculates the room (`frontend.md`, `shared-kernel.md`), and where the room is checked (`simulation.md`); texts in the report.
 - 2027-01-01: test round 1: tester without defects, 4,024 tests passed (all projects completely), Python 44; OC-1, OC-3 passed; OC-2 found TD-1, TD-2.
 - 2027-01-01: affected passed: 01b50982e48bbcdf68a9280d15ab5bf1ace1515c
+- 2027-01-01: test round 2: TD-1, TD-2 confirmed, OC-2 complete; affected passed: ec37e595a5e46671b91463eb0195247064451ec7
