@@ -88,6 +88,23 @@ public sealed class TrainingVariantsPageTests
         Assert.AreEqual(12, sent[0].Experiment.Training!.Seed);
     }
 
+    /// <summary>Requirement 1: a seed that is no number is still there, and refused, after the switch.</summary>
+    [TestMethod]
+    public async Task WrongSeedStaysAfterTheSwitch()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync("Seed", "abc");
+
+        await SwitchAsync(page, true);
+        await AddAsync(page, Exit);
+        page.Click("Start 2 trainings");
+        await context.AdvanceAsync(page, 1);
+
+        Assert.AreEqual("abc", page.GetValue("Seed"));
+        Assert.IsEmpty(sent);
+    }
+
     /// <summary>AC-2 and AC-11: from the table to the page of the experiment.</summary>
     [TestMethod]
     public async Task TableIsFilledAndSent()

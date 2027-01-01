@@ -21,7 +21,7 @@ updated: 2027-01-01
 | TD-1 | test 1 | major | AC-26: with Shift+Tab the focused cell of the table is hidden under the fixed first column (form, and headers and links of the experiment page) | fixed |
 | TD-2 | test 1 | minor | Requirement 7: the text *One start seed for all variants* wraps away from the seed field | fixed |
 | TD-3 | test 1 | minor | Looks: state and time left run together, 1 px trace left of the fixed column, *Add setting* lower than its neighbour | fixed |
-| TD-4 | test 2 | minor | A wrong text in *Seed* disappears when *Several variants* is switched (caused by the fix of TD-2); fix and test are proposed in `reports/test-2.md` | open |
+| TD-4 | test 2 | minor | A wrong text in *Seed* disappears when *Several variants* is switched (caused by the fix of TD-2); fix and test are proposed in `reports/test-2.md` | fixed (to verify) |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
