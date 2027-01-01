@@ -13,7 +13,7 @@ baseline: 3089 unit tests in 6 projects passed, all green
 updated: 2026-12-31
 
 ## Next step
-- Everything automatic has passed: full run on b375426, exit code 0, 3757 tests; AC-48 and AC-49 pass (report test-4). Left: the manual checks with the user, one at a time, then *Done* and the proposal to merge.
+- The user said on 2026-12-31 to merge into main and push without waiting for the manual checks, because they are not at home. The six manual checks are NOT done; they stay open after the merge, one at a time with the user. Only when they are confirmed or waived: stage done.
 - The older draft of 0023 and the changed instructions for the Codex review are on the local branch process/codex-review-and-0023-draft (removed from the folder with the yes of the user).
 
 ## Findings
@@ -90,3 +90,4 @@ updated: 2026-12-31
 - 2026-12-31: review round 3: approve (report review-3). RV-4 fixed at once by the Architect as the reviewer proposed, because a later change of test code would void the three full runs; review round 4 looks only at this fix
 - 2026-12-31: review round 4: approve (report review-4); affected run on 452ba12 with exit code 0
 - 2026-12-31: three full runs in a row on b375426 passed (3757 tests, 436, 419, 416 s), AC-48 and AC-49 pass, TODO-MEASURE filled in; report test-4
+- 2026-12-31: merge into main and push on the word of the user (project chat); the six manual checks are still pending, not passed
