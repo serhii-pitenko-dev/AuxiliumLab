@@ -18,6 +18,7 @@ paths:
 - `Application/` orchestrates a series (worker, commands, parallel episodes, saving) and honors the `CancellationToken`; `Domain/` holds the rules (world building, step, end conditions, every state transition and the final state of a series).
 - A live run is one episode in memory, at most one at a time, outside the queue and the lock of the series; it needs no database. Saving it starts a series of one episode with the same seed. Its steps and those of a recording are viewed through the same class, in pieces.
 - Presets (episode settings of a generated map) are data and stored in this context. Limits and defaults are rules and stay in code.
+- Whether the enemies have room on the map is checked only for new work and saved presets (`EnemyRules.Calculate`, `TrainingSettingsValidator.Check`), for series and trainings after the lookup of the request key. Never in `EpisodeSetupValidator.Validate`, which runs for every episode, so that older series and trainings still run.
 - Series and trainings share one queue (`QueueCoordinator`, `QueueWorker`): one sequence of places over both tables, one runs at a time. What runs is an `IQueueRun`.
 - Commands and the worker's choice of the next series or training take effect one after another under one lock. A run never takes that lock, because a command holds it while it waits for the run to end.
 - A series is resumed only by the user, never by the worker. No `Cancelled` state: cancel deletes the series.
