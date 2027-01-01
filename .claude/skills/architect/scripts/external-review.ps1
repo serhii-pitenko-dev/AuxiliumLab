@@ -82,11 +82,11 @@ try {
         $failure = $process.StandardError.BaseStream.CopyToAsync($errorStream, $limit.Token)
         # Codex may end before it has read everything; its exit code then says what happened.
         try {
-            $process.StandardInput.BaseStream.WriteAsync($bytes, 0, $bytes.Length, $limit.Token).GetAwaiter().GetResult()
+            $null = $process.StandardInput.BaseStream.WriteAsync($bytes, 0, $bytes.Length, $limit.Token).GetAwaiter().GetResult()
             $process.StandardInput.Close()
         }
         catch [IO.IOException] { }
-        $process.WaitForExitAsync($limit.Token).GetAwaiter().GetResult()
+        $null = $process.WaitForExitAsync($limit.Token).GetAwaiter().GetResult()
         # A child process that outlives Codex can keep the output open; the answer does not depend on it.
         $null = [Threading.Tasks.Task]::WaitAny([Threading.Tasks.Task]::WhenAll($output, $failure), [Threading.Tasks.Task]::Delay(5000))
     }

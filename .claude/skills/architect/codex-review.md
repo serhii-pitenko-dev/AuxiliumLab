@@ -66,7 +66,7 @@ A returned defect is a repeated finding (`SKILL.md`, Repeated findings) that is 
    - audit: show the findings to the user; what is accepted becomes an ADR, a process change or a spec;
    - every kind: one row in *Other reviews* of `docs/review-log.md`.
 
-   Then delete `.review/<id>-*`.
+   Then delete the files of this review in `.review/` (request, response, events, errors), by name: a pattern can hit another id.
 
 # The spec review: exchange with the review session
 
