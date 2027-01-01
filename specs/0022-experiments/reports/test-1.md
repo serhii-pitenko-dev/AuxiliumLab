@@ -96,3 +96,19 @@ Steps of the plan: 10 variants with 5 settings, long names, narrow window, keybo
 | Criterion | Steps | Expected |
 |---|---|---|
 | AC-28 | New training with *Several variants* on, 3 or 4 variants and two settings; then the page of the experiment | the form is not overloaded, the table is clear |
+
+## OC-2 (Architect, browser, 2027-01-01)
+Host of 51976ec on the scratch database with the real trainer, built-in browser, 1280x900 and 600x900, light theme (there is no dark one).
+
+| Step | Observed | Result |
+|---|---|---|
+| Menu *Training*, *Experiments*, empty list, link *New training* | as expected | pass |
+| Switch on, 10 variants, *Add setting* opened and used with Tab, Enter and arrows | focus goes into the menu, arrows move, Enter adds the row, focus returns to the button | pass |
+| 5 settings, Tab from variant 1 to 10 | the table scrolls in itself (1632 in 1189 px), the first column stays, the tooltip names setting and variant; the page does not scroll sideways, also at 600 px | pass |
+| Shift+Tab back from variant 10 to 2 | the focused cell (x 41 to 153) is completely under the fixed column (to x 233), here the one with the error | **fail, TD-1** |
+| Hero speed 99 in variant 2, *Start* | *Must be 1 to 10.* under the cell, `aria-invalid`, nothing is sent | pass |
+| Name with 46 characters, *Start 10 trainings* | the page of the experiment opens, 10 trainings in order | pass |
+| Table of the page: sorted by keyboard (Enter, Space), 1280 and 600 px | focus is visible, `aria-sort` changes, queued and running ones stay at the end, *38.0% (best)* beside another 38.0%; the table scrolls in itself | pass |
+| *Show charts*, *Start similar*, Trainings, Experiments | 8 variants with points, number of the variant in the legend; all 50 cells filled; links and state right | pass |
+| Tooltips of seed and success | in the page with the texts of requirements 7 and 17 (`aria-describedby`) | pass |
+| Looks | the text *One start seed for all variants* wraps away from the seed to the next line (TD-2); *0 of 10 ended Time left for...* runs together, a trace of 1 px left of the fixed column, *Add setting* stands lower than the field beside it (TD-3) | minor |

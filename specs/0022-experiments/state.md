@@ -1,6 +1,6 @@
 # State: 0022-experiments
 
-stage: test
+stage: implement
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0022-experiments
@@ -13,11 +13,14 @@ baseline: 3702 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- OC-2 in the browser (Architect), then review round 1.
+- TD-1 to TD-3 (implementer), then test round 2 with these three steps of OC-2 repeated, then review round 1.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| TD-1 | test 1 | major | AC-26: with Shift+Tab the focused cell of the table is hidden under the fixed first column (form, and headers and links of the experiment page) | open |
+| TD-2 | test 1 | minor | Requirement 7: the text *One start seed for all variants* wraps away from the seed field | open |
+| TD-3 | test 1 | minor | Looks: state and time left run together, 1 px trace left of the fixed column, *Add setting* lower than its neighbour | open |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -44,3 +47,4 @@ updated: 2027-01-01
 - 2027-01-01: T-11 to T-13 done (`reports/implement-6.md`); build, 1415 UI unit tests green; the implementer ran all affected tests before its last edit in the UI, green. Accepted: steps to the exit sort like the success; own sort buttons instead of `MudTableSortLabel`, which has no keyboard and no `aria-sort`; a first click on success and stages begins with the largest value. For OC-2: table of the experiment page, sort headers by keyboard
 - 2027-01-01: T-14 done (`reports/implement-7.md`), implementation complete; 1415 UI unit tests green, affected tests green (implementer). The rules `simulation.md` (order of the locks) and `host-api.md` (`TrainerNotAvailable`) follow the code now
 - 2027-01-01: test round 1: no defects; all `test` criteria and OC-1 pass (`reports/test-1.md`). affected passed: 64bb13b15c60b12d3f7feb127c7ab450532c6a07. OC-2 still open
+- 2027-01-01: OC-2 done in the browser (`reports/test-1.md`, section OC-2): passes except TD-1; 10 real trainings through the UI
