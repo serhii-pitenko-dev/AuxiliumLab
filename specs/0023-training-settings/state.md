@@ -1,19 +1,19 @@
 # State: 0023-training-settings
 
-stage: preflight       # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress
+stage: plan            # spec | spec-review | preflight | plan | implement | test | review | done
+status: waiting for user
 mode: interactive      # interactive | batch
-branch:                # feature/NNNN-short-name
+branch: feature/0023-training-settings
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
-base commit:           # HEAD after the dependency merges; the reviewer diffs against it
+base commit: 61cff9ba86ca3a7b0d70699b95e0db0bbfe1b915
 test round: 0          # max 6
 review round: 0        # max 6
-baseline:              # unit tests before the feature, e.g. "128 passed, all green"
-updated: 2026-12-31
+baseline: 3469 tests in 6 projects, all green
+updated: 2027-01-01
 
 ## Next step
-- In a new session: `/architect 0023` (preflight). In the order of the queue 0024 comes before it.
+- The user confirms `plan.md`, then stage `implement`, tasks T-1 to T-3.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -32,3 +32,5 @@ updated: 2026-12-31
 - 2026-12-30: review answered: 1 blocker, 16 major, 2 minor. Decisions wait for the reset of the weekly limit (2026-12-31 16:00).
 - 2026-12-31: SR-1 to SR-19 decided: 14 accepted, 5 accepted partly, none rejected; spec updated.
 - 2026-12-31: approved by the user ("Да, утверждаю"). Reviewed by gpt-6.3-astra, effort high.
+- 2027-01-01: the user started 0023 before 0024. Preflight without FAIL (the container of the database was off; the tests start their own). Unit tests: 3469 tests in 6 projects, all green.
+- 2027-01-01: plan written. Two of the three assumptions of the spec are confirmed (2x1 with the real trainer, the real number of enemies); the size of the JSON is measured in OC-3. See Feasibility checks in `plan.md`.
