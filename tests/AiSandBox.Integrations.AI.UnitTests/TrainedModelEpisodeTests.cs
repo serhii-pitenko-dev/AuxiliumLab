@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using AiSandBox.Decision;
 using AiSandBox.Simulation;
 using AiSandBox.Simulation.Contracts;
@@ -82,12 +84,15 @@ public sealed class TrainedModelEpisodeTests
         Assert.IsGreaterThan(Episodes / 2, one.Distinct().Count());
     }
 
-    /// <summary>Spec 0023, AC-22: asking for the probabilities changes no game, and only a side with a model has them.</summary>
+    /// <summary>
+    /// Spec 0023, AC-22: asking for the probabilities changes no game, and only a side with a model has them. The stored hashes are
+    /// of the episodes of commit 61cff9b, the last one before that feature. They are never written again from newer code.
+    /// </summary>
     [TestMethod]
-    [DataRow(BrainKind.TrainedModel, BrainKind.Chaser)]
-    [DataRow(BrainKind.GoRight, BrainKind.TrainedModel)]
-    [DataRow(BrainKind.TrainedModel, BrainKind.TrainedModel)]
-    public async Task EpisodesAreTheSameWithProbabilities(BrainKind hero, BrainKind enemies)
+    [DataRow(BrainKind.TrainedModel, BrainKind.Chaser, "beb7d8ac04aaf845a58b330042b047dde66f27d1a251eda49e5f4d160074dd0f")]
+    [DataRow(BrainKind.GoRight, BrainKind.TrainedModel, "be7b4375d2b3c901784e748b9a1e1bb9c6a0cbbe0727b636a9417cba9b630b66")]
+    [DataRow(BrainKind.TrainedModel, BrainKind.TrainedModel, "ae78aee80bacb9eb41b12a13820ff01591880ab93ef3557aad2e121c4f47a3bc")]
+    public async Task EpisodesAreTheSameWithProbabilities(BrainKind hero, BrainKind enemies, string before)
     {
         using var model = Load(ModelFiles.ReadOnnxOfVersion2(), 3, ModelInputVersion.WithEnemies);
 
@@ -95,6 +100,7 @@ public sealed class TrainedModelEpisodeTests
         var with = await PlayAsync(model, threads: 4, enemies, hero, withProbabilities: true);
 
         Assert.AreSequenceEqual(without, with);
+        Assert.AreEqual(before, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', with)))));
     }
 
     [TestMethod]

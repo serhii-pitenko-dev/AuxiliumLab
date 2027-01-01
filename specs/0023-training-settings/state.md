@@ -1,6 +1,6 @@
 # State: 0023-training-settings
 
-stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
+stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0023-training-settings
@@ -13,15 +13,19 @@ baseline: 3469 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- Test round 1: the tester (all test tasks, OC-1, OC-3), the Architect OC-2 in the browser.
+- Fix TD-1 and TD-2, then test round 2 (affected UI tests; OC-2 again for the layout, and a new run on the same page).
+- In the summary for the user: recordings with probabilities take 2.25 times the bytes in the database (4.2 to 9.4 MB for 100 episodes), 8% more memory; the UI has no dark theme.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
 |---|---|---|---|---|
+| TD-1 | 1 | major | Player: the wrapper of the dropdown grows in `.player-side`, the journal loses about half of its height | open |
+| TD-2 | 1 | minor | New training, number of a stage: after the reset (button, or emptying and Tab) the focus is lost and a field stays painted as focused | open |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
+| AC-32 | New training with both sides learning: read the labels of the two kinds of penalty. Run with enemies: choose an enemy, read journal and panel | pending |
 
 ## Blocker
 - None.
@@ -41,3 +45,4 @@ updated: 2027-01-01
 - 2027-01-01: T-10 to T-12 done (`reports/implement-4.md`); build, references and 3636 unit tests green. Accepted: `StepRange.Hero` is the id 0; an id that is no actor of the episode is 400 `InvalidEpisodeSetup`. For TT-7, TT-8: the section "Not proven by my tests" of the report.
 - 2027-01-01: T-13 to T-15 done (`reports/implement-5.md`); build, references and 3667 unit tests green. Nothing of part D was tried in the running application yet: OC-2 needs also the keyboard in the dropdown, ring and click on 150x100, Run with enemies and a model.
 - 2027-01-01: T-16 done (`reports/implement-6.md`), all tasks implemented, 3667 unit tests green. Proposed for `.claude/rules` (the user decides at done): `EnemyAmount` also calculates the room (`frontend.md`, `shared-kernel.md`), and where the room is checked (`simulation.md`); texts in the report.
+- 2027-01-01: test round 1: tester without defects, 4,024 tests passed (all projects completely), Python 44; OC-1, OC-3 passed; OC-2 found TD-1, TD-2.

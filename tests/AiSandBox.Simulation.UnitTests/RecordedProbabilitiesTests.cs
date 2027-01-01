@@ -108,6 +108,65 @@ public sealed class RecordedProbabilitiesTests
         await host.Store.UntilStateAsync(id, SeriesState.Completed);
     }
 
+    /// <summary>
+    /// AC-29: the save of the first results is held back. The one episode that ends then fills the next batch only with them, and
+    /// then no other one starts.
+    /// </summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task EpisodesWaitDuringAHeldSaveOnlyWithThem(bool withProbabilities)
+    {
+        EpisodeStep step = new(1, 1, new ActorId(1), ActorAction.Right, StepResult.Moved, [new ObjectMove(1, new Position(1, 0))]);
+        var without = RecordingFormat.WriteRecording(TextWorld.Parse("AE"), [step]).Length;
+        var with = RecordingFormat.WriteRecording(
+            TextWorld.Parse("AE"), [step with { Probabilities = Get(new EpisodeKey(Seed, 1), 1) }]).Length;
+        Assert.IsGreaterThan(without + 1, with);
+        await using var host = new SeriesTestHost(bufferBytes: without + 1);
+        await host.StartReadyWorkerAsync();
+        host.Brain.Probabilities = Get;
+        host.Brain.Holds = _ => true;
+        var heldSave = host.Store.HoldSave(save => save.Results > 0);
+
+        var id = await host.StartAsync(
+            episodes: 6, Seed, threads: 1, new RecordingSettings { WithProbabilities = withProbabilities });
+        var inTheSave = withProbabilities ? 1 : 2;
+        for (var number = 1; number <= inTheSave; number++)
+        {
+            await host.Brain.UntilStartedAsync(number);
+            Assert.IsFalse(heldSave.Reached.IsCompleted);
+            host.Brain.Finish(new EpisodeKey(Seed, number));
+        }
+
+        await heldSave.Reached;
+        await host.Brain.UntilStartedAsync(inTheSave + 1);
+        host.Brain.Finish(new EpisodeKey(Seed, inTheSave + 1));
+        if (withProbabilities)
+        {
+            // The thread gets many chances to start one more.
+            for (var chance = 0; chance < 20_000; chance++)
+            {
+                await Task.Yield();
+            }
+
+            Assert.HasCount(inTheSave + 1, host.Brain.Started);
+        }
+        else
+        {
+            await host.Brain.UntilStartedAsync(inTheSave + 2);
+        }
+
+        host.Brain.Holds = _ => false;
+        if (!withProbabilities)
+        {
+            host.Brain.Finish(new EpisodeKey(Seed, inTheSave + 2));
+        }
+
+        heldSave.Release();
+        await host.Store.UntilStateAsync(id, SeriesState.Completed);
+        Assert.HasCount(6, host.Store.GetRecordings(id));
+    }
+
     private sealed class Listener(IEpisodeRunner real, List<EpisodeSetup> setups) : IEpisodeRunner
     {
         public Task<EpisodeResult> RunAsync(

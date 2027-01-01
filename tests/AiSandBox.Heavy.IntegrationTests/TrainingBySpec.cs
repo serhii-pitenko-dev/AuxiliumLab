@@ -15,7 +15,8 @@ internal readonly record struct ExpectedCompletion(int Game, int Actor, bool IsH
 internal sealed record ExpectedDecider(int Game, int Actor, bool IsHero, float[] Input);
 
 /// <summary>The rewards of a side that learns, as the user has given them.</summary>
-internal sealed record RewardsBySpec(double HeroAtExit, double HeroCaught, double Bonus, double Steps);
+/// <param name="Wall">Spec 0023, requirement 10: the price of a hit into a wall. 0 is a training of before that feature.</param>
+internal sealed record RewardsBySpec(double HeroAtExit, double HeroCaught, double Bonus, double Steps, double Wall = 0);
 
 /// <summary>A side that learns.</summary>
 internal sealed record LearnerBySpec(int Radius, RewardsBySpec Rewards);
@@ -39,7 +40,12 @@ internal readonly record struct EpisodeBySpec(
 internal enum MoveBySpec
 {
     Free,
-    Blocked,
+
+    /// <summary>By the edge of the map or a block.</summary>
+    HitWall,
+
+    /// <summary>An enemy cannot walk into the exit.</summary>
+    BlockedByExit,
     BlockedByEnemy,
 }
 
@@ -78,6 +84,9 @@ internal sealed class TrainingBySpec(
 
     /// <summary>By game: whether its episode, which goes on, has already earned something.</summary>
     public bool[] HasEarned { get; private set; } = [];
+
+    /// <summary>What has happened to the steps of those who learn.</summary>
+    public HashSet<(bool IsHero, MoveBySpec Result)> Results { get; } = [];
 
     /// <summary>Of episodes in which nobody who learns has decided.</summary>
     public int WithoutDecision { get; private set; }
@@ -189,6 +198,13 @@ internal sealed class TrainingBySpec(
                             blocked.Add(actor);
                             blockedSteps += isHero ? 1 : 0;
                             stepsBlockedByEnemy += result == MoveBySpec.BlockedByEnemy ? 1 : 0;
+                        }
+
+                        // A price belongs to the decision that is open now, and is paid when that one is completed.
+                        if (learner is not null)
+                        {
+                            Results.Add((isHero, result));
+                            open[actor] += result == MoveBySpec.HitWall ? learner.Rewards.Wall : 0;
                         }
 
                         if (world.HeroIsAtExit)
@@ -367,9 +383,14 @@ internal sealed class TrainingBySpec(
                 _ => throw new ArgumentOutOfRangeException(nameof(action), action, "No move."),
             };
             var target = new Position(Cells[actor].X + x, Cells[actor].Y + y);
-            if (IsOutside(target) || Blocks.Contains(target) || (actor != Hero && target == Exit))
+            if (IsOutside(target) || Blocks.Contains(target))
             {
-                return MoveBySpec.Blocked;
+                return MoveBySpec.HitWall;
+            }
+
+            if (actor != Hero && target == Exit)
+            {
+                return MoveBySpec.BlockedByExit;
             }
 
             if (actor != Hero && Actors.Any(other => other != Hero && other != actor && Cells[other] == target))

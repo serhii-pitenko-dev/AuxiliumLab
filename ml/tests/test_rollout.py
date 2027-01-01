@@ -256,6 +256,47 @@ class RolloutTests(unittest.TestCase):
         np.testing.assert_array_equal(np.float32([input_of(0.02, 6), input_of(0.04, 6)]), enemy.rollouts[0]["observations"])
         self.assertEqual([pb.HERO, pb.ENEMY], [model.side for model in host.sent[-1].stage_models.models])
 
+    def test_every_reward_is_in_the_buffer_as_it_was_sent(self):
+        """Spec 0023, AC-18: a hit into a wall can cost less than the share of a step. Each decision has a number and a reward of
+        its own, in two games whose actors have the same ids. The buffer has exactly the 32-bit number of the message."""
+        enemy = WatchedLearner(6)
+        sides = {1: pb.HERO, 5: pb.ENEMY, 6: pb.ENEMY}
+        prices = [-0.0001, -0.005, -1, 0]
+        open_decisions: dict[tuple[int, int], float] = {}
+        expected: dict[int, dict[np.float32, np.float32]] = {pb.HERO: {}, pb.ENEMY: {}}
+        made = 0
+
+        def decide(game: int, actor: int) -> pb.Decider:
+            nonlocal made
+            made += 1
+            open_decisions[game, actor] = made / 100
+            return decider(game, made / 100, actor, sides[actor], SIZE if sides[actor] == pb.HERO else 6)
+
+        def complete(game: int, actor: int, end: float | None = None) -> pb.Completed:
+            number = open_decisions.pop((game, actor))
+            count = round(number * 100)
+            reward = -0.75 / 60 * (count % 3) + prices[count % 4] + (end or 0)
+            expected[sides[actor]][np.float32(number)] = np.float32(reward)
+            return completed(game, reward, end is not None, actor)
+
+        stage = stage_of(decide(0, 1), decide(1, 1))
+        steps = []
+        for actor in [5, 6, 1] * 8:
+            ends = [complete(game, actor) for game in range(2) if (game, actor) in open_decisions]
+            steps.append(pb.Step(completed=ends, deciders=[decide(game, actor) for game in range(2)]))
+        steps.append(pb.Step(
+            completed=[complete(game, actor, end=1.5) for game, actor in list(open_decisions)], finish_stage=True))
+        # Over the wire, as from Host.
+        host = PreparedHost(*[pb.Step.FromString(step.SerializeToString()) for step in steps])
+        run_stage(host, {pb.HERO: self.learner, pb.ENEMY: enemy}, stage, 1)
+
+        for side, learner in ((pb.HERO, self.learner), (pb.ENEMY, enemy)):
+            rollout, = learner.rollouts
+            self.assertEqual(np.float32, rollout["rewards"].dtype)
+            actual = dict(zip(rollout["observations"][:, 0].tolist(), rollout["rewards"].tolist(), strict=True))
+            self.assertEqual({float(number): float(reward) for number, reward in expected[side].items()}, actual)
+        self.assertEqual(made, len(expected[pb.HERO]) + len(expected[pb.ENEMY]))
+
     def test_width_of_a_map_above_100_reaches_the_library_unchanged(self):
         """Spec 0015, AC-13: maps with the widths 101 and 150, as the first and a later input and at a cut."""
         self.assertEqual(1.5, MAX_INPUT)
