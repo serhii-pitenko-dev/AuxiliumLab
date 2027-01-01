@@ -1,6 +1,6 @@
 # State: 0022-experiments
 
-stage: plan
+stage: implement
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0022-experiments
@@ -13,7 +13,7 @@ baseline: 3702 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- The user confirms `plan.md`, then T-1 to T-3.
+- T-1 to T-3 (implementer).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -34,3 +34,4 @@ updated: 2027-01-01
 - 2027-01-01: 0021 is merged; spec, review and queue row committed on main
 - 2027-01-01: started by the user with `/architect 0022`. Preflight without FAIL (WARN: ports, Playwright not configured)
 - 2027-01-01: plan written; the assumptions of the spec are confirmed by reading the code, see Feasibility checks in `plan.md`
+- 2027-01-01: plan confirmed by the user ("Давай, запускай разработку"), also that AC-26 is checked only in the light theme, because the UI has no dark one. Not covered: merge into `main`, push, migration of the local database
