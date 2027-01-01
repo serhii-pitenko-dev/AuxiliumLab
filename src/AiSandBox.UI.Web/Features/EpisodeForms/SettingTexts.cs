@@ -107,10 +107,16 @@ internal static class SettingTexts
         + "place where it saw it last. A trained model: what it has learned.");
 
     // New training.
-    public static readonly SettingText Name = new(
-        "Name",
-        "The name of the training and of its model. It follows the settings until you type your own, and again after the next change "
-        + "of a setting.");
+    private const string AutomaticName =
+        "It follows the settings until you type your own, and again after the next change of a setting.";
+
+    public static readonly SettingText Name = new("Name", "The name of the training and of its model. " + AutomaticName);
+
+    public static readonly SettingText NameOfVariants = Name with
+    {
+        Explanation = "The name of the experiment. Its trainings and their models get it too, with the number of the variant at the "
+            + "end: v1, v2... " + AutomaticName,
+    };
 
     public static readonly SettingText KeepName = new(
         "Keep my name",
@@ -175,8 +181,8 @@ internal static class SettingTexts
 
     public static readonly SettingText SeveralVariants = new(
         "Several variants",
-        "Starts several trainings at once that differ only in the settings that you choose, one after another in the queue. So you can "
-        + "see which value makes the model learn best. Everything else is the same in all of them.");
+        "Starts several trainings at once that differ only in the settings that you choose with Add setting, one after another in the "
+        + "queue. So you can see which value makes the model learn best. Everything else is the same in all of them.");
 
     public static readonly SettingText VariantCount = new(
         "Number of variants",

@@ -35,6 +35,7 @@ public sealed class TrainingVariantsPageTests
         Assert.HasCount(1, page.GetInputs("Number of variants"));
         Assert.Contains("One start seed for all variants", page.Markup);
         Assert.Contains("A later stage can begin with another episode number", page.GetExplanation(page.GetInput("Seed")));
+        Assert.Contains("The name of the experiment.", page.GetExplanation(page.GetInput("Name")));
         Assert.Contains("2 trainings, at least 30,000 episodes each, 60,000 in all", page.Find(".variants-size").TextContent);
         Assert.Contains("Add at least one setting that varies", page.Find(".variants").TextContent);
         page.Click("Start 2 trainings");
@@ -51,6 +52,7 @@ public sealed class TrainingVariantsPageTests
             Assert.IsFalse(page.HasButton("Add setting"));
             Assert.DoesNotContain("One start seed for all variants", page.Markup);
             Assert.DoesNotContain("A later stage can begin", page.GetExplanation(page.GetInput("Seed")));
+            Assert.Contains("The name of the training", page.GetExplanation(page.GetInput("Name")));
         }
     }
 
