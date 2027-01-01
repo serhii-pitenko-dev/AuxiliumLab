@@ -73,8 +73,10 @@ public sealed class OptionsController : ControllerBase
                 TrainingLimits.MinLearningsPerPhase,
                 TrainingLimits.MaxLearningsPerPhase,
                 TrainingSettings.GetDefaults(LearningMode.BothInTurns, hasEnemies: true).LearningsPerPhase),
-            Width = new LimitsDto(TrainingLimits.MinWidth, TrainingLimits.MaxWidth, TrainingLimits.DefaultWidth),
-            Height = new LimitsDto(TrainingLimits.MinHeight, TrainingLimits.MaxHeight, TrainingLimits.DefaultHeight),
+            Width = new LimitsDto(TrainingLimits.MinWidth, TrainingLimits.MaxWidth, Default: null),
+            Height = new LimitsDto(TrainingLimits.MinHeight, TrainingLimits.MaxHeight, Default: null),
+            ProposalWidth = new LimitsDto(ProposedStages.MinWidth, TrainingLimits.MaxWidth, TrainingLimits.DefaultWidth),
+            ProposalHeight = new LimitsDto(ProposedStages.MinHeight, TrainingLimits.MaxHeight, TrainingLimits.DefaultHeight),
             Stages = new LimitsDto(TrainingLimits.MinStages, TrainingLimits.MaxStages, Default: null),
             BlockSharePercent = new LimitsDto(
                 EpisodeLimits.MinBlockSharePercent, EpisodeLimits.MaxBlockSharePercent, defaults.BlockSharePercent),
@@ -85,9 +87,12 @@ public sealed class OptionsController : ControllerBase
                 TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward, defaults.ExitReward!.Value),
             Penalty = new DecimalLimitsDto(
                 TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty, defaults.Penalty!.Value),
+            WallPenalty = new DecimalLimitsDto(
+                TrainingLimits.MinWallPenalty, TrainingLimits.MaxPenalty, defaults.WallPenalty!.Value),
             CatchBonus = new DecimalLimitsDto(
                 TrainingLimits.MinCatchBonus, TrainingLimits.MaxCatchBonus, new EnemyRewardSettings().CatchBonus),
             RewardDecimals = TrainingLimits.MaxRewardDecimals,
+            WallPenaltyDecimals = TrainingLimits.MaxWallPenaltyDecimals,
             ThresholdPercent = new LimitsDto(
                 TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent, defaults.ThresholdPercent),
             ThresholdPercentWithoutEnemies = TrainingSettings.ThresholdPercentWithoutEnemies,

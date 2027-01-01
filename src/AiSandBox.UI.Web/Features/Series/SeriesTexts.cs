@@ -130,6 +130,7 @@ internal static class SeriesTexts
             GetRange(hasEnemies ? "steps of the hero" : "steps", Show(recording.StepsFrom), Show(recording.StepsTo)),
             GetRange("path compared with the shortest", Show(recording.PathFrom), Show(recording.PathTo)),
             recording.Maximum is { } maximum ? $"at most {Format.Count(maximum)} recordings" : null,
+            recording.WithProbabilities == true ? "with move probabilities" : null,
         ];
         return string.Join(", ", parts.OfType<string>());
     }

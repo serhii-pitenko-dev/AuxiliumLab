@@ -20,6 +20,8 @@ public sealed record TrainingDefaultsDto
 
     public required decimal? Penalty { get; init; }
 
+    public required decimal? WallPenalty { get; init; }
+
     public required EnemyRewardsDto? EnemyRewards { get; init; }
 
     public required int? ThresholdPercent { get; init; }

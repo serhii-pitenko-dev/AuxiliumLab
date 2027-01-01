@@ -15,11 +15,22 @@ internal interface IEpisodeSource
     /// <param name="cancellationToken">Ends the read.</param>
     Task<PagedListDto<ViewedStepDto>> ReadStepsAsync(int from, int take, CancellationToken cancellationToken);
 
-    /// <summary>The last steps of the hero before a number, fewer than asked for only when there are no more.</summary>
+    /// <summary>The last steps of an actor before a number, fewer than asked for only when there are no more.</summary>
+    /// <param name="actor">Its id.</param>
     /// <param name="before">At least 1.</param>
     /// <param name="take">1 to 100.</param>
     /// <param name="cancellationToken">Ends the read.</param>
-    Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(int before, int take, CancellationToken cancellationToken);
+    Task<PagedListDto<ViewedStepDto>> ReadActorStepsAsync(
+        int actor, int before, int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The first step of an actor from a number on, in a list of at most one. Its total is the number of the steps of all actors at
+    /// this moment: when the list is empty, none of them from the number on is one of this actor.
+    /// </summary>
+    /// <param name="actor">Its id.</param>
+    /// <param name="from">At least 1.</param>
+    /// <param name="cancellationToken">Ends the read.</param>
+    Task<PagedListDto<ViewedStepDto>> ReadNextStepAsync(int actor, int from, CancellationToken cancellationToken);
 
     /// <summary>The map after a step with what the actor sees then, 0 for the initial state.</summary>
     Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken);

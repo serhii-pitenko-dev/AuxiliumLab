@@ -7,34 +7,34 @@ namespace AiSandBox.UI.Web.Features.Sandbox.Player;
 /// <param name="Total">
 /// One more than the known ones as long as there are earlier ones: how many is not known before they are read.
 /// </param>
-internal sealed record HeroStepPage(IReadOnlyList<ViewedStepDto> Steps, int Total);
+internal sealed record ActorStepPage(IReadOnlyList<ViewedStepDto> Steps, int Total);
 
 /// <summary>
-/// The steps of the hero for the journal, back from the shown step. Between two of them can be hundreds of steps of the
-/// enemies, so they are asked for by their numbers and not by their place. They are in pieces of at most 100 steps. The places
+/// The steps of one actor for the journal, back from the shown step. Between two of them can be hundreds of steps of the
+/// others, so they are asked for by their numbers and not by their place. They are in pieces of at most 100 steps. The places
 /// of all pieces are kept, the steps only of the 10 pieces nearest to what was asked for last.
 /// </summary>
-/// <param name="readBefore">Reads the last steps of the hero before a number: number, count.</param>
+/// <param name="readBefore">Reads the last steps of this actor before a number: number, count.</param>
 /// <param name="find">A step of any actor that the player has.</param>
-/// <param name="isHero">Whether this actor is the hero.</param>
-internal sealed class HeroSteps(
+/// <param name="actor">Its id.</param>
+internal sealed class ActorSteps(
     Func<int, int, Task<PagedListDto<ViewedStepDto>>> readBefore,
     Func<int, ViewedStepDto?> find,
-    Func<int, bool> isHero) : IDisposable
+    int actor) : IDisposable
 {
     public const int PieceSize = 100;
     public const int MaxPieces = 10;
 
-    /// <summary>The newest first. Between them is no other step of the hero.</summary>
+    /// <summary>The newest first. Between them is no other step of the actor.</summary>
     private readonly List<Piece> pieces = [];
 
     /// <summary>One call after another: each needs the pieces of the one before.</summary>
     private readonly SemaphoreSlim turn = new(1);
 
-    /// <summary>After the newest piece there is no step of the hero up to this number.</summary>
+    /// <summary>After the newest piece there is no step of the actor up to this number.</summary>
     private int covered;
 
-    /// <summary>There is no step of the hero before the oldest piece. At the beginning of the episode there is none at all.</summary>
+    /// <summary>There is no step of the actor before the oldest piece. At the beginning of the episode there is none at all.</summary>
     private bool isComplete = true;
 
     /// <summary>The number of steps that are kept.</summary>
@@ -44,20 +44,20 @@ internal sealed class HeroSteps(
 
     /// <summary>The steps up to the shown one. A read goes on when the wait for it is given up: the next call needs it too.</summary>
     /// <exception cref="ApiException">A read was refused. See <see cref="GetKnown"/>.</exception>
-    public Task<HeroStepPage> ReadAsync(int shown, int start, int count, CancellationToken cancellationToken) =>
+    public Task<ActorStepPage> ReadAsync(int shown, int start, int count, CancellationToken cancellationToken) =>
         ReadInTurnAsync(shown, start, count, cancellationToken).WaitAsync(cancellationToken);
 
     /// <summary>The same without a read: it ends before the first step that is not here.</summary>
-    public HeroStepPage GetKnown(int shown, int start, int count)
+    public ActorStepPage GetKnown(int shown, int start, int count)
     {
         var newestFirst = pieces.TakeWhile(piece => piece.Steps is not null)
             .SelectMany(piece => piece.Steps!.AsEnumerable().Reverse())
             .Where(step => step.Number <= shown)
             .ToList();
-        return new HeroStepPage([.. newestFirst.Skip(start).Take(count)], newestFirst.Count);
+        return new ActorStepPage([.. newestFirst.Skip(start).Take(count)], newestFirst.Count);
     }
 
-    private async Task<HeroStepPage> ReadInTurnAsync(int shown, int start, int count, CancellationToken cancellationToken)
+    private async Task<ActorStepPage> ReadInTurnAsync(int shown, int start, int count, CancellationToken cancellationToken)
     {
         await turn.WaitAsync(cancellationToken);
         try
@@ -76,7 +76,7 @@ internal sealed class HeroSteps(
             }
 
             var known = pieces.Sum(piece => piece.Count) - newer;
-            return new HeroStepPage(await TakeAsync(newer + start, count), isComplete ? known : known + 1);
+            return new ActorStepPage(await TakeAsync(newer + start, count), isComplete ? known : known + 1);
         }
         finally
         {
@@ -90,7 +90,7 @@ internal sealed class HeroSteps(
         while (covered < shown && find(covered + 1) is { } step)
         {
             covered++;
-            if (isHero(step.Actor))
+            if (step.Actor == actor)
             {
                 Append(step);
             }

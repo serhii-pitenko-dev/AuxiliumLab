@@ -7,8 +7,9 @@ using FluentValidation;
 namespace AiSandBox.Host.Validation;
 
 /// <summary>
-/// All rules of the settings, also those between two of them: Simulation has them too, but asks the trainer first, and a request
-/// that is not valid is 400 also when the trainer is off. Names the same field as Simulation does.
+/// The rules of the settings, also those between two of them: here a request gets all its errors at once, in Simulation the first
+/// one. Names the same field as Simulation does. Only the room for the enemies is checked there alone: a repeated start gets its
+/// training also when the same settings would be refused now.
 /// </summary>
 internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainingDto>
 {
@@ -45,6 +46,7 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
         RuleFor(dto => dto.ExitReward).MustBeAReward(TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward);
         RuleFor(dto => dto.CaughtPenalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
         RuleFor(dto => dto.Penalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
+        RuleFor(dto => dto.WallPenalty).MustBeAWallPenalty();
         RuleFor(dto => dto.EnemyRewards!).SetValidator(new EnemyRewardsDtoValidator());
         RuleFor(dto => dto.ThresholdPercent)
             .InclusiveBetween(TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent);
@@ -110,6 +112,7 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
         Check(nameof(dto.ExitReward), dto.ExitReward, defaults.ExitReward);
         Check(nameof(dto.CaughtPenalty), dto.CaughtPenalty, defaults.CaughtPenalty);
         Check(nameof(dto.Penalty), dto.Penalty, defaults.Penalty);
+        Check(nameof(dto.WallPenalty), dto.WallPenalty, defaults.WallPenalty);
         Check(nameof(dto.EnemyRewards), dto.EnemyRewards, defaults.EnemyRewards);
         Check(nameof(dto.ThresholdPercent), dto.ThresholdPercent, defaults.ThresholdPercent);
 
@@ -140,8 +143,13 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
         var distance = dto.Enemies?.Distance ?? Defaults.Enemies.Distance;
         if (dto.Stages is not { } stages)
         {
-            CheckNumber(TrainingLimits.DefaultWidth, TrainingLimits.DefaultHeight, "the largest proposed map");
-            CheckDistance(hasEnemies ? [TrainingLimits.DefaultWidth] : []);
+            if (hasEnemies
+                && distance <= EpisodeLimits.MaxEnemyDistance
+                && TrainingRules.GetErrorOfDistance(distance, TrainingLimits.DefaultWidth) is { } wrongForProposal)
+            {
+                context.AddFailure(GetPathOfEnemies(nameof(EnemySettingsDto.Distance)), wrongForProposal);
+            }
+
             return;
         }
 
@@ -149,7 +157,7 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
         {
             if (stages[index] is { } stage)
             {
-                CheckMark(stage, GetPathOfStage(index, nameof(stage.WithEnemies)));
+                CheckMark(stage, index);
                 CheckLength(stage, GetPathOfStage(index, nameof(stage.MaxTurns)));
             }
         }
@@ -160,37 +168,13 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
             context.AddFailure(nameof(dto.Stages), "Must have at least one stage with enemies.");
         }
 
-        // The error names the stage with the most cells: what is possible there is possible in every stage.
-        var largest = Enumerable.Range(0, stages.Count)
-            .Where(index => stages[index] is { } stage && HasEnemies(stage) && TrainingRules.IsSize(stage.Width, stage.Height))
-            .OrderByDescending(index => stages[index]!.Width * stages[index]!.Height)
-            .Take(1);
-        foreach (var index in largest)
-        {
-            CheckNumber(stages[index]!.Width!.Value, stages[index]!.Height!.Value, $"a map of stage {index + 1}");
-        }
-
-        CheckDistance(
-        [
-            .. stages
-                .Where(stage => stage is not null && HasEnemies(stage))
-                .Select(stage => stage!.Width)
-                .OfType<int>()
-                .Where(width => width >= TrainingLimits.MinWidth),
-        ]);
+        CheckDistance(stages);
 
         bool HasEnemies(StartTrainingStageDto stage) => hasEnemies && stage.WithEnemies is not false;
 
-        void CheckNumber(int width, int height, string map)
+        void CheckMark(StartTrainingStageDto stage, int index)
         {
-            if (EnemyAmountRules.GetErrorOfNumber(amount, width, height, map) is { } wrong)
-            {
-                context.AddFailure(GetPathOfAmount(amount), wrong);
-            }
-        }
-
-        void CheckMark(StartTrainingStageDto stage, string field)
-        {
+            var field = GetPathOfStage(index, nameof(stage.WithEnemies));
             if (stage.WithEnemies is true && !hasEnemies)
             {
                 context.AddFailure(field, "Must be omitted or false: the training has no enemies.");
@@ -198,6 +182,11 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
             else if (stage.WithEnemies is false && mode.NeedsEnemies())
             {
                 context.AddFailure(field, $"Must be omitted or true when {mode} learns.");
+            }
+            else if (!HasEnemies(stage) && IsEnemyCount(stage.EnemyCount))
+            {
+                context.AddFailure(
+                    GetPathOfStage(index, nameof(stage.EnemyCount)), "Must be omitted in a stage without enemies.");
             }
         }
 
@@ -223,33 +212,51 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
                 return;
             }
 
-            // Without a valid size only a fixed number is known, and too many enemies have an error of their own.
+            // Without a valid size only a given and a fixed number are known.
             var isSize = TrainingRules.IsSize(stage.Width, stage.Height);
-            if (!isSize && amount.Way != EnemyWay.FixedNumber)
+            if (stage.EnemyCount is not null ? !IsEnemyCount(stage.EnemyCount) : !isSize && amount.Way != EnemyWay.FixedNumber)
             {
                 return;
             }
 
+            // Too many enemies are the error of Simulation, and not a second one of the turns here.
             var (width, height) = isSize ? (stage.Width!.Value, stage.Height!.Value) : default;
-            var allSteps = turns * settings.GetStepsPerTurn(width, height, HasEnemies(stage));
+            var blockShare = dto.BlockSharePercent ?? Defaults.BlockSharePercent;
+            var most = isSize && TrainingRules.IsRoomKnown(distance, blockShare)
+                ? EnemyAmount.GetLimit(width, height, distance, blockShare)
+                : EpisodeLimits.MaxEnemies;
+            var allSteps = turns * settings.GetStepsPerTurn(width, height, HasEnemies(stage), stage.EnemyCount);
             if (allSteps > EpisodeLimits.MaxEpisodeSteps
-                && settings.GetEnemyCount(width, height, HasEnemies(stage)) <= EpisodeLimits.MaxEnemies)
+                && settings.GetEnemyCount(width, height, HasEnemies(stage), stage.EnemyCount) <= most)
             {
                 context.AddFailure(
                     field, $"The steps of all actors must be at most {EpisodeLimits.MaxEpisodeSteps}, but are {allSteps}.");
             }
         }
 
-        void CheckDistance(IReadOnlyList<int> widths)
+        // The error names the narrowest stage: a distance that is possible there is possible in every stage.
+        void CheckDistance(IReadOnlyList<StartTrainingStageDto?> all)
         {
-            if (widths.Count > 0
-                && distance <= EpisodeLimits.MaxEnemyDistance
-                && TrainingRules.GetErrorOfDistance(distance, widths.Min()) is { } wrong)
+            var narrowest = Enumerable.Range(0, all.Count)
+                .Where(index => all[index] is { Width: >= TrainingLimits.MinWidth } stage && HasEnemies(stage))
+                .OrderBy(index => all[index]!.Width)
+                .Take(1);
+            foreach (var index in narrowest)
             {
-                context.AddFailure(GetPathOfEnemies(nameof(EnemySettingsDto.Distance)), wrong);
+                var width = all[index]!.Width;
+                if (distance >= width && distance <= EpisodeLimits.MaxEnemyDistance)
+                {
+                    context.AddFailure(
+                        GetPathOfEnemies(nameof(EnemySettingsDto.Distance)),
+                        $"Is {distance}, but must be smaller than the width of every stage with enemies, and stage {index + 1} "
+                        + $"has {width}: set a smaller distance, a wider stage, or a stage without enemies.");
+                }
             }
         }
     }
+
+    private static bool IsEnemyCount(int? value) =>
+        value is >= TrainingLimits.MinEnemyCount and <= TrainingLimits.MaxEnemyCount;
 
     private static bool IsSpeed(int value) => value is >= EpisodeLimits.MinActorSpeed and <= EpisodeLimits.MaxActorSpeed;
 
@@ -265,6 +272,7 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
             RuleFor(dto => dto.Height).NotNull().InclusiveBetween(TrainingLimits.MinHeight, TrainingLimits.MaxHeight);
             RuleFor(dto => dto.Episodes).InclusiveBetween(TrainingLimits.MinEpisodes, TrainingLimits.MaxEpisodes);
             RuleFor(dto => dto.MaxTurns).InclusiveBetween(TrainingLimits.MinTurns, TrainingLimits.MaxTurns);
+            RuleFor(dto => dto.EnemyCount).InclusiveBetween(TrainingLimits.MinEnemyCount, TrainingLimits.MaxEnemyCount);
         }
     }
 
@@ -276,6 +284,7 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
             RuleFor(dto => dto.CatchBonus).MustBeAReward(TrainingLimits.MinCatchBonus, TrainingLimits.MaxCatchBonus);
             RuleFor(dto => dto.ExitPenalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
             RuleFor(dto => dto.Penalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
+            RuleFor(dto => dto.WallPenalty).MustBeAWallPenalty();
         }
     }
 }

@@ -53,7 +53,9 @@ internal sealed class Episode
         world.Observe(current, Current.VisionRadius, stepsLeftInTurn[current], previousResults[current]);
 
     /// <summary>Applies one action of <see cref="Current"/> to the world.</summary>
-    public EpisodeStep Apply(ActorAction action)
+    /// <param name="action">What the actor does.</param>
+    /// <param name="probabilities">Only kept in the step.</param>
+    public EpisodeStep Apply(ActorAction action, MoveProbabilities? probabilities = null)
     {
         if (Result is not null)
         {
@@ -62,6 +64,7 @@ internal sealed class Episode
 
         StepResult result;
         IReadOnlyList<ObjectMove> changes = [];
+        var hitWall = false;
         if (action == ActorAction.Stay)
         {
             result = StepResult.Stayed;
@@ -70,6 +73,7 @@ internal sealed class Episode
         {
             walkedIntoEnemy = current == World.Hero && world.HeroWouldEnterVisibleEnemy(action, Current.VisionRadius);
             var moved = world.TryMove(current, action, out var change);
+            hitWall = moved == MoveResult.BlockedByWall;
             enemyStepsBlockedByEnemy += moved == MoveResult.BlockedByEnemy ? 1 : 0;
             (result, changes) = moved == MoveResult.Moved ? (StepResult.Moved, [change]) : (StepResult.Blocked, changes);
         }
@@ -83,7 +87,11 @@ internal sealed class Episode
 
         stepsLeftInTurn[current] = action == ActorAction.Stay ? 0 : stepsLeftInTurn[current] - 1;
         previousResults[current] = result;
-        var step = new EpisodeStep(allSteps, turn, Current.Id, action, result, changes);
+        var step = new EpisodeStep(allSteps, turn, Current.Id, action, result, changes)
+        {
+            HitWall = hitWall,
+            Probabilities = probabilities,
+        };
         GoOn();
         return step;
     }

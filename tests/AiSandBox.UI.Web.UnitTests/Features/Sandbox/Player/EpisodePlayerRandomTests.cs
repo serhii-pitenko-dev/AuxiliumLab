@@ -267,7 +267,6 @@ public sealed class EpisodePlayerRandomTests
             Assert.AreSequenceEqual(TestEpisode.GetVisible(step), map.Visible!, $"Step {step}");
             Assert.AreSequenceEqual(TestEpisode.GetExplored(step), map.Explored!.GetRuns(), $"Step {step}");
             Assert.AreEqual(GetTrail(step), Describe(player.Trail), $"Step {step}");
-            Assert.AreEqual(step, player.Journal.Count);
             Assert.AreEqual(
                 source.End is not null && player.Progress.End is not null && step == Total ? "Stopped after 5,000 steps" : null,
                 player.Journal.End);
@@ -276,8 +275,9 @@ public sealed class EpisodePlayerRandomTests
         /// <summary>Every line has its text, whatever the player and other requests do meanwhile.</summary>
         private async Task CheckJournalAsync(int start, int count)
         {
-            var newest = player.Shown - start;
-            var lines = await player.Journal.GetLinesAsync(start, count, CancellationToken.None);
+            // Those of the step that is shown at the end of the read.
+            var page = await player.Journal.GetLinesAsync(start, count, CancellationToken.None);
+            var newest = page.Total - start;
 
             var expected = new List<(int, string)>();
             for (var number = newest; number > 0 && number > newest - count; number--)
@@ -285,7 +285,7 @@ public sealed class EpisodePlayerRandomTests
                 expected.Add((number, GetLine(number)));
             }
 
-            Assert.AreSequenceEqual(expected, lines.Select(line => (line.Step, line.Text)));
+            Assert.AreSequenceEqual(expected, page.Lines.Select(line => (line.Step, line.Text)));
         }
 
         private string GetLine(int number)
@@ -363,9 +363,12 @@ public sealed class EpisodePlayerRandomTests
             return AnswerAsync(episode.GetSteps(from, take, Played));
         }
 
-        public Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(
-            int before, int take, CancellationToken cancellationToken) =>
+        public Task<PagedListDto<ViewedStepDto>> ReadActorStepsAsync(
+            int actor, int before, int take, CancellationToken cancellationToken) =>
             throw new NotSupportedException("The episode has no enemies.");
+
+        public Task<PagedListDto<ViewedStepDto>> ReadNextStepAsync(int actor, int from, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The episode has no trained model.");
 
         public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
             step <= Played

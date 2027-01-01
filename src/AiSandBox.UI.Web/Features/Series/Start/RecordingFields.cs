@@ -31,6 +31,9 @@ public sealed class RecordingFields
 
     public int? Maximum { get; set; }
 
+    /// <summary>The steps of actors with a trained model have the probabilities of their moves.</summary>
+    public bool WithProbabilities { get; set; }
+
     /// <summary>Only an episode that reached the exit has a path to compare. Otherwise its fields are not sent.</summary>
     internal bool HasPath => Outcome is null or EpisodeOutcomes.ExitReached;
 
@@ -48,6 +51,7 @@ public sealed class RecordingFields
         (StepsFrom, StepsTo) = (recording?.StepsFrom, recording?.StepsTo);
         (PathFrom, PathTo) = (recording?.PathFrom, recording?.PathTo);
         Maximum = recording?.Maximum ?? options.Maximum.Default;
+        WithProbabilities = recording?.WithProbabilities ?? false;
     }
 
     /// <summary>Null when nothing is recorded.</summary>
@@ -59,6 +63,7 @@ public sealed class RecordingFields
         PathFrom = HasPath ? PathFrom : null,
         PathTo = HasPath ? PathTo : null,
         Maximum = Maximum ?? options.Maximum.Default,
+        WithProbabilities = WithProbabilities,
     };
 
     /// <summary>For a value within its limits.</summary>

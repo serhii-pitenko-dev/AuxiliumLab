@@ -8,6 +8,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
 
 namespace AiSandBox.UI.Web.UnitTests.Features.Sandbox;
 
@@ -95,22 +96,23 @@ public sealed class EnemyPagesTests
 
         Assert.IsEmpty(page.FindAll(".map-enemy, .map-enemy-vision, .map-trail-casing, .player-seen"));
         Assert.DoesNotContain("enemy", page.Markup, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Only the hero", page.Markup);
+        Assert.IsEmpty(page.FindComponents<MudSelect<ActorChoice>>());
         Assert.StartsWith("Step 1 of 40 · Turn 1", page.Find(".player-position").TextContent.Trim());
     }
 
     [TestMethod]
-    public async Task JournalNamesTheActorsAndCanHaveOnlyTheHero()
+    public async Task JournalNamesTheActorsAndHasThoseOfTheChosenOne()
     {
         await using var context = CreateContext(episode);
         var page = Open(context);
         var step = episode.Steps.Last(item => item.Actor != 1).Number;
+        Assert.AreSequenceEqual(["Hero", "Enemy 1", "Enemy 2", "Enemy 3", "All"], page.ChooseActor("All"));
         await GoToAsync(page, step);
         page.WaitForAssertion(() => Assert.StartsWith(
             $"Step {step} · Turn ", page.Find("button.journal-line").TextContent.Trim()));
         Assert.Contains($"· Enemy {episode.Steps[step - 1].Actor - 4}: ", page.Find("button.journal-line").TextContent);
 
-        await GetSwitch(page, "Only the hero").ChangeAsync(true);
+        page.ChooseActor("Hero");
 
         // The shown step is not in the list.
         var newest = episode.Steps.Take(step).Last(item => item.Actor == 1).Number;
@@ -122,7 +124,7 @@ public sealed class EnemyPagesTests
         await page.Find("button.journal-line").ClickAsync();
         page.WaitForAssertion(() => AssertShows(page, newest));
 
-        await GetSwitch(page, "Only the hero").ChangeAsync(false);
+        page.ChooseActor("All");
         page.WaitForAssertion(() => Assert.IsTrue(page.FindAll("button.journal-line")
             .Any(line => line.TextContent.Contains("· Enemy ", StringComparison.Ordinal))));
     }
@@ -177,7 +179,7 @@ public sealed class EnemyPagesTests
                 Items = [.. steps.Items.Select(step => step with { EnemyView = Change(step.EnemyView) })],
             });
         };
-        context.Api.HeroSteps = (before, take, _) => Task.FromResult(shown.GetHeroSteps(before, take));
+        context.Api.ActorSteps = (range, _) => Task.FromResult(shown.GetActorSteps(range));
         context.Api.Map = (step, _) =>
         {
             var map = shown.GetMap(step);

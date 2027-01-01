@@ -57,7 +57,7 @@ public sealed class LiveRunTests
                 (1, 14, 11, (int?)15, 90, 4, 7, "Random", 5L, new MapSourceDto(MapSourceDto.Generated)),
                 (series.Episodes, series.Width, series.Height, series.BlockSharePercent, series.MaxTurns, series.ActorSpeed,
                     series.VisionRadius, series.Brain, series.Seed, series.MapSource));
-            Assert.AreEqual((new RecordingSettingsDto { Maximum = 1 }, 1), (series.Recording, series.Recordings));
+            Assert.AreEqual((new RecordingSettingsDto { Maximum = 1, WithProbabilities = true }, 1), (series.Recording, series.Recordings));
 
             // Once more after it has run.
             Assert.AreEqual((HttpStatusCode.OK, saved), await SaveAsync(scenario, liveRun.Id));

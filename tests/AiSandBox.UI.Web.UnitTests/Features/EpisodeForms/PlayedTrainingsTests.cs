@@ -134,6 +134,30 @@ public sealed class PlayedTrainingsTests
         Assert.AreEqual(new EnemySettingsDto { Way = "Per10x10ByArea", Value = 0 }, sent[0].Enemies);
     }
 
+    /// <summary>Spec 0023, AC-6: the typed number of a stage does not follow from the setting of the training.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task TypedNumberOfAStageBecomesAFixedNumber(bool isLiveRun)
+    {
+        training = training with
+        {
+            Learns = "Hero",
+            Sides = [Hero],
+            Stages = [training.Stages[0], training.Stages[1] with { EnemyCount = 4, IsEnemyCountTyped = true }],
+            Enemies = training.Enemies with { Brain = "Random" },
+        };
+        await using var context = CreateContext();
+        var page = Render(context, isLiveRun, stage: 2);
+        page.WaitForAssertion(() => Assert.AreEqual("4", page.GetValue("Enemies: the value")));
+
+        page.Click("Run");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(
+            new EnemySettingsDto { Count = 4, Distance = 7, Speed = 4, VisionRadius = 9, Brain = "Random" }, sent[0].Enemies);
+    }
+
     /// <summary>What the user changes after the form was filled is what is sent; the seed is empty before.</summary>
     [TestMethod]
     [DataRow(true)]

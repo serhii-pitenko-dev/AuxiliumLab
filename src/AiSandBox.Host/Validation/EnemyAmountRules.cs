@@ -10,8 +10,8 @@ namespace AiSandBox.Host.Validation;
 internal static class EnemyAmountRules
 {
     /// <summary>
-    /// Accepts an omitted way: a fixed number, also an omitted one. Whether a value gives too many enemies is a question of the map,
-    /// see <see cref="GetErrorOfNumber"/>.
+    /// Accepts an omitted way: a fixed number, also an omitted one. Whether a value gives too many enemies is a question of the map:
+    /// Simulation answers it for everything that is started or saved.
     /// </summary>
     /// <param name="validator">Of the request.</param>
     /// <param name="way">One of <see cref="EnemyWay"/>.</param>
@@ -65,18 +65,6 @@ internal static class EnemyAmountRules
                 && DecimalRules.HasAtMost(value, EnemyAmount.MaxDecimals);
         return isValid ? EpisodeSettingsMapping.ToAmount(way, count, value) : null;
     }
-
-    /// <summary>What is wrong with a valid setting on a map of this size. Null: nothing.</summary>
-    /// <param name="amount">The setting.</param>
-    /// <param name="width">Within the limits.</param>
-    /// <param name="height">Within the limits.</param>
-    /// <param name="map">What the message calls the map.</param>
-    public static string? GetErrorOfNumber(EnemyAmount amount, int width, int height, string map) =>
-        amount.GetCount(width, height) is var count and > EpisodeLimits.MaxEnemies
-            ? FormattableString.Invariant(
-                $"Gives {count} enemies on {map} with {width}x{height}, but at most {EpisodeLimits.MaxEnemies} are possible. ")
-                + FormattableString.Invariant($"The largest value there is {amount.GetLargestValue(width, height):0.##}.")
-            : null;
 
     /// <summary>Only names, no numbers. An omitted one is a fixed number.</summary>
     private static bool TryGetWay(string? name, out EnemyWay way)

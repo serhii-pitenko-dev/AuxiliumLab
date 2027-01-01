@@ -47,7 +47,10 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
         cancellationToken.ThrowIfCancellationRequested();
         var initialState = setup.InitialState ?? MapGenerator.Generate(setup.Map!, setup.Seed);
         var episode = new Episode(new World(initialState), setup);
-        var session = decisionService.StartEpisode(new DecisionSetup(setup.Seed, episode.Actors));
+        var session = decisionService.StartEpisode(new DecisionSetup(setup.Seed, episode.Actors)
+        {
+            WithProbabilities = setup.WithProbabilities,
+        });
         await listener.OnStartedAsync(initialState);
 
         while (true)
@@ -55,8 +58,8 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
             cancellationToken.ThrowIfCancellationRequested();
             var side = episode.Current.Side;
             var observation = episode.Observe();
-            var action = await DecideAsync(session, observation, cancellationToken);
-            var step = episode.Apply(action);
+            var decision = await DecideAsync(session, observation, cancellationToken);
+            var step = episode.Apply(decision.Action, decision.Probabilities);
             LogStep(
                 step.Number,
                 step.Turn,
@@ -77,7 +80,7 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
         }
     }
 
-    private static async ValueTask<ActorAction> DecideAsync(
+    private static async ValueTask<ActorDecision> DecideAsync(
         IEpisodeDecisions session,
         Observation observation,
         CancellationToken cancellationToken)
@@ -108,7 +111,7 @@ internal sealed partial class EpisodeRunner(IDecisionService decisionService, IL
                 $"The action {decision.Action} of actor {decision.ActorId.Value} is not known.");
         }
 
-        return decision.Action;
+        return decision;
     }
 
     private void LogStart(EpisodeSetup setup)

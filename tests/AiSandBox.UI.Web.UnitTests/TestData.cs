@@ -9,7 +9,7 @@ internal static class TestData
     public static readonly DateTimeOffset Now = new(2026, 12, 23, 12, 0, 0, TimeSpan.Zero);
 
     public static readonly EnemyRewardsDto EnemyRewards =
-        new() { CatchReward = 1, CatchBonus = 0.2m, ExitPenalty = -1, Penalty = -1 };
+        new() { CatchReward = 1, CatchBonus = 0.2m, ExitPenalty = -1, Penalty = -1, WallPenalty = 0 };
 
     public static readonly OptionsDto Options = new()
     {
@@ -57,12 +57,14 @@ internal static class TestData
                     Episodes = 10_000,
                     WithoutEnemies = new TrainingDefaultsDto
                     {
-                        LearningsPerPhase = null, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = null, Penalty = -1,
+                        LearningsPerPhase = null, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = null,
+                        Penalty = -1, WallPenalty = 0,
                         EnemyRewards = null, ThresholdPercent = 55,
                     },
                     WithEnemies = new TrainingDefaultsDto
                     {
-                        LearningsPerPhase = null, Brain = null, EnemyBrain = "Chaser", ExitReward = 1, CaughtPenalty = -1, Penalty = -1,
+                        LearningsPerPhase = null, Brain = null, EnemyBrain = "Chaser", ExitReward = 1, CaughtPenalty = -1,
+                        Penalty = -1, WallPenalty = 0,
                         EnemyRewards = null, ThresholdPercent = 30,
                     },
                 },
@@ -76,7 +78,7 @@ internal static class TestData
                     WithEnemies = new TrainingDefaultsDto
                     {
                         LearningsPerPhase = null, Brain = "GoRight", EnemyBrain = null, ExitReward = null, CaughtPenalty = null,
-                        Penalty = null, EnemyRewards = EnemyRewards, ThresholdPercent = 30,
+                        Penalty = null, WallPenalty = null, EnemyRewards = EnemyRewards, ThresholdPercent = 30,
                     },
                 },
                 new TrainingModeDto
@@ -88,7 +90,8 @@ internal static class TestData
                     WithoutEnemies = null,
                     WithEnemies = new TrainingDefaultsDto
                     {
-                        LearningsPerPhase = 3, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = -1, Penalty = -1,
+                        LearningsPerPhase = 3, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = -1,
+                        Penalty = -1, WallPenalty = 0,
                         EnemyRewards = EnemyRewards, ThresholdPercent = null,
                     },
                 },
@@ -101,22 +104,27 @@ internal static class TestData
                     WithoutEnemies = null,
                     WithEnemies = new TrainingDefaultsDto
                     {
-                        LearningsPerPhase = null, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = -1, Penalty = -1,
+                        LearningsPerPhase = null, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = -1,
+                        Penalty = -1, WallPenalty = 0,
                         EnemyRewards = EnemyRewards, ThresholdPercent = null,
                     },
                 },
             ],
             LearningsPerPhase = new LimitsDto(1, 100, 3),
-            Width = new LimitsDto(10, 150, 30),
-            Height = new LimitsDto(10, 100, 30),
+            Width = new LimitsDto(2, 150, null),
+            Height = new LimitsDto(1, 100, null),
+            ProposalWidth = new LimitsDto(10, 150, 30),
+            ProposalHeight = new LimitsDto(10, 100, 30),
             Stages = new LimitsDto(1, 10, null),
             BlockSharePercent = new LimitsDto(0, 50, 20),
             ActorSpeed = new LimitsDto(1, 10, 3),
             VisionRadius = new LimitsDto(1, 10, 5),
             ExitReward = new DecimalLimitsDto(0.1m, 100m, 1m),
             Penalty = new DecimalLimitsDto(-100m, 0m, -1m),
+            WallPenalty = new DecimalLimitsDto(-1m, 0m, 0m),
             CatchBonus = new DecimalLimitsDto(0m, 100m, 0.2m),
             RewardDecimals = 2,
+            WallPenaltyDecimals = 4,
             ThresholdPercent = new LimitsDto(1, 100, 55),
             ThresholdPercentWithoutEnemies = 80,
             LatestEpisodes = 1000,
@@ -232,6 +240,7 @@ internal static class TestData
         ExitReward = 1,
         CaughtPenalty = null,
         Penalty = -1,
+        WallPenalty = 0,
         EnemyRewards = null,
         ThresholdPercent = 80,
         Seed = long.MaxValue,
@@ -262,6 +271,7 @@ internal static class TestData
         MaxTurns = number * 200,
         WithEnemies = false,
         EnemyCount = 0,
+        IsEnemyCountTyped = false,
         ThresholdPercent = 80,
         Games = 8,
         StepsPerGame = 2048,
@@ -273,6 +283,7 @@ internal static class TestData
         BlockedSteps = found is null ? null : new CountedShareDto(1, 8),
         WalkedIntoEnemy = found is null ? null : new CountedShareDto(0, 0),
         EnemiesInEachOthersWay = found is null ? null : new CountedShareDto(0, 0),
+        GamesWithFewerEnemies = null,
         AverageWonSteps = found is null ? null : 12.34,
         RunningSeconds = 60,
         SecondsPerEpisode = episodes == 0 ? null : 0.0125,
@@ -282,8 +293,8 @@ internal static class TestData
     public static ApiException SeriesNotFound() => new(ErrorCodes.SeriesNotFound, 404);
 
     /// <summary>What the client throws when values are refused.</summary>
-    public static ApiException Refused(string field, string error) => new(
-        ErrorCodes.ValidationFailed,
+    public static ApiException Refused(string field, string error, string code = ErrorCodes.ValidationFailed) => new(
+        code,
         400,
         fieldErrors: new Dictionary<string, IReadOnlyList<string>> { [field] = [error] });
 

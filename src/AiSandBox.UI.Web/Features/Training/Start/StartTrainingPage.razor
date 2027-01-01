@@ -181,10 +181,18 @@ else
                     }
                     <RewardField Setting="SettingTexts.Penalty" Limits="form.Options.Penalty" Decimals="form.Options.RewardDecimals"
                                  @bind-Value="form.Penalty" GetError="form.GetPenaltyError" />
+                    <div class="row-group" style="flex-wrap: wrap">
+                        <RewardField Setting="SettingTexts.WallPenalty" Limits="form.Options.WallPenalty" Decimals="form.Options.WallPenaltyDecimals"
+                                     @bind-Value="form.WallPenalty" GetError="form.GetWallPenaltyError" Width="5rem" />
+                        @if (form.GetHighestWallCost(ActorSides.Hero) is { } heroCost)
+                        {
+                            <MudText Class="row-text highest-wall-cost" Typo="Typo.body2">@heroCost</MudText>
+                        }
+                    </div>
                 </div>
                 <MudText Typo="Typo.body2">
                     Every step costs its part of the minus. An exit after half of the longest episode gives
-                    <b class="halfway-reward">@Show(form.HalfwayReward)</b>.
+                    <b class="halfway-reward">@Show(form.HalfwayReward)</b>, without hits into a wall.
                 </MudText>
             }
             @if (form.EnemiesLearn)
@@ -202,11 +210,19 @@ else
                                  @bind-Value="form.ExitPenalty" GetError="form.GetExitPenaltyError" />
                     <RewardField Setting="SettingTexts.EnemyPenalty" Limits="form.Options.Penalty" Decimals="form.Options.RewardDecimals"
                                  @bind-Value="form.EnemyPenalty" GetError="form.GetEnemyPenaltyError" />
+                    <div class="row-group" style="flex-wrap: wrap">
+                        <RewardField Setting="SettingTexts.EnemyWallPenalty" Limits="form.Options.WallPenalty" Decimals="form.Options.WallPenaltyDecimals"
+                                     @bind-Value="form.EnemyWallPenalty" GetError="form.GetEnemyWallPenaltyError" Width="5rem" />
+                        @if (form.GetHighestWallCost(ActorSides.Enemy) is { } enemyCost)
+                        {
+                            <MudText Class="row-text highest-wall-cost" Typo="Typo.body2">@enemyCost</MudText>
+                        }
+                    </div>
                 </div>
                 <MudText Typo="Typo.body2">
                     Every step of an enemy costs its part of the minus. A catch after half of the longest episode gives every enemy
                     <b class="halfway-catch-reward">@Show(form.HalfwayCatchReward)</b>, and the one that catches the bonus in
-                    addition.
+                    addition, without hits into a wall.
                 </MudText>
             }
         </MudPaper>
@@ -236,10 +252,10 @@ else
             <div class="row-group">
                 <MudText Class="row-text" Typo="Typo.body2">Propose stages for a map of</MudText>
                 <LimitedNumberField Setting="SettingTexts.ProposalWidth" Layout="FieldLayout.Row" Width="3.75rem"
-                                    Limits="form.Options.Width" Required="true" Disabled="form.IsLocked"
+                                    Limits="form.Options.ProposalWidth" Required="true" Disabled="form.IsLocked"
                                     @bind-Value="form.ProposalWidth" />
                 <LimitedNumberField Setting="SettingTexts.ProposalHeight" Layout="FieldLayout.Row" Width="3.75rem"
-                                    Limits="form.Options.Height" Required="true" Disabled="form.IsLocked"
+                                    Limits="form.Options.ProposalHeight" Required="true" Disabled="form.IsLocked"
                                     @bind-Value="form.ProposalHeight" />
                 <BusyButton Text="Propose stages" Busy="form.IsProposing" Disabled="@(!form.CanPropose)" OnClick="ProposeAsync" />
             </div>
@@ -285,7 +301,9 @@ else
                         {
                             <th scope="col"><SettingName Setting="SettingTexts.StageWithEnemies" /></th>
                         }
-                        <th scope="col" style="text-align: right"><SettingName Setting="SettingTexts.StageEnemies" /></th>
+                        <th scope="col" style="@(form.HasEnemies ? "min-width: 8rem" : "text-align: right")">
+                            <SettingName Setting="SettingTexts.StageEnemies" />
+                        </th>
                         <th scope="col" style="text-align: right"><SettingName Setting="OfBothSides(SettingTexts.StageLongestEpisode)" /></th>
                         <th scope="col" style="text-align: right"><SettingName Setting="OfBothSides(SettingTexts.StagePenaltyPerStep)" /></th>
                         @if (!form.HasEnemies)
@@ -339,7 +357,16 @@ else
                                     </SettingHelp>
                                 </td>
                             }
-                            <td style="text-align: right">@Show(stage.EnemyCount)</td>
+                            <td style="@(stage.WithEnemies ? null : "text-align: right")">
+                                @if (stage.WithEnemies)
+                                {
+                                    <StageEnemiesField Form="form" Stage="stage" Number="number" Changed="FollowSettingsAsync" />
+                                }
+                                else
+                                {
+                                    @Show(stage.EnemyCount)
+                                }
+                            </td>
                             <td style="text-align: right">@ShowPerSide(side => Show(stage.GetLongestEpisode(side)))</td>
                             <td style="text-align: right">@ShowPerSide(side => Show(stage.GetPenaltyPerStep(side)))</td>
                             @if (!form.HasEnemies)
@@ -556,7 +583,10 @@ else
         await stages.ValidateAsync();
     }
 
-    /// <summary>Every change of a setting. The stages follow it as long as they are those that Host has proposed.</summary>
+    /// <summary>
+    /// Every change of a setting, and of the number of enemies of a stage: once it is set back, the stages can follow again. They follow
+    /// the settings as long as they are those that Host has proposed.
+    /// </summary>
     private async Task FollowSettingsAsync()
     {
         await ValidateAsync();

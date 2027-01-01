@@ -15,6 +15,10 @@
             {
                 <th @key="name" scope="col" style="text-align: right"><FigureName Name="@name" /></th>
             }
+            @if (HasEnemies)
+            {
+                <th scope="col" style="text-align: right"><SettingName Setting="TrainingTexts.FewerEnemies" /></th>
+            }
             <th scope="col" style="text-align: right">
                 @(HasEnemies ? "Average steps to the exit" : "Average steps of won episodes")
             </th>
@@ -58,6 +62,10 @@
                     <td @key="name" style="text-align: right">
                         <FigureValue Figure="TrainingTexts.GetCollisions(stage, name)" />
                     </td>
+                }
+                @if (HasEnemies)
+                {
+                    <td style="text-align: right"><FigureValue Figure="TrainingTexts.GetFewerEnemies(stage)" /></td>
                 }
                 <td style="text-align: right">
                     @(stage.AverageWonSteps is { } steps ? Format.OneDecimal(steps) : Format.None)

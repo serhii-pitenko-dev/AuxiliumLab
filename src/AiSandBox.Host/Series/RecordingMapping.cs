@@ -23,6 +23,7 @@ internal static class RecordingMapping
             PathFrom = dto.PathFrom,
             PathTo = dto.PathTo,
             Maximum = dto.Maximum ?? defaults.Maximum,
+            WithProbabilities = dto.WithProbabilities ?? defaults.WithProbabilities,
         };
     }
 
@@ -34,6 +35,7 @@ internal static class RecordingMapping
         PathFrom = settings.PathFrom is { } from ? WithoutZerosAtTheEnd(from) : null,
         PathTo = settings.PathTo is { } to ? WithoutZerosAtTheEnd(to) : null,
         Maximum = settings.Maximum,
+        WithProbabilities = settings.WithProbabilities,
     };
 
     /// <summary>The DTO must be valid.</summary>
@@ -97,7 +99,8 @@ internal static class RecordingMapping
         step.ActorId.Value,
         ToName(step.Action),
         ToLowerCase(step.Result),
-        [.. step.Changes.Select(change => new ObjectChangeDto(change.ObjectId, change.Position.X, change.Position.Y))]);
+        [.. step.Changes.Select(change => new ObjectChangeDto(change.ObjectId, change.Position.X, change.Position.Y))],
+        step.Probabilities?.ToArray());
 
     /// <summary>The name of an action in the API.</summary>
     public static string ToName(ActorAction action) => action switch
@@ -117,7 +120,9 @@ internal static class RecordingMapping
     public static string ToLowerCase<T>(T value)
         where T : struct, Enum => value.ToString().ToLowerInvariant();
 
-    /// <summary>The database gives back 1.5 as 1.50, and JSON would show it.</summary>
+    /// <summary>
+    /// The database gives back 1.5 as 1.50, and JSON would show it. No value has more than 4 decimals, so none is rounded.
+    /// </summary>
     public static decimal WithoutZerosAtTheEnd(decimal value) =>
-        decimal.Parse(value.ToString("0.##", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        decimal.Parse(value.ToString("0.####", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 }

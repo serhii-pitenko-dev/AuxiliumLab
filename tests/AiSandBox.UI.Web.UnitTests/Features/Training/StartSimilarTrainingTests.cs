@@ -37,6 +37,7 @@ public sealed class StartSimilarTrainingTests
         ExitReward = 2.5m,
         CaughtPenalty = -0.5m,
         Penalty = -3,
+        WallPenalty = -0.0005m,
         ThresholdPercent = 30,
         Seed = -7,
     };
@@ -76,6 +77,7 @@ public sealed class StartSimilarTrainingTests
                 ExitReward = 2.5m,
                 CaughtPenalty = -0.5m,
                 Penalty = -3,
+                WallPenalty = -0.0005m,
                 ThresholdPercent = 30,
                 Seed = -7,
             },
@@ -90,7 +92,7 @@ public sealed class StartSimilarTrainingTests
     public async Task UnchangedCopyOfEveryModeSendsWhatTheTrainingHas(string learns)
     {
         var isJoint = learns != "Enemies";
-        var rewards = new EnemyRewardsDto { CatchReward = 3.25m, CatchBonus = 0, ExitPenalty = -0.75m, Penalty = -2.5m };
+        var rewards = new EnemyRewardsDto { CatchReward = 3.25m, CatchBonus = 0, ExitPenalty = -0.75m, Penalty = -2.5m, WallPenalty = -0.005m };
         training = training with
         {
             Learns = learns,
@@ -103,6 +105,7 @@ public sealed class StartSimilarTrainingTests
             ExitReward = isJoint ? 2.5m : null,
             CaughtPenalty = isJoint ? -0.5m : null,
             Penalty = isJoint ? -3 : null,
+            WallPenalty = isJoint ? -0.0001m : null,
             EnemyRewards = rewards,
             ThresholdPercent = isJoint ? null : 77,
         };
@@ -132,6 +135,7 @@ public sealed class StartSimilarTrainingTests
                 ExitReward = training.ExitReward,
                 CaughtPenalty = training.CaughtPenalty,
                 Penalty = training.Penalty,
+                WallPenalty = training.WallPenalty,
                 EnemyRewards = rewards,
                 ThresholdPercent = training.ThresholdPercent,
                 Seed = -7,
@@ -216,7 +220,7 @@ public sealed class StartSimilarTrainingTests
 
         // Copied: it does not follow the settings any more, and no proposal replaces the stages.
         await page.SetAsync("Enemies: the value", "2");
-        page.WaitForAssertion(() => Assert.AreEqual("2", page.GetRows(Stages)[2][6]));
+        page.WaitForAssertion(() => Assert.AreEqual("2", page.GetValue("Enemies of stage 3")));
         Assert.AreEqual("80", page.GetValue("Threshold, % of found exits"));
         await page.SetAsync("Enemies: the value", "0");
         page.Click("Start");

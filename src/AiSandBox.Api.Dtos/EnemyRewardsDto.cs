@@ -1,8 +1,8 @@
 namespace AiSandBox.Api.Dtos;
 
 /// <summary>
-/// The rewards of every enemy that learns, each with at most 2 decimals. In a request an omitted one gets its default; in an
-/// answer all are given.
+/// The rewards of every enemy that learns, each with at most 2 decimals, except for the price of a hit into a wall. In a request
+/// an omitted one gets its default; in an answer all are given.
 /// </summary>
 public sealed record EnemyRewardsDto
 {
@@ -17,4 +17,7 @@ public sealed record EnemyRewardsDto
 
     /// <summary>For the steps of a whole episode. Not above 0.</summary>
     public decimal? Penalty { get; init; }
+
+    /// <summary>For every single hit of this enemy into a wall, see <see cref="StartTrainingDto.WallPenalty"/>.</summary>
+    public decimal? WallPenalty { get; init; }
 }

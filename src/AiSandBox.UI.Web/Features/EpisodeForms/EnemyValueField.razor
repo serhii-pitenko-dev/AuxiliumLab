@@ -2,7 +2,7 @@
    adornment, because the text under the field gives way to an error. *@
 @using AiSandBox.SharedKernel
 <FieldPlace Setting="SettingTexts.EnemyValue" Layout="Layout" Width="@(IsCompact ? "6rem" : "4rem")" Shown="@ShownCount"
-            Hint="@(Remark ?? EnemyAmounts.GetHint(Options, Way, NeedsEnemies))" IsHintPinned="@(Remark is not null)"
+            Hint="@(Remark ?? HintOfRoom ?? Range)" IsHintPinned="@((Remark ?? HintOfRoom) is not null)"
             Error="@GetError(Value)">
     <MudNumericField T="decimal?" @attributes="context" Value="Value" ValueChanged="ValueChanged" Culture="Format.PointOnly"
                      HideSpinButtons="true" Adornment="@(IsCompact ? Adornment.End : Adornment.None)"
@@ -34,12 +34,21 @@
     [Parameter]
     public int? Count { get; set; }
 
+    /// <summary>On the map. Its limit is always shown, before the range of the value. Null when there is no single map.</summary>
+    [Parameter]
+    public EnemyRoom? Room { get; set; }
+
     [Parameter, EditorRequired]
     public Func<decimal?, string?> GetError { get; set; } = null!;
 
     /// <summary>Something about the value that is no error, so it does not hinder the start. Always shown, instead of the hint.</summary>
     [Parameter]
     public string? Remark { get; set; }
+
+    private string Range => EnemyAmounts.GetHint(Options, Way, NeedsEnemies);
+
+    /// <summary>A fixed number has no other range than this.</summary>
+    private string? HintOfRoom => Room?.Hint is { } hint ? Way == EnemyWay.FixedNumber ? hint : $"{hint}; {Range}" : null;
 
     private bool IsCompact => Layout == FieldLayout.Compact;
 

@@ -20,6 +20,11 @@ internal static class TrainingTexts
     public const string EpisodesRemarkWithEnemies =
         "A stage ends as soon as it has its number of episodes. Episodes that end at the same moment count too.";
 
+    /// <summary>The head of the column with <see cref="GetFewerEnemies"/>.</summary>
+    public static readonly SettingText FewerEnemies = new(
+        "Fewer enemies",
+        "In how many of all ended games of the stage the map had fewer enemies than set, because its walls left no room for more.");
+
     /// <summary>50x10</summary>
     public static string GetSize(int? width, int? height) => $"{width}x{height}";
 
@@ -81,6 +86,20 @@ internal static class TrainingTexts
             : CollisionTexts.GetEnemiesInEachOthersWay(
                 stage.EnemiesInEachOthersWay, CollisionTexts.NoEnemySteps + suffix, suffix);
     }
+
+    /// <summary>The number of enemies on the maps of a stage: <c>9</c>, or <c>10 (typed)</c> when it does not follow the setting.</summary>
+    public static string GetEnemyCount(TrainingStageDto stage) =>
+        $"{Format.Count(stage.EnemyCount)}{(stage.IsEnemyCountTyped ? " (typed)" : "")}";
+
+    /// <summary><c>12 of 4,000 games</c>: all ended ones of the stage, not only the latest. No data is never 0.</summary>
+    public static FigureText GetFewerEnemies(TrainingStageDto stage) => stage switch
+    {
+        { WithEnemies: false } => new FigureText(Format.None, CollisionTexts.NoEnemies),
+        { Episodes: 0 } => new FigureText("no games yet"),
+        { GamesWithFewerEnemies: { } games } =>
+            new FigureText($"{Format.Count(games)} of {Format.Count(stage.Episodes)} {(stage.Episodes == 1 ? "game" : "games")}"),
+        _ => new FigureText(Format.None, CollisionTexts.NotRecorded),
+    };
 
     /// <summary><c>10,412 / 10,000</c></summary>
     public static string GetEpisodes(TrainingStageDto stage) =>
@@ -188,10 +207,12 @@ internal static class TrainingTexts
         .. GetReward("Reward for the exit", training.ExitReward),
         .. GetReward("Penalty for being caught", training.CaughtPenalty),
         .. GetReward("Penalty for an episode without the exit", training.Penalty),
+        .. GetReward("Penalty for each hit into a wall", training.WallPenalty),
         .. GetReward("Reward of every enemy for a catch", training.EnemyRewards?.CatchReward),
         .. GetReward("Bonus of the enemy that catches", training.EnemyRewards?.CatchBonus),
         .. GetReward("Penalty of an enemy when the hero reaches the exit", training.EnemyRewards?.ExitPenalty),
         .. GetReward("Penalty of an enemy for an episode without a catch", training.EnemyRewards?.Penalty),
+        .. GetReward("Penalty of an enemy for each hit into a wall", training.EnemyRewards?.WallPenalty),
         .. training.ThresholdPercent is { } threshold
             ? [("Threshold", $"{threshold}% of {GetWins(GetSides(training))}")]
             : NoLines,
@@ -211,9 +232,17 @@ internal static class TrainingTexts
 
     private static string[] GetSides(TrainingDto training) => [.. training.Sides.Select(side => side.Side)];
 
-    /// <summary>No line when the reward has no meaning in this training.</summary>
+    /// <summary>at worst -15 per episode (1,000 turns x speed 3)</summary>
+    /// <param name="price">For one hit into a wall.</param>
+    /// <param name="turns">The most in an episode.</param>
+    /// <param name="speed">Steps of the actor in a turn. Each of them can be a hit.</param>
+    public static string GetHighestWallCost(decimal price, int turns, int speed) =>
+        $"at worst {(price * turns * speed).ToString("#,0.####", Format.Culture)} per episode "
+        + $"({Format.Count(turns)} {(turns == 1 ? "turn" : "turns")} x speed {speed})";
+
+    /// <summary>No line when the reward has no meaning in this training. The price of a hit into a wall has up to 4 decimals.</summary>
     private static (string Label, string Value)[] GetReward(string label, decimal? reward) =>
-        reward is { } value ? [(label, value.ToString("0.##", Format.Culture))] : NoLines;
+        reward is { } value ? [(label, value.ToString("0.####", Format.Culture))] : NoLines;
 
     private static string GetTime(DateTimeOffset? time, TimeZoneInfo zone) =>
         time is { } value ? Format.LocalTime(value, zone) : Format.None;

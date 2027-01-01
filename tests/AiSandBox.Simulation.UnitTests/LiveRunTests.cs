@@ -348,7 +348,7 @@ public sealed class LiveRunTests
         Assert.AreEqual(
             new SeriesSettings { Episodes = 1, Map = Large.Map, MaxTurns = Large.MaxTurns, ActorSpeed = Large.ActorSpeed, EnemyAmount = Large.EnemyAmount },
             series.Settings);
-        Assert.AreEqual((new RecordingSettings { Maximum = 1 }, 1), (series.Recording, series.Recordings));
+        Assert.AreEqual((new RecordingSettings { Maximum = 1, WithProbabilities = true }, 1), (series.Recording, series.Recordings));
         var (seen, recorded) = (host.GetLiveRunSteps(id), await host.GetRecordingStepsAsync(first.Id, 1));
         Assert.AreEqual(seen.Total, recorded.Total);
         Assert.AreSequenceEqual(seen.Items.Select(Describe), recorded.Items.Select(Describe));

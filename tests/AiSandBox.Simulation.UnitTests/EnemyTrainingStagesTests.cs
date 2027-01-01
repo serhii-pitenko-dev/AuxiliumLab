@@ -18,6 +18,7 @@ public sealed class EnemyTrainingStagesTests
     [DataRow(LearningMode.BothAtOnce)]
     public void EveryProposalFollowsTheSpec(LearningMode learns)
     {
+        var refused = 0;
         foreach (var (count, speed, enemySpeed, distance) in new[]
         {
             (1, 3, 2, 5), (50, 3, 2, 5), (50, 10, 10, 9), (7, 1, 10, 10), (20, 10, 1, 50), (3, 3, 2, 100), (50, 1, 1, 1),
@@ -40,6 +41,17 @@ public sealed class EnemyTrainingStagesTests
                         continue;
                     }
 
+                    if (count > EnemyAmount.GetLimit(width, height, distance, settings.BlockSharePercent))
+                    {
+                        Assert.AreEqual(
+                            "Enemies.Count",
+                            Assert.ThrowsExactly<InvalidEpisodeSetupException>(
+                                () => ProposedStages.Create(width, height, settings)).Setting,
+                            where);
+                        refused++;
+                        continue;
+                    }
+
                     var expected = GetExpected(width, height, settings);
 
                     Assert.AreSequenceEqual(expected, ProposedStages.Create(width, height, settings), where);
@@ -54,6 +66,8 @@ public sealed class EnemyTrainingStagesTests
                 }
             }
         }
+
+        Assert.IsGreaterThan(1, refused);
     }
 
     [TestMethod]
@@ -184,7 +198,8 @@ public sealed class EnemyTrainingStagesTests
         for (var part = 1; part <= parts; part++)
         {
             var (ofWidth, ofHeight) = (GetPart(width), GetPart(height));
-            if (ofWidth > enemies.Distance)
+            if (ofWidth > enemies.Distance
+                && enemies.Count <= EnemyAmount.GetLimit(ofWidth, ofHeight, enemies.Distance, settings.BlockSharePercent))
             {
                 var turns = Math.Min(20 * Math.Max(ofWidth, ofHeight), Math.Min(20_000 / ofLearning, 100_000 / ofAll));
                 stages.Add(new(ofWidth, ofHeight, settings.Learns == LearningMode.Enemies ? 30_000 : 10_000, turns, WithEnemies: true));

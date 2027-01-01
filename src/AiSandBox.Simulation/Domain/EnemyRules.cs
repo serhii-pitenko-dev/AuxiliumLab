@@ -52,22 +52,31 @@ internal static class EnemyRules
         }
     }
 
+    /// <summary>The most enemies that the map has room for.</summary>
+    /// <param name="map">Within the limits. Its own number does not count.</param>
+    public static int GetLimit(MapSettings map) =>
+        EnemyAmount.GetLimit(map.Width, map.Height, map.EnemyDistance, map.BlockSharePercent);
+
+    /// <summary>Only for what is new: what was saved before this rule plays on, with the enemies that find a place.</summary>
     /// <param name="amount">A checked one.</param>
-    /// <param name="width">Within the limits.</param>
-    /// <param name="height">Within the limits.</param>
-    /// <param name="map">What the message calls the map.</param>
-    /// <exception cref="InvalidEpisodeSetupException">The map would get too many enemies.</exception>
-    public static void CheckNumber(EnemyAmount amount, int width, int height, string map)
+    /// <param name="map">Within the limits. Its own number does not count.</param>
+    /// <param name="name">What the message calls the map.</param>
+    /// <param name="setting">The name of the one with the value.</param>
+    /// <exception cref="InvalidEpisodeSetupException">The map would get more enemies than it has room for.</exception>
+    public static void CheckNumber(EnemyAmount amount, MapSettings map, string name, string setting)
     {
-        var count = amount.GetCount(width, height);
-        if (count > EpisodeLimits.MaxEnemies)
+        var count = amount.GetCount(map.Width, map.Height);
+        var limit = GetLimit(map);
+        if (count > limit)
         {
-            var largest = amount.GetLargestValue(width, height);
+            var problem = FormattableString.Invariant(
+                $"is {amount.Value:0.##}, which gives {count} {(count == 1 ? "enemy" : "enemies")} on {name} with {map.Width}x{map.Height}, but ");
             throw Invalid(
-                GetSettingOfValue(amount),
-                FormattableString.Invariant($"is {amount.Value:0.##}, which gives {count} enemies on {map} with {width}x{height}, ")
-                + FormattableString.Invariant(
-                    $"but at most {EpisodeLimits.MaxEnemies} are possible. The largest value there is {largest:0.##}"));
+                setting,
+                problem + (limit == 0
+                    ? $"no enemy fits there at the distance {map.EnemyDistance} from the hero"
+                    : FormattableString.Invariant(
+                        $"at most {limit} are possible. The largest value there is {amount.GetLargestValue(map.Width, map.Height, limit):0.##}")));
         }
     }
 
@@ -84,20 +93,28 @@ internal static class EnemyRules
     public static bool HasEnemies(MapSettings map, EnemyAmount? amount) => (amount?.Value ?? map.EnemyCount) > 0;
 
     /// <summary>
-    /// The map with the number that follows from the setting. Without a setting the number of the map is a fixed one; its limits
-    /// are checked with those of the map.
+    /// The map with the number that follows from the setting, for new work: the map must have room for it. Without a setting the
+    /// number of the map is a fixed one.
     /// </summary>
-    /// <exception cref="InvalidEpisodeSetupException">The setting is not valid, or not possible on this map.</exception>
+    /// <exception cref="InvalidEpisodeSetupException">
+    /// The map or the setting is not valid, or the map has no room for so many enemies.
+    /// </exception>
     public static (MapSettings Map, EnemyAmount Amount) Calculate(MapSettings map, EnemyAmount? amount)
     {
+        string setting;
         if (amount is null)
         {
-            return (map, EnemyAmount.Fixed(map.EnemyCount));
+            EpisodeSetupValidator.CheckEnemyCount(map);
+            (amount, setting) = (EnemyAmount.Fixed(map.EnemyCount), nameof(MapSettings.EnemyCount));
+        }
+        else
+        {
+            CheckAmount(amount);
+            setting = GetSettingOfValue(amount);
         }
 
-        CheckAmount(amount);
-        EpisodeSetupValidator.CheckSize(map);
-        CheckNumber(amount, map.Width, map.Height, "a map");
+        EpisodeSetupValidator.CheckMap(map);
+        CheckNumber(amount, map, "a map", setting);
         return (map with { EnemyCount = amount.GetCount(map.Width, map.Height) }, amount);
     }
 

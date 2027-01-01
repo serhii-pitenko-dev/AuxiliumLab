@@ -4,12 +4,18 @@
         @ChildContent
         <PlayerStatus Player="Player" View="View" ViewSwitched="StateHasChanged" />
         <PlayerControls Player="Player" Pace="Pace" View="View" ViewSwitched="StateHasChanged" />
-        <PlayerMap Player="Player" View="View" />
+        <PlayerMap Player="Player" View="View" ActorChosen="Choose" />
     </div>
-    <JournalList @key="Player" Player="Player" View="View" />
+    <div class="player-side">
+        <ActorField Player="Player" View="View" ActorChosen="Choose" />
+        <ActorPanel Player="Player" />
+        <JournalList @key="Player" Player="Player" />
+    </div>
 </div>
 
 @code {
+    private EpisodePlayer? followed;
+
     [Parameter, EditorRequired]
     public EpisodePlayer Player { get; set; } = null!;
 
@@ -24,4 +30,20 @@
     /// <summary>What the page says about the episode, over the map. The map gets the height that is left.</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(followed, Player))
+        {
+            followed = Player;
+            Choose(ActorChoice.Hero);
+        }
+    }
+
+    /// <summary>In the list or on the map.</summary>
+    private void Choose(ActorChoice actor)
+    {
+        View.ChosenActor = actor;
+        Player.Choose(actor);
+    }
 }

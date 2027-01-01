@@ -11,6 +11,9 @@ internal sealed class ViewedEpisode
 {
     private const int FirstCapacity = 64;
 
+    /// <summary>The place of the hero among the actors.</summary>
+    private const int Hero = 0;
+
     private readonly GridSize size;
 
     /// <summary>The same after every step: only actors move, and they can be seen through.</summary>
@@ -18,6 +21,9 @@ internal sealed class ViewedEpisode
 
     /// <summary>The hero first, then the enemies in the order of their ids.</summary>
     private readonly ViewedActor[] actors;
+
+    /// <summary>The same for who reads. Never changes.</summary>
+    private readonly IReadOnlyList<EpisodeActor> actorList;
 
     /// <summary>By object id: the index in the list of objects. Never changes.</summary>
     private readonly Dictionary<int, int> objectIndexes;
@@ -36,15 +42,18 @@ internal sealed class ViewedEpisode
 
     private int count;
 
-    /// <summary>The numbers of the steps of the hero, kept like <see cref="steps"/>.</summary>
-    private int[] heroSteps = new int[FirstCapacity];
+    /// <summary>By the place in <see cref="actors"/>: the numbers of the steps of this actor, each kept like <see cref="steps"/>.</summary>
+    private readonly int[][] stepsOfActors;
 
-    private int heroCount;
+    private readonly int[] countsOfActors;
 
     /// <param name="initialState">A valid one.</param>
     /// <param name="visionRadius">Of the hero, see <see cref="EpisodeSetup.VisionRadius"/>.</param>
     /// <param name="enemyVisionRadius">Of every enemy, in the same way. Has no effect without enemies.</param>
-    public ViewedEpisode(WorldState initialState, int visionRadius, int enemyVisionRadius)
+    /// <param name="brain">Of the hero.</param>
+    /// <param name="enemyBrain">Of every enemy. Has no effect without enemies.</param>
+    public ViewedEpisode(
+        WorldState initialState, int visionRadius, int enemyVisionRadius, BrainKind brain, BrainKind enemyBrain)
     {
         InitialState = initialState;
         size = new GridSize(initialState.Width, initialState.Height);
@@ -61,9 +70,17 @@ internal sealed class ViewedEpisode
                 .OrderBy(enemy => enemy.Id)
                 .Select(enemy => new ViewedActor(enemy.Id, enemy.Position, enemyVisionRadius)),
         ];
-        if (!actors[0].SeesWholeMap)
+        actorList = Array.AsReadOnly(
+        [
+            .. actors.Select((actor, place) => place == Hero
+                ? new EpisodeActor(new ActorId(actor.Id), ActorSide.Hero, Number: null, brain == BrainKind.TrainedModel)
+                : new EpisodeActor(new ActorId(actor.Id), ActorSide.Enemy, place, enemyBrain == BrainKind.TrainedModel)),
+        ]);
+        stepsOfActors = [.. actors.Select(_ => Array.Empty<int>())];
+        countsOfActors = new int[actors.Length];
+        if (!actors[Hero].SeesWholeMap)
         {
-            Explored = new ExploredCells(size, opaque, actors[0]);
+            Explored = new ExploredCells(size, opaque, actors[Hero]);
         }
     }
 
@@ -73,15 +90,15 @@ internal sealed class ViewedEpisode
     internal ExploredCells? Explored { get; }
 
     /// <summary>The number of steps of all actors that exist now.</summary>
-    public int Total => GetExisting().Steps.Length;
+    public int Total => GetExisting(Hero).Steps.Length;
 
     /// <summary>The number of steps that exist now, both from the same moment.</summary>
     public (int All, int OfHero) Counts
     {
         get
         {
-            var existing = GetExisting();
-            return (existing.Steps.Length, existing.OfHero.Length);
+            var existing = GetExisting(Hero);
+            return (existing.Steps.Length, existing.OfActor.Length);
         }
     }
 
@@ -105,7 +122,8 @@ internal sealed class ViewedEpisode
             [.. step.Changes.Select(change => new ObjectShift(change.ObjectId, positions[change.ObjectId], change.Position))],
             Visible: null,
             NewlySeen: null,
-            EnemyView: null);
+            EnemyView: null,
+            step.Probabilities);
         foreach (var change in step.Changes)
         {
             positions[change.ObjectId] = change.Position;
@@ -113,30 +131,39 @@ internal sealed class ViewedEpisode
 
         var target = GetWithRoom(steps, count);
         target[count] = viewed;
-        var isOfHero = step.ActorId.Value == actors[0].Id;
-        var heroTarget = isOfHero ? GetWithRoom(heroSteps, heroCount) : heroSteps;
-        if (isOfHero)
+        var actor = FindPlace(step.ActorId);
+
+        // A damaged recording can have a step of something else. It counts for no actor.
+        int[] ofActor = [];
+        if (actor >= 0)
         {
-            heroTarget[heroCount] = step.Number;
+            ofActor = GetWithRoom(stepsOfActors[actor], countsOfActors[actor]);
+            ofActor[countsOfActors[actor]] = step.Number;
         }
 
         lock (gate)
         {
             steps = target;
             count++;
-            heroSteps = heroTarget;
-            heroCount += isOfHero ? 1 : 0;
+            if (actor >= 0)
+            {
+                stepsOfActors[actor] = ofActor;
+                countsOfActors[actor]++;
+            }
         }
     }
 
     /// <summary>Those of the asked steps that exist.</summary>
+    /// <exception cref="InvalidEpisodeSetupException"><see cref="StepRange.Actor"/> is no actor of the episode.</exception>
     public StepPage GetSteps(StepRange range)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(range.From, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(range.Before ?? 1, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(range.Take, 1);
-        var (existing, ofHero) = GetExisting();
-        var numbers = FindNumbers(range, existing.Length, ofHero.Span);
+        var (existing, ofActor) = GetExisting(range.Actor is { } actor ? GetPlace(actor) : Hero);
+        var numbers = range.Actor is null
+            ? FindNumbers(range, existing.Length)
+            : FindNumbers(range, ofActor.Span);
         if (numbers.Length == 0)
         {
             return new StepPage([], existing.Length);
@@ -171,7 +198,7 @@ internal sealed class ViewedEpisode
     public ViewedState? FindStateAfter(int step)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(step);
-        var existing = GetExisting().Steps;
+        var existing = GetExisting(Hero).Steps;
         if (step > existing.Length)
         {
             return null;
@@ -193,7 +220,8 @@ internal sealed class ViewedEpisode
             InitialState with { Objects = Array.AsReadOnly(objects) },
             views.GetVisibleToHero(),
             Explored?.GetExplored(existing.Span, step),
-            views.GetEnemyView());
+            views.GetEnemyView(),
+            actorList);
     }
 
     /// <summary>The cell after the step of the actor that made it.</summary>
@@ -211,22 +239,34 @@ internal sealed class ViewedEpisode
         return position;
     }
 
-    /// <summary>The numbers of the asked steps, in ascending order.</summary>
+    /// <summary>The numbers of the asked steps among those of all actors, in ascending order.</summary>
     /// <param name="range">Which ones.</param>
     /// <param name="total">The number of steps of all actors.</param>
-    /// <param name="ofHero">The numbers of the steps of the hero.</param>
-    private static int[] FindNumbers(StepRange range, int total, ReadOnlySpan<int> ofHero)
+    private static int[] FindNumbers(StepRange range, int total)
     {
-        var length = range.OnlyHero ? ofHero.Length : total;
-        var number = range.Before ?? range.From;
-        var place = range.OnlyHero ? ofHero.BinarySearch(number) : Math.Min(number - 1, total);
+        var (start, length) = FindPart(range, Math.Min((range.Before ?? range.From) - 1, total), total);
+        return [.. Enumerable.Range(start + 1, length)];
+    }
+
+    /// <summary>The same among the steps of one actor.</summary>
+    /// <param name="range">Which ones.</param>
+    /// <param name="ofActor">The numbers of all its steps.</param>
+    private static int[] FindNumbers(StepRange range, ReadOnlySpan<int> ofActor)
+    {
+        var place = ofActor.BinarySearch(range.Before ?? range.From);
 
         // A number that is not there: the complement of the place of the next one.
-        place = place < 0 ? ~place : place;
-        var (start, end) = range.Before is null
-            ? (place, place + Math.Min(range.Take, length - place))
-            : (place - Math.Min(range.Take, place), place);
-        return range.OnlyHero ? ofHero[start..end].ToArray() : [.. Enumerable.Range(start + 1, end - start)];
+        var (start, length) = FindPart(range, place < 0 ? ~place : place, ofActor.Length);
+        return ofActor.Slice(start, length).ToArray();
+    }
+
+    /// <param name="range">Which steps.</param>
+    /// <param name="place">Of the first step from the asked number on, among <paramref name="total"/> steps.</param>
+    /// <param name="total">The number of steps to choose from.</param>
+    private static (int Start, int Length) FindPart(StepRange range, int place, int total)
+    {
+        var length = Math.Min(range.Take, range.Before is null ? total - place : place);
+        return (range.Before is null ? place : place - length, length);
     }
 
     /// <summary>The same array, or a longer copy when all its places are taken.</summary>
@@ -237,16 +277,27 @@ internal sealed class ViewedEpisode
             return items;
         }
 
-        var longer = new T[taken * 2];
+        var longer = new T[Math.Max(FirstCapacity, taken * 2)];
         items.CopyTo(longer, 0);
         return longer;
     }
 
-    private (ReadOnlyMemory<ViewedStep> Steps, ReadOnlyMemory<int> OfHero) GetExisting()
+    /// <summary>The place in <see cref="actors"/>, -1 when it is none of them.</summary>
+    private int FindPlace(ActorId id) =>
+        id == StepRange.Hero ? Hero : Array.FindIndex(actors, actor => actor.Id == id.Value);
+
+    private int GetPlace(ActorId id) => FindPlace(id) is >= 0 and var place
+        ? place
+        : throw new InvalidEpisodeSetupException(
+            nameof(StepRange.Actor), $"{nameof(StepRange.Actor)} is {id.Value}, which is no actor of this episode.");
+
+    /// <summary>All steps and the numbers of those of one actor, both from the same moment.</summary>
+    /// <param name="actor">Its place in <see cref="actors"/>.</param>
+    private (ReadOnlyMemory<ViewedStep> Steps, ReadOnlyMemory<int> OfActor) GetExisting(int actor)
     {
         lock (gate)
         {
-            return (steps.AsMemory(0, count), heroSteps.AsMemory(0, heroCount));
+            return (steps.AsMemory(0, count), stepsOfActors[actor].AsMemory(0, countsOfActors[actor]));
         }
     }
 }

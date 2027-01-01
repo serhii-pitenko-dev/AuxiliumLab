@@ -40,6 +40,11 @@ public sealed record MapGeometry(int Width, int Height)
     /// </summary>
     public double EnemySize => 2 * ActorRadius;
 
+    public double HighlightWidth => 2 * Pixel;
+
+    /// <summary>Of the ring around the chosen actor: outside of the corners of an enemy, on a map of any size.</summary>
+    public double HighlightRadius => (Math.Sqrt(2) * ActorRadius) + HighlightWidth;
+
     public double TrailWidth => Math.Max(0.08, 2 * Pixel);
 
     /// <summary>Not longer than the way from the centre of the cell before.</summary>

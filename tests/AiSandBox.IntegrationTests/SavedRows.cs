@@ -15,6 +15,15 @@ internal static class SavedRows
     public const string CollisionsOfStages =
         "latest_steps,latest_blocked_steps,latest_walked_into_enemy,latest_enemy_steps,latest_enemy_steps_blocked_by_enemy";
 
+    /// <summary>All columns that the stages of trainings got from feature 0021 on. Null in all rows of before.</summary>
+    public const string LaterColumnsOfStages = CollisionsOfStages + ",typed_enemy_count,games_with_fewer_enemies";
+
+    /// <summary>The columns of feature 0023 in trainings. 0 in the rows of before for a side that learns, otherwise null.</summary>
+    public const string WallPenaltiesOfTrainings = "wall_penalty,enemy_wall_penalty";
+
+    /// <summary>The column of feature 0023 in series. False in the rows of before that record, otherwise null.</summary>
+    public const string ProbabilitiesOfSeries = "recording_with_probabilities";
+
     /// <summary>Saves a series with results from number 1 on and returns its id.</summary>
     /// <param name="state">The number in the database: 3 is Stopped, 5 Completed, 6 Failed.</param>
     /// <param name="recordingMaximum">Null: the series does not record.</param>
@@ -36,10 +45,10 @@ internal static class SavedRows
                     latest_run_time, created, first_started, ended, actor_brain, actor_speed, vision_radius,
                     episodes, max_turns, map_block_share_percent, map_height, map_width,
                     map_enemy_count, map_enemy_distance, enemy_speed, enemy_vision_radius, enemy_brain, enemy_way, enemy_value,
-                    recording_maximum)
+                    recording_maximum, recording_with_probabilities)
                 SELECT {seed}, 1, {state}, coalesce(max(queue_position), 0) + 1, {won}, {results.Count - won}, {failed},
                     '1 s', 1, '1 s', now(), now(), {(state is 5 or 6 ? "now()" : "NULL")}, 1, 3, 5,
-                    {results.Count + failed + left}, 200, 20, 10, 10, 0, 5, 2, 5, 4, 1, 0, {ToSql(recordingMaximum)}
+                    {results.Count + failed + left}, 200, 20, 10, 10, 0, 5, 2, 5, 4, 1, 0, {ToSql(recordingMaximum)}, {(recordingMaximum is null ? "NULL" : "false")}
                 FROM simulation.series
                 RETURNING id::text
                 """)).Single(),

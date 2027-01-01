@@ -6,10 +6,12 @@ public sealed record EnemyOptionsDto
     /// <summary>How the number can be set. The first one is that of a request without a way.</summary>
     public required IReadOnlyList<string> Ways { get; init; }
 
-    /// <summary>Of a fixed number. The maximum is also the most enemies on a map in every other way.</summary>
+    /// <summary>
+    /// Of a fixed number. The maximum is also the most enemies on a map in every other way. A small map has room for fewer.
+    /// </summary>
     public required LimitsDto Count { get; init; }
 
-    /// <summary>Of the value in the other ways. A large map allows only a part of it, because of the most enemies.</summary>
+    /// <summary>Of the value in the other ways. Many maps allow only a part of it, because of the most enemies and the room.</summary>
     public required DecimalLimitsDto Value { get; init; }
 
     /// <summary>The most decimals of the value.</summary>

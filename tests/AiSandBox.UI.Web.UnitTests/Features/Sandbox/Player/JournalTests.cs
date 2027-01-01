@@ -36,7 +36,7 @@ public sealed class JournalTests : IDisposable
 
         await player.GoToAsync(4);
 
-        Assert.AreEqual(4, player.Journal.Count);
+        Assert.AreEqual(4, (await player.Journal.GetLinesAsync(0, 10, TestContext.CancellationToken)).Total);
         AssertLines(await GetAsync(0, 10), 4, 1);
         AssertLines(await GetAsync(1, 2), 3, 2);
         Assert.HasCount(2, source.Calls);
@@ -211,8 +211,8 @@ public sealed class JournalTests : IDisposable
 
         Assert.IsTrue(first.IsCompletedSuccessfully);
         Assert.IsTrue(second.IsCompletedSuccessfully);
-        AssertLines(first.Result, 1259, 1251);
-        AssertLines(second.Result, 1259, 1251);
+        AssertLines(first.Result.Lines, 1259, 1251);
+        AssertLines(second.Result.Lines, 1259, 1251);
     }
 
     [TestMethod]
@@ -231,8 +231,8 @@ public sealed class JournalTests : IDisposable
         Assert.AreEqual(80, pieces.Count);
     }
 
-    private Task<IReadOnlyList<JournalLine>> GetAsync(int start, int count) =>
-        player.Journal.GetLinesAsync(start, count, TestContext.CancellationToken);
+    private async Task<IReadOnlyList<JournalLine>> GetAsync(int start, int count) =>
+        (await player.Journal.GetLinesAsync(start, count, TestContext.CancellationToken)).Lines;
 
     private void AssertLines(IReadOnlyList<JournalLine> lines, int newest, int oldest)
     {

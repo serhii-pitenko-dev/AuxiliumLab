@@ -15,6 +15,9 @@ public sealed class SeriesTextsTests
         Assert.AreEqual(
             "any outcome, at most 100 recordings", SeriesTexts.GetRecording(new RecordingSettingsDto { Maximum = 100 }));
         Assert.AreEqual(
+            "any outcome, at most 100 recordings, with move probabilities",
+            SeriesTexts.GetRecording(new RecordingSettingsDto { Maximum = 100, WithProbabilities = true }));
+        Assert.AreEqual(
             "exit reached, steps 5 to 1,000, path compared with the shortest from 1.25, at most 1,000 recordings",
             SeriesTexts.GetRecording(new RecordingSettingsDto
             {

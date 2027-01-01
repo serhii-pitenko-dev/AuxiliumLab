@@ -150,7 +150,13 @@ public sealed class TrailDrawingTests
         await using var context = new UiTestContext();
         var map = context.Render<MapView>(parameters => parameters
             .Add(view => view.Map, EpisodeMap.From(new(
-                Width, Height, [new MapObjectDto { Id = 1, Kind = "actor", X = cell.X, Y = cell.Y }], Visible: null, Explored: null)))
+                Width,
+                Height,
+                [new MapObjectDto { Id = 1, Kind = "actor", X = cell.X, Y = cell.Y }],
+                Visible: null,
+                Explored: null,
+                EnemyView: null,
+                Actors: [])))
             .Add(view => view.Trail, Trail.From(turn)));
         var marks = map.FindAll(".map-bump");
         return new Drawing(

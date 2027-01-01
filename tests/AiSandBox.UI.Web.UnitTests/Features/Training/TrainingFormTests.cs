@@ -79,6 +79,54 @@ public sealed class TrainingFormTests
         Assert.AreEqual(-3m / 600, form.Stages[0].GetPenaltyPerStep(ActorSides.Hero));
     }
 
+    /// <summary>Spec 0023, AC-20: price x turns x speed of the side, for the stage with the most turns.</summary>
+    [TestMethod]
+    public void HighestCostOfHitsFollowsEverythingItDependsOn()
+    {
+        Assert.IsNull(form.GetHighestWallCost(ActorSides.Hero));
+
+        form.WallPenalty = -0.005m;
+        form.Stages[1].MaxTurns = 1000;
+        Assert.AreEqual("at worst -15 per episode (1,000 turns x speed 3)", form.GetHighestWallCost(ActorSides.Hero));
+        form.ActorSpeed = 2;
+        Assert.AreEqual("at worst -10 per episode (1,000 turns x speed 2)", form.GetHighestWallCost(ActorSides.Hero));
+        form.WallPenalty = -0.0001m;
+        form.Stages[1].MaxTurns = 1001;
+        Assert.AreEqual("at worst -0.2002 per episode (1,001 turns x speed 2)", form.GetHighestWallCost(ActorSides.Hero));
+        form.Remove(form.Stages[1]);
+        Assert.AreEqual("at worst -0.12 per episode (600 turns x speed 2)", form.GetHighestWallCost(ActorSides.Hero));
+
+        foreach (var price in new decimal?[] { 0, null, 0.1m, -1.0001m, -0.00001m })
+        {
+            form.WallPenalty = price;
+            Assert.IsNull(form.GetHighestWallCost(ActorSides.Hero), $"{price}");
+        }
+
+        form.WallPenalty = -1;
+        form.ActorSpeed = null;
+        Assert.IsNull(form.GetHighestWallCost(ActorSides.Hero));
+        form.ActorSpeed = 1;
+        form.Stages[0].MaxTurns = 0;
+        Assert.IsNull(form.GetHighestWallCost(ActorSides.Hero));
+    }
+
+    [TestMethod]
+    public void HighestCostOfAnEnemyHasItsOwnPriceAndSpeed()
+    {
+        form.SetEnemyValue(1);
+        form.SetMode("BothAtOnce");
+        form.EnemyWallPenalty = -0.5m;
+        form.EnemySpeed = 2;
+        foreach (var stage in form.Stages)
+        {
+            stage.MaxTurns = 10;
+        }
+
+        form.Stages[0].MaxTurns = 20;
+        Assert.AreEqual("at worst -20 per episode (20 turns x speed 2)", form.GetHighestWallCost(ActorSides.Enemy));
+        Assert.IsNull(form.GetHighestWallCost(ActorSides.Hero), "Its price is 0.");
+    }
+
     [TestMethod]
     [DataRow(null, null)]
     [DataRow("", null)]
@@ -114,6 +162,7 @@ public sealed class TrainingFormTests
             () => form.SetMode("BothInTurns"), () => form.LearningsPerPhase = 8, () => form.CatchReward = 3, () => form.CatchBonus = 4,
             () => form.ExitPenalty = -5, () => form.EnemyPenalty = -6, () => form.SetMode("Enemies"),
             () => form.Choose(new BrainChoice("Random"), models), () => form.SetEnemyWay(EnemyWay.PercentOfCells),
+            () => form.EnemyWallPenalty = -0.5m, () => form.SetMode("Hero"), () => form.WallPenalty = -0.25m,
         ];
         foreach (var (index, change) in changes.Index())
         {
@@ -229,9 +278,10 @@ public sealed class TrainingFormTests
             form.Remove(form.Stages[^1]);
         }
 
-        foreach (var (stage, size) in form.Stages.Zip(item.Sizes))
+        foreach (var (stage, size, typed) in form.Stages.Zip(item.Sizes, item.TypedEnemies))
         {
             SetSize(stage, size.Width, size.Height);
+            stage.TypedEnemyCount = typed;
         }
 
         Assert.AreEqual(item.Name, form.Name);
@@ -286,7 +336,7 @@ public sealed class TrainingFormTests
 
         SetSize(form.Stages[1], 50, 10);
         Assert.AreEqual("PPO 30x30 b20 r5 s3", form.NameOfHost);
-        SetSize(form.Stages[1], 100, 9);
+        SetSize(form.Stages[1], 100, 101);
         Assert.AreEqual("PPO 30x30 b20 r5 s3", form.NameOfHost);
         SetSize(form.Stages[1], 90, 10);
         form.BlockSharePercent = 0;

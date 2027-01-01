@@ -3,8 +3,8 @@ using System.Globalization;
 namespace AiSandBox.SharedKernel;
 
 /// <summary>
-/// How many enemies a map gets: the only calculation of it, for Simulation, Host and the UI. Whole numbers only, so no binary
-/// fraction can change a result. The numbers are exact for every value within the limits and every size of a map.
+/// How many enemies a map gets and has room for: the only calculation of both, for Simulation, Host and the UI. Whole numbers
+/// only, so no binary fraction can change a result. The numbers are exact for every value within the limits and every size of a map.
 /// </summary>
 /// <param name="Way">What <paramref name="Value"/> means.</param>
 /// <param name="Value">
@@ -12,7 +12,7 @@ namespace AiSandBox.SharedKernel;
 /// </param>
 public sealed record EnemyAmount(EnemyWay Way, decimal Value)
 {
-    /// <summary>The most enemies on a map.</summary>
+    /// <summary>The most enemies on a map of any size. Most small maps have room for fewer, see <see cref="GetLimit"/>.</summary>
     public const int MaxCount = 50;
 
     public const decimal MaxValue = 50;
@@ -28,16 +28,48 @@ public sealed record EnemyAmount(EnemyWay Way, decimal Value)
     public static int GetDecimals(EnemyWay way) => way == EnemyWay.FixedNumber ? 0 : MaxDecimals;
 
     /// <summary>
+    /// The most enemies that can be asked for on a generated map: those that have room, at most <see cref="MaxCount"/>. No promise
+    /// for a single map: its blocks can leave less room, and then it gets fewer enemies.
+    /// </summary>
+    /// <param name="width">Of the map.</param>
+    /// <param name="height">Of the map.</param>
+    /// <param name="distance">The smallest one from an enemy to the hero, at least 1.</param>
+    /// <param name="blockSharePercent">The share of the cells with a block, in whole percent.</param>
+    public static int GetLimit(int width, int height, int distance, int blockSharePercent)
+    {
+        var cells = GetCells(width, height, distance);
+
+        // With one row a block would close the only way to the exit, so there is none.
+        var most = height > 1 ? cells - (cells * blockSharePercent / 100) : cells;
+        return Math.Min(MaxCount, most);
+    }
+
+    /// <summary>
+    /// The cells of a map without blocks in which an enemy can start, for the rows of hero and exit that leave the fewest. The hero
+    /// starts in the first column, and the distance is the larger one of the two directions: all columns from it on count, and of
+    /// the nearer ones the cells that are far enough above or below the hero. Without the cell of the exit.
+    /// </summary>
+    public static int GetCells(int width, int height, int distance)
+    {
+        var farColumns = Math.Max(0, width - distance) * height;
+        var nearColumns = Math.Min(width, distance) * Math.Max(0, height - (2 * distance) + 1);
+        return Math.Max(0, farColumns + nearColumns - 1);
+    }
+
+    /// <summary>
     /// The number for a map of this size, a half rounded up, and at least 1 when the value is above 0. Can be more than
-    /// <see cref="MaxCount"/>: then the value is not possible on this map.
+    /// <see cref="GetLimit"/>: then the value is not possible on this map.
     /// </summary>
     public int GetCount(int width, int height) => GetCount(ToHundredths(Value), width, height);
 
     /// <summary>
-    /// The largest value of this way that gives at most <see cref="MaxCount"/> enemies on a map of this size, with as many decimals
-    /// as the way allows.
+    /// The largest value of this way that gives at most <paramref name="limit"/> enemies on a map of this size, with as many
+    /// decimals as the way allows.
     /// </summary>
-    public decimal GetLargestValue(int width, int height)
+    /// <param name="width">Of the map.</param>
+    /// <param name="height">Of the map.</param>
+    /// <param name="limit">See <see cref="GetLimit"/>.</param>
+    public decimal GetLargestValue(int width, int height, int limit)
     {
         // The number never falls when the value grows.
         var step = Way == EnemyWay.FixedNumber ? PartsOfOne : 1;
@@ -45,7 +77,7 @@ public sealed record EnemyAmount(EnemyWay Way, decimal Value)
         while (tooLarge - possible > 1)
         {
             var middle = (possible + tooLarge) / 2;
-            (possible, tooLarge) = GetCount(middle * step, width, height) <= MaxCount
+            (possible, tooLarge) = GetCount(middle * step, width, height) <= limit
                 ? (middle, tooLarge)
                 : (possible, middle);
         }

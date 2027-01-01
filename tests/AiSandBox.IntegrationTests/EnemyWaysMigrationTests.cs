@@ -42,7 +42,7 @@ public sealed class EnemyWaysMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 2), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 5), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
 
         // The answers of Host have only the number, so a wrong value would not be seen there.
         Assert.AreSequenceEqual(
@@ -81,6 +81,13 @@ public sealed class EnemyWaysMigrationTests
             var number = id switch { 6 => 0, 7 => 3, _ => 2 };
             Assert.AreEqual(("FixedNumber", null, number), (training.Enemies.Way, training.Enemies.Value, training.Enemies.Count), $"{id}");
             Assert.IsTrue(training.Stages.All(stage => stage.EnemyCount == (stage.WithEnemies ? number : 0)), $"{id}");
+
+            // Spec 0023, requirement 10: the price of a hit is 0 for a side that learns, and the other side still has no rewards.
+            var (heroLearns, enemiesLearn) = (training.Learns != "Enemies", training.Learns != "Hero");
+            Assert.AreEqual(
+                (heroLearns, heroLearns ? 0m : (decimal?)null, enemiesLearn, enemiesLearn ? 0m : (decimal?)null),
+                (training.Penalty is not null, training.WallPenalty, training.EnemyRewards is not null, training.EnemyRewards?.WallPenalty),
+                $"{id}");
         }
 
         Assert.AreEqual("Completed", (await ReadTrainingAsync(7)).State);

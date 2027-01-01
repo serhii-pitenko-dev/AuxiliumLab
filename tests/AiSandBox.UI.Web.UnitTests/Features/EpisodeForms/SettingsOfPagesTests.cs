@@ -40,15 +40,19 @@ public sealed partial class SettingsOfPagesTests
     ];
 
     private static readonly SettingText[] RewardsOfHero =
-        [SettingTexts.ExitReward, SettingTexts.CaughtPenalty, SettingTexts.Penalty];
+        [SettingTexts.ExitReward, SettingTexts.CaughtPenalty, SettingTexts.Penalty, SettingTexts.WallPenalty];
 
     private static readonly SettingText[] RewardsOfEnemies =
-        [SettingTexts.CatchReward, SettingTexts.CatchBonus, SettingTexts.ExitPenalty, SettingTexts.EnemyPenalty];
+    [
+        SettingTexts.CatchReward, SettingTexts.CatchBonus, SettingTexts.ExitPenalty, SettingTexts.EnemyPenalty,
+        SettingTexts.EnemyWallPenalty,
+    ];
 
     private static SettingText[] EveryStage =>
     [
         SettingTexts.StageWidth with { Label = "Width of stage #" }, SettingTexts.StageHeight with { Label = "Height of stage #" },
         SettingTexts.StageEpisodes with { Label = "Episodes of stage #" }, SettingTexts.StageMaxTurns with { Label = "Turns of stage #" },
+        SettingTexts.StageEnemies with { Label = "Enemies of stage #" },
     ];
 
     private static SettingText WithEnemies => SettingTexts.StageWithEnemies with { Label = "Stage # with enemies" };
@@ -126,6 +130,7 @@ public sealed partial class SettingsOfPagesTests
                 hasSameSeed ? SettingTexts.Seed with { Label = "Seed of all series" } : SettingTexts.Seed,
                 SettingTexts.RecordEpisodes, SettingTexts.RecordingOutcome, SettingTexts.RecordingStepsFrom, SettingTexts.RecordingStepsTo,
                 SettingTexts.RecordingPathFrom, SettingTexts.RecordingPathTo, SettingTexts.RecordingMaximum,
+                SettingTexts.RecordMoveProbabilities,
             ]));
 
         Task SwitchAsync(string label, bool isOn) => page.FindAll("label").Single(item => item.TextContent.Trim() == label)

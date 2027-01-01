@@ -1,3 +1,4 @@
+using System.Globalization;
 using AiSandBox.Api.Dtos;
 using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.Sandbox.Player;
@@ -16,12 +17,12 @@ internal sealed class RecordingSource(IApiClient api, ApiReader reader, long ser
             cancellationToken,
             needsDatabase: false);
 
-    public Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(
-        int before, int take, CancellationToken cancellationToken) =>
-        reader.ReadUntilAvailableAsync(
-            token => api.GetRecordingHeroStepsAsync(seriesId, episode, before, take, token),
-            cancellationToken,
-            needsDatabase: false);
+    public Task<PagedListDto<ViewedStepDto>> ReadActorStepsAsync(
+        int actor, int before, int take, CancellationToken cancellationToken) =>
+        ReadActorStepsAsync(actor, new StepRangeDto { Before = before, Take = take }, cancellationToken);
+
+    public Task<PagedListDto<ViewedStepDto>> ReadNextStepAsync(int actor, int from, CancellationToken cancellationToken) =>
+        ReadActorStepsAsync(actor, new StepRangeDto { From = from, Take = 1 }, cancellationToken);
 
     public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
         reader.ReadUntilAvailableAsync(
@@ -29,4 +30,12 @@ internal sealed class RecordingSource(IApiClient api, ApiReader reader, long ser
 
     public Task<EpisodeProgress> ReadProgressAsync(CancellationToken cancellationToken) =>
         throw new NotSupportedException("A recording has ended from the beginning.");
+
+    private Task<PagedListDto<ViewedStepDto>> ReadActorStepsAsync(
+        int actor, StepRangeDto range, CancellationToken cancellationToken)
+    {
+        var ofActor = range with { Actor = actor.ToString(CultureInfo.InvariantCulture) };
+        return reader.ReadUntilAvailableAsync(
+            token => api.GetRecordingActorStepsAsync(seriesId, episode, ofActor, token), cancellationToken, needsDatabase: false);
+    }
 }

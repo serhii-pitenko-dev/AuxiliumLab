@@ -22,4 +22,10 @@ public sealed record RecordingSettings
     public decimal? PathTo { get; init; }
 
     public int Maximum { get; init; } = 100;
+
+    /// <summary>
+    /// The recordings have the probabilities of the moves of trained models. They take more memory with it; which episodes are
+    /// recorded does not depend on it.
+    /// </summary>
+    public bool WithProbabilities { get; init; }
 }

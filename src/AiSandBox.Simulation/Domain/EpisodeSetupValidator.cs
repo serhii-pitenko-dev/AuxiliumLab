@@ -7,7 +7,9 @@ namespace AiSandBox.Simulation.Domain;
 internal static class EpisodeSetupValidator
 {
     /// <summary>
-    /// Returns the valid setup with its own copy of the ready state, so that the caller can go on using its objects.
+    /// Returns the valid setup with its own copy of the ready state, so that the caller can go on using its objects. Runs for every
+    /// episode, also of what was saved long ago. So it does not ask whether the enemies have room: see
+    /// <see cref="EnemyRules.Calculate"/>.
     /// </summary>
     /// <exception cref="InvalidEpisodeSetupException">The setup is not valid.</exception>
     public static EpisodeSetup Validate(EpisodeSetup setup)
@@ -31,14 +33,8 @@ internal static class EpisodeSetupValidator
         switch (setup)
         {
             case { Map: { } map, InitialState: null }:
-                CheckSize(map);
-                CheckLimits(
-                    nameof(MapSettings.BlockSharePercent),
-                    map.BlockSharePercent,
-                    MinBlockSharePercent,
-                    MaxBlockSharePercent);
-                CheckLimits(nameof(MapSettings.EnemyCount), map.EnemyCount, MinEnemies, MaxEnemies);
-                CheckLimits(nameof(MapSettings.EnemyDistance), map.EnemyDistance, MinEnemyDistance, MaxEnemyDistance);
+                CheckMap(map);
+                CheckEnemyCount(map);
                 EnemyRules.CheckSteps(setup.MaxTurns, setup.ActorSpeed, map.EnemyCount, setup.Enemies.Speed);
                 return setup;
             case { Map: null, InitialState: { } initialState }:
@@ -88,12 +84,20 @@ internal static class EpisodeSetupValidator
         }
     }
 
-    /// <exception cref="InvalidEpisodeSetupException">The width or the height is outside its limits.</exception>
-    public static void CheckSize(MapSettings map)
+    /// <summary>Everything except the number of the enemies.</summary>
+    /// <exception cref="InvalidEpisodeSetupException">A setting is outside its limits.</exception>
+    public static void CheckMap(MapSettings map)
     {
         CheckLimits(nameof(MapSettings.Width), map.Width, MinWidth, MaxWidth);
         CheckLimits(nameof(MapSettings.Height), map.Height, MinHeight, MaxHeight);
+        CheckLimits(
+            nameof(MapSettings.BlockSharePercent), map.BlockSharePercent, MinBlockSharePercent, MaxBlockSharePercent);
+        CheckLimits(nameof(MapSettings.EnemyDistance), map.EnemyDistance, MinEnemyDistance, MaxEnemyDistance);
     }
+
+    /// <exception cref="InvalidEpisodeSetupException">The number is outside its limits, whatever the map is.</exception>
+    public static void CheckEnemyCount(MapSettings map) =>
+        CheckLimits(nameof(MapSettings.EnemyCount), map.EnemyCount, MinEnemies, MaxEnemies);
 
     /// <exception cref="InvalidEpisodeSetupException">The brain cannot play the side.</exception>
     public static void CheckBrain(string setting, BrainKind brain, ActorSide side)

@@ -9,7 +9,9 @@ internal sealed class FakeEpisodeSource(TestEpisode episode) : IEpisodeSource
 {
     private readonly List<(string Call, Action Answer)> held = [];
 
-    /// <summary>For example <c>steps 101 100</c>, <c>map 550</c> and <c>progress</c>.</summary>
+    /// <summary>
+    /// For example <c>steps 101 100</c>, <c>map 550</c>, <c>progress</c>, and <see cref="TestEpisode.GetCall"/>.
+    /// </summary>
     public List<string> Calls { get; } = [];
 
     /// <summary>The steps that Host has played.</summary>
@@ -29,11 +31,12 @@ internal sealed class FakeEpisodeSource(TestEpisode episode) : IEpisodeSource
     public Task<PagedListDto<ViewedStepDto>> ReadStepsAsync(int from, int take, CancellationToken cancellationToken) =>
         AnswerAsync($"steps {from} {take}", () => StepsRefusal is null ? episode.GetSteps(from, take, Played) : throw StepsRefusal);
 
-    public Task<PagedListDto<ViewedStepDto>> ReadHeroStepsAsync(
-        int before, int take, CancellationToken cancellationToken) =>
-        AnswerAsync(
-            $"hero steps before {before} {take}",
-            () => StepsRefusal is null ? episode.GetHeroSteps(before, take, Played) : throw StepsRefusal);
+    public Task<PagedListDto<ViewedStepDto>> ReadActorStepsAsync(
+        int actor, int before, int take, CancellationToken cancellationToken) =>
+        AnswerOfActorAsync(new StepRangeDto { Actor = $"{actor}", Before = before, Take = take });
+
+    public Task<PagedListDto<ViewedStepDto>> ReadNextStepAsync(int actor, int from, CancellationToken cancellationToken) =>
+        AnswerOfActorAsync(new StepRangeDto { Actor = $"{actor}", From = from, Take = 1 });
 
     public Task<ViewedMapDto> ReadMapAsync(int step, CancellationToken cancellationToken) =>
         AnswerAsync($"map {step}", () => Map is null ? episode.GetMap(step) : Map(step));
@@ -52,6 +55,11 @@ internal sealed class FakeEpisodeSource(TestEpisode episode) : IEpisodeSource
             answer();
         }
     }
+
+    private Task<PagedListDto<ViewedStepDto>> AnswerOfActorAsync(StepRangeDto range) =>
+        AnswerAsync(
+            TestEpisode.GetCall(range),
+            () => StepsRefusal is null ? episode.GetActorSteps(range, Played) : throw StepsRefusal);
 
     private Task<T> AnswerAsync<T>(string call, Func<T> getAnswer)
     {

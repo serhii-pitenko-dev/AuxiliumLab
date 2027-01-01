@@ -310,6 +310,8 @@ internal sealed partial class InMemorySeriesStore(StateWatch watch)
                         ToSummary(recording),
                         rows[seriesId].Series.Settings.VisionRadius,
                         rows[seriesId].Series.Settings.Enemies.VisionRadius,
+                        rows[seriesId].Series.Settings.ActorBrain,
+                        rows[seriesId].Series.Settings.Enemies.Brain,
                         new SavedBody(recording.FormatVersion, recording.Body))
                     : null);
             heldRecordingReads.TryDequeue(out held);

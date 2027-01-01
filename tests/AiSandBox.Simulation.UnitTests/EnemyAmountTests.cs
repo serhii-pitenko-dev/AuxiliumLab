@@ -51,7 +51,7 @@ public sealed class EnemyAmountTests
         {
             for (var height = EpisodeLimits.MinHeight; height <= EpisodeLimits.MaxHeight; height++)
             {
-                var largest = new EnemyAmount(way, 1).GetLargestValue(width, height);
+                var largest = new EnemyAmount(way, 1).GetLargestValue(width, height, EnemyAmount.MaxCount);
                 var isPossible = new EnemyAmount(way, largest).GetCount(width, height) <= EnemyAmount.MaxCount;
                 var isLargest = largest == EnemyAmount.MaxValue
                     || new EnemyAmount(way, largest + 0.01m).GetCount(width, height) > EnemyAmount.MaxCount;

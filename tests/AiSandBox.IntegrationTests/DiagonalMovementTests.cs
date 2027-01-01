@@ -36,7 +36,7 @@ public sealed class DiagonalMovementTests
         })).Id;
 
         Assert.AreSequenceEqual(
-            ["1 3", "2 3"],
+            ["1 4", "2 4"],
             await scenario.QueryAsync("SELECT concat_ws(' ', number, format_version) FROM simulation.recordings ORDER BY number"));
         var names = EveryMove.Steps.Select(step => step.Name).ToArray();
         Assert.AreSequenceEqual(names, await scenario.QueryAsync(

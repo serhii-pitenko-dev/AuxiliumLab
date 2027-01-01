@@ -63,6 +63,12 @@ public sealed record TrainingSettings
     /// </summary>
     public decimal? Penalty { get; init; } = -1;
 
+    /// <summary>
+    /// For every single hit of the hero into a wall: a step into a block or over the edge. -1 to 0, at most 4 decimals; 0: none has a
+    /// price. Null when it does not learn.
+    /// </summary>
+    public decimal? WallPenalty { get; init; } = 0;
+
     /// <summary>Null when the enemies do not learn.</summary>
     public EnemyRewardSettings? EnemyRewards { get; init; }
 
@@ -92,6 +98,7 @@ public sealed record TrainingSettings
             ExitReward = heroLearns ? 1 : null,
             CaughtPenalty = heroLearns && hasEnemies ? -1 : null,
             Penalty = heroLearns ? -1 : null,
+            WallPenalty = heroLearns ? 0 : null,
             EnemyRewards = enemiesLearn ? new EnemyRewardSettings() : null,
             ThresholdPercent = learns.IsJoint() ? null
                 : hasEnemies ? DefaultThresholdPercentWithEnemies : DefaultThresholdPercent,
@@ -106,16 +113,42 @@ public sealed record TrainingSettings
 
     public int GetVisionRadius(ActorSide side) => side == ActorSide.Hero ? VisionRadius : Enemies.VisionRadius;
 
-    /// <summary>The set number of enemies on a map of a stage. A crowded map can get fewer.</summary>
-    public int GetEnemyCount(int width, int height, bool withEnemies) =>
-        withEnemies ? Enemies.Amount.GetCount(width, height) : 0;
+    /// <summary>
+    /// The set number of enemies on a map of a stage: the one that the user has given the stage, otherwise the one that follows from
+    /// the size. The only place that decides between the two. A crowded map can get fewer.
+    /// </summary>
+    /// <param name="width">Of the map.</param>
+    /// <param name="height">Of the map.</param>
+    /// <param name="withEnemies">Of the stage.</param>
+    /// <param name="givenCount">See <see cref="TrainingStageSettings.EnemyCount"/>.</param>
+    public int GetEnemyCount(int width, int height, bool withEnemies, int? givenCount) =>
+        withEnemies ? givenCount ?? Enemies.Amount.GetCount(width, height) : 0;
 
-    /// <inheritdoc cref="GetEnemyCount(int, int, bool)"/>
-    public int GetEnemyCount(TrainingStageSettings stage) => GetEnemyCount(stage.Width, stage.Height, stage.WithEnemies);
+    /// <inheritdoc cref="GetEnemyCount(int, int, bool, int?)"/>
+    public int GetEnemyCount(TrainingStageSettings stage) =>
+        GetEnemyCount(stage.Width, stage.Height, stage.WithEnemies, stage.EnemyCount);
 
     /// <summary>The most steps of all actors in one turn of a stage.</summary>
-    public int GetStepsPerTurn(int width, int height, bool withEnemies) =>
-        ActorSpeed + (GetEnemyCount(width, height, withEnemies) * Enemies.Speed);
+    /// <param name="width">Of the map.</param>
+    /// <param name="height">Of the map.</param>
+    /// <param name="withEnemies">Of the stage.</param>
+    /// <param name="givenCount">See <see cref="TrainingStageSettings.EnemyCount"/>.</param>
+    public int GetStepsPerTurn(int width, int height, bool withEnemies, int? givenCount) =>
+        ActorSpeed + (GetEnemyCount(width, height, withEnemies, givenCount) * Enemies.Speed);
+
+    /// <summary>The map of a stage, with its number of enemies.</summary>
+    public MapSettings GetMap(TrainingStageSettings stage)
+    {
+        var map = new MapSettings
+        {
+            Width = stage.Width,
+            Height = stage.Height,
+            BlockSharePercent = BlockSharePercent,
+        };
+        return stage.WithEnemies
+            ? map with { EnemyCount = GetEnemyCount(stage), EnemyDistance = Enemies.Distance }
+            : map;
+    }
 
     /// <summary>The version of the input, the same in all stages.</summary>
     public int GetInputVersion() => HasEnemies ? ModelInputVersion.WithEnemies : ModelInputVersion.WithoutEnemies;

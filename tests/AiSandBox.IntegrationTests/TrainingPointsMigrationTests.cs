@@ -17,8 +17,8 @@ public sealed class TrainingPointsMigrationTests
         {
             "trainings", "training_stages", "trained_models", "series", "presets", "episode_results",
         }.Select(table =>
-            $"SELECT concat_ws(' ', to_jsonb(item) - '{{enemy_way,enemy_value,{SavedRows.CollisionsOfResults},{SavedRows.CollisionsOfStages}}}'::text[], "
-            + $"{(table is "trainings" or "series" or "presets" ? "NULL" : "xmin")}) FROM simulation.{table} item ORDER BY 1"),
+            $"SELECT concat_ws(' ', to_jsonb(item) - '{{enemy_way,enemy_value,{SavedRows.ProbabilitiesOfSeries},{SavedRows.WallPenaltiesOfTrainings},{SavedRows.CollisionsOfResults},"
+            + $"{SavedRows.LaterColumnsOfStages}}}'::text[], {(table is "trainings" or "series" or "presets" ? "NULL" : "xmin")}) FROM simulation.{table} item ORDER BY 1"),
     ];
 
     private static readonly byte[] Model = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "model-v2-r3.onnx"));
@@ -64,11 +64,22 @@ public sealed class TrainingPointsMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 3), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 6), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);
         }
+
+        // Spec 0023, requirement 10. 1 and 2 of the learning sides are the hero and the enemies, 3 both.
+        Assert.AreSequenceEqual(
+            ["1 0.0000 -", "2 - 0.0000", "3 0.0000 0.0000"],
+            await PostgresServer.QueryAsync(
+                database,
+                """
+                SELECT DISTINCT concat_ws(' ', learns, coalesce(wall_penalty::text, '-'), coalesce(enemy_wall_penalty::text, '-'))
+                FROM simulation.trainings ORDER BY 1
+                """,
+                Token));
 
         // Spec 0021, requirement 28: everything has its number as a fixed one, except on a ready map.
         Assert.AreSequenceEqual(
@@ -93,7 +104,7 @@ public sealed class TrainingPointsMigrationTests
                 $"""
                 SELECT concat_ws(' ',
                     (SELECT count(*) FROM simulation.episode_results WHERE num_nonnulls({SavedRows.CollisionsOfResults}) > 0),
-                    (SELECT count(*) FROM simulation.training_stages WHERE num_nonnulls({SavedRows.CollisionsOfStages}) > 0))
+                    (SELECT count(*) FROM simulation.training_stages WHERE num_nonnulls({SavedRows.LaterColumnsOfStages}) > 0))
                 """,
                 Token));
 

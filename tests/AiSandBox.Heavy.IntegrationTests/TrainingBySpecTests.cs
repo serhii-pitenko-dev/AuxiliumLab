@@ -18,6 +18,7 @@ namespace AiSandBox.Heavy.IntegrationTests;
 /// for a point; two sides learn as the real trainer does.
 /// Spec 0021, AC-17 and AC-18: the collisions of these points and of the latest episodes of each stage. AC-25: Host sends exactly
 /// what it sent before collisions were counted; the hashes come from commit 24bf1a2 with the same actions.
+/// Spec 0023, AC-15: they are also those of a training in which a hit into a wall costs nothing.
 /// </summary>
 [TestClass]
 [DoNotParallelize]
@@ -132,11 +133,45 @@ public sealed class TrainingBySpecTests
         learnerOfEnemies: new(Radius, new(HeroAtExit: -3.5, HeroCaught: 2.25, Bonus: 0.4, Steps: -0.85)),
         new EnemiesDto { Way = "FixedNumber", Value = null, Count = 3, Distance = 4, Speed = 1, VisionRadius = Radius, Brain = null });
 
-    /// <param name="hash">Of all messages to the trainer.</param>
+    /// <summary>
+    /// Spec 0023, AC-16, AC-18 and AC-19: both sides with a price of their own for each hit into a wall. Every received reward is the
+    /// calculated one, rounded once to the 32-bit number of the message, and the inputs are those without a price.
+    /// </summary>
+    [TestMethod]
+    public Task PricesOfAHitReachTheDecisionsOfTheRightSide() => CheckAsync(
+        null,
+        """
+        {"learns":"BothAtOnce","blockSharePercent":11,"actorSpeed":2,"visionRadius":2,"seed":77,
+         "enemies":{"count":3,"distance":4,"speed":1,"visionRadius":3},"exitReward":1.75,"caughtPenalty":-2.5,"penalty":-0.65,
+         "wallPenalty":-0.0001,
+         "enemyRewards":{"catchReward":2.25,"catchBonus":0.4,"exitPenalty":-3.5,"penalty":-0.85,"wallPenalty":-0.005},
+         "stages":[{"width":10,"height":11,"episodes":120,"maxTurns":20},{"width":12,"height":10,"episodes":1100,"maxTurns":30},
+                   {"width":10,"height":10,"episodes":100,"maxTurns":1}]}
+        """,
+        hero: new(Radius - 1, new(HeroAtExit: 1.75, HeroCaught: -2.5, Bonus: 0, Steps: -0.65, Wall: -0.0001)),
+        learnerOfEnemies: new(Radius, new(HeroAtExit: -3.5, HeroCaught: 2.25, Bonus: 0.4, Steps: -0.85, Wall: -0.005)),
+        new EnemiesDto { Way = "FixedNumber", Value = null, Count = 3, Distance = 4, Speed = 1, VisionRadius = Radius, Brain = null });
+
+    /// <summary>The same for a hero that learns alone, with the highest price.</summary>
+    [TestMethod]
+    public Task HighestPriceReachesAHeroThatLearnsAlone() => CheckAsync(
+        null,
+        """
+        {"learns":"Hero","blockSharePercent":15,"actorSpeed":2,"visionRadius":3,"seed":77,
+         "enemies":{"count":3,"distance":4,"speed":1,"visionRadius":2,"brain":"Chaser"},
+         "exitReward":2.5,"caughtPenalty":-3.25,"penalty":-0.75,"wallPenalty":-1,"thresholdPercent":41,
+         "stages":[{"width":10,"height":11,"episodes":150,"maxTurns":60,"withEnemies":false},
+                   {"width":12,"height":10,"episodes":1200,"maxTurns":30,"withEnemies":true}]}
+        """,
+        hero: new(Radius, new(HeroAtExit: 2.5, HeroCaught: -3.25, Bonus: 0, Steps: -0.75, Wall: -1)),
+        learnerOfEnemies: null,
+        new EnemiesDto { Way = "FixedNumber", Value = null, Count = 3, Distance = 4, Speed = 1, VisionRadius = 2, Brain = "Chaser" });
+
+    /// <param name="hash">Of all messages to the trainer. Null: with a price of a hit, and then every reward is compared exactly.</param>
     /// <param name="learningsPerPhase">0: one side learns, or both at the same time.</param>
     /// <param name="placed">The numbers of enemies that have to occur in an episode in which one of them has caught, and 0.</param>
     private async Task CheckAsync(
-        string hash,
+        string? hash,
         string request,
         LearnerBySpec? hero,
         LearnerBySpec? learnerOfEnemies,
@@ -228,6 +263,7 @@ public sealed class TrainingBySpecTests
         var isPhaseCutInAnEpisode = false;
         var isWithoutDecision = false;
         var all = new List<EpisodeBySpec>();
+        var results = new HashSet<(bool IsHero, MoveBySpec Result)>();
         foreach (var stage in training.Stages)
         {
             points.StartStage(stage.Number, stage.EpisodesToPlay);
@@ -259,7 +295,7 @@ public sealed class TrainingBySpecTests
                 place = $"Stage {stage.Number}, step {number}";
                 var (completed, following) = expected.Play(
                     deciders, [.. deciders.Select(decider => Choose(number, decider.Game))]);
-                AssertCompleted(completed, step.Completed, place);
+                AssertCompleted(completed, step.Completed, place, isExact: hash is null);
                 AssertDeciders(following, step.Deciders, place);
                 learnings?.Play(completed.Select(item => (item.Game, item.Actor)), following, step.FinishStage);
                 var latest = learnings?.Latest ?? GetLearningOfOneSide(hero is not null, stage.Number, number, step.FinishStage);
@@ -285,10 +321,25 @@ public sealed class TrainingBySpecTests
             isWithoutDecision |= expected.Outcomes.TakeLast(1000).Any(episode => episode is { Enemies: 0, HeroSteps: > 0 });
             lastEpisode = expected.LastEpisode;
             all.AddRange(expected.Outcomes);
+            results.UnionWith(expected.Results);
         }
 
         Assert.HasCount(next, messages);
-        Assert.AreEqual(hash, MessagesHash.Calculate(messages));
+        if (hash is not null)
+        {
+            Assert.AreEqual(hash, MessagesHash.Calculate(messages));
+        }
+        else
+        {
+            // Otherwise the test would say nothing of hits, and of blocked steps that are none.
+            Assert.AreSequenceEqual(
+                hero is null ? [] : [MoveBySpec.Free, MoveBySpec.HitWall],
+                results.Where(item => item.IsHero).Select(item => item.Result).Order());
+            Assert.AreSequenceEqual(
+                learnerOfEnemies is null ? [] : Enum.GetValues<MoveBySpec>(),
+                results.Where(item => !item.IsHero).Select(item => item.Result).Order());
+        }
+
         Assert.AreEqual(training.VisionRadius == 1, all.Exists(episode => episode.WalkedIntoUnseen));
         await AssertPointsAsync(scenario, training, points);
         Assert.AreEqual(learningsPerPhase > 0, isPhaseCutInAnEpisode, "An episode goes on over a point at which the sides change.");
@@ -450,12 +501,12 @@ public sealed class TrainingBySpecTests
 
         // 2.50 of the database is 2.5 of the request.
         static string Normalize(JsonElement value) => value.ValueKind == JsonValueKind.Number
-            ? value.GetDecimal().ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
+            ? value.GetDecimal().ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)
             : value.ToString();
     }
 
     private static void AssertCompleted(
-        IReadOnlyList<ExpectedCompletion> expected, IReadOnlyList<Completed> actual, string place)
+        IReadOnlyList<ExpectedCompletion> expected, IReadOnlyList<Completed> actual, string place, bool isExact)
     {
         Assert.AreSequenceEqual(
             expected.Select(item => (item.Game, item.Actor, item.Ended)).Order(),
@@ -463,8 +514,15 @@ public sealed class TrainingBySpecTests
             place);
         foreach (var item in actual)
         {
+            var reward = expected.Single(other => (other.Game, other.Actor) == (item.Game, item.Actor)).Reward;
+            if (isExact)
+            {
+                Assert.AreEqual((float)reward, item.Reward, $"{place}, actor {item.Actor} of game {item.Game}");
+                continue;
+            }
+
             Assert.AreEqual(
-                expected.Single(other => (other.Game, other.Actor) == (item.Game, item.Actor)).Reward,
+                reward,
                 item.Reward,
                 0.00001,
                 $"{place}, actor {item.Actor} of game {item.Game}");

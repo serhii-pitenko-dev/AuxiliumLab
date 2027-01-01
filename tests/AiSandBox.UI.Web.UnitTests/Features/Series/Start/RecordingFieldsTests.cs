@@ -29,10 +29,28 @@ public sealed class RecordingFieldsTests
         fields.Outcome = outcome;
 
         Assert.AreEqual(
-            new RecordingSettingsDto { Outcome = outcome, StepsTo = 9, Maximum = 100 },
+            new RecordingSettingsDto { Outcome = outcome, StepsTo = 9, Maximum = 100, WithProbabilities = false },
             fields.ToDto());
         Assert.IsNull(fields.GetPathFromError(fields.PathFrom));
         Assert.IsNull(fields.GetPathToError(fields.PathTo));
+    }
+
+    /// <summary>A series from before this setting has none; one that does not record leaves nothing of it in the form.</summary>
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    [DataRow(null, false)]
+    public void ProbabilitiesAreCopiedWithTheRecording(bool? saved, bool expected)
+    {
+        fields.WithProbabilities = !expected;
+        fields.FillWith(new RecordingSettingsDto { Maximum = 9, WithProbabilities = saved });
+        Assert.AreEqual(expected, fields.ToDto()!.WithProbabilities);
+
+        fields.FillWith(null);
+
+        Assert.IsNull(fields.ToDto());
+        fields.IsOn = true;
+        Assert.IsFalse(fields.ToDto()!.WithProbabilities);
     }
 
     [TestMethod]

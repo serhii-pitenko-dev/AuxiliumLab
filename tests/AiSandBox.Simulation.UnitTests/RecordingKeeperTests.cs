@@ -231,6 +231,8 @@ public sealed class RecordingKeeperTests : IDisposable
             new RecordingSummary(1, EpisodeOutcome.ExitReached, null, 1, 0, 0, 0, 2, 1, default),
             VisionRadius: 5,
             EnemyVisionRadius: 5,
+            BrainKind.Random,
+            BrainKind.Random,
             TextWorld.Parse("A.E"),
             []));
 

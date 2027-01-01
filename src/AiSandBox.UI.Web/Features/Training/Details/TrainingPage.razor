@@ -87,7 +87,7 @@ else
                         <td style="text-align: right">@Format.Count(stage.MaxTurns)</td>
                         @if (training.Stages.Any(item => item.WithEnemies))
                         {
-                            <td style="text-align: right">@Format.Count(stage.EnemyCount)</td>
+                            <td style="text-align: right">@TrainingTexts.GetEnemyCount(stage)</td>
                         }
                         else
                         {

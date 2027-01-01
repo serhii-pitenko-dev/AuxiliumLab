@@ -4,14 +4,7 @@
 @inject IScrollManager Scroll
 
 <section class="journal" aria-label="Journal">
-    <div class="journal-title">
-        <MudText Typo="Typo.subtitle1" HtmlTag="h2">Journal</MudText>
-        @if (HasEnemies)
-        {
-            <MudSwitch T="bool" Label="Only the hero" Color="Color.Primary" Size="Size.Small"
-                       Value="View.IsJournalOfHero" ValueChanged="SwitchHeroAsync" />
-        }
-    </div>
+    <MudText Typo="Typo.subtitle1" HtmlTag="h2">Journal</MudText>
     @if (Player.Journal.End is { } end)
     {
         <div class="journal-end">
@@ -23,17 +16,42 @@
         </div>
     }
     <div id="@ListId" class="journal-lines">
-        <MudVirtualize @ref="list" T="JournalLine" Enabled="true" ItemsProvider="GetLinesAsync" ItemSize="LineHeight"
+        @* Another list for another actor: it begins with the newest line, and the lines can have another height. *@
+        <MudVirtualize @key="(Player.Choice, HasShares)" @ref="list" T="JournalLine" Enabled="true"
+                       ItemsProvider="GetLinesAsync" ItemSize="@(HasShares ? LineHeightWithShares : LineHeight)"
                        OverscanCount="5">
             <ChildContent>
-                <button @key="context.Step" type="button" class="journal-line" title="@context.Text"
-                        @onclick="@(() => Player.GoToAsync(context.Step))">
-                    @context.Text
+                <button @key="context.Step" type="button" class="journal-line @SharesClass"
+                        title="@JournalTexts.GetTooltip(context)" @onclick="@(() => Player.GoToAsync(context.Step))">
+                    <span class="journal-text">@context.Text</span>
+                    @if (context.Move is { Probabilities: { } probabilities } move)
+                    {
+                        <span class="journal-shares">
+                            @foreach (var share in MoveShares.Get(probabilities))
+                            {
+                                <span @key="share.Action"
+                                      class="journal-share @(share.Action == move.Action ? "journal-share-made" : null)">
+                                    <span>@share.Sign</span>
+                                    <span>@share.Percent</span>
+                                </span>
+                            }
+                        </span>
+                    }
+                    else if (context.Move is not null)
+                    {
+                        <span class="journal-no-data">No data</span>
+                    }
                 </button>
             </ChildContent>
             <Placeholder>
-                <div class="journal-line">...</div>
+                <div class="journal-line @SharesClass">...</div>
             </Placeholder>
+            <NoRecordsContent>
+                @if (hasNotMoved && Player.ChosenActor is { } actor)
+                {
+                    <div class="journal-empty">@JournalTexts.GetActor(actor.Id, Player.Map) has not moved yet.</div>
+                }
+            </NoRecordsContent>
         </MudVirtualize>
     </div>
 </section>
@@ -42,20 +60,28 @@
     /// <summary>In pixels, the same as in app.css: the list calculates with it.</summary>
     private const float LineHeight = 26;
 
+    /// <inheritdoc cref="LineHeight"/>
+    private const float LineHeightWithShares = 56;
+
     private const string ListId = "journal-lines";
 
     private MudVirtualize<JournalLine>? list;
+    private ActorChoice choice;
     private int jumps;
     private bool isRefreshing;
     private bool isOutdated;
 
-    /// <summary>Of the page, so it outlives this component.</summary>
-    [Parameter, EditorRequired]
-    public PlayerView View { get; set; } = null!;
+    /// <summary>As the last read has found it. Not when that was refused or given up: then nothing is known.</summary>
+    private bool hasNotMoved;
 
-    private bool HasEnemies => Player.Map is { HasEnemies: true };
+    /// <summary>The lines have the probabilities of the nine actions.</summary>
+    private bool HasShares => Player.ChosenActor is { HasModel: true };
 
-    protected override object GetShown() => (Player.Map, Player.Shown, Player.IsAtEnd, Player.Jumps);
+    private string? SharesClass => HasShares ? "journal-line-with-shares" : null;
+
+    protected override object GetShown() => (Player.Map, Player.Shown, Player.IsAtEnd, Player.Jumps, Player.Choice);
+
+    protected override void OnInitialized() => choice = Player.Choice;
 
     /// <summary>
     /// One refresh at a time. A new one ends the one before, so at a high speed none of them would come to its end.
@@ -74,10 +100,10 @@
             isOutdated = false;
             await list.RefreshDataAsync();
             StateHasChanged();
-            if (jumps != Player.Jumps)
+            if (jumps != Player.Jumps || choice != Player.Choice)
             {
-                // The line of the step that was asked for is the first one.
-                jumps = Player.Jumps;
+                // The line of the step that was asked for, or the newest one of the actor, is the first one.
+                (jumps, choice) = (Player.Jumps, Player.Choice);
                 await Scroll.ScrollToTopAsync(ListId);
             }
         }
@@ -85,24 +111,10 @@
         isRefreshing = false;
     }
 
-    /// <summary>The list has other lines then, so it begins with the newest one again.</summary>
-    private async Task SwitchHeroAsync(bool value)
-    {
-        View.IsJournalOfHero = value;
-        await Scroll.ScrollToTopAsync(ListId);
-        await OnShownChangedAsync();
-    }
-
     private async ValueTask<ItemsProviderResult<JournalLine>> GetLinesAsync(ItemsProviderRequest request)
     {
-        if (HasEnemies && View.IsJournalOfHero)
-        {
-            var page = await Player.Journal.GetHeroLinesAsync(request.StartIndex, request.Count, request.CancellationToken);
-            return new ItemsProviderResult<JournalLine>(page.Lines, page.Total);
-        }
-
-        var count = Player.Journal.Count;
-        var lines = await Player.Journal.GetLinesAsync(request.StartIndex, request.Count, request.CancellationToken);
-        return new ItemsProviderResult<JournalLine>(lines, count);
+        var page = await Player.Journal.GetLinesAsync(request.StartIndex, request.Count, request.CancellationToken);
+        hasNotMoved = page is { Total: 0, IsIncomplete: false };
+        return new ItemsProviderResult<JournalLine>(page.Lines, page.Total);
     }
 }

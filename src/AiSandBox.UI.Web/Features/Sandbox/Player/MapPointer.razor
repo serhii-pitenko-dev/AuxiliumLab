@@ -1,11 +1,13 @@
-@* Lies over the grid and shows what is in the cell under the mouse. The size of the element comes from the observer of
+@* Lies over the grid, shows what is in the cell under the mouse and takes the clicks on the actors. The size of the element comes from the observer of
    MudBlazor, used as in MudTabs, so the position is right at every scale. Events of the pointer, not of the mouse: those
    have whole pixels only, and a cell of a large map has few of them. *@
 @using MudBlazor.Services
 @implements IAsyncDisposable
 @inject IResizeObserverFactory Observers
 
-<div @ref="element" class="map-pointer" style="@Geometry.GridStyle" @onpointermove="Move" @onpointerleave="@(() => cell = null)">
+<div @ref="element" class="map-pointer @(cell is not null && Map.FindActorIn(cell) is not null ? "map-pointer-actor" : null)"
+     style="@Geometry.GridStyle" @onpointermove="Move" @onpointerleave="@(() => cell = null)" @onpointerup="Release"
+     @onclick="ClickAsync">
     @if (cell is not null)
     {
         <div class="map-pointer-cell" style="@GetCellStyle(cell)"></div>
@@ -17,14 +19,25 @@
     private IResizeObserver? observer;
     private ElementReference element;
     private PositionDto? cell;
+
+    /// <summary>
+    /// Where the button or the finger was released. A click comes after that, but its own position has only whole pixels, and a
+    /// finger has left the map by then.
+    /// </summary>
+    private PositionDto? released;
+
     private string text = "";
-    private (PositionDto? Cell, string Text) drawn;
+    private (PositionDto? Cell, string Text) drawn = (null, "");
 
     [Parameter, EditorRequired]
     public EpisodeMap Map { get; set; } = null!;
 
     [Parameter, EditorRequired]
     public MapGeometry Geometry { get; set; } = null!;
+
+    /// <summary>Not for a click on a cell without an actor.</summary>
+    [Parameter]
+    public EventCallback<ActorChoice> ActorClicked { get; set; }
 
     public async ValueTask DisposeAsync()
     {
@@ -57,9 +70,16 @@
         return true;
     }
 
-    private void Move(PointerEventArgs pointer) =>
-        cell = Geometry.GetCell(
-            pointer.OffsetX, pointer.OffsetY, observer!.GetWidth(element), observer.GetHeight(element));
+    private void Move(PointerEventArgs pointer) => cell = GetCell(pointer);
+
+    private void Release(PointerEventArgs pointer) => released = GetCell(pointer);
+
+    private Task ClickAsync() => released is not null && Map.FindActorIn(released) is { } actor
+        ? ActorClicked.InvokeAsync(actor)
+        : Task.CompletedTask;
+
+    private PositionDto? GetCell(PointerEventArgs pointer) => Geometry.GetCell(
+        pointer.OffsetX, pointer.OffsetY, observer!.GetWidth(element), observer.GetHeight(element));
 
     private string GetCellStyle(PositionDto position) => MapGeometry.Text(
         $"left: {100.0 * MapGeometry.GetColumn(position) / Geometry.Width:0.####}%; top: {100.0 * Geometry.GetRow(position) / Geometry.Height:0.####}%; width: {100.0 / Geometry.Width:0.####}%; height: {100.0 / Geometry.Height:0.####}%");

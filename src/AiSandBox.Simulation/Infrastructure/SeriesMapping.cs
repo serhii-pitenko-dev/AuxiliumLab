@@ -75,6 +75,7 @@ internal sealed class SeriesMapping : IEntityTypeConfiguration<Series>
             recording.Property(item => item!.PathFrom).HasColumnName("recording_path_from").HasPrecision(8, 2);
             recording.Property(item => item!.PathTo).HasColumnName("recording_path_to").HasPrecision(8, 2);
             recording.Property(item => item!.Maximum).HasColumnName("recording_maximum");
+            recording.Property(item => item!.WithProbabilities).HasColumnName("recording_with_probabilities");
         });
         builder.Property(series => series.Seed).HasColumnName("seed");
         builder.Property(series => series.RequestedThreads).HasColumnName("requested_threads");

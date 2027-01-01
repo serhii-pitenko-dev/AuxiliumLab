@@ -42,6 +42,7 @@ public sealed class SeriesMapsApiTests
     [DataRow("""{"stepsFrom":1.5}""", "recording.stepsFrom")]
     [DataRow("""{"pathTo":"far"}""", "recording.pathTo")]
     [DataRow("""{"pathTo":1e999}""", "recording.pathTo")]
+    [DataRow("""{"withProbabilities":"yes"}""", "recording.withProbabilities")]
     [DataRow("5", "recording")]
     public async Task RecordingThatIsNotValidIsRejected(string recording, string field)
     {
@@ -71,7 +72,7 @@ public sealed class SeriesMapsApiTests
         await using var host = new SeriesApi();
 
         await StartAsync(host, """
-            {"episodes":1,"recording":{"outcome":"EXITREACHED","stepsFrom":2,"stepsTo":3,"pathFrom":1.25,"pathTo":4,"maximum":5}}
+            {"episodes":1,"recording":{"outcome":"EXITREACHED","stepsFrom":2,"stepsTo":3,"pathFrom":1.25,"pathTo":4,"maximum":5,"withProbabilities":true}}
             """);
         Assert.AreEqual(
             new RecordingSettings
@@ -82,6 +83,7 @@ public sealed class SeriesMapsApiTests
                 PathFrom = 1.25m,
                 PathTo = 4,
                 Maximum = 5,
+                WithProbabilities = true,
             },
             host.Commands.Started?.Recording);
 

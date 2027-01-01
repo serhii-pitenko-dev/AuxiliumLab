@@ -222,9 +222,9 @@ public sealed class LargerMapsTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 7), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 10), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(trainings, await ReadAsync("trainings item ORDER BY id", NewTrainingColumns));
-        Assert.AreSequenceEqual(stages, await ReadAsync("training_stages item ORDER BY training_id, number", $"width,height,with_enemies,latest_caught,{SavedRows.CollisionsOfStages}"));
+        Assert.AreSequenceEqual(stages, await ReadAsync("training_stages item ORDER BY training_id, number", $"width,height,with_enemies,latest_caught,{SavedRows.LaterColumnsOfStages}"));
         Assert.AreSequenceEqual(models, await ReadAsync("trained_models item", "side"));
         Assert.AreSequenceEqual(
             presets,
@@ -293,7 +293,7 @@ public sealed class LargerMapsTests
     private const string NewTrainingColumns =
         "enemy_way,enemy_value,learns,learnings_per_phase,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
         + "caught_penalty,enemy_catch_reward,enemy_catch_bonus,enemy_exit_penalty,enemy_penalty,hero_learnings,enemy_learnings,"
-        + "hero_model_stage,enemy_model_stage,deleted_opponent_name";
+        + "hero_model_stage,enemy_model_stage,deleted_opponent_name," + SavedRows.WallPenaltiesOfTrainings;
 
     private const string TrainerJson =
         """{"Versions": {"torch": "2.16.0"}, "LearningParameters": {"gamma": "0.99"}}""";

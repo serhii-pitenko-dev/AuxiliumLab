@@ -18,7 +18,7 @@ public sealed class TrainingSidesMigrationTests
     private const string NewTrainingColumns =
         "enemy_way,enemy_value,learns,learnings_per_phase,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
         + "caught_penalty,enemy_catch_reward,enemy_catch_bonus,enemy_exit_penalty,enemy_penalty,hero_learnings,enemy_learnings,"
-        + "hero_model_stage,enemy_model_stage,deleted_opponent_name";
+        + "hero_model_stage,enemy_model_stage,deleted_opponent_name," + SavedRows.WallPenaltiesOfTrainings;
 
     private const string TrainerJson =
         """{"Versions": {"torch": "2.16.0"}, "LearningParameters": {"gamma": "0.99"}}""";
@@ -27,9 +27,9 @@ public sealed class TrainingSidesMigrationTests
     private static readonly string[] OldRows =
     [
         $"SELECT (to_jsonb(item) - '{{{NewTrainingColumns}}}'::text[])::text FROM simulation.trainings item ORDER BY id",
-        $"SELECT (to_jsonb(item) - '{{with_enemies,latest_caught,{SavedRows.CollisionsOfStages}}}'::text[])::text FROM simulation.training_stages item ORDER BY training_id, number",
+        $"SELECT (to_jsonb(item) - '{{with_enemies,latest_caught,{SavedRows.LaterColumnsOfStages}}}'::text[])::text FROM simulation.training_stages item ORDER BY training_id, number",
         "SELECT (to_jsonb(item) - '{side}'::text[])::text FROM simulation.trained_models item ORDER BY training_id",
-        "SELECT (to_jsonb(item) - '{enemy_way,enemy_value,enemy_model_id,deleted_enemy_model_name}'::text[])::text FROM simulation.series item ORDER BY id",
+        $"SELECT (to_jsonb(item) - '{{enemy_way,enemy_value,enemy_model_id,deleted_enemy_model_name,{SavedRows.ProbabilitiesOfSeries}}}'::text[])::text FROM simulation.series item ORDER BY id",
         "SELECT (to_jsonb(item) - '{enemy_way,enemy_value,enemy_model_id}'::text[])::text FROM simulation.presets item ORDER BY id",
         $"SELECT concat_ws(' ', to_jsonb(item) - '{{{SavedRows.CollisionsOfResults}}}'::text[], xmin) FROM simulation.episode_results item ORDER BY series_id, number",
     ];
@@ -57,7 +57,7 @@ public sealed class TrainingSidesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 5), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 8), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadOldRowsAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);

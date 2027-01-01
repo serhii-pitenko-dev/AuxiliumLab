@@ -1,4 +1,5 @@
 using AiSandBox.Api.Dtos;
+using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
 
 namespace AiSandBox.UI.Web.Features.EpisodeForms;
@@ -79,7 +80,9 @@ internal sealed record EpisodeValues
                 ModelId = hero.Choice.ModelId,
             }.WithEnemies(enemies) with
             {
-                EnemyValue = stage.WithEnemies ? amount?.Value : 0,
+                // The number that was typed for the stage does not follow from the setting of the training.
+                EnemyWay = stage.IsEnemyCountTyped ? EnemyWay.FixedNumber : EnemyAmounts.GetWay(enemies.Way),
+                EnemyValue = !stage.WithEnemies ? 0 : stage.IsEnemyCountTyped ? stage.EnemyCount : amount?.Value,
                 EnemyBrain = enemy.Choice.Brain,
                 EnemyModelId = enemy.Choice.ModelId,
             },

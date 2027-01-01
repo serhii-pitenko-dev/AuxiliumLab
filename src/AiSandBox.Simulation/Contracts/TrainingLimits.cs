@@ -9,17 +9,28 @@ public static class TrainingLimits
     public const int MinStages = 1;
     public const int MaxStages = 10;
 
-    /// <summary>Of the map of a stage, as the three below.</summary>
-    public const int MinWidth = 10;
+    /// <summary>
+    /// Of the map of a stage, as the three below: the same as in every other episode. A proposal has a larger smallest size, see
+    /// <see cref="ProposedStages.MinWidth"/>.
+    /// </summary>
+    public const int MinWidth = EpisodeLimits.MinWidth;
 
     public const int MaxWidth = EpisodeLimits.MaxWidth;
-    public const int MinHeight = 10;
+    public const int MinHeight = EpisodeLimits.MinHeight;
     public const int MaxHeight = EpisodeLimits.MaxHeight;
 
     /// <summary>The stages of a training without its own are those proposed for a map of this size.</summary>
     public const int DefaultWidth = 30;
 
     public const int DefaultHeight = 30;
+
+    /// <summary>
+    /// Of the number of enemies that a user gives a stage, if the map has room for it. A stage without enemies is one without its
+    /// mark, so 0 is no number.
+    /// </summary>
+    public const int MinEnemyCount = 1;
+
+    public const int MaxEnemyCount = EpisodeLimits.MaxEnemies;
 
     /// <summary>Of a side that learns. The input of the model has one size, so there is no radius for the whole map.</summary>
     public const int MinVisionRadius = 1;
@@ -36,8 +47,14 @@ public static class TrainingLimits
     public const decimal MinCatchBonus = 0;
     public const decimal MaxCatchBonus = 100;
 
-    /// <summary>Of all rewards and penalties.</summary>
+    /// <summary>Of all rewards and penalties, except for the price of a hit into a wall.</summary>
     public const int MaxRewardDecimals = 2;
+
+    /// <summary>For one hit into a wall. The largest is <see cref="MaxPenalty"/>.</summary>
+    public const decimal MinWallPenalty = -1;
+
+    /// <summary>More than of the others, because it is for one step and not for an episode.</summary>
+    public const int MaxWallPenaltyDecimals = 4;
 
     public const int MinThresholdPercent = 1;
     public const int MaxThresholdPercent = 100;

@@ -7,8 +7,10 @@ namespace AiSandBox.Simulation.Contracts;
 /// the whole map is visible.
 /// </param>
 /// <param name="EnemyView">What the enemies see in this state. Null when there are no enemies.</param>
+/// <param name="Actors">The same in every state: the hero first, then the enemies in the order of their ids.</param>
 public sealed record ViewedState(
     WorldState State,
     IReadOnlyList<CellRun>? Visible,
     IReadOnlyList<CellRun>? Explored,
-    EnemyView? EnemyView);
+    EnemyView? EnemyView,
+    IReadOnlyList<EpisodeActor> Actors);

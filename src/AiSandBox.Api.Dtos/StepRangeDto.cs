@@ -7,7 +7,7 @@ namespace AiSandBox.Api.Dtos;
 /// </summary>
 public sealed record StepRangeDto
 {
-    /// <summary>The only value of <see cref="Actor"/>.</summary>
+    /// <summary>The value of <see cref="Actor"/> for the hero.</summary>
     public const string Hero = "hero";
 
     /// <summary>At least 1. Omitted: 1.</summary>
@@ -19,6 +19,8 @@ public sealed record StepRangeDto
     /// <summary>1 to 100. Omitted: 100.</summary>
     public int? Take { get; init; }
 
-    /// <summary>hero: only the steps of the hero, which keep their numbers. Omitted: those of all actors.</summary>
+    /// <summary>
+    /// hero or the id of an actor: only the steps of this one, which keep their numbers. Omitted: those of all actors.
+    /// </summary>
     public string? Actor { get; init; }
 }

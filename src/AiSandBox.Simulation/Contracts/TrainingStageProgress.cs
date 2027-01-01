@@ -44,6 +44,12 @@ public sealed record TrainingStageProgress
     /// <summary>Steps of enemies that another enemy has blocked / all steps of enemies in these episodes.</summary>
     public required CountedShare? EnemiesInEachOthersWay { get; init; }
 
+    /// <summary>
+    /// In how many of all ended <see cref="Episodes"/> the first state had fewer enemies than were set: a crowded map has no room
+    /// for all. Null in a stage without enemies, and when it was not counted because the stage is older than feature 0023.
+    /// </summary>
+    public required long? GamesWithFewerEnemies { get; init; }
+
     /// <summary>Of the won ones among these episodes. Null when none was won.</summary>
     public required double? AverageWonSteps { get; init; }
 

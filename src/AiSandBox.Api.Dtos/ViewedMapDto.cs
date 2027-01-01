@@ -11,10 +11,12 @@ namespace AiSandBox.Api.Dtos;
 /// the whole map is visible.
 /// </param>
 /// <param name="EnemyView">Null when there are no enemies.</param>
+/// <param name="Actors">The same in every answer: the hero first, then the enemies by their numbers.</param>
 public sealed record ViewedMapDto(
     int Width,
     int Height,
     IReadOnlyList<MapObjectDto> Objects,
     IReadOnlyList<CellRunDto>? Visible,
     IReadOnlyList<CellRunDto>? Explored,
-    EnemyViewDto? EnemyView = null);
+    EnemyViewDto? EnemyView,
+    IReadOnlyList<ViewedActorDto> Actors);

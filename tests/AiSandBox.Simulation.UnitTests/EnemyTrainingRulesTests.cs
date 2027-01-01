@@ -241,7 +241,7 @@ public sealed class EnemyTrainingRulesTests
         };
 
         var sum = Enumerable.Range(0, steps).Sum(step => (double)reward.Calculate(
-            Actor, ActorAction.Up, speed - (step % speed), step == steps - 1 ? end : null));
+            Actor, ActorAction.Up, speed - (step % speed), hitWall: false, step == steps - 1 ? end : null));
 
         Assert.AreEqual(expected, sum, 0.0001);
     }
@@ -260,9 +260,9 @@ public sealed class EnemyTrainingRulesTests
 
         Assert.AreEqual((3f, -5f), (Get(hero, exit), Get(hero, caught)));
         Assert.AreEqual((-13f, 18f), (Get(enemy, exit), Get(enemy, caught)));
-        Assert.AreEqual(7f, enemy.Calculate(new ActorId(8), ActorAction.Up, 1, caught));
+        Assert.AreEqual(7f, enemy.Calculate(new ActorId(8), ActorAction.Up, 1, hitWall: false, caught));
 
-        static float Get(TrainingReward reward, EpisodeResult end) => reward.Calculate(Actor, ActorAction.Up, 1, end);
+        static float Get(TrainingReward reward, EpisodeResult end) => reward.Calculate(Actor, ActorAction.Up, 1, hitWall: false, end);
     }
 
     /// <summary>
@@ -315,11 +315,11 @@ public sealed class EnemyTrainingRulesTests
     [TestMethod]
     public void OnlyTheLatestCatchesCount()
     {
-        var outcomes = new StageOutcomes();
+        var outcomes = new StageOutcomes(enemyCount: 0);
         for (var number = 0; number < 1500; number++)
         {
             outcomes.Add(new EpisodeResult(
-                number < 900 ? EpisodeOutcome.Caught : EpisodeOutcome.TurnLimitReached, 1, 1, 0, 1, 1));
+                number < 900 ? EpisodeOutcome.Caught : EpisodeOutcome.TurnLimitReached, 1, 1, 0, 1, 1), placedEnemies: 0);
         }
 
         Assert.AreEqual(
@@ -331,13 +331,13 @@ public sealed class EnemyTrainingRulesTests
     [TestMethod]
     public void OnlyTheLatestCollisionsCount()
     {
-        var outcomes = new StageOutcomes();
+        var outcomes = new StageOutcomes(enemyCount: 0);
         for (var number = 1; number <= 1500; number++)
         {
             outcomes.Add(new EpisodeResult(EpisodeOutcome.Caught, 1, number, number % 3, 1, 1)
             {
                 AllSteps = 3 * number, WalkedIntoEnemy = number % 2 == 0, EnemyStepsBlockedByEnemy = number % 5,
-            });
+            }, placedEnemies: 0);
         }
 
         var latest = Enumerable.Range(501, 1000).ToList();
@@ -367,7 +367,8 @@ public sealed class EnemyTrainingRulesTests
         {
             Enemies = settings.Enemies with { VisionRadius = item.EnemyRadius, Speed = item.EnemySpeed },
         };
-        var stages = item.Sizes.Select(size => new TrainingStageSettings(size.Width, size.Height, 100, 1, item.Enemies > 0)).ToArray();
+        var stages = item.Sizes.Zip(item.TypedEnemies, (size, typed) => new TrainingStageSettings(
+            size.Width, size.Height, 100, 1, item.Enemies > 0, typed)).ToArray();
 
         var name = Training.Create(999_999_999, new StartTrainingCommand(settings, 1, stages), 1, Now).Name;
 

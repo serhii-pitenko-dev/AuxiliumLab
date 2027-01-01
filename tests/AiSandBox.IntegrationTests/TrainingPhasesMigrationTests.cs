@@ -19,10 +19,10 @@ public sealed class TrainingPhasesMigrationTests
     /// <summary>With xmin where no migration must write. Trainings, series and presets get the way of the enemies (feature 0021).</summary>
     private static readonly string[] OldRows =
     [
-        "SELECT (to_jsonb(item) - '{learnings_per_phase,enemy_way,enemy_value}'::text[])::text FROM simulation.trainings item ORDER BY id",
-        $"SELECT concat_ws(' ', to_jsonb(item) - '{{{SavedRows.CollisionsOfStages}}}'::text[], xmin) FROM simulation.training_stages item ORDER BY training_id, number",
+        $"SELECT (to_jsonb(item) - '{{learnings_per_phase,enemy_way,enemy_value,{SavedRows.WallPenaltiesOfTrainings}}}'::text[])::text FROM simulation.trainings item ORDER BY id",
+        $"SELECT concat_ws(' ', to_jsonb(item) - '{{{SavedRows.LaterColumnsOfStages}}}'::text[], xmin) FROM simulation.training_stages item ORDER BY training_id, number",
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.trained_models item ORDER BY training_id",
-        "SELECT (to_jsonb(item) - '{enemy_way,enemy_value}'::text[])::text FROM simulation.series item ORDER BY id",
+        $"SELECT (to_jsonb(item) - '{{enemy_way,enemy_value,{SavedRows.ProbabilitiesOfSeries}}}'::text[])::text FROM simulation.series item ORDER BY id",
         "SELECT (to_jsonb(item) - '{enemy_way,enemy_value}'::text[])::text FROM simulation.presets item ORDER BY id",
         $"SELECT concat_ws(' ', to_jsonb(item) - '{{{SavedRows.CollisionsOfResults}}}'::text[], xmin) FROM simulation.episode_results item ORDER BY series_id, number",
     ];
@@ -51,7 +51,7 @@ public sealed class TrainingPhasesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 4), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 7), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadOldRowsAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);

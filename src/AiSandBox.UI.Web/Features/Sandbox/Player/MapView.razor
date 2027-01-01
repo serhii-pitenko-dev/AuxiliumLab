@@ -16,6 +16,10 @@
         {
             <MapVision Shown="visible" Geometry="geometry" />
         }
+        @if (Map.Find(ChosenActor) is { } chosen)
+        {
+            <MapHighlight Shown="chosen" Geometry="geometry" />
+        }
         @if (Map.HasEnemies)
         {
             <MapEnemies Shown="Map.Enemies" Geometry="geometry" />
@@ -24,7 +28,7 @@
         <MapTrail Shown="Trail" Geometry="geometry" HasCasing="Map.HasEnemies" />
         <MapLabels Width="Map.Width" Height="Map.Height" />
     </svg>
-    <MapPointer Map="Map" Geometry="geometry" />
+    <MapPointer Map="Map" Geometry="geometry" ActorClicked="ActorClicked" />
 </div>
 
 @code {
@@ -53,6 +57,13 @@
     /// <summary>The cells that the hero has seen before are grey, without vision also those that it sees now.</summary>
     [Parameter]
     public bool IsExploredShown { get; set; } = true;
+
+    /// <summary>It has a ring around it. None when all are chosen.</summary>
+    [Parameter]
+    public ActorChoice ChosenActor { get; set; } = ActorChoice.All;
+
+    [Parameter]
+    public EventCallback<ActorChoice> ActorClicked { get; set; }
 
     /// <summary>Other objects only when something has changed, so the layers can compare them.</summary>
     protected override void OnParametersSet()

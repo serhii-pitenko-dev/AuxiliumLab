@@ -48,6 +48,7 @@
                                 Hint="@($"{LimitTexts.GetHint(Options.Maximum)}, empty: {Options.Maximum.Default}")"
                                 Check="@(value =>
                                     Batch.GetRecordingRefusal("maximum", sent => sent.Maximum, value))" />
+            <SwitchField Setting="SettingTexts.RecordMoveProbabilities" @bind-Value="Recording.WithProbabilities" />
         </div>
     }
 </MudForm>

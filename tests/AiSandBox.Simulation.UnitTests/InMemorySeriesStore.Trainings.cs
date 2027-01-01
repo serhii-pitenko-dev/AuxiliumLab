@@ -227,6 +227,7 @@ internal sealed partial class InMemorySeriesStore
                 LatestCaught = stage.LatestCaught,
                 LatestSteps = stage.LatestSteps,
                 LatestCollisions = stage.LatestCollisions,
+                GamesWithFewerEnemies = stage.GamesWithFewerEnemies,
                 RunningTime = stage.RunningTime,
             }),
         ],

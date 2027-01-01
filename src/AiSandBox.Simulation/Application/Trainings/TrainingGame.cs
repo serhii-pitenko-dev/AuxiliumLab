@@ -1,4 +1,5 @@
 using AiSandBox.Simulation.Contracts;
+using AiSandBox.Simulation.Domain;
 using Microsoft.Extensions.Logging;
 
 namespace AiSandBox.Simulation.Application.Trainings;
@@ -54,6 +55,11 @@ internal sealed class TrainingGame : IDecisionService, IEpisodeDecisions, IEpiso
 
     /// <summary>The actors of the episode that learn, in its order. Also after its end, until the next one starts.</summary>
     public IReadOnlyList<LearningActor> Learners { get; private set; } = [];
+
+    /// <summary>
+    /// The enemies in the first state of the episode. Can be fewer than were set. Also after its end, until the next one starts.
+    /// </summary>
+    public int PlacedEnemies { get; private set; }
 
     /// <summary>Who waits for the next action. Null before the first episode and after the end of one.</summary>
     public LearningActor? Decider { get; private set; }
@@ -135,9 +141,22 @@ internal sealed class TrainingGame : IDecisionService, IEpisodeDecisions, IEpiso
         return new ValueTask<IReadOnlyList<ActorDecision>>(next.Task);
     }
 
-    ValueTask IEpisodeListener.OnStartedAsync(WorldState initialState) => ValueTask.CompletedTask;
+    ValueTask IEpisodeListener.OnStartedAsync(WorldState initialState)
+    {
+        PlacedEnemies = initialState.CountEnemies();
+        return ValueTask.CompletedTask;
+    }
 
-    ValueTask IEpisodeListener.OnStepAsync(EpisodeStep episodeStep) => ValueTask.CompletedTask;
+    /// <summary>Comes before the actor is asked again and before the result, so the decision of the step is still open.</summary>
+    ValueTask IEpisodeListener.OnStepAsync(EpisodeStep episodeStep)
+    {
+        if (episodeStep.HitWall)
+        {
+            FindLearner(episodeStep.ActorId)?.HitWall();
+        }
+
+        return ValueTask.CompletedTask;
+    }
 
     private LearningActor? FindLearner(ActorId id)
     {

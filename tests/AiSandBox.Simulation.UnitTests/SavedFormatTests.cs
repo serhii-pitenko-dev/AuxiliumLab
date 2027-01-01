@@ -102,6 +102,33 @@ public sealed class SavedFormatTests
             TextWorld.Describe(recorded.GetStateAfter(steps.Length)));
     }
 
+    /// <summary>The steps of the hero have probabilities except one, those of the enemies have none.</summary>
+    [TestMethod]
+    public void RecordingOfVersion4IsReadable()
+    {
+        var recorded = RecordingFormat.ReadRecording(4, ReadFile("recording-v4.json"));
+
+        Assert.AreEqual(WorldWithEnemies, TextWorld.Describe(recorded.InitialState));
+        string[] steps =
+        [
+            "1 1 actor 7 Right Moved 7 to (1, 0)",
+            "2 1 actor 7 Up Blocked",
+            "3 1 actor 4 Right Moved 4 to (1, 2)",
+            "4 1 actor 9 Left Moved 9 to (2, 0)",
+            "5 2 actor 7 UpRight Moved 7 to (2, 1)",
+            "6 2 actor 7 Stay Stayed",
+            "7 2 actor 4 Stay Stayed",
+            "8 2 actor 9 Up Moved 9 to (2, 1)",
+        ];
+        Assert.AreSequenceEqual(steps, recorded.Steps.Select(TextWorld.Describe));
+        Assert.AreSequenceEqual(
+            [
+                new(1, 2, 3, 60, 4, 5, 6, 7, 12), new(100, 0, 0, 0, 0, 0, 0, 0, 0), null, null,
+                new(11, 11, 11, 11, 11, 11, 11, 11, 11), null, null, null,
+            ],
+            recorded.Steps.Select(step => step.Probabilities));
+    }
+
     [TestMethod]
     public void ReadyMapOfVersion2IsReadable() => Assert.AreEqual(
         WorldWithEnemies, TextWorld.Describe(RecordingFormat.ReadReadyMap(2, ReadFile("ready-map-v2.json"))));

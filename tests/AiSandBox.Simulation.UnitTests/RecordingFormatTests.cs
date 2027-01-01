@@ -48,6 +48,7 @@ public sealed class RecordingFormatTests
     [DataRow(1, 1)]
     [DataRow(2, 1)]
     [DataRow(3, 2)]
+    [DataRow(4, 2)]
     public void ReadsTheDocumentedForm(int version, int readyMapVersion)
     {
         var recorded = RecordingFormat.ReadRecording(version, Encoding.UTF8.GetBytes(Recorded));
@@ -163,7 +164,7 @@ public sealed class RecordingFormatTests
 
     [TestMethod]
     [DataRow(0)]
-    [DataRow(4)]
+    [DataRow(5)]
     [DataRow(-1)]
     public void UnknownVersionIsUnreadable(int version)
     {
@@ -172,8 +173,56 @@ public sealed class RecordingFormatTests
     }
 
     [TestMethod]
-    public void ReadyMapHasNoVersion3() =>
-        AssertUnreadable(() => RecordingFormat.ReadReadyMap(3, Encoding.UTF8.GetBytes(Map)));
+    [DataRow(3)]
+    [DataRow(4)]
+    public void ReadyMapHasOnlyTwoVersions(int version) =>
+        AssertUnreadable(() => RecordingFormat.ReadReadyMap(version, Encoding.UTF8.GetBytes(Map)));
+
+    /// <summary>Spec 0023, AC-28: a list in the step that has probabilities, and no member in the others.</summary>
+    [TestMethod]
+    public void ProbabilitiesAreAListOfNumbersOrMissing()
+    {
+        var probabilities = new MoveProbabilities(0, 1, 2, 3, 4, 5, 6, 7, 100);
+        EpisodeStep[] steps = [Steps[0], Steps[1] with { Probabilities = probabilities }, Steps[2]];
+
+        var json = Encoding.UTF8.GetString(RecordingFormat.WriteRecording(World, steps));
+
+        Assert.AreEqual(WithProbabilities("[0,1,2,3,4,5,6,7,100]"), json);
+        Assert.AreSequenceEqual(
+            [null, probabilities, null],
+            RecordingFormat.ReadRecording(4, Encoding.UTF8.GetBytes(json)).Steps.Select(step => step.Probabilities));
+    }
+
+    [TestMethod]
+    [DataRow("[1,2,3,4,5,6,7,8]")]
+    [DataRow("[1,2,3,4,5,6,7,8,9,10]")]
+    [DataRow("[]")]
+    [DataRow("[1,2,3,4,5,6,7,8,-1]")]
+    [DataRow("[101,2,3,4,5,6,7,8,9]")]
+    [DataRow("[1,2,3,4,1.5,6,7,8,9]")]
+    [DataRow("[1,2,3,4,257,6,7,8,9]")]
+    [DataRow("[1,2,3,4,null,6,7,8,9]")]
+    [DataRow("[1,2,3,4,\"5\",6,7,8,9]")]
+    [DataRow("null")]
+    [DataRow("\"AQIDBAUGBwgJ\"", DisplayName = "Nine bytes as a text")]
+    [DataRow("{}")]
+    [DataRow("7")]
+    public void WrongProbabilitiesAreUnreadableOnlyInTheVersionThatHasThem(string probabilities)
+    {
+        var json = Encoding.UTF8.GetBytes(WithProbabilities(probabilities));
+
+        AssertUnreadable(() => RecordingFormat.ReadRecording(4, json));
+        for (var version = 1; version <= 3; version++)
+        {
+            var recorded = RecordingFormat.ReadRecording(version, json);
+            AssertEqual(World, Steps, recorded.InitialState, recorded.Steps);
+            Assert.IsTrue(recorded.Steps.All(step => step.Probabilities is null));
+        }
+    }
+
+    [TestMethod]
+    public void EarlierVersionsIgnoreProbabilities() => Assert.IsNull(RecordingFormat.ReadRecording(
+        3, Encoding.UTF8.GetBytes(WithProbabilities("[1,2,3,4,5,6,7,8,9]"))).Steps[1].Probabilities);
 
     [TestMethod]
     public void EnemyIsKnownFromTheNewVersionsOn()
@@ -198,6 +247,10 @@ public sealed class RecordingFormatTests
         Assert.Contains(old, Map);
         AssertUnreadable(() => ReadMap(Map.Replace(old, changed, StringComparison.Ordinal)));
     }
+
+    /// <summary>The documented form with this member in the second step.</summary>
+    private static string WithProbabilities(string value) => Recorded.ReplaceLineEndings(string.Empty).Replace(
+        "\"changes\":[]", $"\"changes\":[],\"probabilities\":{value}", StringComparison.Ordinal);
 
     private static void ReadRecording(string json) =>
         RecordingFormat.ReadRecording(RecordingFormat.RecordingVersion, Encoding.UTF8.GetBytes(json));

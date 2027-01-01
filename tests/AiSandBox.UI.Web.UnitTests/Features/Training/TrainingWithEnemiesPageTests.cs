@@ -6,6 +6,7 @@ using AiSandBox.UI.Web.Features.Training.Start;
 using AiSandBox.UI.Web.Shell;
 using AngleSharp.Dom;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 
@@ -31,12 +32,15 @@ public sealed class TrainingWithEnemiesPageTests
         [new(10, 10, 30_000, 200, true, 1), new(30, 30, 30_000, 600, true, 1)];
 
     private static readonly string[] HeroRewards =
-        ["Plus: reward for the exit", "Minus: hero is caught", "Minus: whole episode without the exit"];
+    [
+        "Plus: reward for the exit", "Minus: hero is caught", "Minus: no exit, for all steps of the longest episode together",
+        "Minus: for each hit into a wall",
+    ];
 
     private static readonly string[] EnemyRewards =
     [
         "Plus: catch, for every enemy", "Plus: bonus of the one that catches", "Minus: hero reaches the exit",
-        "Minus: whole episode without a catch",
+        "Minus: no catch, for all steps of the longest episode together", "Minus: enemy, for each hit into a wall",
     ];
 
     private readonly List<StartTrainingDto> sent = [];
@@ -75,7 +79,7 @@ public sealed class TrainingWithEnemiesPageTests
         await SetAsync(
             page,
             ("Block share, %", "11"), ("Hero speed", "4"), ("Vision radius", "6"), (Distance, "7"), (Speed, "5"),
-            (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.75"), ("Threshold, % of found exits", "41"),
+            (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.75"), (HeroRewards[3], "-0.0005"), ("Threshold, % of found exits", "41"),
             ("Seed", "8"), ("Turns of stage 2", "51"));
 
         var training = Start(page);
@@ -93,6 +97,7 @@ public sealed class TrainingWithEnemiesPageTests
                 ExitReward = 2.25m,
                 CaughtPenalty = -3.5m,
                 Penalty = -0.75m,
+                WallPenalty = -0.0005m,
                 ThresholdPercent = 41,
                 Seed = 8,
             },
@@ -123,7 +128,7 @@ public sealed class TrainingWithEnemiesPageTests
         await SetAsync(
             page,
             (Count, "4"), (Distance, "6"), (Speed, "3"), (Radius, "8"), (EnemyRewards[0], "1.5"), (EnemyRewards[1], "0.35"),
-            (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.45"), ("Threshold, % of catches", "42"));
+            (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.45"), (EnemyRewards[4], "-0.005"), ("Threshold, % of catches", "42"));
         Assert.AreEqual("1.28", page.Find(".halfway-catch-reward").TextContent);
         Assert.AreEqual("PPO enemies 30x30 b20 r8 s3 e4", page.GetValue("Name"));
 
@@ -138,7 +143,7 @@ public sealed class TrainingWithEnemiesPageTests
                 Brain = "TrainedModel",
                 ModelId = 3,
                 Enemies = new EnemySettingsDto { Count = 4, Distance = 6, Speed = 3, VisionRadius = 8 },
-                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m },
+                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m, WallPenalty = -0.005m },
                 ThresholdPercent = 42,
             },
             training with { Stages = null });
@@ -184,8 +189,9 @@ public sealed class TrainingWithEnemiesPageTests
         await SetAsync(
             page,
             ("Hero speed", "4"), ("Vision radius", "6"), (Count, "4"), (Distance, "6"),
-            (Speed, "2"), (Radius, "8"), (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.8"),
-            (EnemyRewards[0], "1.5"), (EnemyRewards[1], "0.35"), (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.4"));
+            (Speed, "2"), (Radius, "8"), (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.8"), (HeroRewards[3], "-0.0001"),
+            (EnemyRewards[0], "1.5"), (EnemyRewards[1], "0.35"), (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.4"),
+            (EnemyRewards[4], "-0.005"));
         Assert.AreEqual("PPO both 30x30 b20 r6 s4 e4", page.GetValue("Name"));
         Assert.Contains("800 / 400", page.GetRows(Stages)[0]);
         Assert.Contains("-0.001 / -0.001", page.GetRows(Stages)[0]);
@@ -203,7 +209,8 @@ public sealed class TrainingWithEnemiesPageTests
                 ExitReward = 2.25m,
                 CaughtPenalty = -3.5m,
                 Penalty = -0.8m,
-                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.4m },
+                WallPenalty = -0.0001m,
+                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.4m, WallPenalty = -0.005m },
             },
             training with { Stages = null });
         Assert.IsTrue(training.Stages!.All(stage => stage!.WithEnemies is true));
@@ -370,12 +377,15 @@ public sealed class TrainingWithEnemiesPageTests
 
         await page.SetAsync("Turns of stage 1", "2500");
         await page.SetAsync("Turns of stage 2", "2500");
-        await page.SetAsync(Distance, "10");
-
         page.WaitForAssertion(() => Assert.Contains("At most 2,325: all actors together", page.GetRows(Stages)[1][4]));
         Assert.DoesNotContain("At most", page.GetRows(Stages)[0][4]);
+
+        // The distance is the first error and the only one: nobody knows how many enemies there will be.
+        await page.SetAsync(Distance, "10");
+        page.WaitForAssertion(() => Assert.DoesNotContain("At most", page.GetRows(Stages)[1][4]));
         Assert.StartsWith(
-            "Must be smaller than the width of every stage with enemies, but one has 10.",
+            "Is 10, but must be smaller than the width of every stage with enemies, and stage 2 has 10: set a smaller distance, a wider "
+            + "stage, or a stage without enemies.",
             page.GetDescription(Distance).TextContent.Trim());
         page.Click("Start");
         await context.AdvanceAsync(page, 2);
@@ -463,8 +473,148 @@ public sealed class TrainingWithEnemiesPageTests
         void AssertNumbers(params string[] expected) => page.WaitForAssertion(() =>
         {
             var column = page.FindAll($"{Stages} thead th").Select(cell => (cell.QuerySelector("[tabindex]") ?? cell).TextContent.Trim()).ToList().IndexOf("Enemies");
-            Assert.AreSequenceEqual(expected, page.GetRows(Stages).Select(row => row[column]));
+            // Only a stage with enemies has a field.
+            Assert.AreSequenceEqual(
+                expected,
+                page.FindAll($"{Stages} tbody tr").Select(row => row.Children[column]).Select(cell =>
+                    cell.QuerySelector("input")?.GetAttribute("value") ?? cell.TextContent.Trim()));
         });
+    }
+
+    /// <summary>
+    /// Spec 0023, AC-2: typed through the field, also the number that stands there already. Emptying the field and its button set it
+    /// back, and then the stages follow the settings again.
+    /// </summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task NumberOfAStageIsTypedAndSetBack(bool isEmptied)
+    {
+        const string field = "Enemies of stage 3";
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync(Count, "3");
+        page.WaitForAssertion(() => Assert.AreEqual("9", page.GetValue(field)));
+        Assert.AreEqual("at most 50", page.GetDescription(field).TextContent.Trim());
+        Assert.IsEmpty(page.GetInputs("Enemies of stage 1"));
+        var asked = GetProposals(context).Length;
+
+        await page.GetInput(field).InputAsync("9");
+        page.WaitForAssertion(() => Assert.AreEqual("typed, at most 50", page.GetDescription(field).TextContent.Trim()));
+        Assert.EndsWith("e3sm", page.GetValue("Name")!);
+        await page.SetAsync(Count, "4");
+        page.WaitForAssertion(() => Assert.AreEqual("4", page.GetValue("Enemies of stage 2")));
+        Assert.AreEqual("9", page.GetValue(field));
+        Assert.HasCount(asked, GetProposals(context));
+        await page.SetAsync(field, "51");
+        page.WaitForAssertion(() => Assert.AreEqual("Must be 1 to 50.", page.GetDescription(field).TextContent.Trim()));
+        page.Click("Start");
+        await context.AdvanceAsync(page, 1);
+        Assert.IsEmpty(sent);
+
+        if (isEmptied)
+        {
+            await page.SetAsync(field, "");
+        }
+        else
+        {
+            page.Click("Calculate the enemies of stage 3 again");
+        }
+
+        page.WaitForAssertion(() => Assert.AreEqual("12", page.GetValue(field)));
+        page.WaitForAssertion(() => Assert.HasCount(asked + 1, GetProposals(context)));
+        page.WaitForAssertion(() => Assert.AreEqual("at most 50", page.GetDescription(field).TextContent.Trim()));
+        Assert.EndsWith("e4s", page.GetValue("Name")!);
+
+        // Nothing else has changed, so the field does not stay empty although its number is the same as before.
+        await page.SetAsync(field, "");
+        page.WaitForAssertion(() => Assert.AreEqual("12", page.GetValue(field)));
+        Assert.IsNull(Start(page).Stages![2]!.EnemyCount);
+    }
+
+    /// <summary>Spec 0023, TD-2: the button goes, so the field gets the focus that the button has or is just getting.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task FieldHasTheFocusAfterItsNumberIsSetBack(bool isEmptied)
+    {
+        const string field = "Enemies of stage 3";
+        const string button = "Calculate the enemies of stage 3 again";
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync(Count, "3");
+        page.WaitForAssertion(() => Assert.AreEqual("9", page.GetValue(field)));
+        // Read now: bUnit writes it only the first time that an element is drawn.
+        var target = page.GetInput(field).GetAttribute("blazor:elementreference");
+        Assert.IsFalse(string.IsNullOrEmpty(target));
+        await page.SetAsync(field, "7");
+
+        // While the number is typed, the button can have the focus.
+        await page.GetButton(button).FocusInAsync(new());
+        Assert.IsEmpty(GetFocused());
+
+        if (isEmptied)
+        {
+            await page.SetAsync(field, "");
+            await page.GetInput(field).FocusInAsync(new());
+        }
+        else
+        {
+            page.Click(button);
+        }
+
+        page.WaitForAssertion(() => Assert.AreSequenceEqual([target], GetFocused()));
+        page.WaitForAssertion(() => Assert.AreEqual("9", page.GetValue(field)));
+        Assert.IsEmpty(page.FindAll($"button[aria-label='{button}']"));
+
+        string[] GetFocused() =>
+        [
+            .. context.JSInterop.Invocations
+                .Where(call => call.Identifier.EndsWith("domWrapper.focus", StringComparison.Ordinal))
+                .Select(call => ((ElementReference)call.Arguments[0]!).Id),
+        ];
+    }
+
+    [TestMethod]
+    public async Task TextThatIsNoNumberStaysWithItsErrorUntilItIsSetBack()
+    {
+        const string field = "Enemies of stage 2";
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync(Count, "3");
+        page.WaitForAssertion(() => Assert.AreEqual("3", page.GetValue(field)));
+
+        await page.SetAsync(field, "many");
+        page.WaitForAssertion(() => Assert.AreEqual("true", page.GetInput(field).GetAttribute("aria-invalid")));
+        await page.SetAsync("Vision radius", "6");
+        page.WaitForAssertion(() => Assert.AreEqual("true", page.GetInput(field).GetAttribute("aria-invalid")));
+        page.Click("Start");
+        await context.AdvanceAsync(page, 1);
+        Assert.IsEmpty(sent);
+
+        page.Click("Calculate the enemies of stage 2 again");
+        page.WaitForAssertion(() => Assert.AreEqual(
+            ("3", "false"), (page.GetValue(field), page.GetInput(field).GetAttribute("aria-invalid"))));
+        Assert.IsNull(Start(page).Stages![1]!.EnemyCount);
+    }
+
+    /// <summary>Spec 0023: Simulation refuses them with a code of its own.</summary>
+    [TestMethod]
+    [DataRow("enemies.value", Count)]
+    [DataRow("enemies.distance", Distance)]
+    [DataRow("stages[1].enemyCount", "Enemies of stage 2")]
+    public async Task RefusalOfSimulationStandsAtItsField(string field, string label)
+    {
+        await using var context = CreateContext();
+        context.Api.StartTraining = (_, _, _) => throw TestData.Refused(field, "Not this.", ErrorCodes.InvalidEpisodeSetup);
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.SetAsync(Count, "3");
+        page.WaitForAssertion(() => Assert.AreEqual("3", page.GetValue("Enemies of stage 2")));
+        await page.SetAsync("Enemies of stage 2", "5");
+
+        page.Click("Start");
+
+        page.WaitForAssertion(() => Assert.StartsWith("Not this.", page.GetDescription(label).TextContent.Trim()));
     }
 
     /// <summary>The form begins with another way.</summary>

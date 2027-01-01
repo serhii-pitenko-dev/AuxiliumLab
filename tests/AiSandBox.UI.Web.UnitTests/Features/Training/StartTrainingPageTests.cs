@@ -78,7 +78,7 @@ public sealed class StartTrainingPageTests
         await using var context = CreateContext();
         StartAll(context);
         var page = context.RenderPage<StartTrainingPage>();
-        await page.SetAsync("Width of stage 2", "9");
+        await page.SetAsync("Width of stage 2", "1");
         await page.SetAsync("Width", "151");
         Assert.IsTrue(page.GetButton("Propose stages").IsDisabled());
         page.Click("Start");
@@ -161,11 +161,38 @@ public sealed class StartTrainingPageTests
         AssertCalculated(page, 0, "3,000", "-0.000333", "9,000", "1");
         await page.SetAsync("Hero speed", "1");
         AssertCalculated(page, 0, "1,000", "-0.001", "3,000", "5");
-        await page.SetAsync("Minus: whole episode without the exit", "-2");
+        await page.SetAsync("Minus: no exit, for all steps of the longest episode together", "-2");
         AssertCalculated(page, 0, "1,000", "-0.002", "3,000", "5");
         Assert.AreEqual("0", page.Find(".halfway-reward").TextContent);
         await page.SetAsync("Plus: reward for the exit", "4.5");
         Assert.AreEqual("3.5", page.Find(".halfway-reward").TextContent);
+    }
+
+    /// <summary>Spec 0023, AC-19 and AC-20.</summary>
+    [TestMethod]
+    public async Task PriceOfAHitShowsItsHighestCostOrItsError()
+    {
+        const string price = "Minus: for each hit into a wall";
+        const string cost = ".highest-wall-cost";
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        Assert.AreEqual("0", page.GetValue(price));
+        Assert.IsEmpty(page.FindAll(cost));
+        Assert.Contains("without hits into a wall", page.Markup);
+
+        await page.SetAsync(price, "-0.005");
+        await page.SetAsync("Turns of stage 1", "1000");
+        Assert.AreEqual("at worst -15 per episode (1,000 turns x speed 3)", page.Find(cost).TextContent);
+
+        foreach (var (wrong, error) in new[]
+        {
+            ("-1.0001", "Must be -1 to 0."), ("0.1", "Must be -1 to 0."), ("-0.00001", "4 decimals"),
+        })
+        {
+            await page.SetAsync(price, wrong);
+            page.WaitForAssertion(() => Assert.Contains(error, page.Markup, wrong));
+            Assert.IsEmpty(page.FindAll(cost));
+        }
     }
 
     [TestMethod]

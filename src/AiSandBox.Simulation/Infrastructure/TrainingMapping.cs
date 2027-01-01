@@ -65,6 +65,7 @@ internal sealed class TrainingMapping : IEntityTypeConfiguration<Training>
             settings.Property(item => item.ExitReward).HasColumnName("exit_reward").HasPrecision(5, 2);
             settings.Property(item => item.CaughtPenalty).HasColumnName("caught_penalty").HasPrecision(5, 2);
             settings.Property(item => item.Penalty).HasColumnName("penalty").HasPrecision(5, 2);
+            settings.Property(item => item.WallPenalty).HasColumnName("wall_penalty").HasPrecision(5, 4);
 
             // An optional group: all its columns are null when the enemies do not learn.
             settings.ComplexProperty(item => item.EnemyRewards, rewards =>
@@ -73,6 +74,7 @@ internal sealed class TrainingMapping : IEntityTypeConfiguration<Training>
                 rewards.Property(item => item!.CatchBonus).HasColumnName("enemy_catch_bonus").HasPrecision(5, 2);
                 rewards.Property(item => item!.ExitPenalty).HasColumnName("enemy_exit_penalty").HasPrecision(5, 2);
                 rewards.Property(item => item!.Penalty).HasColumnName("enemy_penalty").HasPrecision(5, 2);
+                rewards.Property(item => item!.WallPenalty).HasColumnName("enemy_wall_penalty").HasPrecision(5, 4);
             });
             settings.Property(item => item.ThresholdPercent).HasColumnName("threshold_percent");
         });

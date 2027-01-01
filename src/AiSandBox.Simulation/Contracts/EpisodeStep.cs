@@ -11,4 +11,17 @@ public sealed record EpisodeStep(
     ActorId ActorId,
     ActorAction Action,
     StepResult Result,
-    IReadOnlyList<ObjectMove> Changes);
+    IReadOnlyList<ObjectMove> Changes)
+{
+    /// <summary>
+    /// The actor has walked into a block or over the edge of the map: not into the exit or another actor. Only for the reward of a
+    /// training, so it is neither in a recording nor in the API.
+    /// </summary>
+    public bool HitWall { get; init; }
+
+    /// <summary>
+    /// Those from which <see cref="Action"/> was drawn. Null: the actor has no trained model, or nobody has asked for them
+    /// (<see cref="EpisodeSetup.WithProbabilities"/>).
+    /// </summary>
+    public MoveProbabilities? Probabilities { get; init; }
+}

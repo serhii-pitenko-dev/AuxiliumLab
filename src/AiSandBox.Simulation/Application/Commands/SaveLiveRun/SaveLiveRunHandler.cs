@@ -30,7 +30,8 @@ internal sealed class SaveLiveRunHandler(
                 },
                 seed,
                 Threads: null,
-                new RecordingSettings { Maximum = 1 },
+                // The live run has them too.
+                new RecordingSettings { Maximum = 1, WithProbabilities = true },
                 RequestKey: LiveRunRequestKey.Create(id)),
             cancellationToken);
         if (started.Created)

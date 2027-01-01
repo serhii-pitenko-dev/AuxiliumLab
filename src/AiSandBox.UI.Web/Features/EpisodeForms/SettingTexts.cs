@@ -130,9 +130,16 @@ internal static class SettingTexts
         "What the hero loses when it is caught. A stronger minus makes it more careful; too strong, it may only run away.");
 
     public static readonly SettingText Penalty = new(
-        "Minus: whole episode without the exit",
-        "The cost of all steps of the longest episode together. Every step costs its part, so a quick exit is worth more than a slow "
-        + "one. A stronger minus gives more reason to hurry.");
+        "Minus: no exit, for all steps of the longest episode together",
+        "The cost for all steps of the longest episode together, not for one. Every step costs its part, so a quick exit is worth "
+        + "more than a slow one. A stronger minus gives more reason to hurry.");
+
+    private const string HitIntoWall =
+        "The cost for each hit into a wall, not for the whole episode: a step into a block or over the edge of the map. It comes on top "
+        + "of the cost of the step. 0: a hit has no cost of its own. When the hits cost more than reaching the goal brings, the model "
+        + "mostly learns not to hit, for example by staying where it is.";
+
+    public static readonly SettingText WallPenalty = new("Minus: for each hit into a wall", HitIntoWall);
 
     public static readonly SettingText CatchReward = new(
         "Plus: catch, for every enemy",
@@ -147,9 +154,12 @@ internal static class SettingTexts
         "What every enemy loses when the hero reaches the exit.");
 
     public static readonly SettingText EnemyPenalty = new(
-        "Minus: whole episode without a catch",
-        "The cost of all steps of an enemy in the longest episode together. Every step costs its part, so a quick catch is worth "
-        + "more.");
+        "Minus: no catch, for all steps of the longest episode together",
+        "The cost for all steps of an enemy in the longest episode together, not for one. Every step costs its part, so a quick catch "
+        + "is worth more.");
+
+    public static readonly SettingText EnemyWallPenalty = new(
+        "Minus: enemy, for each hit into a wall", HitIntoWall + " A step into another enemy or the exit is no hit.");
 
     private const string SizeOfProposal =
         "The size of the last and largest map. Propose stages fills the table with maps that grow up to this size and replaces what "
@@ -185,7 +195,8 @@ internal static class SettingTexts
 
     public static readonly SettingText StageEnemies = new(
         "Enemies",
-        "The number of enemies on the map of this stage, calculated from the setting above.");
+        "The number of enemies on the map of this stage. It follows from the setting above until you type another one; then it stays. "
+        + "Empty the field or click its arrow to get the calculated number again. Where the map has too little room, a game gets fewer.");
 
     public static readonly SettingText StageLongestEpisode = new(
         "Longest episode, steps",
@@ -253,6 +264,11 @@ internal static class SettingTexts
     public static readonly SettingText RecordingMaximum = new(
         "Maximum recordings",
         "At most this many episodes of the series are recorded.");
+
+    public static readonly SettingText RecordMoveProbabilities = new(
+        "Record move probabilities",
+        "Saves with every step how likely each of the nine actions was for the trained model, so that the player can show it later. "
+        + "It works only for actors with a trained model. The recordings need more memory and space in the database.");
 
     /// <summary>By the name that the trainer reports.</summary>
     private static readonly Dictionary<string, string> LearningParameters = new(StringComparer.Ordinal)

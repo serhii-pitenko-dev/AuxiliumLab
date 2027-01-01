@@ -18,8 +18,14 @@ public sealed record TrainingStageDto
     /// <summary>Never in a training without enemies.</summary>
     public required bool WithEnemies { get; init; }
 
-    /// <summary>The number that follows from the setting for a map of this size. 0 without enemies.</summary>
+    /// <summary>
+    /// The number that counts: the one given for this stage, otherwise the one that follows from the setting for a map of this
+    /// size. 0 without enemies.
+    /// </summary>
     public required int EnemyCount { get; init; }
+
+    /// <summary><see cref="EnemyCount"/> was given for this stage and does not follow from the setting.</summary>
+    public required bool IsEnemyCountTyped { get; init; }
 
     /// <summary>The success in whole percent that marks the stage as Reached. Null when both sides learn.</summary>
     public required int? ThresholdPercent { get; init; }
@@ -61,6 +67,12 @@ public sealed record TrainingStageDto
 
     /// <summary>Steps of enemies that another enemy has blocked / all steps of enemies in these episodes.</summary>
     public required CountedShareDto? EnemiesInEachOthersWay { get; init; }
+
+    /// <summary>
+    /// In how many of all ended <see cref="Episodes"/> the map had fewer enemies than <see cref="EnemyCount"/>, because it had no
+    /// room for more. Null in a stage without enemies, and when it was not counted: the stage is older than this figure.
+    /// </summary>
+    public required long? GamesWithFewerEnemies { get; init; }
 
     /// <summary>Of the won ones among these episodes. Null when none was won.</summary>
     public required double? AverageWonSteps { get; init; }

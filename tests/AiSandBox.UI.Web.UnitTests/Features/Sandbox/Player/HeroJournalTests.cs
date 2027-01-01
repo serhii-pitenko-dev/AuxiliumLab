@@ -5,7 +5,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace AiSandBox.UI.Web.UnitTests.Features.Sandbox.Player;
 
-/// <summary>Spec 0014, requirement 26: the filter <i>Only the hero</i> of the journal.</summary>
+/// <summary>The journal of the hero, which is chosen at the beginning (spec 0023, requirement 16).</summary>
 [TestClass]
 public sealed class HeroJournalTests : IDisposable
 {
@@ -44,7 +44,7 @@ public sealed class HeroJournalTests : IDisposable
             await AssertLinesAsync(0, 200);
         }
 
-        Assert.IsFalse(source.Calls.Any(call => call.StartsWith("hero", StringComparison.Ordinal)));
+        Assert.IsFalse(source.Calls.Any(call => call.StartsWith("actor", StringComparison.Ordinal)));
     }
 
     [TestMethod]
@@ -53,7 +53,7 @@ public sealed class HeroJournalTests : IDisposable
         await player.OpenAsync();
         await player.GoToAsync(15_000);
         await GetAsync(0, 40);
-        Assert.AreEqual("hero steps before 15001 100", source.Calls[^1]);
+        Assert.AreEqual("actor 1 before 15001 100", source.Calls[^1]);
         var calls = source.Calls.Count;
 
         await AssertLinesAsync(0, 40);
@@ -82,7 +82,7 @@ public sealed class HeroJournalTests : IDisposable
         {
             total = await AssertLinesAsync(start, 40);
             Assert.IsGreaterThanOrEqualTo(Math.Min(expected.Count, start + 40), total);
-            Assert.IsLessThanOrEqualTo(HeroSteps.PieceSize * HeroSteps.MaxPieces, player.Journal.KeptSteps);
+            Assert.IsLessThanOrEqualTo(ActorSteps.PieceSize * ActorSteps.MaxPieces, player.Journal.KeptSteps);
             start += 35;
         }
         while (start < total);
@@ -91,7 +91,7 @@ public sealed class HeroJournalTests : IDisposable
         for (start = expected.Count - 40; start >= 0; start -= 333)
         {
             await AssertLinesAsync(start, 40);
-            Assert.IsLessThanOrEqualTo(HeroSteps.PieceSize * HeroSteps.MaxPieces, player.Journal.KeptSteps);
+            Assert.IsLessThanOrEqualTo(ActorSteps.PieceSize * ActorSteps.MaxPieces, player.Journal.KeptSteps);
         }
 
         await AssertLinesAsync(0, 40);
@@ -103,7 +103,7 @@ public sealed class HeroJournalTests : IDisposable
         await player.OpenAsync();
         await player.GoToAsync(10_000);
         await AssertLinesAsync(0, 40);
-        var calls = source.Calls.Count(call => call.StartsWith("hero", StringComparison.Ordinal));
+        var calls = source.Calls.Count(call => call.StartsWith("actor", StringComparison.Ordinal));
 
         for (var step = 10_001; step <= 11_500; step++)
         {
@@ -114,7 +114,7 @@ public sealed class HeroJournalTests : IDisposable
             }
         }
 
-        Assert.AreEqual(calls, source.Calls.Count(call => call.StartsWith("hero", StringComparison.Ordinal)));
+        Assert.AreEqual(calls, source.Calls.Count(call => call.StartsWith("actor", StringComparison.Ordinal)));
         await AssertLinesAsync(100, 300);
     }
 
@@ -126,15 +126,15 @@ public sealed class HeroJournalTests : IDisposable
         source.HoldsBack = true;
         using var scrolledOn = new CancellationTokenSource();
 
-        var givenUp = player.Journal.GetHeroLinesAsync(0, 20, scrolledOn.Token);
+        var givenUp = player.Journal.GetLinesAsync(0, 20, scrolledOn.Token);
         await scrolledOn.CancelAsync();
         await Assert.ThrowsAsync<OperationCanceledException>(() => givenUp);
         var wanted = GetAsync(5, 20);
         source.HoldsBack = false;
-        source.Answer("hero steps before 9001 100");
+        source.Answer("actor 1 before 9001 100");
 
         AssertAreEqual(GetExpected(9_000).Skip(5).Take(20), (await wanted).Lines);
-        Assert.AreEqual(1, source.Calls.Count(call => call == "hero steps before 9001 100"));
+        Assert.AreEqual(1, source.Calls.Count(call => call == "actor 1 before 9001 100"));
     }
 
     [TestMethod]
@@ -173,11 +173,13 @@ public sealed class HeroJournalTests : IDisposable
         foreach (var step in new[] { gap.Second - 1, gap.First + 1, length, gap.Second, 1 })
         {
             await watched.GoToAsync(step);
-            var page = await watched.Journal.GetHeroLinesAsync(0, 30, TestContext.CancellationToken);
+            var page = await watched.Journal.GetLinesAsync(0, 30, TestContext.CancellationToken);
             AssertAreEqual(ofHero.Where(number => number <= step).Reverse().Take(30), page.Lines);
 
             // All steps, newest first: near the shown one they are those of the enemies, each with its number.
-            var lines = await watched.Journal.GetLinesAsync(0, 40, TestContext.CancellationToken);
+            watched.Choose(ActorChoice.All);
+            var lines = (await watched.Journal.GetLinesAsync(0, 40, TestContext.CancellationToken)).Lines;
+            watched.Choose(ActorChoice.Hero);
             Assert.AreSequenceEqual(Enumerable.Range(1, step).Reverse().Take(40), lines.Select(line => line.Step));
             foreach (var line in lines)
             {
@@ -188,7 +190,7 @@ public sealed class HeroJournalTests : IDisposable
     }
 
     private Task<JournalPage> GetAsync(int start, int count) =>
-        player.Journal.GetHeroLinesAsync(start, count, TestContext.CancellationToken);
+        player.Journal.GetLinesAsync(start, count, TestContext.CancellationToken);
 
     /// <returns>The total.</returns>
     private async Task<int> AssertLinesAsync(int start, int count)

@@ -32,7 +32,7 @@ public sealed class CollisionsMigrationTests
     private static readonly string[] OldRows =
     [
         $"SELECT concat_ws(' ', to_jsonb(item) - '{{{SavedRows.CollisionsOfResults}}}'::text[], xmin) FROM simulation.episode_results item ORDER BY series_id, number",
-        $"SELECT concat_ws(' ', to_jsonb(item) - '{{{SavedRows.CollisionsOfStages}}}'::text[], xmin) FROM simulation.training_stages item ORDER BY training_id, number",
+        $"SELECT concat_ws(' ', to_jsonb(item) - '{{{SavedRows.LaterColumnsOfStages}}}'::text[], xmin) FROM simulation.training_stages item ORDER BY training_id, number",
         "SELECT concat_ws(' ', to_jsonb(item) - '{blocked_steps,walked_into_enemy,enemy_steps,enemy_steps_blocked_by_enemy}'::text[], xmin) FROM simulation.training_points item ORDER BY training_id, number",
     ];
 

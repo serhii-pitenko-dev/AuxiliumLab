@@ -28,9 +28,9 @@ public sealed class TrainingRulesTests
         Case(new TrainingSettings { ThresholdPercent = 101 }, "ThresholdPercent"),
         Case([], "Stages"),
         Case([.. Enumerable.Repeat(new TrainingStageSettings(10, 10, 100, 1), 11)], "Stages"),
-        Case([new(10, 10, 100, 1), new(9, 10, 100, 1)], "Stages[1].Width"),
+        Case([new(10, 10, 100, 1), new(1, 10, 100, 1)], "Stages[1].Width"),
         Case([new(10, 10, 100, 1), new(151, 10, 100, 1)], "Stages[1].Width"),
-        Case([new(10, 9, 100, 1)], "Stages[0].Height"),
+        Case([new(10, 0, 100, 1)], "Stages[0].Height"),
         Case([new(10, 101, 100, 1)], "Stages[0].Height"),
         Case([new(10, 10, 100, 6667), new(10, 101, 100, 1)], "Stages[1].Height"),
         Case([new(10, 10, 99, 1), new(20, 20, 100, 1), new(30, 30, 100, 1)], "Stages[0].Episodes"),
@@ -137,7 +137,7 @@ public sealed class TrainingRulesTests
 
         var sum = Enumerable.Range(0, moves).Sum(
             move => (double)reward.Calculate(
-                Hero, ActorAction.Up, 3 - (move % 3), move == moves - 1 ? End(EpisodeOutcome.ExitReached) : null));
+                Hero, ActorAction.Up, 3 - (move % 3), hitWall: false, move == moves - 1 ? End(EpisodeOutcome.ExitReached) : null));
 
         Assert.AreEqual(expected, sum, 0.0001);
     }
@@ -161,7 +161,7 @@ public sealed class TrainingRulesTests
                     for (var step = 0; left > 0; step++)
                     {
                         var action = turn[step % turn.Length];
-                        sum += reward.Calculate(Hero, action, left, end: null);
+                        sum += reward.Calculate(Hero, action, left, hitWall: false, end: null);
                         left = action == ActorAction.Stay ? 0 : left - 1;
                     }
                 }
@@ -207,7 +207,7 @@ public sealed class TrainingRulesTests
     [TestMethod]
     public void OnlyTheLastThousandEpisodesDecide()
     {
-        var outcomes = new StageOutcomes();
+        var outcomes = new StageOutcomes(enemyCount: 0);
         Add(1500, EpisodeOutcome.ExitReached, 50);
         Assert.AreEqual(Counts(1500, 1000, 1000, 50_000, steps: 50_000), outcomes.Counts);
 
@@ -224,7 +224,7 @@ public sealed class TrainingRulesTests
         {
             for (var number = 0; number < count; number++)
             {
-                outcomes.Add(new EpisodeResult(outcome, 1, steps, 0, 1, 1));
+                outcomes.Add(new EpisodeResult(outcome, 1, steps, 0, 1, 1), placedEnemies: 0);
             }
         }
     }

@@ -17,10 +17,10 @@ internal sealed class LearningActor(ActorId id, ActorSide side, IModelInput memo
     public int StepsLeftInTurn { get; private set; }
 
     /// <summary>
-    /// Its last action, and the steps left before it. Everything that happens until it decides again belongs to it. Null before
-    /// the first one, and when it is completed.
+    /// Its last action, the steps left before it, and whether its step was a hit into a wall. Everything that happens until it
+    /// decides again belongs to it. Null before the first one, and when it is completed.
     /// </summary>
-    public (ActorAction Action, int StepsLeftInTurn)? Open { get; private set; }
+    public (ActorAction Action, int StepsLeftInTurn, bool HitWall)? Open { get; private set; }
 
     /// <summary>Of all completed decisions of the episode together. 0 when the actor has never decided.</summary>
     public double Reward { get; private set; }
@@ -32,7 +32,16 @@ internal sealed class LearningActor(ActorId id, ActorSide side, IModelInput memo
         StepsLeftInTurn = observation.StepsLeftInTurn;
     }
 
-    public void Decide(ActorAction action) => Open = (action, StepsLeftInTurn);
+    public void Decide(ActorAction action) => Open = (action, StepsLeftInTurn, HitWall: false);
+
+    /// <summary>The step of the open decision was a hit into a wall.</summary>
+    public void HitWall()
+    {
+        if (Open is { } open)
+        {
+            Open = open with { HitWall = true };
+        }
+    }
 
     /// <param name="reward">Of the open decision.</param>
     public void Complete(float reward)

@@ -21,4 +21,10 @@ public sealed record RecordingSettingsDto
 
     /// <summary>The most recordings of the series. An answer always has it; omitted in a request: 100.</summary>
     public int? Maximum { get; init; }
+
+    /// <summary>
+    /// The steps of actors with a trained model have the probabilities of their moves. An answer always has it; omitted in a
+    /// request: false.
+    /// </summary>
+    public bool? WithProbabilities { get; init; }
 }
