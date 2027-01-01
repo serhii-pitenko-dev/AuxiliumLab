@@ -31,9 +31,9 @@ else
     private bool isRefreshingTrainings;
     private bool isRefreshingRuns;
 
-    /// <summary>Added at the beginning.</summary>
+    /// <summary>Added at the beginning in this order, as many as there can be.</summary>
     [Parameter]
-    public long? Training { get; set; }
+    public IReadOnlyList<long> Trainings { get; set; } = [];
 
     /// <summary>The same. With them the page begins with <see cref="ChartKind.Runs"/>.</summary>
     [Parameter]
@@ -41,7 +41,7 @@ else
 
     protected override void OnInitialized()
     {
-        if (Training is { } id)
+        foreach (var id in Trainings)
         {
             trainings.Add(id);
         }
@@ -166,7 +166,7 @@ else
 
         foreach (var (training, sides) in choice.Ticked)
         {
-            trainings.Add(training.Id, training.Name, training.Sides, sides);
+            trainings.Add(training.Id, training.Name, training.Sides, sides, training.Experiment?.Variant);
         }
 
         trainingPoller.ReadNow();

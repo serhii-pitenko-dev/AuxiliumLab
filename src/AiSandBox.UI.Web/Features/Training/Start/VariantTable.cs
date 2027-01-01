@@ -73,6 +73,17 @@ internal sealed class VariantTable(LimitsDto counts)
         }
     }
 
+    /// <summary>Switches it on with the variants of an experiment.</summary>
+    /// <param name="count">Of the variants, within the limits.</param>
+    /// <param name="filled">The rows, each with a cell for every variant.</param>
+    /// <param name="way">What the values of the enemies mean.</param>
+    public void Fill(int count, IEnumerable<VaryingRow> filled, EnemyWay way)
+    {
+        (IsOn, Count, TypedCount, Removed, wayOfEnemies) = (true, count, count, [], way);
+        rows.Clear();
+        rows.AddRange(filled);
+    }
+
     public void Remove(VaryingRow row)
     {
         Removed = [];

@@ -8,8 +8,8 @@
     {
         @if (training.Sides is null)
         {
-            <ShownItem @key="training" ShortName="@ChartTexts.GetShortName(training.Name, training.Id)"
-                       FullName="@ChartTexts.GetFullName(training.Name, training.Id)" OnRemove="@(() => RemoveAsync(training, null))">
+            <ShownItem @key="training" ShortName="@training.ShortText"
+                       FullName="@training.FullText" OnRemove="@(() => RemoveAsync(training, null))">
                 <ChartMark Color="training.Color" />
             </ShownItem>
         }
@@ -18,8 +18,8 @@
             @foreach (var side in training.ShownSides)
             {
                 <ShownItem @key="(training, side)" OnRemove="@(() => RemoveAsync(training, side))"
-                           ShortName="@($"{ChartTexts.GetShortName(training.Name, training.Id)}, {ChartTexts.GetSide(side)}")"
-                           FullName="@($"{ChartTexts.GetFullName(training.Name, training.Id)}, {ChartTexts.GetSide(side)}")">
+                           ShortName="@($"{training.ShortText}, {ChartTexts.GetSide(side)}")"
+                           FullName="@($"{training.FullText}, {ChartTexts.GetSide(side)}")">
                     <ChartMark Color="training.Color" IsDashed="@(side == ActorSides.Enemy)" />
                 </ShownItem>
             }
@@ -33,7 +33,7 @@
     @foreach (var (training, reason) in GetNotDrawn(value))
     {
         <MudText @key="training" Class="chart-not-drawn" Typo="Typo.body2">
-            No line for @ChartTexts.GetShortName(training.Name, training.Id): @reason.
+            No line for @training.ShortText: @reason.
         </MudText>
     }
 </ChartPanelList>

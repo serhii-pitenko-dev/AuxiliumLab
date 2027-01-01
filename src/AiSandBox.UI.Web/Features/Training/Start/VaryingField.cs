@@ -35,6 +35,9 @@ internal sealed record VaryingField(
     /// <summary>It has no meaning for a side that plays with a model.</summary>
     public bool IsVisionRadius => Side is not null && !IsBrain;
 
+    /// <summary>It has no meaning in a training without enemies.</summary>
+    public bool IsOfEnemies => Path.StartsWith("enem", StringComparison.Ordinal);
+
     private static readonly Dictionary<string, VaryingField> All = new VaryingField[]
     {
         Whole(
@@ -118,6 +121,9 @@ internal sealed record VaryingField(
             (values, number) => values with { EnemyWallPenalty = number },
             dto => OfRewards(dto, rewards => rewards with { WallPenalty = null }), GetWallPenalty),
     }.ToDictionary(field => field.Setting, StringComparer.Ordinal);
+
+    /// <summary>All that this UI knows, in the order of the form.</summary>
+    public static IEnumerable<string> Settings => All.Keys;
 
     public static VaryingField Of(string setting) => All[setting];
 

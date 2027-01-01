@@ -165,10 +165,10 @@ h1:focus {
 }
 
 /*
- * The variants of an experiment. The table scrolls in itself, and the names of the settings stay. A cell shows its error in full under
+ * The variants of an experiment, in the form and on its page. The tables scroll in themselves, and the first column stays. A cell shows its error in full under
  * its value.
  */
-.variant-table th:first-child {
+.variant-table th:first-child, .experiment-table th:first-child {
     background: var(--mud-palette-surface);
     left: 0;
     max-width: 16rem;
@@ -192,6 +192,34 @@ h1:focus {
     color: var(--mud-palette-text-secondary);
     font-size: 0.75rem;
     font-weight: 400;
+}
+
+/* The header of a column of a table that can be sorted looks like the others. */
+.sort-header {
+    align-items: center;
+    background: none;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    font: inherit;
+    gap: 0.25rem;
+    padding: 0;
+    text-align: inherit;
+}
+
+.sort-header:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.experiment-table tbody th {
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+
+.experiment-table td {
+    white-space: nowrap;
 }
 
 .cell-field .mud-input-helper-text > div {

@@ -829,6 +829,45 @@ public sealed class TrainingForm
         return remarks;
     }
 
+    /// <summary>
+    /// Fills a new form with the variants of an experiment that are left, numbered anew from 1 in their order. When it is only one, the
+    /// form has the settings of this training.
+    /// </summary>
+    /// <inheritdoc cref="FillWith(TrainingDto)"/>
+    internal IReadOnlyList<string> FillWith(ExperimentDto experiment)
+    {
+        var trainings = experiment.Variants.OrderBy(variant => variant.Variant).Select(variant => variant.Training).ToList();
+        var remarks = FillWith(trainings[0]);
+        if (trainings.Count < Options.Variants.Min)
+        {
+            return remarks;
+        }
+
+        var rows = experiment.VaryingSettings.Where(VaryingField.IsKnown).Select(VaryingField.Of).ToList();
+        foreach (var side in rows.Where(field => field.IsBrain).Select(field => field.Side!))
+        {
+            remarks = [.. remarks.Except(GetRemarksOfDeleted(trainings[0], side)), .. GetRemarksOfVariants(trainings, side)];
+
+            // The radius of a model is no setting, so that of the first variant without one is the common one.
+            var radius = trainings.Select(training => SavedSettings.GetBrain(training, side))
+                .FirstOrDefault(brain => brain is { ModelId: null })?.VisionRadius;
+            var defaults = TrainingValues.GetDefaults(allOptions);
+            values = side == ActorSides.Hero
+                ? values with { OwnVisionRadius = radius ?? defaults.OwnVisionRadius }
+                : values with { OwnEnemyVisionRadius = radius ?? defaults.OwnEnemyVisionRadius };
+        }
+
+        Variants.Fill(
+            trainings.Count,
+            rows.Select(field => new VaryingRow(field.Setting, trainings.Select(training => GetCell(field, training)))),
+            EnemyWay);
+
+        // A row of a radius has no meaning any more when only variants with a model are left.
+        RemoveRowsThatDoNotFit();
+        asked = Trainings[0].GetQuery(ProposalWidth, ProposalHeight);
+        return remarks;
+    }
+
     /// <summary>Sends the fields as a new start, of one training or of an experiment.</summary>
     /// <returns>Null when it failed, see <see cref="Failure"/>.</returns>
     internal Task<StartedRun?> StartAsync()
@@ -1086,6 +1125,35 @@ public sealed class TrainingForm
         : field.Side == ActorSides.Hero
             ? new VaryingCell(Brain: values.Brain, RadiusOfModel: values.ModelVisionRadius)
             : new VaryingCell(Brain: values.EnemyBrain, RadiusOfModel: values.ModelEnemyVisionRadius);
+
+    /// <summary>The value that a training of an experiment was started with. Without a brain when its model is deleted.</summary>
+    private VaryingCell GetCell(VaryingField field, TrainingDto training)
+    {
+        if (!field.IsBrain)
+        {
+            // Under the radius of a model is the common one, for when a simple brain is chosen.
+            return new VaryingCell(field.IsVisionRadius && SavedSettings.GetBrain(training, field.Side!) is { ModelId: not null }
+                ? field.Side == ActorSides.Hero ? values.OwnVisionRadius : values.OwnEnemyVisionRadius
+                : SavedSettings.GetNumber(training, field.Setting));
+        }
+
+        return SavedSettings.GetBrain(training, field.Side!) switch
+        {
+            null or { IsModelDeleted: true } => new VaryingCell(Brain: new BrainChoice(Brain: null)),
+            { ModelId: null } brain => new VaryingCell(Brain: new BrainChoice(brain.Brain)),
+            var brain => new VaryingCell(Brain: new BrainChoice(brain.Brain, brain.ModelId), RadiusOfModel: brain.VisionRadius),
+        };
+    }
+
+    private static IEnumerable<string> GetRemarksOfDeleted(TrainingDto training, string side) =>
+        SavedSettings.GetBrain(training, side) is { IsModelDeleted: true } brain
+            ? [EpisodeValues.GetRemarkOfDeleted(side, brain.ModelName)]
+            : [];
+
+    /// <summary>The same with the number that the variant has in the form.</summary>
+    private static IEnumerable<string> GetRemarksOfVariants(IReadOnlyList<TrainingDto> trainings, string side) =>
+        trainings.Index().SelectMany(row => GetRemarksOfDeleted(row.Item, side)
+            .Select(remark => $"{VariantTexts.GetNames([row.Index + 1])}: {remark}"));
 
     private bool IsThere(VaryingRow row, int variant) =>
         Variants.IsOn && variant < Variants.Count && Variants.Rows.Contains(row);

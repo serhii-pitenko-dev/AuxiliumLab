@@ -484,8 +484,8 @@ else
     private OptionsDto? options;
     private Poller? formPoller;
 
-    /// <summary>What the form is filled with. Null: nothing, or not read yet.</summary>
-    private TrainingDto? copied;
+    /// <summary>Fills the form with what was read, and returns what could not be taken over. Null: nothing, or not read yet.</summary>
+    private Func<TrainingForm, IReadOnlyList<string>>? fill;
 
     private MudForm settings = null!;
     private MudForm forAllStages = null!;
@@ -499,6 +499,10 @@ else
 
     /// <summary>Fields have come or gone or got other limits, and have not been checked since they were drawn.</summary>
     private bool haveFieldsChanged;
+
+    /// <summary>The id of the experiment to repeat, a text for the same reason as <see cref="FilledFormPage.Like"/>.</summary>
+    [SupplyParameterFromQuery(Name = Routes.LikeExperimentParameter)]
+    public string? LikeExperiment { get; set; }
 
     protected override void OnInitialized()
     {
@@ -529,8 +533,8 @@ else
     }
 
     /// <summary>
-    /// The form is there as soon as it has its first stages: those that Host proposes, unless it is filled from a training. What has
-    /// been read is not read again.
+    /// The form is there as soon as it has its first stages: those that Host proposes, unless it is filled from a training or an
+    /// experiment. What has been read is not read again.
     /// </summary>
     private async Task<Action> ReadFormAsync(CancellationToken cancellationToken)
     {
@@ -552,15 +556,28 @@ else
         };
     }
 
-    private protected override FormSource? FindSource() => Like is null ? null : FormSource.OfTraining(Like);
+    private protected override FormSource? FindSource() =>
+        Like is not null ? FormSource.OfTraining(Like)
+        : LikeExperiment is not null ? FormSource.OfExperiment(LikeExperiment)
+        : null;
 
     private protected override async Task<Action> ReadSourceAsync(FormSource source, long id, CancellationToken cancellationToken)
     {
+        if (source.IsExperiment)
+        {
+            var experiment = await ReadSourceAsync(source, token => Api.GetExperimentAsync(id, token), cancellationToken);
+            return () =>
+            {
+                source.Accept($"experiment {experiment.Name}", Routes.GetExperiment(id));
+                fill = form => form.FillWith(experiment);
+            };
+        }
+
         var training = await ReadSourceAsync(source, token => Api.GetTrainingAsync(id, token), cancellationToken);
         return () =>
         {
             source.Accept($"training {training.Name}", Routes.GetTraining(id));
-            copied = training;
+            fill = form => form.FillWith(training);
         };
     }
 
@@ -571,11 +588,11 @@ else
             // Now the form needs the stages that Host proposes.
             formPoller?.ReadNow();
         }
-        else if (options is not null && copied is not null)
+        else if (options is not null && fill is not null)
         {
             form = new TrainingForm(options, [], Commands);
-            Source!.Describe(form.FillWith(copied));
-            copied = null;
+            Source!.Describe(fill(form));
+            fill = null;
             haveFieldsChanged = true;
         }
     }
@@ -583,7 +600,7 @@ else
     private protected override void DropForm()
     {
         form = null;
-        copied = null;
+        fill = null;
     }
 
     private Task<IReadOnlyList<ProposedStageDto>> ReadProposalAsync(
