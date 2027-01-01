@@ -13,7 +13,7 @@ baseline: 3469 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- Full run, then the manual check AC-32 with the user.
+- Manual check AC-32 with the user (first backup and migration of the local database, only after their yes), then done and the merge after their go-ahead.
 - In the summary for the user: recordings with probabilities take 2.25 times the bytes in the database (4.2 to 9.4 MB for 100 episodes), 8% more memory; the UI has no dark theme.
 
 ## Findings
@@ -50,3 +50,4 @@ updated: 2027-01-01
 - 2027-01-01: affected passed: 01b50982e48bbcdf68a9280d15ab5bf1ace1515c
 - 2027-01-01: test round 2: TD-1, TD-2 confirmed, OC-2 complete; affected passed: ec37e595a5e46671b91463eb0195247064451ec7
 - 2027-01-01: review round 1: approve, RV-1 minor.
+- 2027-01-01: full run passed: 4,026 tests on bdf4c5d; `check` exit 0; `spec.md` files equal to `main`.
