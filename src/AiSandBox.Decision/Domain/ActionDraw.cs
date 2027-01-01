@@ -58,4 +58,22 @@ internal static class ActionDraw
         // The sum of all can be a little below 1, because it is rounded.
         return (ActorAction)(FirstAction + probabilities.Length - 1);
     }
+
+    /// <summary>Only to be shown: each rounded to a whole percent, a half up, and not corrected to a sum of 100.</summary>
+    /// <param name="probabilities">Of all <see cref="ActionCount"/> actions.</param>
+    public static MoveProbabilities ToPercents(ReadOnlySpan<double> probabilities)
+    {
+        return new MoveProbabilities(
+            ToPercent(probabilities[0]),
+            ToPercent(probabilities[1]),
+            ToPercent(probabilities[2]),
+            ToPercent(probabilities[3]),
+            ToPercent(probabilities[4]),
+            ToPercent(probabilities[5]),
+            ToPercent(probabilities[6]),
+            ToPercent(probabilities[7]),
+            ToPercent(probabilities[8]));
+
+        static byte ToPercent(double probability) => (byte)Math.Round(probability * 100, MidpointRounding.AwayFromZero);
+    }
 }

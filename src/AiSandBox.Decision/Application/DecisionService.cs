@@ -19,7 +19,8 @@ internal sealed class DecisionService : IDecisionService
                 BrainKind.Random => new RandomDecisionMaker(setup.Seed, ids),
                 BrainKind.GoRight => new GoRightDecisionMaker(setup.Seed, ids),
                 BrainKind.Chaser => new ChaserDecisionMaker(setup.Seed, ids),
-                BrainKind.TrainedModel => new TrainedModelDecisionMaker(setup.Seed, group, GetModel(group.Key.Model)),
+                BrainKind.TrainedModel => new TrainedModelDecisionMaker(
+                    setup.Seed, group, GetModel(group.Key.Model), setup.WithProbabilities),
                 _ => throw new ArgumentOutOfRangeException(nameof(setup), group.Key.Brain, "Unknown brain."),
             };
             foreach (var actor in group)

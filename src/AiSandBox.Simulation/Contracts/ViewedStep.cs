@@ -19,6 +19,7 @@ namespace AiSandBox.Simulation.Contracts;
 /// after every step of an enemy. Null: the whole map is visible.
 /// </param>
 /// <param name="EnemyView">What the enemies see after the step. Null when there are no enemies.</param>
+/// <param name="Probabilities">See <see cref="EpisodeStep.Probabilities"/>. Null also in a recording without them.</param>
 public sealed record ViewedStep(
     int Number,
     int Turn,
@@ -29,4 +30,5 @@ public sealed record ViewedStep(
     IReadOnlyList<ObjectShift> Changes,
     IReadOnlyList<CellRun>? Visible,
     IReadOnlyList<CellRun>? NewlySeen,
-    EnemyView? EnemyView);
+    EnemyView? EnemyView,
+    MoveProbabilities? Probabilities);

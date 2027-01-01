@@ -130,6 +130,8 @@ internal sealed class SeriesReader(DatabaseReader database)
                         series.Seed,
                         series.Settings.VisionRadius,
                         EnemyVisionRadius = series.Settings.Enemies.VisionRadius,
+                        series.Settings.ActorBrain,
+                        EnemyBrain = series.Settings.Enemies.Brain,
                     })
                     .SingleOrDefaultAsync(cancellationToken);
                 if (played is null)
@@ -145,6 +147,8 @@ internal sealed class SeriesReader(DatabaseReader database)
                         ToSummary(found.Result, played.Seed, found.Recording.Saved),
                         played.VisionRadius,
                         played.EnemyVisionRadius,
+                        played.ActorBrain,
+                        played.EnemyBrain,
                         new SavedBody(found.Recording.FormatVersion, found.Recording.Body)));
             },
             cancellationToken);

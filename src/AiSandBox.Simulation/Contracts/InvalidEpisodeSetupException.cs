@@ -10,7 +10,7 @@ public sealed class InvalidEpisodeSetupException(string setting, string message)
     /// <see cref="SeriesSettings"/>, <see cref="RecordingSettings"/>, <see cref="StartSeriesCommand"/>,
     /// <see cref="PresetSettings"/>, <see cref="Preset"/> (its name), <see cref="LiveRunSettings"/>,
     /// <see cref="TrainingSettings"/> (of a part like <c>Enemies.Count</c>), <see cref="TrainingStageSettings"/> (after the place of the stage, for example
-    /// <c>Stages[1].MaxTurns</c>) or <see cref="StartTrainingCommand"/>.
+    /// <c>Stages[1].MaxTurns</c>), <see cref="StartTrainingCommand"/> or <see cref="StepRange"/>.
     /// Every problem of a ready state has the name of its source: <see cref="EpisodeSetup.InitialState"/>,
     /// <see cref="StartSeriesCommand.Map"/> or <see cref="StartSeriesCommand.StartFrom"/>.
     /// <see cref="EpisodeSetup.Map"/> also when both sources of the world or none are given.

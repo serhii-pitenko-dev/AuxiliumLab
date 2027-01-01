@@ -29,7 +29,7 @@ public sealed class TrainingSidesMigrationTests
         $"SELECT (to_jsonb(item) - '{{{NewTrainingColumns}}}'::text[])::text FROM simulation.trainings item ORDER BY id",
         $"SELECT (to_jsonb(item) - '{{with_enemies,latest_caught,{SavedRows.LaterColumnsOfStages}}}'::text[])::text FROM simulation.training_stages item ORDER BY training_id, number",
         "SELECT (to_jsonb(item) - '{side}'::text[])::text FROM simulation.trained_models item ORDER BY training_id",
-        "SELECT (to_jsonb(item) - '{enemy_way,enemy_value,enemy_model_id,deleted_enemy_model_name}'::text[])::text FROM simulation.series item ORDER BY id",
+        $"SELECT (to_jsonb(item) - '{{enemy_way,enemy_value,enemy_model_id,deleted_enemy_model_name,{SavedRows.ProbabilitiesOfSeries}}}'::text[])::text FROM simulation.series item ORDER BY id",
         "SELECT (to_jsonb(item) - '{enemy_way,enemy_value,enemy_model_id}'::text[])::text FROM simulation.presets item ORDER BY id",
         $"SELECT concat_ws(' ', to_jsonb(item) - '{{{SavedRows.CollisionsOfResults}}}'::text[], xmin) FROM simulation.episode_results item ORDER BY series_id, number",
     ];
@@ -57,7 +57,7 @@ public sealed class TrainingSidesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 7), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 8), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadOldRowsAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);

@@ -111,7 +111,11 @@ internal sealed class TestEpisode
         ],
         GetVisible(step),
         GetExplored(step),
-        GetEnemyView(step));
+        GetEnemyView(step),
+        [
+            new(1, ActorSides.Hero, Number: null, HasModel: false),
+            .. cells[step].Skip(1).Select((_, index) => new ViewedActorDto(FirstEnemy + index, ActorSides.Enemy, index + 1, HasModel: false)),
+        ]);
 
     /// <param name="from">The first step.</param>
     /// <param name="take">The most steps.</param>

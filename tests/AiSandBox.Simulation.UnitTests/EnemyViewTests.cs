@@ -25,6 +25,10 @@ public sealed class EnemyViewTests
             var viewed = View(listener, HeroRadius, EnemyRadius);
             var expected = FindViews(listener);
             all += viewed.Total;
+            ActorId[] enemies =
+            [
+                .. viewed.InitialState.Objects.Where(item => item.Kind == GridObjectKind.Enemy).Select(item => new ActorId(item.Id)),
+            ];
             for (var step = 0; step <= viewed.Total; step++)
             {
                 var state = viewed.FindStateAfter(step)!;
@@ -38,11 +42,14 @@ public sealed class EnemyViewTests
                     From = random.Next(1, viewed.Total + 1),
                     Before = random.Next(2) == 0 ? null : random.Next(1, viewed.Total + 3),
                     Take = random.Next(1, 40),
-                    OnlyHero = random.Next(2) == 0,
+                    Actor = random.Next(3) switch { 0 => null, 1 => StepRange.Hero, _ => enemies[random.Next(enemies.Length)] },
                 };
                 var page = viewed.GetSteps(range);
 
-                var wanted = listener.Steps.Where(step => !range.OnlyHero || step.ActorId.Value == 1).Select(step => step.Number);
+                // The id of the hero is 1.
+                var wanted = listener.Steps
+                    .Where(step => range.Actor is not { } actor || step.ActorId.Value == Math.Max(actor.Value, 1))
+                    .Select(step => step.Number);
                 int[] numbers = range.Before is { } before
                     ? [.. wanted.Where(number => number < before).TakeLast(range.Take)]
                     : [.. wanted.Where(number => number >= range.From).Take(range.Take)];
@@ -75,7 +82,7 @@ public sealed class EnemyViewTests
         }
 
         // Only the steps of the hero, from the middle on.
-        var page = viewed.GetSteps(new StepRange { From = viewed.Total / 2, OnlyHero = true });
+        var page = viewed.GetSteps(new StepRange { From = viewed.Total / 2, Actor = StepRange.Hero });
         Assert.IsNotEmpty(page.Items);
         foreach (var step in page.Items)
         {
@@ -92,11 +99,11 @@ public sealed class EnemyViewTests
         var (cells, seesWholeMap, seesHero) = Get(radius: 1);
         Assert.IsGreaterThan(0, cells);
         Assert.AreEqual((false, false), (seesWholeMap, seesHero));
-        Assert.IsNull(new ViewedEpisode(TextWorld.Parse("A.E"), 5, 5).FindStateAfter(0)!.EnemyView);
+        Assert.IsNull(new ViewedEpisode(TextWorld.Parse("A.E"), 5, 5, BrainKind.Random, BrainKind.Random).FindStateAfter(0)!.EnemyView);
 
         (int Cells, bool SeesWholeMap, bool SeesHero) Get(int radius)
         {
-            var view = new ViewedEpisode(world, 5, radius).FindStateAfter(0)!.EnemyView!;
+            var view = new ViewedEpisode(world, 5, radius, BrainKind.Random, BrainKind.Random).FindStateAfter(0)!.EnemyView!;
             return (view.Cells.Count, view.SeesWholeMap, view.SeesHero);
         }
     }
@@ -139,16 +146,103 @@ public sealed class EnemyViewTests
     [TestMethod]
     public void BeforeTheFirstStepIsNothing()
     {
-        var viewed = new ViewedEpisode(TextWorld.Parse("A1E"), 5, 5);
+        var viewed = new ViewedEpisode(TextWorld.Parse("A1E"), 5, 5, BrainKind.Random, BrainKind.Random);
 
         Assert.IsEmpty(viewed.GetSteps(new StepRange { Before = 1 }).Items);
-        Assert.IsEmpty(viewed.GetSteps(new StepRange { OnlyHero = true }).Items);
+        Assert.IsEmpty(viewed.GetSteps(new StepRange { Actor = StepRange.Hero }).Items);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => viewed.GetSteps(new StepRange { Before = 0 }));
     }
 
+    /// <summary>The enemies have the ids 101, 103 and 104; the last one never acts.</summary>
+    [TestMethod]
+    [DataRow(BrainKind.TrainedModel, BrainKind.Chaser)]
+    [DataRow(BrainKind.Random, BrainKind.TrainedModel)]
+    public void EveryActorIsListedAndHasItsOwnSteps(BrainKind hero, BrainKind enemy)
+    {
+        var viewed = new ViewedEpisode(TextWorld.Parse("4.3.1/A#..E"), 5, 5, hero, enemy);
+        EpisodeActor[] actors =
+        [
+            new(new ActorId(1), ActorSide.Hero, null, hero == BrainKind.TrainedModel),
+            new(new ActorId(101), ActorSide.Enemy, 1, enemy == BrainKind.TrainedModel),
+            new(new ActorId(103), ActorSide.Enemy, 2, enemy == BrainKind.TrainedModel),
+            new(new ActorId(104), ActorSide.Enemy, 3, enemy == BrainKind.TrainedModel),
+        ];
+        Assert.AreSequenceEqual(actors, viewed.FindStateAfter(0)!.Actors);
+        Assert.IsTrue(actors.All(actor => viewed.GetSteps(new StepRange { Actor = actor.Id }).Items.Count == 0));
+
+        int[] acting = [1, 1, 101, 103, 103, 1, 101];
+        for (var index = 0; index < acting.Length; index++)
+        {
+            viewed.Append(Stay(index + 1, acting[index]));
+        }
+
+        Assert.AreSequenceEqual(actors, viewed.FindStateAfter(7)!.Actors);
+        Assert.AreEqual((7, 3), viewed.Counts);
+        Assert.AreSequenceEqual([1, 2, 6], GetNumbers(new StepRange { Actor = StepRange.Hero }));
+        Assert.AreSequenceEqual([1, 2, 6], GetNumbers(new StepRange { Actor = new ActorId(1) }));
+        Assert.AreSequenceEqual([3, 7], GetNumbers(new StepRange { Actor = new ActorId(101) }));
+        Assert.AreSequenceEqual([7], GetNumbers(new StepRange { Actor = new ActorId(101), From = 4, Take = 1 }));
+        Assert.AreSequenceEqual([5], GetNumbers(new StepRange { Actor = new ActorId(103), Before = 7, Take = 1 }));
+        Assert.AreSequenceEqual([], GetNumbers(new StepRange { Actor = new ActorId(103), From = 6 }));
+        Assert.AreSequenceEqual([], GetNumbers(new StepRange { Actor = new ActorId(104) }));
+
+        int[] GetNumbers(StepRange range) => [.. viewed.GetSteps(range).Items.Select(step => step.Number)];
+    }
+
+    /// <summary>2 is the exit, 3 the block.</summary>
+    [TestMethod]
+    [DataRow(2)]
+    [DataRow(3)]
+    [DataRow(102)]
+    public void StepsOfSomethingElseAreRefused(int id)
+    {
+        var viewed = new ViewedEpisode(TextWorld.Parse("A#1/..E"), 5, 5, BrainKind.Random, BrainKind.Random);
+
+        foreach (var range in new StepRange[] { new() { Actor = new ActorId(id) }, new() { Actor = new ActorId(id), Before = 1 } })
+        {
+            Assert.AreEqual("Actor", Assert.ThrowsExactly<InvalidEpisodeSetupException>(() => viewed.GetSteps(range)).Setting);
+        }
+    }
+
+    /// <summary>The hero and the enemy act in turn.</summary>
+    [TestMethod]
+    public async Task ReadersSeeOnlyCompleteStepsOfTheirActorWhileOthersAreAdded()
+    {
+        const int count = 20_000;
+        var viewed = new ViewedEpisode(TextWorld.Parse("A1E"), 5, 5, BrainKind.Random, BrainKind.Random);
+        using var start = new Barrier(5);
+        var readers = Enumerable.Range(0, 4).Select(reader => Task.Run(() =>
+        {
+            var actor = new ActorId(reader % 2 == 0 ? 1 : 101);
+            start.SignalAndWait();
+            var next = reader % 2 == 0 ? 1 : 2;
+            while (next <= count)
+            {
+                var page = viewed.GetSteps(new StepRange { From = next, Take = 50, Actor = actor });
+                foreach (var step in page.Items)
+                {
+                    Assert.AreEqual((next, actor), (step.Number, step.ActorId));
+                    Assert.IsGreaterThanOrEqualTo(step.Number, page.Total);
+                    next += 2;
+                }
+            }
+        })).ToArray();
+
+        start.SignalAndWait(TestContext.CancellationToken);
+        for (var number = 1; number <= count; number++)
+        {
+            viewed.Append(Stay(number, number % 2 == 1 ? 1 : 101));
+        }
+
+        await Task.WhenAll(readers).WaitAsync(StateWatch.HangLimit, TestContext.CancellationToken);
+    }
+
+    private static EpisodeStep Stay(int number, int actor) =>
+        new(number, Turn: 1, new ActorId(actor), ActorAction.Stay, StepResult.Stayed, []);
+
     private static ViewedEpisode View(RecordingListener listener, int heroRadius, int enemyRadius)
     {
-        var viewed = new ViewedEpisode(listener.InitialStates.Single(), heroRadius, enemyRadius);
+        var viewed = new ViewedEpisode(listener.InitialStates.Single(), heroRadius, enemyRadius, BrainKind.Random, BrainKind.Random);
         listener.Steps.ForEach(viewed.Append);
         return viewed;
     }

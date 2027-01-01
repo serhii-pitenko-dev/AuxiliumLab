@@ -13,6 +13,12 @@ internal sealed class GetRecordingHandler(IGetRecordingReader reader, SeriesData
         var found = lookup.Found ?? throw new RecordingNotFoundException(seriesId, episode);
         var recorded = RecordingFormat.ReadRecording(found.Body.FormatVersion, found.Body.Json);
         return new Recording(
-            found.Summary, found.VisionRadius, found.EnemyVisionRadius, recorded.InitialState, recorded.Steps);
+            found.Summary,
+            found.VisionRadius,
+            found.EnemyVisionRadius,
+            found.ActorBrain,
+            found.EnemyBrain,
+            recorded.InitialState,
+            recorded.Steps);
     }
 }

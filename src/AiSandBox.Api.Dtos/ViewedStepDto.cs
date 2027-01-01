@@ -21,6 +21,10 @@ namespace AiSandBox.Api.Dtos;
 /// Null: the whole map is visible.
 /// </param>
 /// <param name="EnemyView">What the enemies see after the step. Null when there are no enemies.</param>
+/// <param name="Probabilities">
+/// Those from which the action was drawn, in whole percents: up, down, left, right, stay, up-left, up-right, down-left, down-right.
+/// Their sum can differ a little from 100. Null: the actor has no trained model, or they were not recorded.
+/// </param>
 public sealed record ViewedStepDto(
     int Number,
     int Turn,
@@ -31,4 +35,5 @@ public sealed record ViewedStepDto(
     IReadOnlyList<ObjectShiftDto> Changes,
     IReadOnlyList<CellRunDto>? Visible = null,
     IReadOnlyList<CellRunDto>? NewlySeen = null,
-    EnemyViewDto? EnemyView = null);
+    EnemyViewDto? EnemyView = null,
+    int[]? Probabilities = null);

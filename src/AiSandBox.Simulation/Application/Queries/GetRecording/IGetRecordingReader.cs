@@ -15,5 +15,12 @@ internal sealed record RecordingLookup(FoundRecording? Found);
 
 /// <param name="VisionRadius">Of the hero in the series, read together with the recording.</param>
 /// <param name="EnemyVisionRadius">Of the enemies in the series.</param>
+/// <param name="ActorBrain">Of the hero in the series.</param>
+/// <param name="EnemyBrain">Of the enemies in the series.</param>
 internal sealed record FoundRecording(
-    RecordingSummary Summary, int VisionRadius, int EnemyVisionRadius, SavedBody Body);
+    RecordingSummary Summary,
+    int VisionRadius,
+    int EnemyVisionRadius,
+    BrainKind ActorBrain,
+    BrainKind EnemyBrain,
+    SavedBody Body);

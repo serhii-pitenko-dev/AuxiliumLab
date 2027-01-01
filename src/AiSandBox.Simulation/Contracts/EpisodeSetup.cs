@@ -44,4 +44,7 @@ public sealed record EpisodeSetup
     /// <summary>Of the enemies, as <see cref="Model"/> of the hero.</summary>
     [JsonIgnore]
     public ITrainedModel? EnemyModel { get; init; }
+
+    /// <summary>The steps of actors with a trained model get <see cref="EpisodeStep.Probabilities"/>. Changes nothing in the game.</summary>
+    public bool WithProbabilities { get; init; }
 }

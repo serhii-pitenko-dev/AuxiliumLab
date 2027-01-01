@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101133744_WallPenalty";
+    public override string LastMigrationId => "20270101140913_MoveProbabilities";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -371,6 +371,10 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                         b1.Property<int?>("StepsTo")
                             .HasColumnType("integer")
                             .HasColumnName("recording_steps_to");
+
+                        b1.Property<bool>("WithProbabilities")
+                            .HasColumnType("boolean")
+                            .HasColumnName("recording_with_probabilities");
                     });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Settings", "AiSandBox.Simulation.Domain.Series.Settings#SeriesSettings", b1 =>

@@ -52,6 +52,7 @@ internal sealed class LiveRunKeeper(
             VisionRadius = settings.VisionRadius,
             ActorBrain = settings.ActorBrain,
             Enemies = settings.Enemies,
+            WithProbabilities = true,
         });
         (map, var enemies) = EnemyRules.ToSaved(map, settings.Enemies);
         lock (gate)
@@ -457,7 +458,12 @@ internal sealed class LiveRunKeeper(
 
         public ValueTask OnStartedAsync(WorldState initialState)
         {
-            var episode = new ViewedEpisode(initialState, settings.VisionRadius, settings.Enemies.VisionRadius);
+            var episode = new ViewedEpisode(
+                initialState,
+                settings.VisionRadius,
+                settings.Enemies.VisionRadius,
+                settings.ActorBrain,
+                settings.Enemies.Brain);
             lock (gate)
             {
                 Episode = episode;

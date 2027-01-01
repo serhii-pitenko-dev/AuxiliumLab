@@ -235,6 +235,8 @@ public sealed class VisionApiTests
                 new RecordingSummary(episode, EpisodeOutcome.TurnLimitReached, null, 1, 1, 1, 0, 1, 1, default),
                 vision.Radius,
                 EnemyVisionRadius: 5,
+                BrainKind.Random,
+                BrainKind.Random,
                 state,
                 [new EpisodeStep(1, 1, new ActorId(1), ActorAction.Stay, StepResult.Stayed, [])]));
         }

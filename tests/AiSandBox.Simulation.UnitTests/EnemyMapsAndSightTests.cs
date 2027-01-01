@@ -138,7 +138,7 @@ public sealed class EnemyMapsAndSightTests
 
             outcomes[result.Outcome] = outcomes.GetValueOrDefault(result.Outcome) + 1;
             var state = listener.InitialStates.Single();
-            var viewed = new ViewedEpisode(state, EpisodeLimits.WholeMapVision, EpisodeLimits.WholeMapVision);
+            var viewed = new ViewedEpisode(state, EpisodeLimits.WholeMapVision, EpisodeLimits.WholeMapVision, BrainKind.Random, BrainKind.Random);
             listener.Steps.ForEach(viewed.Append);
             Assert.AreSequenceEqual(Enumerable.Range(1, result.AllSteps), listener.Steps.Select(step => step.Number));
             Assert.AreEqual((result.AllSteps, result.Steps),

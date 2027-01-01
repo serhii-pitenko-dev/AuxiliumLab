@@ -8,7 +8,7 @@ namespace AiSandBox.Decision.Domain;
 /// random numbers belong to one actor.
 /// </summary>
 internal sealed class TrainedModelDecisionMaker(
-    long seed, IEnumerable<ActorSetup> actors, TrainedModel model)
+    long seed, IEnumerable<ActorSetup> actors, TrainedModel model, bool withProbabilities)
     : IDecisionMaker
 {
     private readonly Dictionary<ActorId, ActorState> states = actors.ToDictionary(
@@ -35,7 +35,11 @@ internal sealed class TrainedModelDecisionMaker(
 
             // Exactly one random number for each decision.
             var action = ActionDraw.Choose(probabilities, state.Generator.Next());
-            decisions[index] = new ActorDecision(observation.ActorId, action);
+            decisions[index] = new ActorDecision(observation.ActorId, action)
+            {
+                // After the draw, which needs the exact ones.
+                Probabilities = withProbabilities ? ActionDraw.ToPercents(probabilities) : null,
+            };
         }
 
         return decisions;

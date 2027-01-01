@@ -205,6 +205,28 @@ public sealed class EnemiesApiTests
         Assert.AreSequenceEqual([3, 4], (await GetStepsAsync("?before=5&take=2")).Items.Select(step => step.Number));
         Assert.IsEmpty((await GetStepsAsync("?before=1")).Items);
 
+        // Spec 0023: the actors in every answer with a map, and the steps of each of them.
+        ViewedActorDto[] actors =
+        [
+            new(hero, ActorSides.Hero, Number: null, HasModel: false),
+            .. enemies.Select((id, index) => new ViewedActorDto(id, ActorSides.Enemy, index + 1, HasModel: false)),
+        ];
+        Assert.AreSequenceEqual(actors, start.Actors);
+        Assert.AreSequenceEqual(actors, end.Actors);
+        Assert.IsTrue(all.Items.All(step => step.Probabilities is null));
+        foreach (var actor in actors)
+        {
+            int[] own = [.. all.Items.Where(step => step.Actor == actor.Id).Select(step => step.Number)];
+            Assert.AreSequenceEqual(
+                own, (await GetStepsAsync($"?actor={actor.Id}")).Items.Select(step => step.Number).Where(number => number <= all.Items[^1].Number));
+        }
+
+        foreach (var id in new[] { start.Objects.First(item => item.Kind == "block").Id!.Value, 1_000_000 })
+        {
+            await host.AssertInvalidAsync(
+                HttpMethod.Get, $"{path}/steps?actor={id}", null, "InvalidEpisodeSetup", ["actor"], TestContext.CancellationToken);
+        }
+
         async Task<PagedListDto<ViewedStepDto>> GetStepsAsync(string query)
         {
             var page = await GetAsync<PagedListDto<ViewedStepDto>>(host, $"{path}/steps{query}");
@@ -218,7 +240,10 @@ public sealed class EnemiesApiTests
     [DataRow("before=x", "before")]
     [DataRow("from=1&before=5", "before")]
     [DataRow("actor=enemy", "actor")]
-    [DataRow("actor=1", "actor")]
+    [DataRow("actor=0", "actor")]
+    [DataRow("actor=-1", "actor")]
+    [DataRow("actor=1.5", "actor")]
+    [DataRow("actor=2147483648", "actor")]
     public async Task RangeOfStepsThatIsNotValidIsRejected(string query, string field)
     {
         await using var host = new SeriesApi();

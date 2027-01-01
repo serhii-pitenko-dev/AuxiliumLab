@@ -16,7 +16,7 @@ namespace AiSandBox.Simulation.Application.Recordings;
 /// </remarks>
 internal static class RecordingFormat
 {
-    public const int RecordingVersion = 3;
+    public const int RecordingVersion = 4;
     public const int ReadyMapVersion = 2;
 
     /// <summary>A missing field, null and a wrong type are errors, not defaults.</summary>
@@ -37,7 +37,9 @@ internal static class RecordingFormat
     /// <summary>Of the recordings up to version 2 and the ready maps of version 1.</summary>
     private static readonly SavedNames<GridObjectKind> KindsBeforeEnemies = new(FirstKinds);
 
-    /// <summary>Recordings of version 3 and ready maps of version 2 differ from the version before only in the enemies.</summary>
+    /// <summary>
+    /// Of the recordings from version 3 on and the ready maps of version 2, which differ from the version before only in the enemies.
+    /// </summary>
     private static readonly SavedNames<GridObjectKind> Kinds = new([.. FirstKinds, (GridObjectKind.Enemy, "enemy")]);
 
     private static readonly (ActorAction Value, string Text)[] FirstActions =
@@ -74,19 +76,14 @@ internal static class RecordingFormat
     public static byte[] WriteReadyMap(WorldState state) => JsonSerializer.SerializeToUtf8Bytes(ToJson(state), Options);
 
     /// <exception cref="RecordingUnreadableException">The version is unknown or the body is damaged.</exception>
-    public static RecordedEpisode ReadRecording(int version, byte[] body)
+    public static RecordedEpisode ReadRecording(int version, byte[] body) => version switch
     {
-        var (kinds, actions) = version switch
-        {
-            1 => (KindsBeforeEnemies, ActionsOfVersion1),
-            2 => (KindsBeforeEnemies, Actions),
-            RecordingVersion => (Kinds, Actions),
-            _ => throw UnknownVersion(version),
-        };
-        var recording = Parse<RecordingJson>(body);
-        return new RecordedEpisode(
-            ToState(recording.InitialState, kinds), [.. recording.Steps.Select(step => ToStep(step, actions))]);
-    }
+        1 => ReadBeforeProbabilities(body, KindsBeforeEnemies, ActionsOfVersion1),
+        2 => ReadBeforeProbabilities(body, KindsBeforeEnemies, Actions),
+        3 => ReadBeforeProbabilities(body, Kinds, Actions),
+        RecordingVersion => ReadCurrent(body),
+        _ => throw UnknownVersion(version),
+    };
 
     /// <summary>Returns a state that an episode can start from.</summary>
     /// <exception cref="RecordingUnreadableException">The version is unknown or the body is damaged.</exception>
@@ -108,6 +105,29 @@ internal static class RecordingFormat
         {
             throw new RecordingUnreadableException("the ready map is not valid", invalid);
         }
+    }
+
+    /// <summary>Version 4 differs from version 3 only in the probabilities of a step, which can be missing.</summary>
+    private static RecordedEpisode ReadCurrent(byte[] body)
+    {
+        var recording = Parse<RecordingJson>(body);
+        return new RecordedEpisode(
+            ToState(recording.InitialState, Kinds),
+            [
+                .. recording.Steps.Select(step => ToStep(
+                    step.WithoutProbabilities(),
+                    Actions,
+                    step.Probabilities is { } given ? ToProbabilities(given) : null)),
+            ]);
+    }
+
+    private static RecordedEpisode ReadBeforeProbabilities(
+        byte[] body, SavedNames<GridObjectKind> kinds, SavedNames<ActorAction> actions)
+    {
+        var recording = Parse<RecordingJsonBeforeProbabilities>(body);
+        return new RecordedEpisode(
+            ToState(recording.InitialState, kinds),
+            [.. recording.Steps.Select(step => ToStep(step, actions, probabilities: null))]);
     }
 
     private static RecordingUnreadableException UnknownVersion(int version) =>
@@ -138,22 +158,52 @@ internal static class RecordingFormat
         step.ActorId.Value,
         Actions.ToText(step.Action),
         Results.ToText(step.Result),
-        [.. step.Changes.Select(change => new ChangeJson(change.ObjectId, change.Position.X, change.Position.Y))]);
+        [.. step.Changes.Select(change => new ChangeJson(change.ObjectId, change.Position.X, change.Position.Y))],
+        step.Probabilities?.ToArray()!);
 
     private static WorldState ToState(StateJson state, SavedNames<GridObjectKind> kinds) => new(
         state.Width,
         state.Height,
         [.. state.Objects.Select(item => new GridObjectState(kinds.ToValue(item.Kind), item.Id, new Position(item.X, item.Y)))]);
 
-    private static EpisodeStep ToStep(StepJson step, SavedNames<ActorAction> actions) => new(
+    private static EpisodeStep ToStep(
+        StepJsonBeforeProbabilities step, SavedNames<ActorAction> actions, MoveProbabilities? probabilities) => new(
         step.Number,
         step.Turn,
         new ActorId(step.Actor),
         actions.ToValue(step.Action),
         Results.ToValue(step.Result),
-        [.. step.Changes.Select(change => new ObjectMove(change.Id, new Position(change.X, change.Y)))]);
+        [.. step.Changes.Select(change => new ObjectMove(change.Id, new Position(change.X, change.Y)))])
+    {
+        Probabilities = probabilities,
+    };
+
+    private static MoveProbabilities ToProbabilities(int[] percents)
+    {
+        var wrong = Array.FindIndex(percents, percent => percent is < 0 or > 100);
+        if (wrong >= 0)
+        {
+            throw new RecordingUnreadableException($"{percents[wrong]} is not a probability in percent");
+        }
+
+        return percents is [var up, var down, var left, var right, var stay, var upLeft, var upRight, var downLeft, var downRight]
+            ? new MoveProbabilities(
+                (byte)up,
+                (byte)down,
+                (byte)left,
+                (byte)right,
+                (byte)stay,
+                (byte)upLeft,
+                (byte)upRight,
+                (byte)downLeft,
+                (byte)downRight)
+            : throw new RecordingUnreadableException($"a step has {percents.Length} probabilities");
+    }
 
     private sealed record RecordingJson(StateJson InitialState, StepJson[] Steps);
+
+    /// <summary>Up to version 3. Not one generic type for both: the serializer would let a null pass.</summary>
+    private sealed record RecordingJsonBeforeProbabilities(StateJson InitialState, StepJsonBeforeProbabilities[] Steps);
 
     private sealed record StateJson(int Width, int Height, ObjectJson[] Objects);
 
@@ -163,8 +213,24 @@ internal static class RecordingFormat
     private readonly record struct ObjectJson(int Id, string Kind, int X, int Y);
 
     [method: JsonConstructor]
-    private readonly record struct StepJson(
+    private readonly record struct StepJsonBeforeProbabilities(
         int Number, int Turn, int Actor, string Action, string Result, ChangeJson[] Changes);
+
+    /// <param name="Probabilities">
+    /// Null when the member is missing. Not a nullable type: so a null in the JSON is an error.
+    /// </param>
+    [method: JsonConstructor]
+    private readonly record struct StepJson(
+        int Number,
+        int Turn,
+        int Actor,
+        string Action,
+        string Result,
+        ChangeJson[] Changes,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[] Probabilities = null!)
+    {
+        public StepJsonBeforeProbabilities WithoutProbabilities() => new(Number, Turn, Actor, Action, Result, Changes);
+    }
 
     [method: JsonConstructor]
     private readonly record struct ChangeJson(int Id, int X, int Y);

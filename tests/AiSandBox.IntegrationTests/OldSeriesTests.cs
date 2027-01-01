@@ -20,7 +20,7 @@ public sealed class OldSeriesTests
     /// What the series had before the vision radius (feature 0009), the trained models (feature 0013) and the enemies.
     /// </summary>
     private const string EarlierSeries =
-        "SELECT (to_jsonb(series) - '{vision_radius,model_id,deleted_model_name," + EnemyColumns + "}'::text[])::text "
+        "SELECT (to_jsonb(series) - '{vision_radius,model_id,deleted_model_name," + EnemyColumns + "," + SavedRows.ProbabilitiesOfSeries + "}'::text[])::text "
         + "FROM simulation.series series ORDER BY series.id";
 
     private const string Results = "SELECT to_jsonb(result)::text FROM simulation.episode_results result";
@@ -96,7 +96,7 @@ public sealed class OldSeriesTests
 
         var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
 
-        Assert.AreEqual((0, 11), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 12), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(presets, await QueryAsync(EarlierPresets));
         Assert.AreSequenceEqual(series, await QueryAsync(EarlierSeries));
         foreach (var (rows, expected) in others.Zip(before))
@@ -105,6 +105,12 @@ public sealed class OldSeriesTests
         }
 
         Assert.AreSequenceEqual(["preset 0 5 2 5 4", "result t -", "series 0 5 - 2 5 4"], await QueryAsync(EnemyValues));
+
+        // Spec 0023, requirement 20: off in a series that records, and nothing in the other one.
+        Assert.AreSequenceEqual(
+            ["1 false", "2 -"],
+            await QueryAsync(
+                "SELECT concat_ws(' ', id, coalesce(recording_with_probabilities::text, '-')) FROM simulation.series ORDER BY id"));
 
         // The database has no value of its own that could take the place of one of the program.
         Assert.AreSequenceEqual(
@@ -143,6 +149,9 @@ public sealed class OldSeriesTests
                 (await scenario.ReadAsync<PresetDto[]>("/presets")).Select(preset => (preset.Name, preset.VisionRadius)));
             Assert.AreEqual(("Completed", -1), await GetAsync(1));
             Assert.AreEqual(("Stopped", -1), await GetAsync(2));
+            Assert.AreEqual(
+                new RecordingSettingsDto { Maximum = 100, WithProbabilities = false }, (await scenario.GetAsync(1)).Recording);
+            Assert.IsNull((await scenario.GetAsync(2)).Recording);
 
             const string recording = "/series/1/recordings/1";
             var steps = (await scenario.ReadAsync<JsonElement>($"{recording}/steps")).GetProperty("items").EnumerateArray().ToArray();
@@ -222,7 +231,7 @@ public sealed class OldSeriesTests
 
         var run = await MigrationRunner.RunAsync(database, TestContext.CancellationToken);
 
-        Assert.AreEqual((0, 10), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 11), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(series, await ReadAsync("series"));
         Assert.AreSequenceEqual(presets, await ReadAsync("presets"));
         Assert.AreSequenceEqual(results.Order(), (await QueryAsync(EarlierResults)).Order());
@@ -276,7 +285,7 @@ public sealed class OldSeriesTests
 
         // Without the columns that are new.
         Task<string[]> ReadAsync(string table) => QueryAsync(
-            $"SELECT (to_jsonb(item) - '{{model_id,deleted_model_name,{EnemyColumns}}}'::text[])::text FROM simulation.{table} item ORDER BY item.id");
+            $"SELECT (to_jsonb(item) - '{{model_id,deleted_model_name,{EnemyColumns},{SavedRows.ProbabilitiesOfSeries}}}'::text[])::text FROM simulation.{table} item ORDER BY item.id");
     }
 
     /// <summary>
@@ -284,9 +293,9 @@ public sealed class OldSeriesTests
     /// and 4 waits in the queue.
     /// </summary>
     [TestMethod]
-    [DataRow("0007", 14)]
-    [DataRow("0008", 13)]
-    [DataRow("0005", 12, DisplayName = "0005, the last one before the diagonal moves")]
+    [DataRow("0007", 15)]
+    [DataRow("0008", 14)]
+    [DataRow("0005", 13, DisplayName = "0005, the last one before the diagonal moves")]
     public async Task EarlierSeriesAreDeletedAndPresetsStay(string feature, int migrations)
     {
         var database = await server.CreateDatabaseAsync(TestContext.CancellationToken);

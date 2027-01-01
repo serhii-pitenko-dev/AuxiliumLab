@@ -47,6 +47,9 @@ internal sealed class SeriesRun : IQueueRun, IDisposable
     /// <summary>Whether an episode is to be recorded. Null when the run cannot record.</summary>
     private readonly Func<SeriesEpisodeResult, bool>? matches;
 
+    /// <summary>Recorded episodes have the probabilities of their moves.</summary>
+    private readonly bool recordsProbabilities;
+
     /// <summary>By episode number. Null when the series had no saved result.</summary>
     private readonly BitArray? savedEpisodes;
 
@@ -115,6 +118,7 @@ internal sealed class SeriesRun : IQueueRun, IDisposable
         {
             places = new RecordingPlaces(recording.Maximum - savedRecordings);
             matches = RecordingFilter.ToExpression(recording).Compile();
+            recordsProbabilities = recording.WithProbabilities;
         }
 
         episodesWithoutOutcome = settings.Episodes - savedEpisodeNumbers.Count;
@@ -335,8 +339,14 @@ internal sealed class SeriesRun : IQueueRun, IDisposable
     private async Task RunEpisodeAsync(int number)
     {
         using var scope = logger.BeginEpisode(SeriesId, number);
-        var setup = episodeSetup with { Seed = EpisodeSeed.Derive(seed, number) };
         var recorder = places is { AnyFree: true } ? new EpisodeRecorder(places) : null;
+        var setup = episodeSetup with
+        {
+            Seed = EpisodeSeed.Derive(seed, number),
+
+            // Nobody would see those of an episode that is not recorded.
+            WithProbabilities = recorder is not null && recordsProbabilities,
+        };
         EpisodeResult result;
         try
         {

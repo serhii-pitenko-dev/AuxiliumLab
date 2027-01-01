@@ -198,7 +198,7 @@ public sealed class EpisodeStateTests
             TestContext.CancellationToken);
 
         Assert.AreEqual(
-            """{"Seed":5,"Actors":[{"Id":{"Value":7},"Side":1,"Brain":1,"Speed":2,"VisionRadius":4}]}""",
+            """{"Seed":5,"Actors":[{"Id":{"Value":7},"Side":1,"Brain":1,"Speed":2,"VisionRadius":4}],"WithProbabilities":false}""",
             Serialize(decisions.Setups.Single()));
         Assert.AreEqual("1 1 actor 7 Up Moved 7 to (0, 1)", TextWorld.Describe(listener.Steps[0]));
         Assert.AreEqual(new ActorId(7), decisions.Observations[0].ActorId);

@@ -13,7 +13,7 @@ baseline: 3469 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- Implement T-10 to T-12, then the next groups in the order of `plan.md`, a commit after each.
+- Implement T-13 to T-15, then T-16, a commit after each.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -38,3 +38,4 @@ updated: 2027-01-01
 - 2027-01-01: T-1 to T-3 done (`reports/implement-1.md`); build, references and 3514 unit tests green. Accepted: the proposal query keeps its check of the room in Host (no request key there); a number without room has the code `InvalidEpisodeSetup`; API field `gamesWithFewerEnemies`. For TT-3: the refusal of series and presets over the API with its field path has no test yet.
 - 2027-01-01: T-4 to T-6 done (`reports/implement-2.md`); build, references and 3564 unit tests green. To look at in the browser with OC-2: width of the column of the enemies, typing the same number, emptying and the reset button with the keyboard (workaround for MudBlazor in `StageEnemiesField.razor`).
 - 2027-01-01: T-7 to T-9 done (`reports/implement-3.md`); build, references and 3587 unit tests green. For TT-4, TT-5, TT-6: price 0 against the base commit (AC-15) and both halves of AC-18 have no test yet. To look at with OC-2: long labels of the step penalties and the line of the price in a narrow window.
+- 2027-01-01: T-10 to T-12 done (`reports/implement-4.md`); build, references and 3636 unit tests green. Accepted: `StepRange.Hero` is the id 0; an id that is no actor of the episode is 400 `InvalidEpisodeSetup`. For TT-7, TT-8: the section "Not proven by my tests" of the report.

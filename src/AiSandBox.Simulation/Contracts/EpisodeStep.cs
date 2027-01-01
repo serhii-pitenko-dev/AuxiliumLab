@@ -18,4 +18,10 @@ public sealed record EpisodeStep(
     /// training, so it is neither in a recording nor in the API.
     /// </summary>
     public bool HitWall { get; init; }
+
+    /// <summary>
+    /// Those from which <see cref="Action"/> was drawn. Null: the actor has no trained model, or nobody has asked for them
+    /// (<see cref="EpisodeSetup.WithProbabilities"/>).
+    /// </summary>
+    public MoveProbabilities? Probabilities { get; init; }
 }

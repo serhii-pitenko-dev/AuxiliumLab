@@ -137,7 +137,9 @@ public sealed class MapViewTests
                 vision.Height,
                 [new MapObjectDto { Id = 1, Kind = "actor", X = vision.Actor.X, Y = vision.Actor.Y }],
                 [.. vision.Runs.Select(run => new CellRunDto(run.Y, run.From, run.To))],
-                Explored: null));
+                Explored: null,
+                EnemyView: null,
+                Actors: []));
             if (map is null)
             {
                 map = Render(context, state, Trail.Empty);
@@ -293,7 +295,8 @@ public sealed class MapViewTests
                 ],
                 ToRuns(blue),
                 ToRuns(blue),
-                new EnemyViewDto(ToRuns(red), SeesWholeMap: false, SeesHero: red.Contains(hero)))), Trail.Empty);
+                new EnemyViewDto(ToRuns(red), SeesWholeMap: false, SeesHero: red.Contains(hero)),
+                Actors: [])), Trail.Empty);
 
             AssertIsDrawn(map.Find(".map-vision"), blue);
             AssertIsDrawn(map.Find(".map-enemy-vision"), red);
@@ -329,7 +332,8 @@ public sealed class MapViewTests
             ],
             everything,
             everything,
-            new EnemyViewDto(everything, SeesWholeMap: false, SeesHero: true))), Trail.Empty);
+            new EnemyViewDto(everything, SeesWholeMap: false, SeesHero: true),
+            Actors: [])), Trail.Empty);
 
         foreach (var layer in new[] { ".map-vision", ".map-enemy-vision" })
         {
@@ -367,7 +371,8 @@ public sealed class MapViewTests
         ],
         [new(0, 0, 1)],
         [new(0, 0, 3)],
-        new EnemyViewDto(seenByEnemies, SeesWholeMap: false, SeesHero: true)));
+        new EnemyViewDto(seenByEnemies, SeesWholeMap: false, SeesHero: true),
+        Actors: []));
 
     private static IRenderedComponent<MapView> Render(UiTestContext context, EpisodeMap map, Trail trail) =>
         context.Render<MapView>(parameters => parameters.Add(view => view.Map, map).Add(view => view.Trail, trail));
@@ -384,7 +389,9 @@ public sealed class MapViewTests
             new MapObjectDto { Id = 3, Kind = "block", X = 1, Y = 1 },
         ],
         visible,
-        explored));
+        explored,
+        EnemyView: null,
+        Actors: []));
 
     /// <summary>Every element is 400 x 300 pixels.</summary>
     private sealed class FixedSizeObserverFactory : IResizeObserverFactory

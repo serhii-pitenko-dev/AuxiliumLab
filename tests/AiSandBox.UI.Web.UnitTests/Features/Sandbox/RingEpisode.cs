@@ -63,7 +63,9 @@ internal sealed class RingEpisode
             new MapObjectDto { Id = 1, Kind = "actor", X = GetActor(places[step]).X, Y = GetActor(places[step]).Y },
         ],
         GetRuns(DrawnVision.FromPicture(GetPicture(step), hidden: "?")),
-        GetRuns(GetExplored(step)));
+        GetRuns(GetExplored(step)),
+        EnemyView: null,
+        [new(1, ActorSides.Hero, Number: null, HasModel: false)]);
 
     /// <inheritdoc cref="TestEpisode.GetSteps"/>
     public PagedListDto<ViewedStepDto> GetSteps(int from, int take, int? total = null)

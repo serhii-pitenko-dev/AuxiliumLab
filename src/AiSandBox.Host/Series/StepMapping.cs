@@ -1,3 +1,4 @@
+using System.Globalization;
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
@@ -13,8 +14,19 @@ internal static class StepMapping
         From = dto.From ?? StepLimits.MinFrom,
         Before = dto.Before,
         Take = dto.Take ?? StepLimits.MaxTake,
-        OnlyHero = dto.Actor is not null,
+        Actor = dto.Actor is null ? null : FindActorId(dto.Actor),
     };
+
+    /// <summary>Null when the text is neither hero nor a possible id.</summary>
+    public static ActorId? FindActorId(string actor)
+    {
+        if (string.Equals(actor, StepRangeDto.Hero, StringComparison.OrdinalIgnoreCase))
+        {
+            return StepRange.Hero;
+        }
+
+        return int.TryParse(actor, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0 ? new ActorId(id) : null;
+    }
 
     public static PagedListDto<ViewedStepDto> ToDto(this StepPage page) => new([.. page.Items.Select(ToDto)], page.Total);
 
@@ -25,7 +37,8 @@ internal static class StepMapping
             viewed.State.Objects.ToDto(),
             ToDto(viewed.Visible),
             ToDto(viewed.Explored),
-            ToDto(viewed.EnemyView));
+            ToDto(viewed.EnemyView),
+            [.. viewed.Actors.Select(ToDto)]);
 
     private static ViewedStepDto ToDto(ViewedStep step) => new(
         step.Number,
@@ -37,7 +50,11 @@ internal static class StepMapping
         [.. step.Changes.Select(change => new ObjectShiftDto(change.ObjectId, ToDto(change.From), ToDto(change.To)))],
         ToDto(step.Visible),
         ToDto(step.NewlySeen),
-        ToDto(step.EnemyView));
+        ToDto(step.EnemyView),
+        step.Probabilities?.ToArray());
+
+    private static ViewedActorDto ToDto(EpisodeActor actor) =>
+        new(actor.Id.Value, actor.Side.ToString(), actor.Number, actor.HasModel);
 
     private static EnemyViewDto? ToDto(EnemyView? view) =>
         view is null ? null : new EnemyViewDto(ToDto(view.Cells)!, view.SeesWholeMap, view.SeesHero);

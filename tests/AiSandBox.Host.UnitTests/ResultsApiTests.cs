@@ -153,7 +153,7 @@ public sealed class ResultsApiTests
         };
         text = await host.GetAsync("/api/series/12", TestContext.CancellationToken);
         Assert.Contains("""
-            "width":3,"height":2,"blockSharePercent":null,"mapSource":{"kind":"Recording","seriesId":11,"episode":345,"step":40},"recording":{"outcome":"ExitReached","stepsFrom":null,"stepsTo":null,"pathFrom":1,"pathTo":1.5,"maximum":100},"recordings":7,
+            "width":3,"height":2,"blockSharePercent":null,"mapSource":{"kind":"Recording","seriesId":11,"episode":345,"step":40},"recording":{"outcome":"ExitReached","stepsFrom":null,"stepsTo":null,"pathFrom":1,"pathTo":1.5,"maximum":100,"withProbabilities":false},"recordings":7,
             """, text);
 
         saved.Series = saved.Series with { ReadyMap = new ReadyMapSource { Width = 3, Height = 2, EnemyCount = 4 } };
@@ -181,9 +181,9 @@ public sealed class ResultsApiTests
             {"id":2,"kind":"exit","x":2,"y":0},
             {"id":3,"kind":"block","x":1,"y":1}]},
             "steps":[
-            {"number":1,"turn":1,"actor":1,"action":"right","result":"moved","changes":[{"id":1,"x":1,"y":0}]},
-            {"number":2,"turn":1,"actor":1,"action":"up","result":"blocked","changes":[]},
-            {"number":3,"turn":1,"actor":1,"action":"right","result":"moved","changes":[{"id":1,"x":2,"y":0}]}]}}
+            {"number":1,"turn":1,"actor":1,"action":"right","result":"moved","changes":[{"id":1,"x":1,"y":0}],"probabilities":[1,2,3,60,4,5,6,7,12]},
+            {"number":2,"turn":1,"actor":1,"action":"up","result":"blocked","changes":[],"probabilities":null},
+            {"number":3,"turn":1,"actor":1,"action":"right","result":"moved","changes":[{"id":1,"x":2,"y":0}],"probabilities":null}]}}
             """;
         Assert.AreEqual(expected.ReplaceLineEndings(""), text);
         Assert.AreEqual((12L, 345), saved.AskedRecording);
@@ -196,9 +196,9 @@ public sealed class ResultsApiTests
         await using var host = new SeriesApi(saved.Register);
         const string path = "/api/series/12/recordings/345";
 
-        const string first = """{"number":1,"turn":1,"actor":1,"actorPosition":{"x":0,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":0,"y":0},"to":{"x":1,"y":0}}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"newlySeen":[{"y":0,"from":2,"to":2},{"y":1,"from":1,"to":1}],"enemyView":null}""";
-        const string second = """{"number":2,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"up","result":"blocked","changes":[],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"newlySeen":[],"enemyView":null}""";
-        const string third = """{"number":3,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":1,"y":0},"to":{"x":2,"y":0}}],"visible":[{"y":0,"from":1,"to":2},{"y":1,"from":2,"to":2}],"newlySeen":[{"y":1,"from":2,"to":2}],"enemyView":null}""";
+        const string first = """{"number":1,"turn":1,"actor":1,"actorPosition":{"x":0,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":0,"y":0},"to":{"x":1,"y":0}}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"newlySeen":[{"y":0,"from":2,"to":2},{"y":1,"from":1,"to":1}],"enemyView":null,"probabilities":[1,2,3,60,4,5,6,7,12]}""";
+        const string second = """{"number":2,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"up","result":"blocked","changes":[],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"newlySeen":[],"enemyView":null,"probabilities":null}""";
+        const string third = """{"number":3,"turn":1,"actor":1,"actorPosition":{"x":1,"y":0},"action":"right","result":"moved","changes":[{"id":1,"from":{"x":1,"y":0},"to":{"x":2,"y":0}}],"visible":[{"y":0,"from":1,"to":2},{"y":1,"from":2,"to":2}],"newlySeen":[{"y":1,"from":2,"to":2}],"enemyView":null,"probabilities":null}""";
         foreach (var (query, items) in new[]
         {
             ("", $"{first},{second},{third}"),
@@ -216,7 +216,7 @@ public sealed class ResultsApiTests
         }
 
         Assert.AreEqual(
-            """{"width":3,"height":2,"objects":[{"id":1,"kind":"actor","x":1,"y":0},{"id":2,"kind":"exit","x":2,"y":0},{"id":3,"kind":"block","x":1,"y":1}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"explored":[{"y":0,"from":0,"to":2},{"y":1,"from":0,"to":1}],"enemyView":null}""",
+            """{"width":3,"height":2,"objects":[{"id":1,"kind":"actor","x":1,"y":0},{"id":2,"kind":"exit","x":2,"y":0},{"id":3,"kind":"block","x":1,"y":1}],"visible":[{"y":0,"from":0,"to":2},{"y":1,"from":1,"to":1}],"explored":[{"y":0,"from":0,"to":2},{"y":1,"from":0,"to":1}],"enemyView":null,"actors":[{"id":1,"side":"Hero","number":null,"hasModel":true}]}""",
             await host.GetAsync($"{path}/state?step=2", TestContext.CancellationToken));
         await host.AssertFailedAsync(
             HttpMethod.Get,
@@ -423,6 +423,8 @@ public sealed class ResultsApiTests
                     Summary,
                     VisionRadius: 1,
                     EnemyVisionRadius: 5,
+                    BrainKind.TrainedModel,
+                    BrainKind.Random,
                     new WorldState(3, 2,
                     [
                         new GridObjectState(GridObjectKind.Actor, 1, new Position(0, 0)),
@@ -430,7 +432,10 @@ public sealed class ResultsApiTests
                         new GridObjectState(GridObjectKind.Block, 3, new Position(1, 1)),
                     ]),
                     [
-                        new EpisodeStep(1, 1, actor, ActorAction.Right, StepResult.Moved, [new ObjectMove(1, new Position(1, 0))]),
+                        new EpisodeStep(1, 1, actor, ActorAction.Right, StepResult.Moved, [new ObjectMove(1, new Position(1, 0))])
+                        {
+                            Probabilities = new MoveProbabilities(1, 2, 3, 60, 4, 5, 6, 7, 12),
+                        },
                         new EpisodeStep(2, 1, actor, ActorAction.Up, StepResult.Blocked, []),
                         new EpisodeStep(3, 1, actor, ActorAction.Right, StepResult.Moved, [new ObjectMove(1, new Position(2, 0))]),
                     ]));

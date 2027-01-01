@@ -82,6 +82,21 @@ public sealed class TrainedModelEpisodeTests
         Assert.IsGreaterThan(Episodes / 2, one.Distinct().Count());
     }
 
+    /// <summary>Spec 0023, AC-22: asking for the probabilities changes no game, and only a side with a model has them.</summary>
+    [TestMethod]
+    [DataRow(BrainKind.TrainedModel, BrainKind.Chaser)]
+    [DataRow(BrainKind.GoRight, BrainKind.TrainedModel)]
+    [DataRow(BrainKind.TrainedModel, BrainKind.TrainedModel)]
+    public async Task EpisodesAreTheSameWithProbabilities(BrainKind hero, BrainKind enemies)
+    {
+        using var model = Load(ModelFiles.ReadOnnxOfVersion2(), 3, ModelInputVersion.WithEnemies);
+
+        var without = await PlayAsync(model, threads: 4, enemies, hero);
+        var with = await PlayAsync(model, threads: 4, enemies, hero, withProbabilities: true);
+
+        Assert.AreSequenceEqual(without, with);
+    }
+
     [TestMethod]
     public void ModelThatDoesNotFitIsUnreadable()
     {
@@ -113,7 +128,12 @@ public sealed class TrainedModelEpisodeTests
         () => services.GetRequiredService<ITrainedModelLoader>().Load(file).Dispose());
 
     /// <summary>Returns the result and all actions of every episode, in the order of their numbers.</summary>
-    private async Task<string[]> PlayAsync(ITrainedModel model, int threads, BrainKind? enemies = null, BrainKind hero = BrainKind.TrainedModel)
+    private async Task<string[]> PlayAsync(
+        ITrainedModel model,
+        int threads,
+        BrainKind? enemies = null,
+        BrainKind hero = BrainKind.TrainedModel,
+        bool withProbabilities = false)
     {
         var runner = services.GetRequiredService<IEpisodeRunner>();
         var episodes = new string[Episodes];
@@ -123,7 +143,7 @@ public sealed class TrainedModelEpisodeTests
             new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = TestContext.CancellationToken },
             async (number, cancellationToken) =>
             {
-                var listener = new ActionListener();
+                var listener = new StepListener();
                 var setup = new EpisodeSetup
                 {
                     Seed = number,
@@ -138,22 +158,35 @@ public sealed class TrainedModelEpisodeTests
                         VisionRadius = enemies == BrainKind.TrainedModel ? model.VisionRadius : 5,
                     },
                     EnemyModel = enemies == BrainKind.TrainedModel ? model : null,
+                    WithProbabilities = withProbabilities,
                 };
                 var result = await runner.RunAsync(setup, listener, cancellationToken);
-                episodes[number] = $"{result}: {string.Join(' ', listener.Actions)}";
+                foreach (var step in listener.Steps)
+                {
+                    var brain = step.ActorId == listener.Hero ? hero : enemies;
+                    Assert.AreEqual(withProbabilities && brain == BrainKind.TrainedModel, step.Probabilities is not null);
+                }
+
+                episodes[number] = $"{result}: {string.Join(' ', listener.Steps.Select(step => step.Action))}";
             });
         return episodes;
     }
 
-    private sealed class ActionListener : IEpisodeListener
+    private sealed class StepListener : IEpisodeListener
     {
-        public List<ActorAction> Actions { get; } = [];
+        public List<EpisodeStep> Steps { get; } = [];
 
-        public ValueTask OnStartedAsync(WorldState initialState) => ValueTask.CompletedTask;
+        public ActorId Hero { get; private set; }
+
+        public ValueTask OnStartedAsync(WorldState initialState)
+        {
+            Hero = new ActorId(initialState.Objects.Single(item => item.Kind == GridObjectKind.Actor).Id);
+            return ValueTask.CompletedTask;
+        }
 
         public ValueTask OnStepAsync(EpisodeStep episodeStep)
         {
-            Actions.Add(episodeStep.Action);
+            Steps.Add(episodeStep);
             return ValueTask.CompletedTask;
         }
     }

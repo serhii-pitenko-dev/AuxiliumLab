@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AiSandBox.Api.Dtos;
 using AiSandBox.Simulation.Contracts;
 using Serilog.Events;
@@ -193,7 +194,7 @@ public sealed class SeriesRecordingsTests
         (int Version, string Body)[] rows =
         [
             (1, fixture),
-            (4, fixture),
+            (5, fixture),
             (0, fixture),
             (1, fixture.Replace("\"height\": 3,", "", StringComparison.Ordinal)),
             (1, fixture.Replace("\"number\": 5,", "\"number\": 6,", StringComparison.Ordinal)),
@@ -213,11 +214,17 @@ public sealed class SeriesRecordingsTests
                 """);
         }
 
-        // The answer is the content of the file.
+        // The answer is the content of the file, and that no step has probabilities.
+        var content = JsonNode.Parse(fixture)!;
+        foreach (var step in content["steps"]!.AsArray())
+        {
+            step!["probabilities"] = null;
+        }
+
+        var expected = JsonElement.Parse(content.ToJsonString());
         foreach (var number in new[] { 1, 8 })
         {
             var answer = await scenario.ReadAsync<JsonElement>($"/series/{id}/recordings/{number}");
-            var expected = JsonElement.Parse(fixture);
             Assert.IsTrue(JsonElement.DeepEquals(expected, answer.GetProperty("body")), answer.ToString());
             Assert.AreEqual(
                 new RecordingSummaryDto
@@ -558,12 +565,14 @@ public sealed class SeriesRecordingsTests
             new() { Outcome = "ExitReached", StepsFrom = 1, StepsTo = 100_000, PathFrom = 1, PathTo = 100_000, Maximum = 1 },
             new() { StepsFrom = 100_000, StepsTo = 100_000, PathFrom = 99_999.99m, PathTo = 99_999.99m, Maximum = 1000 },
             new() { PathFrom = 1.01m, PathTo = 1.01m, Maximum = 100 },
-            new() { Outcome = "TurnLimitReached", StepsFrom = 1, StepsTo = 1, Maximum = 2 },
+            new() { Outcome = "TurnLimitReached", StepsFrom = 1, StepsTo = 1, Maximum = 2, WithProbabilities = true },
         ];
         foreach (var recording in valid)
         {
             var started = await scenario.StartSeriesAsync(new StartSeriesDto { Episodes = 1, Seed = 1, Recording = recording });
-            Assert.AreEqual(recording, (await scenario.GetAsync(started.Id)).Recording);
+            Assert.AreEqual(
+                recording with { WithProbabilities = recording.WithProbabilities ?? false },
+                (await scenario.GetAsync(started.Id)).Recording);
         }
 
         var series = await scenario.QueryAsync("SELECT count(*)::text FROM simulation.series");

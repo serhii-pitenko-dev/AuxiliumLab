@@ -17,7 +17,7 @@ public sealed class TrainingPointsMigrationTests
         {
             "trainings", "training_stages", "trained_models", "series", "presets", "episode_results",
         }.Select(table =>
-            $"SELECT concat_ws(' ', to_jsonb(item) - '{{enemy_way,enemy_value,{SavedRows.WallPenaltiesOfTrainings},{SavedRows.CollisionsOfResults},"
+            $"SELECT concat_ws(' ', to_jsonb(item) - '{{enemy_way,enemy_value,{SavedRows.ProbabilitiesOfSeries},{SavedRows.WallPenaltiesOfTrainings},{SavedRows.CollisionsOfResults},"
             + $"{SavedRows.LaterColumnsOfStages}}}'::text[], {(table is "trainings" or "series" or "presets" ? "NULL" : "xmin")}) FROM simulation.{table} item ORDER BY 1"),
     ];
 
@@ -64,7 +64,7 @@ public sealed class TrainingPointsMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 5), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 6), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);

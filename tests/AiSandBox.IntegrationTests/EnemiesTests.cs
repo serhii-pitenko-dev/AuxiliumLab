@@ -61,7 +61,7 @@ public sealed class EnemiesTests
                 FROM simulation.episode_results ORDER BY series_id, number
                 """));
         Assert.AreSequenceEqual(
-            ["1 1 3", "1 2 3", "1 3 3", "2 1 3"],
+            ["1 1 4", "1 2 4", "1 3 4", "2 1 4"],
             await scenario.QueryAsync(
                 "SELECT concat_ws(' ', series_id, number, format_version) FROM simulation.recordings ORDER BY series_id, number"));
         Assert.AreSequenceEqual(

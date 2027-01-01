@@ -23,6 +23,7 @@ internal static class RecordingMapping
             PathFrom = dto.PathFrom,
             PathTo = dto.PathTo,
             Maximum = dto.Maximum ?? defaults.Maximum,
+            WithProbabilities = dto.WithProbabilities ?? defaults.WithProbabilities,
         };
     }
 
@@ -34,6 +35,7 @@ internal static class RecordingMapping
         PathFrom = settings.PathFrom is { } from ? WithoutZerosAtTheEnd(from) : null,
         PathTo = settings.PathTo is { } to ? WithoutZerosAtTheEnd(to) : null,
         Maximum = settings.Maximum,
+        WithProbabilities = settings.WithProbabilities,
     };
 
     /// <summary>The DTO must be valid.</summary>
@@ -97,7 +99,8 @@ internal static class RecordingMapping
         step.ActorId.Value,
         ToName(step.Action),
         ToLowerCase(step.Result),
-        [.. step.Changes.Select(change => new ObjectChangeDto(change.ObjectId, change.Position.X, change.Position.Y))]);
+        [.. step.Changes.Select(change => new ObjectChangeDto(change.ObjectId, change.Position.X, change.Position.Y))],
+        step.Probabilities?.ToArray());
 
     /// <summary>The name of an action in the API.</summary>
     public static string ToName(ActorAction action) => action switch
