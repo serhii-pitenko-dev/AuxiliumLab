@@ -24,8 +24,8 @@ Rules:
 | 0014 | Enemies: they catch the hero; brains Random, Chaser and trained models; training of the hero, the enemies or both | 0009, 0011, 0012, 0013, 0015 |
 | 0019 | Charts in the statistics: how a training goes, how different brains compare on different maps | 0014 |
 | 0021 | Improvements of the UI, the statistics and the enemies, and faster tests, collected in one spec | 0010, 0014, 0015, 0019 |
-| 0024 | Wider use of Codex as a reviewer: where it reviews more than specs, with which triggers and budget; changes the workflow, not the program (spec not written) | |
 | 0023 | Training settings: enemies by hand for every stage, smaller maps, enemies must fit, a penalty for a hit into a wall; one chosen actor with the probabilities of its moves in the player | 0021 |
+| 0024 | Wider use of Codex as a reviewer: where it reviews more than specs, with which triggers and budget; changes the workflow, not the program | |
 | 0022 | Experiments: 2 to 10 trainings in which only the chosen settings differ, started together and compared in one table | 0019, 0021, 0023 |
 | 0017 | A new ability of the actors with stamina (running) | 0014 |
 | 0018 | The other algorithms of Stable-Baselines3 for discrete actions, chosen for the hero and for the enemies in runs, series and the viewer | 0014, 0017 |
@@ -35,4 +35,4 @@ Rules:
 
 First batch run: `/architect queue 0002 0003 0004` (user decision, 2026-12-21).
 Next batch run: `/architect queue 0010 0015 0014`, in this order (user decision, 2026-12-25).
-Order after 0021: 0024, 0023, 0022, 0017, 0018; then optional, for later: 0020, 0016, 0006 (user decision, 2026-12-27).
+Order after 0021: 0023, 0024, 0022, 0017, 0018; then optional, for later: 0020, 0016, 0006 (user decision, 2027-01-01).
