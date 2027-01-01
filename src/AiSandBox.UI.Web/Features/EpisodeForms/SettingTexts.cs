@@ -60,6 +60,13 @@ internal static class SettingTexts
         "The start number for everything random. The same seed with the same map settings gives the same maps. Empty: a new number "
         + "is drawn.");
 
+    public static readonly SettingText SeedOfVariants = Seed with
+    {
+        Explanation = Seed.Explanation + " All variants get the same one. Every episode still has a seed of its own, made from the start "
+            + "seed: with the same map settings episode 1, 2, 3... have the same maps in all variants. A later stage can begin with "
+            + "another episode number, so its maps can be shifted. The same seed does not promise the same model.",
+    };
+
     // The enemies.
     public static readonly SettingText EnemyWay = new(
         "Enemies: the way",
@@ -165,6 +172,16 @@ internal static class SettingTexts
     private const string SizeOfProposal =
         "The size of the last and largest map. Propose stages fills the table with maps that grow up to this size and replaces what "
         + "is there.";
+
+    public static readonly SettingText SeveralVariants = new(
+        "Several variants",
+        "Starts several trainings at once that differ only in the settings that you choose, one after another in the queue. So you can "
+        + "see which value makes the model learn best. Everything else is the same in all of them.");
+
+    public static readonly SettingText VariantCount = new(
+        "Number of variants",
+        "How many trainings are started. A higher number adds variants at the end with the common values; a lower one takes the last "
+        + "ones away.");
 
     public static readonly SettingText ProposalWidth = new("Width", SizeOfProposal);
 

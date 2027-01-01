@@ -1,5 +1,6 @@
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
+using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Shell;
 
@@ -15,24 +16,34 @@ namespace AiSandBox.UI.Web.Features.Training.Start;
 /// <param name="enemyWay">What the value of the enemies means.</param>
 /// <param name="values">All other settings.</param>
 /// <param name="stages">The rows of the form. They are the same for every set of values.</param>
+/// <param name="mustHaveEnemies">
+/// The value of the enemies varies: there are enemies in every variant, and a value that gives none is only an error.
+/// </param>
 internal sealed class TrainingConditions(
     OptionsDto options,
     TrainingModeDto mode,
     EnemyWay enemyWay,
     TrainingValues values,
-    IReadOnlyList<TrainingStageFields> stages)
+    IReadOnlyList<TrainingStageFields> stages,
+    bool mustHaveEnemies = false)
 {
     private readonly TrainingOptionsDto limits = options.Training;
+
+    public TrainingValues Values => values;
+
+    public TrainingOptionsDto Options => limits;
+
+    public EnemyOptionsDto EnemyOptions => options.Enemies;
 
     public bool HeroLearns => mode.Sides.Contains(ActorSides.Hero);
 
     public bool EnemiesLearn => mode.Sides.Contains(ActorSides.Enemy);
 
     /// <summary>The other settings of the enemies have a meaning.</summary>
-    public bool HasEnemies => values.EnemyValue > 0;
+    public bool HasEnemies => mustHaveEnemies || values.EnemyValue > 0;
 
-    /// <summary>This mode is not possible without them.</summary>
-    public bool NeedsEnemies => mode.WithoutEnemies is null;
+    /// <summary>This training is not possible without them.</summary>
+    public bool NeedsEnemies => mustHaveEnemies || mode.WithoutEnemies is null;
 
     /// <summary>The stages have the mark <em>With enemies</em>. Otherwise all have the enemies, or there are none.</summary>
     public bool HasMarks => HasEnemies && mode.CanHaveStagesWithoutEnemies;
@@ -65,13 +76,15 @@ internal sealed class TrainingConditions(
     /// while a field it depends on is empty or not valid, as are all values below.
     /// </summary>
     public decimal? HalfwayReward =>
-        GetRewardError(values.ExitReward) is null && GetPenaltyError(values.Penalty) is null
+        GetError(VaryingSettings.ExitReward, values.ExitReward) is null
+            && GetError(VaryingSettings.Penalty, values.Penalty) is null
             ? values.ExitReward + (values.Penalty / 2)
             : null;
 
     /// <summary>The same of an enemy when the hero is caught after half of the steps, without the bonus.</summary>
     public decimal? HalfwayCatchReward =>
-        GetRewardError(values.CatchReward) is null && GetPenaltyError(values.EnemyPenalty) is null
+        GetError(VaryingSettings.EnemyCatchReward, values.CatchReward) is null
+            && GetError(VaryingSettings.EnemyPenalty, values.EnemyPenalty) is null
             ? values.CatchReward + (values.EnemyPenalty / 2)
             : null;
 
@@ -79,7 +92,7 @@ internal sealed class TrainingConditions(
     public bool IsWithEnemies(TrainingStageFields stage) => HasEnemies && (stage.IsMarked || !HasMarks);
 
     /// <summary>The number that counts: the typed one, otherwise the calculated one.</summary>
-    public int? GetEnemyCount(TrainingStageFields stage) => values.EnemyValue is null ? null
+    public int? GetEnemyCount(TrainingStageFields stage) => values.EnemyValue is null || (mustHaveEnemies && values.EnemyValue <= 0) ? null
         : !IsWithEnemies(stage) ? 0
         : stage.TypedEnemyCount is null
             ? GetEnemyCount(stage.Cells is null ? null : stage.Width, stage.Cells is null ? null : stage.Height)
@@ -100,8 +113,10 @@ internal sealed class TrainingConditions(
     /// <summary>The penalty of a side for the steps of a whole episode, for one of them.</summary>
     public decimal? GetPenaltyPerStep(TrainingStageFields stage, string side)
     {
-        var penalty = side == ActorSides.Hero ? values.Penalty : values.EnemyPenalty;
-        return GetPenaltyError(penalty) is null ? penalty / GetLongestEpisode(stage, side) : null;
+        var (setting, penalty) = side == ActorSides.Hero
+            ? (VaryingSettings.Penalty, values.Penalty)
+            : (VaryingSettings.EnemyPenalty, values.EnemyPenalty);
+        return GetError(setting, penalty) is null ? penalty / GetLongestEpisode(stage, side) : null;
     }
 
     /// <summary>Null also with enemies: there a rollout is not measured in steps.</summary>
@@ -118,12 +133,14 @@ internal sealed class TrainingConditions(
 
     /// <summary>
     /// The most that an actor of a side can lose by hits into a wall in one episode: every step of the longest episode of all stages
-    /// is a hit. Null also without a price.
+    /// is a hit.
     /// </summary>
     public (decimal Price, int Turns, int Speed)? GetHighestWallCost(string side)
     {
-        var price = side == ActorSides.Hero ? values.WallPenalty : values.EnemyWallPenalty;
-        return GetWallPenaltyError(price) is null && price is { } value and not 0
+        var (setting, price) = side == ActorSides.Hero
+            ? (VaryingSettings.WallPenalty, values.WallPenalty)
+            : (VaryingSettings.EnemyWallPenalty, values.EnemyWallPenalty);
+        return GetError(setting, price) is null && price is { } value
             && GetSpeed(side) is { } speed
             && stages.All(stage => GetLongestEpisode(stage, side) is not null)
             && stages.Max(stage => stage.MaxTurns) is { } turns
@@ -195,16 +212,15 @@ internal sealed class TrainingConditions(
     /// <summary>What is wrong with the marks of all stages together. Null: nothing.</summary>
     public string? GetMarksError() => HasMarks && !stages.Any(IsWithEnemies) ? "At least one stage must have enemies." : null;
 
-    /// <summary>For the exit, and of the enemies for a catch.</summary>
-    public string? GetRewardError(decimal? value) => GetError(limits.ExitReward, limits.RewardDecimals, value);
+    /// <summary>What is wrong with a reward or penalty.</summary>
+    /// <param name="setting">One of <see cref="VaryingSettings"/>.</param>
+    /// <param name="value">As it stands in its field.</param>
+    public string? GetError(string setting, decimal? value) => GetRewardLimits(setting).GetError(value);
 
-    public string? GetCatchBonusError(decimal? value) => GetError(limits.CatchBonus, limits.RewardDecimals, value);
+    /// <summary>Of a setting with whole numbers, in a training where these sides learn.</summary>
+    public LimitsDto GetLimits(string setting) => VaryingField.Of(setting).Limits!(this);
 
-    /// <summary>Of all penalties of both sides, except for the one below.</summary>
-    public string? GetPenaltyError(decimal? value) => GetError(limits.Penalty, limits.RewardDecimals, value);
-
-    /// <summary>For one hit into a wall, of both sides.</summary>
-    public string? GetWallPenaltyError(decimal? value) => GetError(limits.WallPenalty, limits.WallPenaltyDecimals, value);
+    public RewardLimits GetRewardLimits(string setting) => VaryingField.Of(setting).RewardLimits!(limits);
 
     /// <summary>For the stages of a map of this size, with all settings that count for them.</summary>
     public ProposedStagesQueryDto GetQuery(int? width, int? height)
@@ -264,7 +280,4 @@ internal sealed class TrainingConditions(
     /// <summary>What is wrong with a typed number on every map.</summary>
     private string? GetErrorOfTypedCount(decimal? typed) =>
         EnemyAmounts.GetError(options.Enemies, EnemyWay.FixedNumber, typed, needsEnemies: true);
-
-    private static string? GetError(DecimalLimitsDto limits, int decimals, decimal? value) =>
-        LimitTexts.GetErrorOfRequired(limits, value) ?? LimitTexts.GetErrorOfDecimals(decimals, value);
 }

@@ -3,6 +3,7 @@ using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.EpisodeForms;
 using AiSandBox.UI.Web.Features.Series;
 using AiSandBox.UI.Web.Features.Statistics;
+using AiSandBox.UI.Web.Features.Training.Start;
 using AiSandBox.UI.Web.Shell;
 
 namespace AiSandBox.UI.Web.Features.Training;
@@ -237,8 +238,13 @@ internal static class TrainingTexts
     /// <param name="turns">The most in an episode.</param>
     /// <param name="speed">Steps of the actor in a turn. Each of them can be a hit.</param>
     public static string GetHighestWallCost(decimal price, int turns, int speed) =>
-        $"at worst {(price * turns * speed).ToString("#,0.####", Format.Culture)} per episode "
+        $"at worst {ShowCost(price * turns * speed)} per episode "
         + $"({Format.Count(turns)} {(turns == 1 ? "turn" : "turns")} x speed {speed})";
+
+    /// <summary>The same for several trainings whose costs, turns or speeds differ: <c>at worst -0.5 to -1 per episode</c>.</summary>
+    public static string GetHighestWallCost(ValueRange<decimal> costs) => $"at worst {costs.ToText(ShowCost)} per episode";
+
+    private static string ShowCost(decimal cost) => cost.ToString("#,0.####", Format.Culture);
 
     /// <summary>No line when the reward has no meaning in this training. The price of a hit into a wall has up to 4 decimals.</summary>
     private static (string Label, string Value)[] GetReward(string label, decimal? reward) =>

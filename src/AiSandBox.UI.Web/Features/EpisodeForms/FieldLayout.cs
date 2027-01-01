@@ -11,4 +11,7 @@ public enum FieldLayout
 
     /// <summary>The same with the label to the left of the value, on the same line.</summary>
     Row,
+
+    /// <summary>In a table whose heads name the setting and have its hint. Only an error or a reason is shown under the value.</summary>
+    Cell,
 }

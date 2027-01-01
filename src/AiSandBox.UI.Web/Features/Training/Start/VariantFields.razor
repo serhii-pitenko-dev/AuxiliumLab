@@ -1,0 +1,128 @@
+@* The switch Several variants, their number, and the table with what differs between them. It needs a MudForm around it. *@
+<MudPaper Class="pa-4 mb-4 variants" Outlined="true" Elevation="0">
+    <SwitchField Setting="SettingTexts.SeveralVariants" Class="d-inline-block" Value="Variants.IsOn"
+                 ValueChanged="Form.SetHasVariants" />
+    @if (Variants.IsOn)
+    {
+        <div class="row-fields mt-2">
+            <LimitedNumberField Setting="SettingTexts.VariantCount" Layout="FieldLayout.Row" Width="3.5rem"
+                                Limits="Form.Options.Variants" Required="true" Value="Variants.TypedCount"
+                                ValueChanged="@((int? count) => Form.SetVariantCount(count))"
+                                Check="@(value => Form.GetCountRefusal(value))" />
+            <MudMenu Label="Add setting" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Dense="true"
+                     StartIcon="@Icons.Material.Filled.Add" EndIcon="@Icons.Material.Filled.ArrowDropDown" MaxHeight="400"
+                     Disabled="@(Form.AreSettingsLocked || !Form.AvailableSettings.Any())">
+                @foreach (var setting in Form.AvailableSettings)
+                {
+                    <MudMenuItem @key="setting" Label="@GetText(setting).Label" OnClick="@(() => AddAsync(setting))" />
+                }
+            </MudMenu>
+        </div>
+        @if (Variants.Removed is { Count: > 0 } removed)
+        {
+            <MudAlert Class="mb-2 variants-removed" Severity="Severity.Info" Dense="true">
+                Removed, because it cannot vary in such a training any more:
+                @string.Join("; ", removed.Select(SettingTexts.GetVaryingLabel)).
+            </MudAlert>
+        }
+        @if (Variants.Rows.Count > 0)
+        {
+            <MudSimpleTable Class="variant-table" Dense="true" Elevation="0">
+                <thead>
+                    <tr>
+                        <th scope="col">Setting</th>
+                        @for (var number = 1; number <= Variants.Count; number++)
+                        {
+                            <th scope="col" @key="number">Variant @number</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Variants.Rows)
+                    {
+                        var text = GetText(row.Setting);
+                        <tr @key="row">
+                            <th scope="row">
+                                <div class="variant-setting">
+                                    <SettingName Setting="text" />
+                                    <BusyIconButton Text="@($"Remove {text.Label}")" Icon="@Icons.Material.Filled.Delete"
+                                                    Color="Color.Error" Disabled="Form.AreSettingsLocked"
+                                                    OnClick="@(() => RemoveAsync(row))" />
+                                </div>
+                                @if (GetHint(row) is { } hint)
+                                {
+                                    <div class="variant-note">@hint</div>
+                                }
+                                @if (row.Setting == Api.VaryingSettings.EnemyValue && Form.RemarkOfTypedNumbers is { } remark)
+                                {
+                                    <MudText Class="variant-effect" Typo="Typo.caption"
+                                             Color="@(Form.HasNoEffect ? Color.Error : Color.Default)">@remark</MudText>
+                                }
+                            </th>
+                            @for (var index = 0; index < Variants.Count; index++)
+                            {
+                                var variant = index;
+                                <td @key="variant">
+                                    <VariantCell Form="Form" Row="row" Variant="variant" Text="text" Models="Models" />
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+        else
+        {
+            <MudText Class="variants-error" Typo="Typo.body2" Color="Color.Error">@Form.GetVariantsError()</MudText>
+        }
+        @foreach (var warning in Form.GetVariantWarnings())
+        {
+            <MudAlert @key="warning" Class="mt-2 variants-warning" Severity="Severity.Warning" Dense="true">@warning</MudAlert>
+        }
+        @if (Form.SizeOfExperiment is { } size)
+        {
+            <MudText Class="mt-2 variants-size" Typo="Typo.body2">@size</MudText>
+        }
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired]
+    public TrainingForm Form { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public ModelList Models { get; set; } = null!;
+
+    /// <summary>Of the threshold, whose text depends on who learns.</summary>
+    [Parameter, EditorRequired]
+    public SettingText Threshold { get; set; } = null!;
+
+    /// <summary>A row was added or removed. The fields of the form report their changes themselves.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback Changed { get; set; }
+
+    private VariantTable Variants => Form.Variants;
+
+    private SettingText GetText(string setting) => SettingTexts.FindVarying(setting) ?? Threshold;
+
+    private string? GetHint(VaryingRow row) => row.Field switch
+    {
+        { IsBrain: true } => null,
+        { RewardLimits: not null } => Form.Conditions.GetRewardLimits(row.Setting).Hint,
+        { IsVisionRadius: true } => SeriesTexts.GetHintOfVision(Form.Conditions.GetLimits(row.Setting)),
+        { Limits: not null } => LimitTexts.GetHint(Form.Conditions.GetLimits(row.Setting)),
+        _ => EnemyAmounts.GetHint(Form.EnemyOptions, Form.EnemyWay, needsEnemies: true),
+    };
+
+    private Task AddAsync(string setting)
+    {
+        Form.AddVarying(setting);
+        return Changed.InvokeAsync();
+    }
+
+    private Task RemoveAsync(VaryingRow row)
+    {
+        Form.RemoveVarying(row);
+        return Changed.InvokeAsync();
+    }
+}

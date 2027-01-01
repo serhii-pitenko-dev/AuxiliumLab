@@ -164,6 +164,40 @@ h1:focus {
     min-width: 4rem;
 }
 
+/*
+ * The variants of an experiment. The table scrolls in itself, and the names of the settings stay. A cell shows its error in full under
+ * its value.
+ */
+.variant-table th:first-child {
+    background: var(--mud-palette-surface);
+    left: 0;
+    max-width: 16rem;
+    min-width: 12rem;
+    position: sticky;
+    z-index: 2;
+}
+
+/* The cells inherit it. */
+.variant-table.mud-simple-table tbody tr {
+    vertical-align: top;
+}
+
+.variant-setting {
+    align-items: flex-start;
+    display: flex;
+    justify-content: space-between;
+}
+
+.variant-note {
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.cell-field .mud-input-helper-text > div {
+    overflow-wrap: anywhere;
+}
+
 /* One tooltip per setting. It never takes the mouse from what is under it. */
 .setting-tooltip {
     font-weight: 400;

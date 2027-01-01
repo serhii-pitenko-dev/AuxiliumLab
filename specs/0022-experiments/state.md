@@ -13,7 +13,7 @@ baseline: 3702 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- T-9 and T-10 (the implementer session of T-8).
+- T-11 to T-13 (new implementer session).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -39,3 +39,5 @@ updated: 2027-01-01
 - 2027-01-01: T-4 and T-5 done (`reports/implement-2.md`); build, references and 3875 unit tests green, 90 integration tests of six classes passed. Accepted: all deviations. Requirement 19: R is 0 only while the last stage is finishing; with stages waiting it is the time of the whole training. For TT-3: the page and the list on PostgreSQL (snapshot), a repeated start and the 409 answers through HTTP with the real commands, a deleted model at a cell
 - 2027-01-01: T-6 and T-7 done (`reports/implement-3.md`); build, references, 1247 UI unit tests green; the implementer ran all affected tests, green. Accepted: all deviations. For T-14: `.claude/rules/frontend.md` names two starts that are sent again, the start of an experiment is the third
 - 2027-01-01: T-8 done (`reports/implement-4.md`), no existing test file changed; build, references, 1278 UI unit tests green; the implementer also compared 1,500 random forms of old and new code, equal. Decided for T-9: a cell of the radius keeps its value from before a model (AC-5), the common field stays as it is; the common values decide which rows are possible, an empty or 0 value of the enemies in a cell is only an error; the reward at half way is shown as a range too
+- 2027-01-01: T-9 and T-10 done (`reports/implement-5.md`); build, 1359 UI unit tests green; the implementer ran all affected tests and the reference check, green. One existing test file changed: `SettingsOfPagesTests` lists the new switch. Accepted readings: a row of the enemy value needs a common value above 0 to be added, an emptied one keeps the rows; a range with an unknown value is unknown. **To tell the user at the end:** games are shown as *2 to 5* by requirement 5 (lowest, then highest), while the example in AC-6 is written *5 to 2*
+- For OC-2: the table with 10 variants in the browser (scrolls in itself, fixed first column, narrow window, keyboard), typing speed with many rows by feel

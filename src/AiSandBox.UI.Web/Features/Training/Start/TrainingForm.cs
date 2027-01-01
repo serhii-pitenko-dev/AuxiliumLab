@@ -21,6 +21,7 @@ public sealed class TrainingForm
 
     private readonly List<TrainingStageFields> stages = [];
 
+    /// <summary>The common ones. What varies has its own in <see cref="Variants"/>, and here the value from before.</summary>
     private TrainingValues values;
 
     /// <summary>
@@ -46,11 +47,8 @@ public sealed class TrainingForm
     /// <summary>The proposal that is read was not asked for by the user, see <see cref="FollowSettingsAsync"/>.</summary>
     private bool isFollowing;
 
-    /// <summary>What was sent last, with its key.</summary>
-    private TrainingStart? start;
-
-    /// <summary>The rows of <see cref="start"/> in their order: an error of the server about a stage belongs to its row.</summary>
-    private IReadOnlyList<TrainingStageFields> sentStages = [];
+    /// <summary>What was sent last.</summary>
+    private SentStart? sent;
 
     /// <param name="options">The limits and defaults.</param>
     /// <param name="proposed">The stages for <see cref="GetFirstQuery"/>.</param>
@@ -64,10 +62,11 @@ public sealed class TrainingForm
         EnemyBrains = new SideBrains(ActorSides.Enemy, options.Enemies.Brains);
         Mode = Options.Modes[0];
         values = TrainingValues.GetDefaults(options);
+        Variants = new VariantTable(Options.Variants);
         EpisodesPerStage = appliedEpisodes = Mode.Episodes;
         ProposalWidth = Options.ProposalWidth.Default;
         ProposalHeight = Options.ProposalHeight.Default;
-        asked = Conditions.GetQuery(ProposalWidth, ProposalHeight);
+        asked = Trainings[0].GetQuery(ProposalWidth, ProposalHeight);
         SetStages(proposed);
     }
 
@@ -79,8 +78,30 @@ public sealed class TrainingForm
 
     internal SideBrains EnemyBrains { get; }
 
-    /// <summary>The training that the form has now.</summary>
-    internal TrainingConditions Conditions => new(allOptions, Mode, EnemyWay, values, stages);
+    /// <summary>The training with the common values, which decide what the form shows.</summary>
+    internal TrainingConditions Conditions => new(allOptions, Mode, EnemyWay, WithoutVaryingModels(), stages);
+
+    /// <summary>Everything that would be started now: the one training, or one for every variant.</summary>
+    internal IReadOnlyList<TrainingConditions> Trainings =>
+        Variants.IsOn ? [.. Enumerable.Range(0, Variants.Count).Select(GetVariant)] : [Conditions];
+
+    internal VariantTable Variants { get; }
+
+    /// <summary>The setting has a row, so its common value does not count.</summary>
+    internal bool Varies(string setting) => Variants.Varies(setting);
+
+    /// <summary>The settings that <em>Add setting</em> offers.</summary>
+    internal IEnumerable<string> AvailableSettings => GetPossible(Meaning).Where(setting => Variants.Find(setting) is null);
+
+    /// <summary>The side plays with a model in every variant, so its common radius has no meaning.</summary>
+    /// <param name="side">One of <see cref="ActorSides"/>.</param>
+    internal bool PlaysOnlyWithModels(string side) =>
+        Variants.IsOn
+        && Variants.Rows.FirstOrDefault(row => row.Field.IsBrain && row.Field.Side == side) is { } brains
+        && brains.Cells.TrueForAll(cell => cell.Brain!.ModelId is not null);
+
+    /// <summary>A name of an experiment is shorter: its trainings have it with the number of their variant.</summary>
+    internal int MaxNameLength => Variants.IsOn ? Options.MaxExperimentNameLength : Options.MaxNameLength;
 
     /// <summary>
     /// Follows the settings as <see cref="NameOfHost"/>. A name that is set here stays until it is emptied or the user changes a
@@ -313,7 +334,7 @@ public sealed class TrainingForm
 
     internal bool CanRemoveStage => !IsLocked && stages.Count > Options.Stages.Min;
 
-    internal bool CanPropose => !IsLocked && Conditions.IsQueryValid(ProposalWidth, ProposalHeight);
+    internal bool CanPropose => !IsLocked && Trainings[0].IsQueryValid(ProposalWidth, ProposalHeight);
 
     /// <summary>
     /// The rows are still those of the last proposal, but the settings give others now. With enemies who learns, their number, their
@@ -324,47 +345,73 @@ public sealed class TrainingForm
     {
         get
         {
-            var conditions = Conditions;
-            return !IsLocked && conditions.GetQuery(asked.Width, asked.Height) != asked
+            var first = Trainings[0];
+            return !IsLocked && first.GetQuery(asked.Width, asked.Height) != asked
                 && (HasEnemies || AsksForEnemies(asked))
-                && conditions.IsQueryValid(asked.Width, asked.Height)
-                && !conditions.HasTooManyEnemies(asked.Width!.Value, asked.Height!.Value)
+                && first.IsQueryValid(asked.Width, asked.Height)
+                && !first.HasTooManyEnemies(asked.Width!.Value, asked.Height!.Value)
                 && !AreStagesChanged();
         }
     }
 
-    /// <summary>Without the number of the training, which is not known before the start.</summary>
+    /// <summary>
+    /// Without what varies, and without the number of the training or experiment, which is not known before the start.
+    /// </summary>
     internal string NameOfHost
     {
         get
         {
-            var size = GetLargest(stages) is { } stage ? $"{TrainingTexts.GetSize(stage.Width, stage.Height)} " : "";
-            var (learner, enemies) = HasEnemies
-                ? (Mode.Sides.Count > 1 ? "both " : HeroLearns ? "hero " : "enemies ",
-                    $" e{new EnemyAmount(EnemyWay, EnemyValue!.Value).ToShortText()}"
-                        + (stages.Any(stage => stage is { WithEnemies: true, TypedEnemyCount: not null }) ? "m" : ""))
-                : ("", "");
-            var (radius, speed) = HeroLearns ? (VisionRadius, ActorSpeed) : (EnemyVisionRadius, EnemySpeed);
-            return $"PPO {learner}{size}b{BlockSharePercent} r{radius} s{speed}{enemies}";
+            var largest = GetLargest(stages);
+            var learner = !HasEnemies ? null : Mode.Sides.Count > 1 ? "both" : HeroLearns ? "hero" : "enemies";
+            var (radius, speed) = HeroLearns
+                ? (GetPart(VaryingSettings.VisionRadius, "r", VisionRadius), GetPart(VaryingSettings.ActorSpeed, "s", ActorSpeed))
+                : (GetPart(VaryingSettings.EnemyVisionRadius, "r", EnemyVisionRadius),
+                    GetPart(VaryingSettings.EnemySpeed, "s", EnemySpeed));
+            string?[] parts =
+            [
+                "PPO", learner, largest is null ? null : TrainingTexts.GetSize(largest.Width, largest.Height),
+                GetPart(VaryingSettings.BlockSharePercent, "b", BlockSharePercent), radius, speed,
+                HasEnemies && !Varies(VaryingSettings.EnemyValue)
+                    ? $"e{new EnemyAmount(EnemyWay, EnemyValue!.Value).ToShortText()}"
+                        + (stages.Any(stage => stage is { WithEnemies: true, TypedEnemyCount: not null }) ? "m" : "")
+                    : null,
+            ];
+            return string.Join(' ', parts.OfType<string>());
+
+            string? GetPart(string setting, string letter, int? value) => Varies(setting) ? null : $"{letter}{value}";
         }
     }
 
-    /// <summary>The sum of the rewards of the hero in an episode that finds the exit after half of its steps, without hits into a wall.</summary>
-    internal decimal? HalfwayReward =>
-        GetExitRewardError(ExitReward) is null && GetPenaltyError(Penalty) is null ? Conditions.HalfwayReward : null;
+    internal decimal? HalfwayReward => HalfwayRewards is { IsOne: true } rewards ? rewards.Min : null;
 
-    /// <summary>The same of an enemy when the hero is caught after half of the steps, without the bonus.</summary>
-    internal decimal? HalfwayCatchReward =>
-        GetCatchRewardError(CatchReward) is null && GetEnemyPenaltyError(EnemyPenalty) is null
-            ? Conditions.HalfwayCatchReward
-            : null;
+    internal decimal? HalfwayCatchReward => HalfwayCatchRewards is { IsOne: true } rewards ? rewards.Min : null;
+
+    /// <summary><see cref="TrainingConditions.HalfwayReward"/>, and null while Host refuses one of the two values.</summary>
+    internal ValueRange<decimal>? HalfwayRewards => GetRange((training, variant) =>
+        IsWrong(VaryingSettings.ExitReward, variant, () => GetExitRewardError(ExitReward))
+            || IsWrong(VaryingSettings.Penalty, variant, () => GetPenaltyError(Penalty))
+            ? null
+            : training.HalfwayReward);
+
+    /// <summary><see cref="TrainingConditions.HalfwayCatchReward"/>, as above.</summary>
+    internal ValueRange<decimal>? HalfwayCatchRewards => GetRange((training, variant) =>
+        IsWrong(VaryingSettings.EnemyCatchReward, variant, () => GetCatchRewardError(CatchReward))
+            || IsWrong(VaryingSettings.EnemyPenalty, variant, () => GetEnemyPenaltyError(EnemyPenalty))
+            ? null
+            : training.HalfwayCatchReward);
 
     internal bool IsSending { get; private set; }
 
     /// <summary>Why the last start was refused or is not confirmed.</summary>
     internal ApiException? Failure { get; private set; }
 
-    /// <summary>It is not known whether a training was created. Only the same start can be sent again.</summary>
+    /// <summary>
+    /// What the last start of an experiment was refused for and no field shows, with the name of its place. A start of one training
+    /// has none.
+    /// </summary>
+    internal IReadOnlyList<string> UnplacedErrors { get; private set; } = [];
+
+    /// <summary>It is not known whether a training or an experiment was created. Only the same start can be sent again.</summary>
     internal bool IsNotConfirmed => Failure is { IsUnconfirmed: true };
 
     /// <summary>A start is on its way, or its outcome is not known.</summary>
@@ -381,7 +428,7 @@ public sealed class TrainingForm
     /// with it. Null as soon as a setting has changed that the proposal depends on.
     /// </summary>
     internal string? ProposalRemark =>
-        ProposalFailure is { } failure && Conditions.GetQuery(asked.Width, asked.Height) == asked
+        ProposalFailure is { } failure && Trainings[0].GetQuery(asked.Width, asked.Height) == asked
             && (failure.GetFieldError("enemyCount") ?? failure.GetFieldError("enemyValue")) is { } reason
             ? $"No stages for {TrainingTexts.GetSize(asked.Width, asked.Height)} were proposed: {reason}"
             : null;
@@ -444,12 +491,89 @@ public sealed class TrainingForm
         values = values with { OwnThresholdPercent = ThresholdPercent, HasOwnThreshold = true };
 
     /// <summary>
+    /// The switch <em>Several variants</em>. The two kinds of starts are different requests, so a refusal of the other one goes.
+    /// </summary>
+    internal void SetHasVariants(bool hasVariants)
+    {
+        if (hasVariants != Variants.IsOn && !AreSettingsLocked)
+        {
+            Variants.Switch(hasVariants);
+            DropFailure();
+            FollowWithName();
+        }
+    }
+
+    internal void SetVariantCount(int? count)
+    {
+        if (count != Variants.TypedCount)
+        {
+            Variants.SetCount(count, GetCommonCell);
+            FollowWithName();
+        }
+    }
+
+    /// <summary>What Host said about their number.</summary>
+    internal string? GetCountRefusal(int? count) =>
+        sent?.Start is ExperimentStart start && start.Experiment.Variants == count ? Failure?.GetFieldError("variants") : null;
+
+    /// <param name="setting">One of <see cref="AvailableSettings"/>.</param>
+    internal void AddVarying(string setting)
+    {
+        if (!AreSettingsLocked && AvailableSettings.Contains(setting))
+        {
+            Variants.Add(setting, EnemyWay, GetCommonCell);
+            FollowWithName();
+        }
+    }
+
+    internal void RemoveVarying(VaryingRow row)
+    {
+        if (!AreSettingsLocked)
+        {
+            Variants.Remove(row);
+            FollowWithName();
+        }
+    }
+
+    /// <param name="row">Not of a brain.</param>
+    /// <param name="variant">From 0, as everywhere in this class.</param>
+    /// <param name="number">As it stands in the field.</param>
+    internal void SetNumber(VaryingRow row, int variant, decimal? number)
+    {
+        if (IsThere(row, variant) && row.Cells[variant].Number != number)
+        {
+            row.Cells[variant] = row.Cells[variant] with { Number = number };
+            FollowWithName();
+        }
+    }
+
+    /// <summary>
+    /// Chooses the brain of a variant. Unlike with the common brain, the radius of a model does not stay when another one is chosen:
+    /// the variant has the radius from before again.
+    /// </summary>
+    internal void Choose(VaryingRow row, int variant, BrainChoice choice, ModelList models)
+    {
+        if (IsThere(row, variant) && row.Cells[variant].Brain != choice)
+        {
+            var side = row.Field.Side!;
+            var training = GetVariant(variant);
+            var shown = side == ActorSides.Hero ? training.VisionRadius : training.EnemyVisionRadius;
+            row.Cells[variant] = new VaryingCell(
+                Brain: choice,
+                RadiusOfModel: choice.ModelId is null ? null : models.Find(choice.ModelId, side)?.VisionRadius ?? shown);
+            FollowWithName();
+        }
+    }
+
+    /// <summary>
     /// The user has changed a setting or a stage: a typed name counts only when typing it was the last change. Not called for
-    /// stages that follow the settings by themselves. An automatic proposal that is being read is outdated by it.
+    /// stages that follow the settings by themselves. An automatic proposal that is being read is outdated by it, and
+    /// rows of settings that do not vary any more in such a training go.
     /// </summary>
     internal void FollowWithName()
     {
         version++;
+        RemoveRowsThatDoNotFit();
         if (!KeepsName)
         {
             ownName = null;
@@ -492,20 +616,150 @@ public sealed class TrainingForm
             });
     }
 
-    /// <summary>As <see cref="TrainingConditions.GetPenaltyPerStep"/>, and null while Host refuses the penalty.</summary>
     internal decimal? GetPenaltyPerStep(TrainingStageFields stage, string side) =>
-        (side == ActorSides.Hero ? GetPenaltyError(Penalty) : GetEnemyPenaltyError(EnemyPenalty)) is null
-            ? Conditions.GetPenaltyPerStep(stage, side)
-            : null;
+        GetPenaltiesPerStep(stage, side) is { IsOne: true } penalties ? penalties.Min : null;
+
+    /// <summary><see cref="TrainingConditions.GetPenaltyPerStep"/>, and null while Host refuses the penalty.</summary>
+    internal ValueRange<decimal>? GetPenaltiesPerStep(TrainingStageFields stage, string side) => GetRange((training, variant) =>
+        (side == ActorSides.Hero
+            ? IsWrong(VaryingSettings.Penalty, variant, () => GetPenaltyError(Penalty))
+            : IsWrong(VaryingSettings.EnemyPenalty, variant, () => GetEnemyPenaltyError(EnemyPenalty)))
+            ? null
+            : training.GetPenaltyPerStep(stage, side));
+
+    /// <summary>A value of every training that would be started, calculated with all its values.</summary>
+    internal ValueRange<T>? GetRange<T>(Func<TrainingConditions, T?> get)
+        where T : struct, IComparable<T> =>
+        ValueRange.Of(Trainings.Select(get));
 
     /// <summary>
-    /// <see cref="TrainingConditions.GetHighestWallCost"/> in words. Null also while Host refuses the price.
+    /// <see cref="TrainingConditions.GetHighestWallCost"/> in words. Null without a price, and while Host refuses it.
     /// </summary>
-    internal string? GetHighestWallCost(string side) =>
-        (side == ActorSides.Hero ? GetWallPenaltyError(WallPenalty) : GetEnemyWallPenaltyError(EnemyWallPenalty)) is null
-            && Conditions.GetHighestWallCost(side) is var (price, turns, speed)
-            ? TrainingTexts.GetHighestWallCost(price, turns, speed)
-            : null;
+    internal string? GetHighestWallCost(string side)
+    {
+        var costs = Trainings.Select((training, variant) =>
+            (side == ActorSides.Hero
+                ? IsWrong(VaryingSettings.WallPenalty, variant, () => GetWallPenaltyError(WallPenalty))
+                : IsWrong(VaryingSettings.EnemyWallPenalty, variant, () => GetEnemyWallPenaltyError(EnemyWallPenalty)))
+                ? null
+                : training.GetHighestWallCost(side)).Distinct().ToList();
+        return ValueRange.Of(costs.Select(cost => cost?.Price * cost?.Turns * cost?.Speed)) is not { } range || range.Min == 0 ? null
+            : costs is [{ } one] ? TrainingTexts.GetHighestWallCost(one.Price, one.Turns, one.Speed)
+            : TrainingTexts.GetHighestWallCost(range);
+    }
+
+    /// <summary>The most enemies that have room in a stage. Null while it is not known.</summary>
+    internal string? GetHintOfRoom(TrainingStageFields stage)
+    {
+        var rooms = Trainings.Select(training => training.GetEnemyRoom(stage)).ToList();
+        return rooms.Exists(room => room?.Hint is null) ? null
+            : rooms.Select(room => room!.Hint).Distinct().Count() == 1 ? rooms[0]!.Hint
+            : $"at most {rooms.Min(room => room!.Limit)} to {rooms.Max(room => room!.Limit)}";
+    }
+
+    /// <summary>
+    /// What is wrong with a number in the table, for the variant as the training that it will be. Of a whole number only what a value
+    /// within its limits can have. Null also for a cell that is not there any more: its field is still checked until it is drawn again.
+    /// </summary>
+    internal string? GetNumberError(VaryingRow row, int variant, decimal? number)
+    {
+        if (!IsThere(row, variant))
+        {
+            return null;
+        }
+
+        var training = GetVariant(variant);
+        var error = row.Setting switch
+        {
+            VaryingSettings.EnemyValue => training.GetEnemyValueError(number),
+            VaryingSettings.EnemyDistance => training.GetEnemyDistanceError((int?)number),
+            _ => row.Field.RewardLimits is null ? null : training.GetError(row.Setting, number),
+        };
+        return error ?? GetCellRefusal(row, variant, row.Cells[variant] with { Number = number });
+    }
+
+    /// <summary>The same for a brain.</summary>
+    internal string? GetBrainError(VaryingRow row, int variant, BrainChoice? choice, ModelList models)
+    {
+        if (!IsThere(row, variant))
+        {
+            return null;
+        }
+
+        var refusal = GetCellRefusal(row, variant, row.Cells[variant] with { Brain = choice });
+        return (row.Field.Side == ActorSides.Hero ? HeroBrains : EnemyBrains).GetError(choice, models, _ => refusal, _ => refusal);
+    }
+
+    /// <summary>Why the variants cannot be started, apart from the errors at the fields. Null also for one training.</summary>
+    internal string? GetVariantsError() => !Variants.IsOn ? null
+        : Variants.Rows.Count == 0 ? "Add at least one setting that varies."
+        : HasNoEffect ? RemarkOfTypedNumbers
+        : null;
+
+    /// <summary>The value of the enemies varies, but is used in no stage.</summary>
+    internal bool HasNoEffect => Varies(VaryingSettings.EnemyValue)
+        && stages.Exists(stage => stage.WithEnemies)
+        && stages.TrueForAll(stage => !stage.WithEnemies || stage.TypedEnemyCount is not null);
+
+    /// <summary>In which stages a value of the enemies that varies changes nothing. Null: in none.</summary>
+    internal string? RemarkOfTypedNumbers
+    {
+        get
+        {
+            var typed = stages.Index().Where(row => row.Item is { WithEnemies: true, TypedEnemyCount: not null })
+                .Select(row => $"{row.Index + 1}").ToList();
+            return !Varies(VaryingSettings.EnemyValue) || typed.Count == 0 ? null
+                : HasNoEffect ? "No effect: every stage with enemies has a typed number. Set one of them back, or remove this setting."
+                : typed.Count == 1 ? $"No effect in stage {typed[0]}, where the number is typed."
+                : $"No effect in stages {VariantTexts.Join(typed)}, where the numbers are typed.";
+        }
+    }
+
+    /// <summary>What is probably not meant, but can be started.</summary>
+    internal IReadOnlyList<string> GetVariantWarnings()
+    {
+        if (!Variants.IsOn || Variants.Rows.Count == 0)
+        {
+            return [];
+        }
+
+        // As numbers: 1 and 1.00 are equal. The radius is that of the model where a model plays. An empty field is an error already.
+        var trainings = Trainings;
+        var rows = Variants.Rows.Select(row => (row.Setting, Values: trainings.Select((training, variant) =>
+            row.Field.IsBrain ? row.Cells[variant].Brain!.ToString() : row.Field.Get(training)?.ToString("G29", Format.Culture))
+            .ToList())).ToList();
+        if (rows.Exists(row => row.Values.Contains(null)))
+        {
+            return [];
+        }
+
+        return
+        [
+            .. rows.Where(row => row.Values.Distinct().Count() == 1)
+                .Select(row => $"{SettingTexts.GetVaryingLabel(row.Setting)}: the same value in every variant."),
+            .. Enumerable.Range(0, trainings.Count)
+                .GroupBy(variant => string.Join('|', rows.Select(row => row.Values[variant])), variant => variant + 1)
+                .Where(equal => equal.Count() > 1)
+                .Select(equal => $"{VariantTexts.GetNames([.. equal])} are equal."),
+        ];
+    }
+
+    /// <summary>Null while a number of episodes is not valid.</summary>
+    internal string? SizeOfExperiment
+    {
+        get
+        {
+            if (stages.Exists(stage => !TrainingStageFields.IsWithin(Options.Episodes, stage.Episodes)))
+            {
+                return null;
+            }
+
+            var episodes = stages.Sum(stage => (long)stage.Episodes!.Value);
+            return $"{Variants.Count} trainings, at least {Format.Count(episodes)} episodes each, "
+                + $"{Format.Count(episodes * Variants.Count)} in all"
+                + (Meaning.ThresholdPercent is null ? "." : ", or fewer when a training ends early.");
+        }
+    }
 
     /// <summary>
     /// Fills a new form with the settings of a training, as it was started. Its name is not taken: names are unique.
@@ -571,24 +825,36 @@ public sealed class TrainingForm
         (ProposalWidth, ProposalHeight) = (
             largest is null ? null : Math.Max(Options.ProposalWidth.Min, largest.Width),
             largest is null ? null : Math.Max(Options.ProposalHeight.Min, largest.Height));
-        asked = Conditions.GetQuery(ProposalWidth, ProposalHeight);
+        asked = Trainings[0].GetQuery(ProposalWidth, ProposalHeight);
         return remarks;
     }
 
-    /// <summary>Sends the fields as a new start.</summary>
+    /// <summary>Sends the fields as a new start, of one training or of an experiment.</summary>
     /// <returns>Null when it failed, see <see cref="Failure"/>.</returns>
-    internal Task<TrainingStartedDto?> StartAsync()
+    internal Task<StartedRun?> StartAsync()
     {
-        sentStages = [.. stages];
-        return SendAsync(new TrainingStart(ToDto()));
+        var training = ToDto();
+        if (!Variants.IsOn)
+        {
+            return SendAsync(new SentStart(new TrainingStart(training), training, training.Name, [.. stages], [], []));
+        }
+
+        var experiment = ToExperiment(training);
+        return SendAsync(new SentStart(
+            new ExperimentStart(experiment),
+            experiment.Training!,
+            experiment.Name,
+            [.. stages],
+            [.. Variants.Rows.Select(row => (row, (IReadOnlyList<VaryingCell>)[.. row.Cells]))],
+            [.. Enumerable.Range(0, Variants.Count).Select(GetMapsOfVariant)]));
     }
 
     /// <summary>Sends exactly the same start with the same key again.</summary>
     /// <inheritdoc cref="StartAsync"/>
-    internal Task<TrainingStartedDto?> TryAgainAsync() => SendAsync(start!);
+    internal Task<StartedRun?> TryAgainAsync() => SendAsync(sent!);
 
     /// <summary>The refused values can be sent again, and a start that is not confirmed is given up.</summary>
-    internal void DropFailure() => Failure = null;
+    internal void DropFailure() => (Failure, UnplacedErrors) = (null, []);
 
     /// <summary>
     /// Replaces all stages by those that Host proposes. The form is locked until the answer is there. When it fails, the stages
@@ -596,7 +862,7 @@ public sealed class TrainingForm
     /// </summary>
     /// <param name="read">Asks Host.</param>
     internal Task ProposeAsync(Func<ProposedStagesQueryDto, Task<IReadOnlyList<ProposedStageDto>>> read) =>
-        CanPropose ? ProposeAsync(Conditions.GetQuery(ProposalWidth, ProposalHeight), read) : Task.CompletedTask;
+        CanPropose ? ProposeAsync(Trainings[0].GetQuery(ProposalWidth, ProposalHeight), read) : Task.CompletedTask;
 
     /// <summary>
     /// The same after a change of the settings, for the size of the last proposal and only while <see cref="NeedsProposal"/>, also
@@ -610,7 +876,7 @@ public sealed class TrainingForm
             isFollowing = true;
             try
             {
-                await ProposeAsync(Conditions.GetQuery(asked.Width, asked.Height), read);
+                await ProposeAsync(Trainings[0].GetQuery(asked.Width, asked.Height), read);
             }
             finally
             {
@@ -661,11 +927,15 @@ public sealed class TrainingForm
 
         // As it is sent: the name of Host is not.
         var value = name == Name ? ownName : string.IsNullOrEmpty(name) ? null : name;
-        return value is not null && (value.Length > Options.MaxNameLength || value.Trim() != value)
-            ? $"Must be at most {Options.MaxNameLength} characters without spaces at its ends."
-            : Failure is { Code: ErrorCodes.TrainingNameTaken } && value == start!.Training.Name
-                ? ErrorTexts.Get(ErrorCodes.TrainingNameTaken)
-                : GetRefusal("name", sent => sent.Name, value);
+        return value is not null && (value.Length > MaxNameLength || value.Trim() != value)
+            ? $"Must be at most {MaxNameLength} characters without spaces at its ends."
+            : Failure is null || value != sent!.Name ? null
+            : Failure.Code switch
+            {
+                ErrorCodes.TrainingNameTaken => ErrorTexts.Get(ErrorCodes.TrainingNameTaken),
+                ErrorCodes.ExperimentNameTaken => ErrorTexts.Get(Failure),
+                _ => Failure.GetFieldError("name"),
+            };
     }
 
     internal string? GetBrainError(BrainChoice? choice, ModelList models) => HeroBrains.GetError(
@@ -683,52 +953,57 @@ public sealed class TrainingForm
     internal string? GetEnemyWayError(EnemyWay way) =>
         GetRefusal("enemies.way", sent => EnemyAmounts.GetWay(sent.Enemies?.Way), way);
 
-    internal string? GetEnemyValueError(decimal? value) => Conditions.GetEnemyValueError(value)
-        ?? GetRefusal(
-            EnemyAmounts.GetField(EnemyWay),
-            sent => (EnemyAmounts.Get(sent.Enemies), GetMaps(sent)),
-            (new EnemyAmount(EnemyWay, value!.Value), GetMaps(ToDto())));
+    internal string? GetEnemyValueError(decimal? value) =>
+        GetErrorOfTrainings(training => training.GetEnemyValueError(value))
+            ?? GetRefusal(
+                EnemyAmounts.GetField(EnemyWay),
+                sent => (EnemyAmounts.Get(sent.Enemies), GetMaps(sent)),
+                (new EnemyAmount(EnemyWay, value!.Value), GetMaps(WithoutVarying(ToDto()))));
 
-    internal string? GetEnemyDistanceError(int? distance) => Conditions.GetEnemyDistanceError(distance)
-        ?? GetRefusal("enemies.distance", sent => sent.Enemies?.Distance, distance);
+    internal string? GetEnemyDistanceError(int? distance) =>
+        GetErrorOfTrainings(training => training.GetEnemyDistanceError(distance))
+            ?? GetRefusal("enemies.distance", sent => sent.Enemies?.Distance, distance);
 
-    internal string? GetEnemyCountError(TrainingStageFields stage, decimal? typed) => Conditions.GetEnemyCountError(stage, typed)
-        ?? GetStageRefusal(
-            stage,
-            "enemyCount",
-            (training, sent) =>
-                ((decimal?)sent.EnemyCount, sent.Width, sent.Height, training.BlockSharePercent, training.Enemies?.Distance),
-            (typed, stage.Width, stage.Height, BlockSharePercent, EnemyDistance));
+    internal string? GetEnemyCountError(TrainingStageFields stage, decimal? typed) =>
+        GetErrorOfTrainings(training => training.GetEnemyCountError(stage, typed))
+            ?? GetStageRefusal(
+                stage,
+                "enemyCount",
+                (training, sent) =>
+                    ((decimal?)sent.EnemyCount, sent.Width, sent.Height, training.BlockSharePercent, training.Enemies?.Distance),
+                (typed, stage.Width, stage.Height, Varies(VaryingSettings.BlockSharePercent) ? null : BlockSharePercent,
+                    Varies(VaryingSettings.EnemyDistance) ? null : EnemyDistance));
 
     internal string? GetExitRewardError(decimal? value) =>
-        Conditions.GetRewardError(value) ?? GetRefusal("exitReward", sent => sent.ExitReward, value);
+        Conditions.GetError(VaryingSettings.ExitReward, value) ?? GetRefusal("exitReward", sent => sent.ExitReward, value);
 
     internal string? GetCaughtPenaltyError(decimal? value) =>
-        Conditions.GetPenaltyError(value) ?? GetRefusal("caughtPenalty", sent => sent.CaughtPenalty, value);
+        Conditions.GetError(VaryingSettings.CaughtPenalty, value) ?? GetRefusal("caughtPenalty", sent => sent.CaughtPenalty, value);
 
     internal string? GetPenaltyError(decimal? value) =>
-        Conditions.GetPenaltyError(value) ?? GetRefusal("penalty", sent => sent.Penalty, value);
+        Conditions.GetError(VaryingSettings.Penalty, value) ?? GetRefusal("penalty", sent => sent.Penalty, value);
 
-    internal string? GetWallPenaltyError(decimal? value) => Conditions.GetWallPenaltyError(value)
+    internal string? GetWallPenaltyError(decimal? value) => Conditions.GetError(VaryingSettings.WallPenalty, value)
         ?? GetRefusal("wallPenalty", sent => sent.WallPenalty, value);
 
-    internal string? GetCatchRewardError(decimal? value) => Conditions.GetRewardError(value)
+    internal string? GetCatchRewardError(decimal? value) => Conditions.GetError(VaryingSettings.EnemyCatchReward, value)
         ?? GetRefusal("enemyRewards.catchReward", sent => sent.EnemyRewards?.CatchReward, value);
 
-    internal string? GetCatchBonusError(decimal? value) => Conditions.GetCatchBonusError(value)
+    internal string? GetCatchBonusError(decimal? value) => Conditions.GetError(VaryingSettings.EnemyCatchBonus, value)
         ?? GetRefusal("enemyRewards.catchBonus", sent => sent.EnemyRewards?.CatchBonus, value);
 
-    internal string? GetExitPenaltyError(decimal? value) => Conditions.GetPenaltyError(value)
+    internal string? GetExitPenaltyError(decimal? value) => Conditions.GetError(VaryingSettings.EnemyExitPenalty, value)
         ?? GetRefusal("enemyRewards.exitPenalty", sent => sent.EnemyRewards?.ExitPenalty, value);
 
-    internal string? GetEnemyPenaltyError(decimal? value) => Conditions.GetPenaltyError(value)
+    internal string? GetEnemyPenaltyError(decimal? value) => Conditions.GetError(VaryingSettings.EnemyPenalty, value)
         ?? GetRefusal("enemyRewards.penalty", sent => sent.EnemyRewards?.Penalty, value);
 
-    internal string? GetEnemyWallPenaltyError(decimal? value) => Conditions.GetWallPenaltyError(value)
+    internal string? GetEnemyWallPenaltyError(decimal? value) => Conditions.GetError(VaryingSettings.EnemyWallPenalty, value)
         ?? GetRefusal("enemyRewards.wallPenalty", sent => sent.EnemyRewards?.WallPenalty, value);
 
-    internal string? GetTurnsError(TrainingStageFields stage, int? turns) => Conditions.GetTurnsError(stage, turns)
-        ?? GetStageRefusal(stage, "maxTurns", sent => sent.MaxTurns, turns);
+    internal string? GetTurnsError(TrainingStageFields stage, int? turns) =>
+        GetErrorOfTrainings(training => training.GetTurnsError(stage, turns))
+            ?? GetStageRefusal(stage, "maxTurns", sent => sent.MaxTurns, turns);
 
     internal string? GetMarksError() => Conditions.GetMarksError();
 
@@ -739,7 +1014,7 @@ public sealed class TrainingForm
 
     /// <inheritdoc cref="Refusal.GetError"/>
     internal string? GetRefusal<T>(string field, Func<StartTrainingDto, T> getSent, T value) =>
-        Failure is null ? null : new Refusal(start!.Training, Failure).GetError(field, getSent, value);
+        Failure is null ? null : new Refusal(sent!.Training, Failure).GetError($"{sent.Path}{field}", getSent, value);
 
     /// <summary>Everything that the numbers of the enemies depend on, except the setting itself. To compare two starts.</summary>
     private static string GetMaps(StartTrainingDto training)
@@ -751,9 +1026,9 @@ public sealed class TrainingForm
     private string? GetStageRefusal<T>(
         TrainingStageFields stage, string field, Func<StartTrainingDto, StartTrainingStageDto, T> getSent, T value)
     {
-        for (var index = 0; index < sentStages.Count; index++)
+        for (var index = 0; index < sent?.Stages.Count; index++)
         {
-            if (sentStages[index] == stage)
+            if (sent.Stages[index] == stage)
             {
                 return GetRefusal($"stages[{index}].{field}", sent => getSent(sent, sent.Stages![index]!), value);
             }
@@ -762,6 +1037,70 @@ public sealed class TrainingForm
         // It was added after the start.
         return null;
     }
+
+    /// <summary>
+    /// What Host said about a cell, wherever its row is now. A number of enemies was refused for its maps, as that of one training.
+    /// </summary>
+    private string? GetCellRefusal(VaryingRow row, int variant, VaryingCell cell)
+    {
+        var index = Failure is null ? -1 : sent!.Rows.ToList().FindIndex(item => item.Row == row);
+        return index >= 0 && variant < sent!.Rows[index].Cells.Count && sent.Rows[index].Cells[variant] == cell
+            && (row.Setting != VaryingSettings.EnemyValue || sent.Maps[variant] == GetMapsOfVariant(variant))
+            ? Failure!.GetFieldError(ExperimentPaths.GetCell(index, row.Field.IsBrain, variant))
+            : null;
+    }
+
+    /// <summary>Everything that the number of the enemies in a variant depends on, except their value.</summary>
+    private string GetMapsOfVariant(int variant)
+    {
+        var values = Variants.GetValues(this.values, variant);
+        return $"{EnemyWay} {values.BlockSharePercent} {values.EnemyDistance}: {GetMaps(ToDto())}";
+    }
+
+    private void RemoveRowsThatDoNotFit()
+    {
+        if (Variants.IsOn)
+        {
+            // While the value of the enemies is empty, nobody knows yet whether there will be any.
+            Variants.RemoveWhatDoesNotFit([.. GetPossible(EnemyValue is null ? Mode.WithEnemies : Meaning)], EnemyWay);
+        }
+    }
+
+    /// <summary>A radius only where a brain without a model plays in at least one variant.</summary>
+    private IEnumerable<string> GetPossible(TrainingDefaultsDto meaning) => meaning.VaryingSettings.Where(setting =>
+        VaryingField.IsKnown(setting)
+        && !(VaryingField.Of(setting) is { IsVisionRadius: true, Side: { } side }
+            && (PlaysOnlyWithModels(side) || (side == ActorSides.Hero ? IsVisionRadiusFixed : IsEnemyVisionRadiusFixed))));
+
+    /// <summary>The common radius belongs to the variants without a model, so a common model from before the row does not hide it.</summary>
+    private TrainingValues WithoutVaryingModels() => values with
+    {
+        Brain = Varies(VaryingSettings.ActorBrain) ? values.Brain with { ModelId = null } : values.Brain,
+        EnemyBrain = Varies(VaryingSettings.EnemyBrain) ? values.EnemyBrain with { ModelId = null } : values.EnemyBrain,
+    };
+
+    private TrainingConditions GetVariant(int variant) => new(
+        allOptions, Mode, EnemyWay, Variants.GetValues(values, variant), stages, Varies(VaryingSettings.EnemyValue));
+
+    private VaryingCell GetCommonCell(VaryingField field) => !field.IsBrain ? new VaryingCell(field.Get(Conditions))
+        : field.Side == ActorSides.Hero
+            ? new VaryingCell(Brain: values.Brain, RadiusOfModel: values.ModelVisionRadius)
+            : new VaryingCell(Brain: values.EnemyBrain, RadiusOfModel: values.ModelEnemyVisionRadius);
+
+    private bool IsThere(VaryingRow row, int variant) =>
+        Variants.IsOn && variant < Variants.Count && Variants.Rows.Contains(row);
+
+    /// <summary>The value has an error of its own or was refused.</summary>
+    private bool IsWrong(string setting, int variant, Func<string?> getCommonError) =>
+        (Variants.IsOn && Variants.Find(setting) is { } row
+            ? GetNumberError(row, variant, row.Cells[variant].Number)
+            : getCommonError()) is not null;
+
+    private ValueRange<decimal>? GetRange(Func<TrainingConditions, int, decimal?> get) => ValueRange.Of(Trainings.Select(get));
+
+    /// <summary>The errors that all trainings have at one common field or stage, with the variants when not all have them.</summary>
+    private string? GetErrorOfTrainings(Func<TrainingConditions, string?> get) =>
+        VariantTexts.Combine([.. Trainings.Select(get)]);
 
     private void FillWith(EnemiesDto enemies, List<string> remarks)
     {
@@ -953,23 +1292,145 @@ public sealed class TrainingForm
         };
     }
 
-    private async Task<TrainingStartedDto?> SendAsync(TrainingStart sent)
+    /// <summary>Host refuses a common value of a setting that varies, and a radius that every variant has from its model.</summary>
+    private StartTrainingDto WithoutVarying(StartTrainingDto training)
     {
-        start = sent;
-        Failure = null;
+        if (!Variants.IsOn)
+        {
+            return training;
+        }
+
+        var omitted = Variants.Rows.Select(row => row.Setting).ToList();
+        if (PlaysOnlyWithModels(ActorSides.Hero))
+        {
+            omitted.Add(VaryingSettings.VisionRadius);
+        }
+
+        if (PlaysOnlyWithModels(ActorSides.Enemy))
+        {
+            omitted.Add(VaryingSettings.EnemyVisionRadius);
+        }
+
+        return omitted.Aggregate(training, (rest, setting) => VaryingField.Of(setting).Omit(rest));
+    }
+
+    private StartExperimentDto ToExperiment(StartTrainingDto training)
+    {
+        var trainings = Trainings;
+        return new StartExperimentDto
+        {
+            Name = training.Name,
+            Variants = Variants.Count,
+            Training = WithoutVarying(training) with { Name = null },
+            Settings =
+            [
+                .. Variants.Rows.Select(row => row.Field.IsBrain
+                    ? new VaryingSettingDto
+                    {
+                        Setting = row.Setting,
+                        Brains =
+                        [
+                            .. row.Cells.Select(cell => new VaryingBrainDto { Brain = cell.Brain!.Brain, ModelId = cell.Brain.ModelId }),
+                        ],
+                    }
+                    : new VaryingSettingDto
+                    {
+                        Setting = row.Setting,
+                        Numbers =
+                        [
+                            .. row.Cells.Select((cell, variant) => IsRadiusOfModel(row, trainings[variant]) ? null : cell.Number),
+                        ],
+                    }),
+            ],
+        };
+    }
+
+    /// <summary>The cell has the radius of the model that plays in this variant.</summary>
+    internal bool IsRadiusOfModel(VaryingRow row, int variant) => IsRadiusOfModel(row, GetVariant(variant));
+
+    private static bool IsRadiusOfModel(VaryingRow row, TrainingConditions training) => row.Field.IsVisionRadius
+        && (row.Field.Side == ActorSides.Hero ? training.IsVisionRadiusFixed : training.IsEnemyVisionRadiusFixed);
+
+    /// <summary>A field shows the errors of this path, which is that of a start of one training.</summary>
+    private bool HasField(string path)
+    {
+        if (ExperimentPaths.FindStage(path) is var (index, field))
+        {
+            return index < stages.Count
+                && (field is "width" or "height" or "episodes" or "maxTurns"
+                    || (field == "enemyCount" && stages[index] is { WithEnemies: true, TypedEnemyCount: not null }));
+        }
+
+        return path is "learns" or "enemies.way"
+            || (VaryingField.FindSetting(path) is { } setting
+                && !Varies(setting)
+                && (setting == VaryingSettings.EnemyValue || Meaning.VaryingSettings.Contains(setting))
+                && !(VaryingField.Of(setting) is { IsVisionRadius: true, Side: { } side } && PlaysOnlyWithModels(side)));
+    }
+
+    /// <summary>The errors of a refused experiment that stand at no field.</summary>
+    private IEnumerable<string> GetUnplacedErrors(ApiException failure)
+    {
+        foreach (var path in failure.FieldErrors.Keys)
+        {
+            var (row, hasCell) = ExperimentPaths.FindRow(path);
+            var common = path.StartsWith(ExperimentPaths.Training, StringComparison.Ordinal)
+                ? path[ExperimentPaths.Training.Length..]
+                : null;
+            if (path is "name" or "variants" || (hasCell && row < Variants.Rows.Count) || (common is not null && HasField(common)))
+            {
+                continue;
+            }
+
+            var place = row < Variants.Rows.Count ? SettingTexts.GetVaryingLabel(Variants.Rows[row.Value].Setting) : common ?? path;
+            yield return $"{place}: {failure.GetFieldError(path)}";
+        }
+    }
+
+    private async Task<StartedRun?> SendAsync(SentStart start)
+    {
+        sent = start;
+        DropFailure();
         IsSending = true;
         try
         {
-            return await commands.StartTrainingAsync(sent);
+            if (start.Start is ExperimentStart experiment)
+            {
+                var startedExperiment = await commands.StartExperimentAsync(experiment);
+                return new StartedRun(startedExperiment.Id, startedExperiment.Name, experiment.Experiment.Variants);
+            }
+
+            var started = await commands.StartTrainingAsync((TrainingStart)start.Start);
+            return new StartedRun(started.Id, started.Name, Variants: null);
         }
         catch (ApiException exception)
         {
             Failure = exception;
+            UnplacedErrors = start.Start is ExperimentStart ? [.. GetUnplacedErrors(exception)] : [];
             return null;
         }
         finally
         {
             IsSending = false;
         }
+    }
+
+    /// <summary>A start as it was sent, to find the place of an error of Host and to send it again.</summary>
+    /// <param name="Start">With its key.</param>
+    /// <param name="Training">The one training, or what the variants have in common.</param>
+    /// <param name="Name">Of the training or the experiment.</param>
+    /// <param name="Stages">The rows in their order: an error about a stage belongs to its row.</param>
+    /// <param name="Rows">The same for the settings that vary, with their cells of then. Empty for one training.</param>
+    /// <param name="Maps">Of every variant, see <see cref="GetMapsOfVariant"/>.</param>
+    private sealed record SentStart(
+        RepeatableStart Start,
+        StartTrainingDto Training,
+        string? Name,
+        IReadOnlyList<TrainingStageFields> Stages,
+        IReadOnlyList<(VaryingRow Row, IReadOnlyList<VaryingCell> Cells)> Rows,
+        IReadOnlyList<string> Maps)
+    {
+        /// <summary>What stands before the field of a training in an error.</summary>
+        public string Path => Start is ExperimentStart ? ExperimentPaths.Training : "";
     }
 }
