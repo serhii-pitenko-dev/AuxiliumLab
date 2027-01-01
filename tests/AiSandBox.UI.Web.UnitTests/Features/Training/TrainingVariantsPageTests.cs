@@ -56,6 +56,38 @@ public sealed class TrainingVariantsPageTests
         }
     }
 
+    /// <summary>Requirement 7: the text stands at the seed, which has the same value with the switch on and off.</summary>
+    [TestMethod]
+    public async Task SeedHasItsTextBesideItAndKeepsItsValue()
+    {
+        const string Group = ".row-group";
+        const string Text = ".one-seed";
+        const string Smallest = "-9223372036854775808";
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        Assert.IsNull(page.GetInput("Seed").Closest(Group));
+        await page.SetAsync("Seed", Smallest);
+
+        await SwitchAsync(page, true);
+        var group = page.GetInput("Seed").Closest(Group);
+        Assert.IsNotNull(group);
+        Assert.AreEqual("One start seed for all variants", group.QuerySelector(Text)?.TextContent.Trim());
+        Assert.HasCount(1, group.QuerySelectorAll("input"));
+        Assert.AreEqual(Smallest, page.GetValue("Seed"));
+        await page.SetAsync("Seed", "12");
+
+        await SwitchAsync(page, false);
+        Assert.IsNull(page.GetInput("Seed").Closest(Group));
+        Assert.IsEmpty(page.FindAll(Text));
+        Assert.AreEqual("12", page.GetValue("Seed"));
+
+        await SwitchAsync(page, true);
+        await AddAsync(page, Exit);
+        page.Click("Start 2 trainings");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(12, sent[0].Experiment.Training!.Seed);
+    }
+
     /// <summary>AC-2 and AC-11: from the table to the page of the experiment.</summary>
     [TestMethod]
     public async Task TableIsFilledAndSent()

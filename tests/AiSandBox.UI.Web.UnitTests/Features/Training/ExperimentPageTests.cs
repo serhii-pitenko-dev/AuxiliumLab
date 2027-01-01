@@ -35,7 +35,7 @@ public sealed class ExperimentPageTests
         var page = Render(context);
 
         Assert.AreEqual("Exits", page.Find("h1").TextContent);
-        Assert.StartsWith("Running, 2 of 4 ended, 1 failed", page.Find(".experiment-summary").TextContent.Trim());
+        Assert.StartsWith("Running, 2 of 4 ended, 1 failed. ", page.Find(".experiment-summary").TextContent.Trim());
         Assert.AreEqual("Time left for the whole experiment: roughly 7 min.", page.Find(".experiment-time-left").TextContent);
         Assert.AreSequenceEqual(
             [
@@ -119,6 +119,7 @@ public sealed class ExperimentPageTests
         saved = saved! with { Status = saved.Status with { State = "Running" }, TimeLeft = null };
         var page = Render(context);
         Assert.IsEmpty(page.FindAll(".experiment-time-left"));
+        Assert.AreEqual("Running, 2 of 4 ended, 1 failed", page.Find(".experiment-summary").TextContent.Trim());
         await context.AdvanceAsync(page, 5);
 
         saved = Create([.. Enumerable.Range(11, 4).Select(id => ExperimentData.Training(id, TrainingStates.Completed, 3, 0.9))]);
