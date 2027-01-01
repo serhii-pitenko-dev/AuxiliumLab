@@ -1,19 +1,19 @@
 # State: 0022-experiments
 
-stage: preflight
+stage: plan
 status: in progress
 mode: interactive      # interactive | batch
-branch:                # feature/0022-experiments
+branch: feature/0022-experiments
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
-base commit:           # HEAD after the dependency merges; the reviewer diffs against it
+base commit: 4e9eab5b9b16a85c4fc12c99db505371aaceb264   # HEAD after the dependency merges; the reviewer diffs against it
 test round: 0          # max 6
 review round: 0        # max 6
-baseline:              # unit tests before the feature, e.g. "128 passed, all green"
+baseline: 3702 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- Implementation in a new thread with `/architect 0022`, after 0024 and 0023 are done. Preflight comes first.
+- The user confirms `plan.md`, then T-1 to T-3.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -32,3 +32,5 @@ updated: 2027-01-01
 - 2026-12-31: review by gpt-6.3-astra (high): 21 findings, 17 accepted, 4 partly; spec updated, waits for the approval of the user
 - 2026-12-31: approved by the user, with the list of rows for the review log
 - 2027-01-01: 0021 is merged; spec, review and queue row committed on main
+- 2027-01-01: started by the user with `/architect 0022`. Preflight without FAIL (WARN: ports, Playwright not configured)
+- 2027-01-01: plan written; the assumptions of the spec are confirmed by reading the code, see Feasibility checks in `plan.md`
