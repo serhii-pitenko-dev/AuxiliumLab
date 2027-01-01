@@ -13,7 +13,7 @@ baseline: 3702 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- Test round 1 (tester: TT-1 to TT-6, OC-1; then OC-2 by the Architect).
+- OC-2 in the browser (Architect), then review round 1.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |

@@ -12,6 +12,22 @@ namespace AiSandBox.UI.Web.UnitTests.Features.Training;
 [TestClass]
 public sealed class TrainingVariantsTests
 {
+    /// <summary>Requirement 4, written by hand: who learns, and whether there are enemies.</summary>
+    private static readonly Dictionary<(string Learns, bool HasEnemies), string[]> PossibleSettings = new()
+    {
+        [("Hero", false)] = "BlockSharePercent ActorSpeed VisionRadius ThresholdPercent ExitReward Penalty WallPenalty".Split(' '),
+        [("Hero", true)] = ("BlockSharePercent ActorSpeed VisionRadius ThresholdPercent ExitReward CaughtPenalty Penalty WallPenalty "
+            + "EnemyValue EnemyDistance EnemySpeed EnemyVisionRadius EnemyBrain").Split(' '),
+        [("Enemies", true)] = ("BlockSharePercent ActorSpeed VisionRadius ActorBrain ThresholdPercent EnemyValue EnemyDistance "
+            + "EnemySpeed EnemyVisionRadius EnemyCatchReward EnemyCatchBonus EnemyExitPenalty EnemyPenalty EnemyWallPenalty").Split(' '),
+        [("BothInTurns", true)] = ("BlockSharePercent ActorSpeed VisionRadius LearningsPerPhase ExitReward CaughtPenalty Penalty "
+            + "WallPenalty EnemyValue EnemyDistance EnemySpeed EnemyVisionRadius EnemyCatchReward EnemyCatchBonus EnemyExitPenalty "
+            + "EnemyPenalty EnemyWallPenalty").Split(' '),
+        [("BothAtOnce", true)] = ("BlockSharePercent ActorSpeed VisionRadius ExitReward CaughtPenalty Penalty WallPenalty EnemyValue "
+            + "EnemyDistance EnemySpeed EnemyVisionRadius EnemyCatchReward EnemyCatchBonus EnemyExitPenalty EnemyPenalty "
+            + "EnemyWallPenalty").Split(' '),
+    };
+
     private readonly FakeApi api = new();
     private readonly ModelList models = new();
     private readonly TrainingForm form;
@@ -111,6 +127,67 @@ public sealed class TrainingVariantsTests
         Assert.IsEmpty(form.Variants.Removed);
         form.SetEnemyWay(EnemyWay.PercentOfCells);
         AssertRemoved([VaryingSettings.EnemyValue], []);
+    }
+
+    /// <summary>AC-3: every change of who learns, from a table with all its settings. The lists are those of requirement 4.</summary>
+    [TestMethod]
+    [DataRow("Hero", 0)]
+    [DataRow("Hero", 3)]
+    [DataRow("Enemies", 3)]
+    [DataRow("BothInTurns", 3)]
+    [DataRow("BothAtOnce", 3)]
+    public void ChangeOfWhoLearnsRemovesExactlyWhatDoesNotFit(string learns, int enemies)
+    {
+        var from = PossibleSettings[(learns, enemies > 0)];
+        foreach (var next in TestData.Options.Training.Modes.Select(mode => mode.Learns).Where(next => next != learns))
+        {
+            form.SetEnemyValue(enemies);
+            form.SetMode(learns);
+            foreach (var setting in from)
+            {
+                Add(setting);
+            }
+
+            form.SetMode(next);
+
+            // A side that learns needs enemies, so the form then has some.
+            var to = PossibleSettings[(next, true)];
+            AssertRemoved([.. from.Except(to)], [.. from.Intersect(to)]);
+            Assert.AreSequenceEqual(to.Except(from), form.AvailableSettings);
+            foreach (var row in form.Variants.Rows.ToList())
+            {
+                form.RemoveVarying(row);
+            }
+        }
+    }
+
+    /// <summary>AC-3: the other two changes, also from a table with all settings.</summary>
+    [TestMethod]
+    [DataRow("Hero")]
+    [DataRow("Enemies")]
+    [DataRow("BothInTurns")]
+    [DataRow("BothAtOnce")]
+    public void ChangeOfTheEnemiesRemovesExactlyWhatDoesNotFit(string learns)
+    {
+        var all = PossibleSettings[(learns, true)];
+        form.SetEnemyValue(3);
+        form.SetMode(learns);
+        foreach (var setting in all)
+        {
+            Add(setting);
+        }
+
+        form.SetEnemyWay(EnemyWay.PercentOfCells);
+        string[] left = [.. all.Where(setting => setting != VaryingSettings.EnemyValue)];
+        AssertRemoved([VaryingSettings.EnemyValue], left);
+
+        if (learns == "Hero")
+        {
+            Add(VaryingSettings.EnemyValue);
+            form.SetEnemyValue(0);
+            var without = PossibleSettings[(learns, false)];
+            AssertRemoved([.. left.Except(without), VaryingSettings.EnemyValue], without);
+        }
     }
 
     /// <summary>An emptied field is not "no enemies": the user is probably typing another value.</summary>

@@ -179,6 +179,96 @@ public sealed class TrainingVariantsPageTests
         page.WaitForAssertion(() => Assert.Contains("5,000 to 15,000", page.Find(".new-stages tbody tr").TextContent));
     }
 
+    /// <summary>AC-7: variant 1 alone could be started, variant 2 breaks one rule of a stage, and nothing is sent until it is right.</summary>
+    /// <param name="common">Values of ordinary fields, set before the switch goes on.</param>
+    /// <param name="varying">The setting that varies.</param>
+    /// <param name="first">Of variant 1.</param>
+    /// <param name="second">Of variant 2, not possible with the stages.</param>
+    /// <param name="field">Where the error stands.</param>
+    /// <param name="error">Its beginning. One at a cell needs no name of the variant.</param>
+    [TestMethod]
+    [DataRow("Turns of stage 1=10000", "Hero speed", "1", "3", "Turns of stage 1", "Variant 2: Turns x speed must be at most 20,000")]
+    [DataRow("Enemies: the value=3;Turns of stage 1=5000", Count, "3", "10", "Turns of stage 1", "Variant 2: At most 4,347: ")]
+    [DataRow("Enemies: the value=1;Min distance to hero at start=9;Enemies of stage 1=9", "Block share, %", "0", "20",
+        "Enemies of stage 1", "Variant 2: At most 8 are possible")]
+    [DataRow("Enemies: the value=1", "Min distance to hero at start", "9", "10",
+        "Min distance to hero at start, variant 2", "Is 10, but must be smaller than the width of every stage with enemies, and stage 1 has 10")]
+    public async Task StageThatIsWrongForOneVariantHindersTheStart(
+        string common, string varying, string first, string second, string field, string error)
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.ChooseWayAsync(EnemyWay.FixedNumber);
+        foreach (var item in common.Split(';').Select(item => item.Split('=')))
+        {
+            await page.SetAsync(item[0], item[1]);
+        }
+
+        await SwitchAsync(page, true);
+        await AddAsync(page, varying);
+        await page.SetAsync(Cell(varying, 1), first);
+        await page.SetAsync(Cell(varying, 2), second);
+
+        page.Click("Start 2 trainings");
+        page.WaitForAssertion(() => Assert.StartsWith(error, page.GetDescription(field).TextContent.Trim()));
+        await context.AdvanceAsync(page, 1);
+        Assert.IsEmpty(sent);
+
+        await page.SetAsync(Cell(varying, 2), first);
+        page.Click("Start 2 trainings");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+    }
+
+    /// <summary>AC-7: 9 enemies are too many for 20% blocks in stage 1, but 8 are typed there.</summary>
+    [TestMethod]
+    public async Task TypedNumberTakesThePlaceOfOneThatIsTooHigh()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.ChooseWayAsync(EnemyWay.FixedNumber);
+        await page.SetAsync(Count, "9");
+        await page.SetAsync("Min distance to hero at start", "9");
+        await SwitchAsync(page, true);
+        await AddAsync(page, "Block share, %");
+        await page.SetAsync(Cell("Block share, %", 1), "0");
+        page.Click("Start 2 trainings");
+        page.WaitForAssertion(() => Assert.StartsWith(
+            "Variant 2: Gives 9 enemies in stage 1 with 10x10, but at most 8", page.GetDescription(Count).TextContent.Trim()));
+        Assert.IsEmpty(sent);
+
+        await page.SetAsync("Enemies of stage 1", "8");
+        page.Click("Start 2 trainings");
+
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreEqual(8, sent[0].Experiment.Training!.Stages![0]!.EnemyCount);
+    }
+
+    /// <summary>AC-6: with typed numbers in all stages with enemies the variants would be equal.</summary>
+    [TestMethod]
+    public async Task ValueOfTheEnemiesWithoutEffectHindersTheStart()
+    {
+        await using var context = CreateContext();
+        var page = context.RenderPage<StartTrainingPage>();
+        await page.ChooseWayAsync(EnemyWay.FixedNumber);
+        await page.SetAsync(Count, "3");
+        await SwitchAsync(page, true);
+        await AddAsync(page, Count);
+        await page.SetAsync(Cell(Count, 2), "5");
+        foreach (var stage in new[] { 1, 2, 3 })
+        {
+            await page.SetAsync($"Enemies of stage {stage}", "4");
+        }
+
+        page.Click("Start 2 trainings");
+        await context.AdvanceAsync(page, 1);
+        Assert.IsEmpty(sent);
+
+        page.Click("Calculate the enemies of stage 2 again");
+        page.Click("Start 2 trainings");
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+        Assert.AreSequenceEqual([4, null, 4], sent[0].Experiment.Training!.Stages!.Select(stage => stage!.EnemyCount));
+    }
+
     /// <summary>AC-5.</summary>
     [TestMethod]
     public async Task CellOfAModelShowsItsRadiusAndIsLocked()
