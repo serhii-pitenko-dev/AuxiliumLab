@@ -46,6 +46,7 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
         RuleFor(dto => dto.ExitReward).MustBeAReward(TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward);
         RuleFor(dto => dto.CaughtPenalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
         RuleFor(dto => dto.Penalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
+        RuleFor(dto => dto.WallPenalty).MustBeAWallPenalty();
         RuleFor(dto => dto.EnemyRewards!).SetValidator(new EnemyRewardsDtoValidator());
         RuleFor(dto => dto.ThresholdPercent)
             .InclusiveBetween(TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent);
@@ -111,6 +112,7 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
         Check(nameof(dto.ExitReward), dto.ExitReward, defaults.ExitReward);
         Check(nameof(dto.CaughtPenalty), dto.CaughtPenalty, defaults.CaughtPenalty);
         Check(nameof(dto.Penalty), dto.Penalty, defaults.Penalty);
+        Check(nameof(dto.WallPenalty), dto.WallPenalty, defaults.WallPenalty);
         Check(nameof(dto.EnemyRewards), dto.EnemyRewards, defaults.EnemyRewards);
         Check(nameof(dto.ThresholdPercent), dto.ThresholdPercent, defaults.ThresholdPercent);
 
@@ -282,6 +284,7 @@ internal sealed class StartTrainingDtoValidator : AbstractValidator<StartTrainin
             RuleFor(dto => dto.CatchBonus).MustBeAReward(TrainingLimits.MinCatchBonus, TrainingLimits.MaxCatchBonus);
             RuleFor(dto => dto.ExitPenalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
             RuleFor(dto => dto.Penalty).MustBeAReward(TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty);
+            RuleFor(dto => dto.WallPenalty).MustBeAWallPenalty();
         }
     }
 }

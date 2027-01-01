@@ -78,6 +78,7 @@ public sealed class TrainingPageTests
                 ExitReward = 2.25m,
                 CaughtPenalty = -3.5m,
                 Penalty = -0.75m,
+                WallPenalty = -0.0005m,
                 ThresholdPercent = 41,
             });
 
@@ -92,7 +93,8 @@ public sealed class TrainingPageTests
         Assert.DoesNotContain("the last rollout is played to its end", page.Markup);
         foreach (var text in new[]
         {
-            "Hunter", "(deleted)", "3 enemies", "distance at least 7", "speed 4", "1,234", "2.25", "-3.5", "-0.75", "41% of found exits",
+            "Hunter", "(deleted)", "3 enemies", "distance at least 7", "speed 4", "1,234", "2.25", "-3.5", "-0.75", "-0.0005", "41% of found exits",
+            "Penalty for each hit into a wall",
         })
         {
             Assert.Contains(text, page.Markup, text);
@@ -120,7 +122,8 @@ public sealed class TrainingPageTests
                 Enemies = TestData.NoEnemies with { Count = 2, Brain = null },
                 ExitReward = null,
                 Penalty = null,
-                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m },
+                WallPenalty = null,
+                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m, WallPenalty = -0.005m },
                 ThresholdPercent = 42,
                 ThresholdNotReached = true,
             });
@@ -128,10 +131,12 @@ public sealed class TrainingPageTests
         var page = Render(context);
 
         Assert.Contains("fewer than 42% catches", GetSummary(page));
-        foreach (var text in new[] { "Runner", "2 enemies", "77", "1.5", "0.35", "-2.5", "-0.45", "42% of catches" })
+        foreach (var text in new[] { "Runner", "2 enemies", "77", "1.5", "0.35", "-2.5", "-0.45", "-0.005", "42% of catches" })
         {
             Assert.Contains(text, page.Markup, text);
         }
+
+        Assert.DoesNotContain("Penalty for each hit into a wall", page.Markup);
 
         AssertStagesToRun(page, last: 1, finished: 1);
     }
@@ -179,6 +184,7 @@ public sealed class TrainingPageTests
         {
             NameTexts.GetMode(mode), "Learnings of the hero", "1,234", "Learnings of the enemies", "-3.5",
             "Reward of every enemy for a catch", haveEnemiesLearned ? "1,111" : "2 enemies",
+            "Penalty for each hit into a wall", "Penalty of an enemy for each hit into a wall",
         })
         {
             Assert.Contains(text, page.Markup, text);

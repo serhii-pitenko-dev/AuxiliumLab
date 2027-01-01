@@ -81,6 +81,9 @@ internal static class TrainingSettingsValidator
         CheckReward(nameof(TrainingSettings.CaughtPenalty), settings.CaughtPenalty, MinPenalty, MaxPenalty);
         CheckIsGiven(nameof(TrainingSettings.Penalty), settings.Penalty, defaults.Penalty);
         CheckReward(nameof(TrainingSettings.Penalty), settings.Penalty, MinPenalty, MaxPenalty);
+        CheckIsGiven(nameof(TrainingSettings.WallPenalty), settings.WallPenalty, defaults.WallPenalty);
+        CheckReward(
+            nameof(TrainingSettings.WallPenalty), settings.WallPenalty, MinWallPenalty, MaxPenalty, MaxWallPenaltyDecimals);
         CheckIsGiven(nameof(TrainingSettings.EnemyRewards), settings.EnemyRewards, defaults.EnemyRewards);
         if (settings.EnemyRewards is { } rewards)
         {
@@ -88,6 +91,12 @@ internal static class TrainingSettingsValidator
             CheckReward(GetPathOfRewards(nameof(rewards.CatchBonus)), rewards.CatchBonus, MinCatchBonus, MaxCatchBonus);
             CheckReward(GetPathOfRewards(nameof(rewards.ExitPenalty)), rewards.ExitPenalty, MinPenalty, MaxPenalty);
             CheckReward(GetPathOfRewards(nameof(rewards.Penalty)), rewards.Penalty, MinPenalty, MaxPenalty);
+            CheckReward(
+                GetPathOfRewards(nameof(rewards.WallPenalty)),
+                rewards.WallPenalty,
+                MinWallPenalty,
+                MaxPenalty,
+                MaxWallPenaltyDecimals);
         }
 
         CheckIsGiven(nameof(TrainingSettings.ThresholdPercent), settings.ThresholdPercent, defaults.ThresholdPercent);
@@ -306,7 +315,8 @@ internal static class TrainingSettingsValidator
         }
     }
 
-    private static void CheckReward(string setting, decimal? given, decimal min, decimal max)
+    private static void CheckReward(
+        string setting, decimal? given, decimal min, decimal max, int maxDecimals = MaxRewardDecimals)
     {
         if (given is not { } value)
         {
@@ -318,10 +328,10 @@ internal static class TrainingSettingsValidator
             throw Invalid(setting, FormattableString.Invariant($"is {value}, but must be from {min} to {max}"));
         }
 
-        if (decimal.Round(value, MaxRewardDecimals) != value)
+        if (decimal.Round(value, maxDecimals) != value)
         {
             throw Invalid(
-                setting, FormattableString.Invariant($"is {value}, but can have at most {MaxRewardDecimals} decimals"));
+                setting, FormattableString.Invariant($"is {value}, but can have at most {maxDecimals} decimals"));
         }
     }
 

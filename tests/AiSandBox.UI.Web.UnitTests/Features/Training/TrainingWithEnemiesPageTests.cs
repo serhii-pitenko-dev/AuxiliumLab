@@ -31,12 +31,15 @@ public sealed class TrainingWithEnemiesPageTests
         [new(10, 10, 30_000, 200, true, 1), new(30, 30, 30_000, 600, true, 1)];
 
     private static readonly string[] HeroRewards =
-        ["Plus: reward for the exit", "Minus: hero is caught", "Minus: whole episode without the exit"];
+    [
+        "Plus: reward for the exit", "Minus: hero is caught", "Minus: no exit, for all steps of the longest episode together",
+        "Minus: for each hit into a wall",
+    ];
 
     private static readonly string[] EnemyRewards =
     [
         "Plus: catch, for every enemy", "Plus: bonus of the one that catches", "Minus: hero reaches the exit",
-        "Minus: whole episode without a catch",
+        "Minus: no catch, for all steps of the longest episode together", "Minus: enemy, for each hit into a wall",
     ];
 
     private readonly List<StartTrainingDto> sent = [];
@@ -75,7 +78,7 @@ public sealed class TrainingWithEnemiesPageTests
         await SetAsync(
             page,
             ("Block share, %", "11"), ("Hero speed", "4"), ("Vision radius", "6"), (Distance, "7"), (Speed, "5"),
-            (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.75"), ("Threshold, % of found exits", "41"),
+            (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.75"), (HeroRewards[3], "-0.0005"), ("Threshold, % of found exits", "41"),
             ("Seed", "8"), ("Turns of stage 2", "51"));
 
         var training = Start(page);
@@ -93,6 +96,7 @@ public sealed class TrainingWithEnemiesPageTests
                 ExitReward = 2.25m,
                 CaughtPenalty = -3.5m,
                 Penalty = -0.75m,
+                WallPenalty = -0.0005m,
                 ThresholdPercent = 41,
                 Seed = 8,
             },
@@ -123,7 +127,7 @@ public sealed class TrainingWithEnemiesPageTests
         await SetAsync(
             page,
             (Count, "4"), (Distance, "6"), (Speed, "3"), (Radius, "8"), (EnemyRewards[0], "1.5"), (EnemyRewards[1], "0.35"),
-            (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.45"), ("Threshold, % of catches", "42"));
+            (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.45"), (EnemyRewards[4], "-0.005"), ("Threshold, % of catches", "42"));
         Assert.AreEqual("1.28", page.Find(".halfway-catch-reward").TextContent);
         Assert.AreEqual("PPO enemies 30x30 b20 r8 s3 e4", page.GetValue("Name"));
 
@@ -138,7 +142,7 @@ public sealed class TrainingWithEnemiesPageTests
                 Brain = "TrainedModel",
                 ModelId = 3,
                 Enemies = new EnemySettingsDto { Count = 4, Distance = 6, Speed = 3, VisionRadius = 8 },
-                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m },
+                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m, WallPenalty = -0.005m },
                 ThresholdPercent = 42,
             },
             training with { Stages = null });
@@ -184,8 +188,9 @@ public sealed class TrainingWithEnemiesPageTests
         await SetAsync(
             page,
             ("Hero speed", "4"), ("Vision radius", "6"), (Count, "4"), (Distance, "6"),
-            (Speed, "2"), (Radius, "8"), (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.8"),
-            (EnemyRewards[0], "1.5"), (EnemyRewards[1], "0.35"), (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.4"));
+            (Speed, "2"), (Radius, "8"), (HeroRewards[0], "2.25"), (HeroRewards[1], "-3.5"), (HeroRewards[2], "-0.8"), (HeroRewards[3], "-0.0001"),
+            (EnemyRewards[0], "1.5"), (EnemyRewards[1], "0.35"), (EnemyRewards[2], "-2.5"), (EnemyRewards[3], "-0.4"),
+            (EnemyRewards[4], "-0.005"));
         Assert.AreEqual("PPO both 30x30 b20 r6 s4 e4", page.GetValue("Name"));
         Assert.Contains("800 / 400", page.GetRows(Stages)[0]);
         Assert.Contains("-0.001 / -0.001", page.GetRows(Stages)[0]);
@@ -203,7 +208,8 @@ public sealed class TrainingWithEnemiesPageTests
                 ExitReward = 2.25m,
                 CaughtPenalty = -3.5m,
                 Penalty = -0.8m,
-                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.4m },
+                WallPenalty = -0.0001m,
+                EnemyRewards = new EnemyRewardsDto { CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.4m, WallPenalty = -0.005m },
             },
             training with { Stages = null });
         Assert.IsTrue(training.Stages!.All(stage => stage!.WithEnemies is true));

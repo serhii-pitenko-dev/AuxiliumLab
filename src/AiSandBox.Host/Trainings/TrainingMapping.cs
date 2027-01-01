@@ -72,6 +72,7 @@ internal static class TrainingMapping
             ExitReward = ToDto(settings.ExitReward),
             CaughtPenalty = ToDto(settings.CaughtPenalty),
             Penalty = ToDto(settings.Penalty),
+            WallPenalty = ToDto(settings.WallPenalty),
             EnemyRewards = ToDto(settings.EnemyRewards),
             ThresholdPercent = settings.ThresholdPercent,
             Seed = training.Seed,
@@ -191,6 +192,7 @@ internal static class TrainingMapping
             ExitReward = dto.ExitReward ?? defaults.ExitReward,
             CaughtPenalty = dto.CaughtPenalty ?? defaults.CaughtPenalty,
             Penalty = dto.Penalty ?? defaults.Penalty,
+            WallPenalty = dto.WallPenalty ?? defaults.WallPenalty,
             EnemyRewards = defaults.EnemyRewards is { } rewards
                 ? new EnemyRewardSettings
                 {
@@ -198,6 +200,7 @@ internal static class TrainingMapping
                     CatchBonus = dto.EnemyRewards?.CatchBonus ?? rewards.CatchBonus,
                     ExitPenalty = dto.EnemyRewards?.ExitPenalty ?? rewards.ExitPenalty,
                     Penalty = dto.EnemyRewards?.Penalty ?? rewards.Penalty,
+                    WallPenalty = dto.EnemyRewards?.WallPenalty ?? rewards.WallPenalty,
                 }
                 : null,
             ThresholdPercent = dto.ThresholdPercent ?? defaults.ThresholdPercent,
@@ -239,6 +242,7 @@ internal static class TrainingMapping
         ExitReward = defaults.ExitReward,
         CaughtPenalty = defaults.CaughtPenalty,
         Penalty = defaults.Penalty,
+        WallPenalty = defaults.WallPenalty,
         EnemyRewards = ToDto(defaults.EnemyRewards),
         ThresholdPercent = defaults.ThresholdPercent,
     };
@@ -251,6 +255,7 @@ internal static class TrainingMapping
             CatchBonus = ToDto(rewards.CatchBonus),
             ExitPenalty = ToDto(rewards.ExitPenalty),
             Penalty = ToDto(rewards.Penalty),
+            WallPenalty = ToDto(rewards.WallPenalty),
         };
 
     /// <summary>The database fills up the decimals with zeros.</summary>

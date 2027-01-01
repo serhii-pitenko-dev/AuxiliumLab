@@ -18,6 +18,9 @@ internal static class SavedRows
     /// <summary>All columns that the stages of trainings got from feature 0021 on. Null in all rows of before.</summary>
     public const string LaterColumnsOfStages = CollisionsOfStages + ",typed_enemy_count,games_with_fewer_enemies";
 
+    /// <summary>The columns of feature 0023 in trainings. 0 in the rows of before for a side that learns, otherwise null.</summary>
+    public const string WallPenaltiesOfTrainings = "wall_penalty,enemy_wall_penalty";
+
     /// <summary>Saves a series with results from number 1 on and returns its id.</summary>
     /// <param name="state">The number in the database: 3 is Stopped, 5 Completed, 6 Failed.</param>
     /// <param name="recordingMaximum">Null: the series does not record.</param>

@@ -40,10 +40,13 @@ public sealed partial class SettingsOfPagesTests
     ];
 
     private static readonly SettingText[] RewardsOfHero =
-        [SettingTexts.ExitReward, SettingTexts.CaughtPenalty, SettingTexts.Penalty];
+        [SettingTexts.ExitReward, SettingTexts.CaughtPenalty, SettingTexts.Penalty, SettingTexts.WallPenalty];
 
     private static readonly SettingText[] RewardsOfEnemies =
-        [SettingTexts.CatchReward, SettingTexts.CatchBonus, SettingTexts.ExitPenalty, SettingTexts.EnemyPenalty];
+    [
+        SettingTexts.CatchReward, SettingTexts.CatchBonus, SettingTexts.ExitPenalty, SettingTexts.EnemyPenalty,
+        SettingTexts.EnemyWallPenalty,
+    ];
 
     private static SettingText[] EveryStage =>
     [

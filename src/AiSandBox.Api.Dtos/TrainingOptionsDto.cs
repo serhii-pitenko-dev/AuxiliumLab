@@ -35,14 +35,19 @@ public sealed record TrainingOptionsDto
     /// <summary>The limits are also those of the reward of the enemies for a catch.</summary>
     public required DecimalLimitsDto ExitReward { get; init; }
 
-    /// <summary>The limits are also those of all other penalties.</summary>
+    /// <summary>The limits are also those of all other penalties, except for the one below.</summary>
     public required DecimalLimitsDto Penalty { get; init; }
+
+    /// <summary>For one hit into a wall, of both sides.</summary>
+    public required DecimalLimitsDto WallPenalty { get; init; }
 
     /// <summary>See <see cref="EnemyRewardsDto"/>.</summary>
     public required DecimalLimitsDto CatchBonus { get; init; }
 
-    /// <summary>The most decimals of all rewards and penalties.</summary>
+    /// <summary>The most decimals of all rewards and penalties, except for the one below.</summary>
     public required int RewardDecimals { get; init; }
+
+    public required int WallPenaltyDecimals { get; init; }
 
     /// <summary>The default is that of the hero without enemies, see <see cref="Modes"/>.</summary>
     public required LimitsDto ThresholdPercent { get; init; }

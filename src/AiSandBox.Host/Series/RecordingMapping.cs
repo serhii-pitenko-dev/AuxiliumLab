@@ -117,7 +117,9 @@ internal static class RecordingMapping
     public static string ToLowerCase<T>(T value)
         where T : struct, Enum => value.ToString().ToLowerInvariant();
 
-    /// <summary>The database gives back 1.5 as 1.50, and JSON would show it.</summary>
+    /// <summary>
+    /// The database gives back 1.5 as 1.50, and JSON would show it. No value has more than 4 decimals, so none is rounded.
+    /// </summary>
     public static decimal WithoutZerosAtTheEnd(decimal value) =>
-        decimal.Parse(value.ToString("0.##", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        decimal.Parse(value.ToString("0.####", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 }

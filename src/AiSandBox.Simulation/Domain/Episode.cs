@@ -62,6 +62,7 @@ internal sealed class Episode
 
         StepResult result;
         IReadOnlyList<ObjectMove> changes = [];
+        var hitWall = false;
         if (action == ActorAction.Stay)
         {
             result = StepResult.Stayed;
@@ -70,6 +71,7 @@ internal sealed class Episode
         {
             walkedIntoEnemy = current == World.Hero && world.HeroWouldEnterVisibleEnemy(action, Current.VisionRadius);
             var moved = world.TryMove(current, action, out var change);
+            hitWall = moved == MoveResult.BlockedByWall;
             enemyStepsBlockedByEnemy += moved == MoveResult.BlockedByEnemy ? 1 : 0;
             (result, changes) = moved == MoveResult.Moved ? (StepResult.Moved, [change]) : (StepResult.Blocked, changes);
         }
@@ -83,7 +85,7 @@ internal sealed class Episode
 
         stepsLeftInTurn[current] = action == ActorAction.Stay ? 0 : stepsLeftInTurn[current] - 1;
         previousResults[current] = result;
-        var step = new EpisodeStep(allSteps, turn, Current.Id, action, result, changes);
+        var step = new EpisodeStep(allSteps, turn, Current.Id, action, result, changes) { HitWall = hitWall };
         GoOn();
         return step;
     }

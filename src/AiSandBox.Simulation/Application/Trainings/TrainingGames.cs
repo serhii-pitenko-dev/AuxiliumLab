@@ -186,7 +186,7 @@ internal sealed class TrainingGames : IAsyncDisposable
             return;
         }
 
-        var reward = rewards[actor.Side].Calculate(actor.Id, open.Action, open.StepsLeftInTurn, end);
+        var reward = rewards[actor.Side].Calculate(actor.Id, open.Action, open.StepsLeftInTurn, open.HitWall, end);
         completed.Add(new CompletedDecision(index, actor.Id, reward, Ended: end is not null));
         actor.Complete(reward);
     }

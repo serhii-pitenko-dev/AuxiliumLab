@@ -91,10 +91,12 @@ public sealed class TrainingForm
         ExitReward = GetFirst(defaults => defaults.ExitReward);
         CaughtPenalty = GetFirst(defaults => defaults.CaughtPenalty);
         Penalty = GetFirst(defaults => defaults.Penalty);
+        WallPenalty = GetFirst(defaults => defaults.WallPenalty);
         CatchReward = GetFirst(defaults => defaults.EnemyRewards?.CatchReward);
         CatchBonus = GetFirst(defaults => defaults.EnemyRewards?.CatchBonus);
         ExitPenalty = GetFirst(defaults => defaults.EnemyRewards?.ExitPenalty);
         EnemyPenalty = GetFirst(defaults => defaults.EnemyRewards?.Penalty);
+        EnemyWallPenalty = GetFirst(defaults => defaults.EnemyRewards?.WallPenalty);
 
         EpisodesPerStage = appliedEpisodes = Mode.Episodes;
         ProposalWidth = Options.ProposalWidth.Default;
@@ -204,14 +206,17 @@ public sealed class TrainingForm
 
     internal LimitsDto EnemyVisionRadiusLimits => EnemiesLearn ? Options.VisionRadius : EnemyOptions.VisionRadius;
 
-    /// <summary>For the hero, as the two below.</summary>
+    /// <summary>For the hero, as the three below.</summary>
     internal decimal? ExitReward { get; set => Set(ref field, value); }
 
     internal decimal? CaughtPenalty { get; set => Set(ref field, value); }
 
     internal decimal? Penalty { get; set => Set(ref field, value); }
 
-    /// <summary>For the enemies, as the three below.</summary>
+    /// <summary>For every single hit into a wall.</summary>
+    internal decimal? WallPenalty { get; set => Set(ref field, value); }
+
+    /// <summary>For the enemies, as the four below.</summary>
     internal decimal? CatchReward { get; set => Set(ref field, value); }
 
     internal decimal? CatchBonus { get; set => Set(ref field, value); }
@@ -219,6 +224,9 @@ public sealed class TrainingForm
     internal decimal? ExitPenalty { get; set => Set(ref field, value); }
 
     internal decimal? EnemyPenalty { get; set => Set(ref field, value); }
+
+    /// <inheritdoc cref="WallPenalty"/>
+    internal decimal? EnemyWallPenalty { get; set => Set(ref field, value); }
 
     /// <summary>
     /// What has a meaning in this training: a setting whose default is null has none, so its field is not shown and it is not sent.
@@ -303,7 +311,7 @@ public sealed class TrainingForm
         }
     }
 
-    /// <summary>The sum of the rewards of the hero in an episode that finds the exit after half of its steps.</summary>
+    /// <summary>The sum of the rewards of the hero in an episode that finds the exit after half of its steps, without hits into a wall.</summary>
     internal decimal? HalfwayReward =>
         GetExitRewardError(ExitReward) is null && GetPenaltyError(Penalty) is null ? ExitReward + (Penalty / 2) : null;
 
@@ -312,7 +320,6 @@ public sealed class TrainingForm
         GetCatchRewardError(CatchReward) is null && GetEnemyPenaltyError(EnemyPenalty) is null
             ? CatchReward + (EnemyPenalty / 2)
             : null;
-
 
     internal bool IsSending { get; private set; }
 
@@ -476,6 +483,23 @@ public sealed class TrainingForm
         : GetEnemyPenaltyError(EnemyPenalty) is null ? EnemyPenalty : null;
 
     /// <summary>
+    /// The most that an actor of a side can lose by hits into a wall in one episode, in words: every step of the longest episode of
+    /// all stages is a hit. Null without a price, and while a field that it depends on is not valid.
+    /// </summary>
+    internal string? GetHighestWallCost(string side)
+    {
+        var (price, error) = side == ActorSides.Hero
+            ? (WallPenalty, GetWallPenaltyError(WallPenalty))
+            : (EnemyWallPenalty, GetEnemyWallPenaltyError(EnemyWallPenalty));
+        return error is null && price is { } value and not 0
+            && GetSpeed(side) is { } speed
+            && stages.TrueForAll(stage => stage.GetLongestEpisode(side) is not null)
+            && stages.Max(stage => stage.MaxTurns) is { } turns
+            ? TrainingTexts.GetHighestWallCost(value, turns, speed)
+            : null;
+    }
+
+    /// <summary>
     /// Fills a new form with the settings of a training, as it was started. Its name is not taken: names are unique.
     /// </summary>
     /// <returns>What could not be taken over.</returns>
@@ -512,10 +536,12 @@ public sealed class TrainingForm
         ExitReward = training.ExitReward ?? ExitReward;
         CaughtPenalty = training.CaughtPenalty ?? CaughtPenalty;
         Penalty = training.Penalty ?? Penalty;
+        WallPenalty = training.WallPenalty ?? WallPenalty;
         CatchReward = training.EnemyRewards?.CatchReward ?? CatchReward;
         CatchBonus = training.EnemyRewards?.CatchBonus ?? CatchBonus;
         ExitPenalty = training.EnemyRewards?.ExitPenalty ?? ExitPenalty;
         EnemyPenalty = training.EnemyRewards?.Penalty ?? EnemyPenalty;
+        EnemyWallPenalty = training.EnemyRewards?.WallPenalty ?? EnemyWallPenalty;
         if (training.ThresholdPercent is { } threshold)
         {
             ThresholdPercent = threshold;
@@ -703,6 +729,9 @@ public sealed class TrainingForm
     internal string? GetPenaltyError(decimal? value) =>
         GetRewardError(Options.Penalty, value) ?? GetRefusal("penalty", sent => sent.Penalty, value);
 
+    internal string? GetWallPenaltyError(decimal? value) => GetErrorOfWallPenalty(value)
+        ?? GetRefusal("wallPenalty", sent => sent.WallPenalty, value);
+
     internal string? GetCatchRewardError(decimal? value) => GetRewardError(Options.ExitReward, value)
         ?? GetRefusal("enemyRewards.catchReward", sent => sent.EnemyRewards?.CatchReward, value);
 
@@ -714,6 +743,9 @@ public sealed class TrainingForm
 
     internal string? GetEnemyPenaltyError(decimal? value) => GetRewardError(Options.Penalty, value)
         ?? GetRefusal("enemyRewards.penalty", sent => sent.EnemyRewards?.Penalty, value);
+
+    internal string? GetEnemyWallPenaltyError(decimal? value) => GetErrorOfWallPenalty(value)
+        ?? GetRefusal("enemyRewards.wallPenalty", sent => sent.EnemyRewards?.WallPenalty, value);
 
     /// <summary>For a value within its limits.</summary>
     internal string? GetTurnsError(TrainingStageFields stage, int? turns)
@@ -965,6 +997,9 @@ public sealed class TrainingForm
     private string? GetRewardError(DecimalLimitsDto limits, decimal? value) =>
         LimitTexts.GetErrorOfRequired(limits, value) ?? LimitTexts.GetErrorOfDecimals(Options.RewardDecimals, value);
 
+    private string? GetErrorOfWallPenalty(decimal? value) => LimitTexts.GetErrorOfRequired(Options.WallPenalty, value)
+        ?? LimitTexts.GetErrorOfDecimals(Options.WallPenaltyDecimals, value);
+
     /// <summary>Without what has no meaning in this training: Host refuses it, whatever its value is.</summary>
     private StartTrainingDto ToDto()
     {
@@ -991,12 +1026,14 @@ public sealed class TrainingForm
             ExitReward = meaning.ExitReward is null ? null : ExitReward,
             CaughtPenalty = meaning.CaughtPenalty is null ? null : CaughtPenalty,
             Penalty = meaning.Penalty is null ? null : Penalty,
+            WallPenalty = meaning.WallPenalty is null ? null : WallPenalty,
             EnemyRewards = meaning.EnemyRewards is null ? null : new EnemyRewardsDto
             {
                 CatchReward = CatchReward,
                 CatchBonus = CatchBonus,
                 ExitPenalty = ExitPenalty,
                 Penalty = EnemyPenalty,
+                WallPenalty = EnemyWallPenalty,
             },
             ThresholdPercent = meaning.ThresholdPercent is null ? null : ThresholdPercent,
             Seed = Seed,

@@ -241,7 +241,7 @@ public sealed class EnemyTrainingRulesTests
         };
 
         var sum = Enumerable.Range(0, steps).Sum(step => (double)reward.Calculate(
-            Actor, ActorAction.Up, speed - (step % speed), step == steps - 1 ? end : null));
+            Actor, ActorAction.Up, speed - (step % speed), hitWall: false, step == steps - 1 ? end : null));
 
         Assert.AreEqual(expected, sum, 0.0001);
     }
@@ -260,9 +260,9 @@ public sealed class EnemyTrainingRulesTests
 
         Assert.AreEqual((3f, -5f), (Get(hero, exit), Get(hero, caught)));
         Assert.AreEqual((-13f, 18f), (Get(enemy, exit), Get(enemy, caught)));
-        Assert.AreEqual(7f, enemy.Calculate(new ActorId(8), ActorAction.Up, 1, caught));
+        Assert.AreEqual(7f, enemy.Calculate(new ActorId(8), ActorAction.Up, 1, hitWall: false, caught));
 
-        static float Get(TrainingReward reward, EpisodeResult end) => reward.Calculate(Actor, ActorAction.Up, 1, end);
+        static float Get(TrainingReward reward, EpisodeResult end) => reward.Calculate(Actor, ActorAction.Up, 1, hitWall: false, end);
     }
 
     /// <summary>

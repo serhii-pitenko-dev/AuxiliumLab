@@ -48,8 +48,15 @@ internal static class TrainingRules
         distance >= width ? $"Must be smaller than the width of every map with enemies, but one has {width}." : null;
 
     /// <summary>Accepts null: an omitted reward gets its default.</summary>
-    public static void MustBeAReward<T>(this IRuleBuilder<T, decimal?> rule, decimal min, decimal max) => rule
+    public static void MustBeAReward<T>(this IRuleBuilder<T, decimal?> rule, decimal min, decimal max) =>
+        rule.MustBeAReward(min, max, TrainingLimits.MaxRewardDecimals);
+
+    /// <summary>The same for the price of one hit into a wall, which has limits of its own.</summary>
+    public static void MustBeAWallPenalty<T>(this IRuleBuilder<T, decimal?> rule) => rule.MustBeAReward(
+        TrainingLimits.MinWallPenalty, TrainingLimits.MaxPenalty, TrainingLimits.MaxWallPenaltyDecimals);
+
+    private static void MustBeAReward<T>(this IRuleBuilder<T, decimal?> rule, decimal min, decimal max, int decimals) => rule
         .InclusiveBetween(min, max)
-        .Must(reward => DecimalRules.HasAtMost(reward, TrainingLimits.MaxRewardDecimals))
-        .WithMessage(DecimalRules.GetMessage(TrainingLimits.MaxRewardDecimals));
+        .Must(reward => DecimalRules.HasAtMost(reward, decimals))
+        .WithMessage(DecimalRules.GetMessage(decimals));
 }

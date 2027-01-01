@@ -37,7 +37,7 @@ public sealed record StartTrainingDto
     /// </summary>
     public EnemySettingsDto? Enemies { get; init; }
 
-    /// <summary>At most 2 decimals. Only when the hero learns, as the two below.</summary>
+    /// <summary>At most 2 decimals. Only when the hero learns, as the three below.</summary>
     public decimal? ExitReward { get; init; }
 
     /// <summary>For the hero that is caught, at most 2 decimals. Not above 0. Only with enemies.</summary>
@@ -45,6 +45,11 @@ public sealed record StartTrainingDto
 
     /// <summary>For a whole episode without the exit, at most 2 decimals. Not above 0.</summary>
     public decimal? Penalty { get; init; }
+
+    /// <summary>
+    /// For every single hit into a wall, a step into a block or over the edge of the map: -1 to 0, at most 4 decimals. Omitted: 0.
+    /// </summary>
+    public decimal? WallPenalty { get; init; }
 
     /// <summary>Only when the enemies learn.</summary>
     public EnemyRewardsDto? EnemyRewards { get; init; }

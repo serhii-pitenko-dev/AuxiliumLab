@@ -17,7 +17,7 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101123806_StageEnemies";
+    public override string LastMigrationId => "20270101133744_WallPenalty";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -684,6 +684,11 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                             .HasColumnType("integer")
                             .HasColumnName("vision_radius");
 
+                        b1.Property<decimal?>("WallPenalty")
+                            .HasPrecision(5, 4)
+                            .HasColumnType("numeric(5,4)")
+                            .HasColumnName("wall_penalty");
+
                         b1.ComplexProperty(typeof(Dictionary<string, object>), "Enemies", "AiSandBox.Simulation.Domain.Training.Settings#TrainingSettings.Enemies#TrainingEnemySettings", b2 =>
                             {
                                 b2.IsRequired();
@@ -748,6 +753,11 @@ partial class SimulationDbContextModelSnapshot : ModelSnapshot
                                     .HasPrecision(5, 2)
                                     .HasColumnType("numeric(5,2)")
                                     .HasColumnName("enemy_penalty");
+
+                                b2.Property<decimal>("WallPenalty")
+                                    .HasPrecision(5, 4)
+                                    .HasColumnType("numeric(5,4)")
+                                    .HasColumnName("enemy_wall_penalty");
                             });
                     });
 

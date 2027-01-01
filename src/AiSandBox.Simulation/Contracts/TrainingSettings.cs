@@ -63,6 +63,12 @@ public sealed record TrainingSettings
     /// </summary>
     public decimal? Penalty { get; init; } = -1;
 
+    /// <summary>
+    /// For every single hit of the hero into a wall: a step into a block or over the edge. -1 to 0, at most 4 decimals; 0: none has a
+    /// price. Null when it does not learn.
+    /// </summary>
+    public decimal? WallPenalty { get; init; } = 0;
+
     /// <summary>Null when the enemies do not learn.</summary>
     public EnemyRewardSettings? EnemyRewards { get; init; }
 
@@ -92,6 +98,7 @@ public sealed record TrainingSettings
             ExitReward = heroLearns ? 1 : null,
             CaughtPenalty = heroLearns && hasEnemies ? -1 : null,
             Penalty = heroLearns ? -1 : null,
+            WallPenalty = heroLearns ? 0 : null,
             EnemyRewards = enemiesLearn ? new EnemyRewardSettings() : null,
             ThresholdPercent = learns.IsJoint() ? null
                 : hasEnemies ? DefaultThresholdPercentWithEnemies : DefaultThresholdPercent,

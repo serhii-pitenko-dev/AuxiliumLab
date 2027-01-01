@@ -190,6 +190,44 @@ public sealed class TrainingStorageTests
                 "SELECT concat_ws(' ', enemy_way, enemy_value, coalesce(enemy_count::text, '-')) FROM simulation.trainings ORDER BY id"));
     }
 
+    /// <summary>Spec 0023, AC-19: the prices of a hit of both sides, and no rewards for a side that does not learn.</summary>
+    [TestMethod]
+    public async Task PricesOfAHitAreKept()
+    {
+        var trainer = new Trainer();
+        await using var scenario = await StartAsync(trainer);
+        var saved = new Dictionary<long, TrainingSettings>();
+        foreach (var mode in new[] { LearningMode.Hero, LearningMode.Enemies, LearningMode.BothAtOnce })
+        {
+            var settings = TrainingSettings.GetDefaults(mode, hasEnemies: true);
+            settings = settings with
+            {
+                Enemies = settings.Enemies with { Amount = new EnemyAmount(EnemyWay.FixedNumber, 1) },
+                WallPenalty = settings.WallPenalty is null ? null : -0.0001m,
+                EnemyRewards = settings.EnemyRewards is { } rewards ? rewards with { WallPenalty = -0.005m } : null,
+            };
+            var started = await StartAsync(scenario, new StartTrainingCommand(settings, Seed: 1));
+            saved.Add(started.Id, settings);
+        }
+
+        await trainer.UntilHeldAsync();
+        await scenario.StopHostAsync();
+        trainer.Release();
+        await scenario.RestartAsync();
+
+        foreach (var (id, settings) in saved)
+        {
+            Assert.AreEqual(settings, (await GetAsync(scenario, id)).Settings);
+        }
+
+        Assert.AreSequenceEqual(
+            ["-0.0001 -", "- -0.0050", "-0.0001 -0.0050"],
+            await QueryAsync(
+                scenario,
+                "SELECT concat_ws(' ', coalesce(wall_penalty::text, '-'), coalesce(enemy_wall_penalty::text, '-')) "
+                + "FROM simulation.trainings ORDER BY id"));
+    }
+
     /// <summary>Spec 0021, AC-14: the defaults of a request, and a training that was saved with the 80 of before.</summary>
     [TestMethod]
     public async Task ThresholdIsThatOfTheTraining()

@@ -207,10 +207,12 @@ internal static class TrainingTexts
         .. GetReward("Reward for the exit", training.ExitReward),
         .. GetReward("Penalty for being caught", training.CaughtPenalty),
         .. GetReward("Penalty for an episode without the exit", training.Penalty),
+        .. GetReward("Penalty for each hit into a wall", training.WallPenalty),
         .. GetReward("Reward of every enemy for a catch", training.EnemyRewards?.CatchReward),
         .. GetReward("Bonus of the enemy that catches", training.EnemyRewards?.CatchBonus),
         .. GetReward("Penalty of an enemy when the hero reaches the exit", training.EnemyRewards?.ExitPenalty),
         .. GetReward("Penalty of an enemy for an episode without a catch", training.EnemyRewards?.Penalty),
+        .. GetReward("Penalty of an enemy for each hit into a wall", training.EnemyRewards?.WallPenalty),
         .. training.ThresholdPercent is { } threshold
             ? [("Threshold", $"{threshold}% of {GetWins(GetSides(training))}")]
             : NoLines,
@@ -230,9 +232,17 @@ internal static class TrainingTexts
 
     private static string[] GetSides(TrainingDto training) => [.. training.Sides.Select(side => side.Side)];
 
-    /// <summary>No line when the reward has no meaning in this training.</summary>
+    /// <summary>at worst -15 per episode (1,000 turns x speed 3)</summary>
+    /// <param name="price">For one hit into a wall.</param>
+    /// <param name="turns">The most in an episode.</param>
+    /// <param name="speed">Steps of the actor in a turn. Each of them can be a hit.</param>
+    public static string GetHighestWallCost(decimal price, int turns, int speed) =>
+        $"at worst {(price * turns * speed).ToString("#,0.####", Format.Culture)} per episode "
+        + $"({Format.Count(turns)} {(turns == 1 ? "turn" : "turns")} x speed {speed})";
+
+    /// <summary>No line when the reward has no meaning in this training. The price of a hit into a wall has up to 4 decimals.</summary>
     private static (string Label, string Value)[] GetReward(string label, decimal? reward) =>
-        reward is { } value ? [(label, value.ToString("0.##", Format.Culture))] : NoLines;
+        reward is { } value ? [(label, value.ToString("0.####", Format.Culture))] : NoLines;
 
     private static string GetTime(DateTimeOffset? time, TimeZoneInfo zone) =>
         time is { } value ? Format.LocalTime(value, zone) : Format.None;

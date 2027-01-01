@@ -40,13 +40,16 @@ public sealed record TrainingDto
 
     public required EnemiesDto Enemies { get; init; }
 
-    /// <summary>Null when the hero does not learn, as the two below.</summary>
+    /// <summary>Null when the hero does not learn, as the three below.</summary>
     public required decimal? ExitReward { get; init; }
 
     /// <summary>Null also without enemies.</summary>
     public required decimal? CaughtPenalty { get; init; }
 
     public required decimal? Penalty { get; init; }
+
+    /// <summary>For every single hit into a wall. 0 in a training from before it had a price.</summary>
+    public required decimal? WallPenalty { get; init; }
 
     /// <summary>Null when the enemies do not learn.</summary>
     public required EnemyRewardsDto? EnemyRewards { get; init; }

@@ -87,9 +87,12 @@ public sealed class OptionsController : ControllerBase
                 TrainingLimits.MinExitReward, TrainingLimits.MaxExitReward, defaults.ExitReward!.Value),
             Penalty = new DecimalLimitsDto(
                 TrainingLimits.MinPenalty, TrainingLimits.MaxPenalty, defaults.Penalty!.Value),
+            WallPenalty = new DecimalLimitsDto(
+                TrainingLimits.MinWallPenalty, TrainingLimits.MaxPenalty, defaults.WallPenalty!.Value),
             CatchBonus = new DecimalLimitsDto(
                 TrainingLimits.MinCatchBonus, TrainingLimits.MaxCatchBonus, new EnemyRewardSettings().CatchBonus),
             RewardDecimals = TrainingLimits.MaxRewardDecimals,
+            WallPenaltyDecimals = TrainingLimits.MaxWallPenaltyDecimals,
             ThresholdPercent = new LimitsDto(
                 TrainingLimits.MinThresholdPercent, TrainingLimits.MaxThresholdPercent, defaults.ThresholdPercent),
             ThresholdPercentWithoutEnemies = TrainingSettings.ThresholdPercentWithoutEnemies,

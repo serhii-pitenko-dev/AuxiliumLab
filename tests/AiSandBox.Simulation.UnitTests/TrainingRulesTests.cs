@@ -137,7 +137,7 @@ public sealed class TrainingRulesTests
 
         var sum = Enumerable.Range(0, moves).Sum(
             move => (double)reward.Calculate(
-                Hero, ActorAction.Up, 3 - (move % 3), move == moves - 1 ? End(EpisodeOutcome.ExitReached) : null));
+                Hero, ActorAction.Up, 3 - (move % 3), hitWall: false, move == moves - 1 ? End(EpisodeOutcome.ExitReached) : null));
 
         Assert.AreEqual(expected, sum, 0.0001);
     }
@@ -161,7 +161,7 @@ public sealed class TrainingRulesTests
                     for (var step = 0; left > 0; step++)
                     {
                         var action = turn[step % turn.Length];
-                        sum += reward.Calculate(Hero, action, left, end: null);
+                        sum += reward.Calculate(Hero, action, left, hitWall: false, end: null);
                         left = action == ActorAction.Stay ? 0 : left - 1;
                     }
                 }

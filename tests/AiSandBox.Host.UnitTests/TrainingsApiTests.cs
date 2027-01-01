@@ -20,7 +20,7 @@ public sealed class TrainingsApiTests
         Name = "Mine",
         State = TrainingState.Failed,
         // As the database gives them back.
-        Settings = new TrainingSettings { ExitReward = 2.50m, Penalty = -1.00m, ThresholdPercent = 80 },
+        Settings = new TrainingSettings { ExitReward = 2.50m, Penalty = -1.00m, WallPenalty = 0.0000m, ThresholdPercent = 80 },
         Seed = -5,
         Stages =
         [
@@ -75,7 +75,7 @@ public sealed class TrainingsApiTests
             "sides":[{"side":"Hero","learnings":3,"hasUsableModel":false,"seesEnemies":false}],
             "blockSharePercent":20,"actorSpeed":3,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false,
             "enemies":{"way":"FixedNumber","value":null,"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false},
-            "exitReward":2.5,"caughtPenalty":null,"penalty":-1,"enemyRewards":null,"thresholdPercent":80,"seed":-5,
+            "exitReward":2.5,"caughtPenalty":null,"penalty":-1,"wallPenalty":0,"enemyRewards":null,"thresholdPercent":80,"seed":-5,
             "stages":[{"number":1,"width":10,"height":20,"episodesToPlay":100,"maxTurns":200,"withEnemies":false,"enemyCount":0,"isEnemyCountTyped":false,"thresholdPercent":80,
             "games":8,"stepsPerGame":2048,"state":"Running",
             "episodes":120,"foundExitRate":0.25,"caughtRate":0,"turnLimitRate":0.75,
@@ -157,7 +157,7 @@ public sealed class TrainingsApiTests
         var trainings = new FakeTrainings { Creates = false };
         await using var host = new SeriesApi(trainings.Register);
         const string body = """
-            {"name":"x","blockSharePercent":50,"actorSpeed":10,"visionRadius":10,"exitReward":100,"penalty":-99.990,
+            {"name":"x","blockSharePercent":50,"actorSpeed":10,"visionRadius":10,"exitReward":100,"penalty":-99.990,"wallPenalty":-0.00050,
              "thresholdPercent":100,"seed":3,"stages":[{"width":10,"height":20,"episodes":100,"maxTurns":2000,"withEnemies":false},{"width":20,"height":10},{"width":150,"height":10}]}
             """;
 
@@ -174,6 +174,7 @@ public sealed class TrainingsApiTests
                 VisionRadius = 10,
                 ExitReward = 100,
                 Penalty = -99.99m,
+                WallPenalty = -0.0005m,
                 ThresholdPercent = 100,
             },
             command.Settings);
@@ -189,6 +190,9 @@ public sealed class TrainingsApiTests
     [DataRow("""{"blockSharePercent":-1,"visionRadius":11,"exitReward":100.01,"penalty":-100.01,"thresholdPercent":101}""",
         "blockSharePercent", "exitReward", "penalty", "thresholdPercent", "visionRadius")]
     [DataRow("""{"exitReward":1.234,"penalty":-1.001}""", "exitReward", "penalty")]
+    [DataRow("""{"wallPenalty":0.1}""", "wallPenalty")]
+    [DataRow("""{"wallPenalty":-1.0001}""", "wallPenalty")]
+    [DataRow("""{"wallPenalty":-0.00001}""", "wallPenalty")]
     [DataRow("""{"name":""}""", "name")]
     [DataRow("""{"name":"x "}""", "name")]
     [DataRow("""{"name":"123456789012345678901234567890123456789012345678901"}""", "name")]
@@ -489,7 +493,7 @@ public sealed class TrainingsApiTests
             """
             {"learns":"hero","blockSharePercent":11,"actorSpeed":4,"visionRadius":6,
              "enemies":{"count":3,"distance":7,"speed":5,"visionRadius":-1,"brain":"TrainedModel","modelId":9},
-             "exitReward":2.25,"caughtPenalty":-3.5,"penalty":-0.75,"thresholdPercent":41,"seed":8,
+             "exitReward":2.25,"caughtPenalty":-3.5,"penalty":-0.75,"wallPenalty":-1,"thresholdPercent":41,"seed":8,
              "stages":[{"width":10,"height":12,"episodes":101,"maxTurns":51,"withEnemies":false},
                        {"width":20,"height":14,"episodes":102,"maxTurns":52,"withEnemies":true},{"width":30,"height":10}]}
             """);
@@ -508,6 +512,7 @@ public sealed class TrainingsApiTests
                 ExitReward = 2.25m,
                 CaughtPenalty = -3.5m,
                 Penalty = -0.75m,
+                WallPenalty = -1,
                 ThresholdPercent = 41,
             },
             started.Settings);
@@ -532,7 +537,7 @@ public sealed class TrainingsApiTests
             """
             {"learns":"Enemies","blockSharePercent":12,"actorSpeed":2,"visionRadius":-1,"brain":"trainedmodel","modelId":9,
              "enemies":{"count":4,"distance":6,"speed":3,"visionRadius":8},
-             "enemyRewards":{"catchReward":1.5,"catchBonus":0.35,"exitPenalty":-2.5,"penalty":-0.45},"thresholdPercent":42,
+             "enemyRewards":{"catchReward":1.5,"catchBonus":0.35,"exitPenalty":-2.5,"penalty":-0.45,"wallPenalty":-0.005},"thresholdPercent":42,
              "stages":[{"width":20,"height":14,"episodes":102,"maxTurns":52}]}
             """);
 
@@ -549,9 +554,10 @@ public sealed class TrainingsApiTests
                 ExitReward = null,
                 CaughtPenalty = null,
                 Penalty = null,
+                WallPenalty = null,
                 EnemyRewards = new EnemyRewardSettings
                 {
-                    CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m,
+                    CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m, WallPenalty = -0.005m,
                 },
                 ThresholdPercent = 42,
             },
@@ -569,7 +575,7 @@ public sealed class TrainingsApiTests
             $$"""
             {"learns":{{learns}},"blockSharePercent":12,"actorSpeed":2,"visionRadius":4,
              "enemies":{"count":4,"distance":6,"speed":3,"visionRadius":8},"exitReward":2.25,"caughtPenalty":-3.5,"penalty":-0.75,
-             "enemyRewards":{"catchReward":1.5,"catchBonus":0.35,"exitPenalty":-2.5,"penalty":-0.45},
+             "wallPenalty":-0.0001,"enemyRewards":{"catchReward":1.5,"catchBonus":0.35,"exitPenalty":-2.5,"penalty":-0.45,"wallPenalty":-0.005},
              "stages":[{"width":20,"height":14,"episodes":102,"maxTurns":52}]}
             """);
 
@@ -585,9 +591,10 @@ public sealed class TrainingsApiTests
                 ExitReward = 2.25m,
                 CaughtPenalty = -3.5m,
                 Penalty = -0.75m,
+                WallPenalty = -0.0001m,
                 EnemyRewards = new EnemyRewardSettings
                 {
-                    CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m,
+                    CatchReward = 1.5m, CatchBonus = 0.35m, ExitPenalty = -2.5m, Penalty = -0.45m, WallPenalty = -0.005m,
                 },
                 ThresholdPercent = null,
             },
@@ -663,6 +670,11 @@ public sealed class TrainingsApiTests
     [DataRow("""{"learns":"Enemies","enemies":{"count":1},"enemyRewards":{"catchReward":0,"catchBonus":-0.1,"exitPenalty":1,"penalty":0.001}}""",
         "enemyRewards.catchBonus", "enemyRewards.catchReward", "enemyRewards.exitPenalty", "enemyRewards.penalty")]
     [DataRow("""{"enemies":{"count":1},"caughtPenalty":0.5}""", "caughtPenalty")]
+    [DataRow("""{"learns":"Enemies","enemies":{"count":1},"wallPenalty":0}""", "wallPenalty")]
+    [DataRow("""{"enemies":{"count":1},"enemyRewards":{"wallPenalty":0}}""", "enemyRewards")]
+    [DataRow("""{"learns":"BothAtOnce","enemies":{"count":1},"wallPenalty":-1.0001,"enemyRewards":{"wallPenalty":-0.00001}}""",
+        "enemyRewards.wallPenalty", "wallPenalty")]
+    [DataRow("""{"learns":"Enemies","enemies":{"count":1},"enemyRewards":{"wallPenalty":0.1}}""", "enemyRewards.wallPenalty")]
     [DataRow("""{"stages":[{"width":10,"height":10,"withEnemies":true}]}""", "stages[0].withEnemies")]
     [DataRow("""{"learns":"Enemies","enemies":{"count":1},"stages":[{"width":10,"height":10},{"width":10,"height":10,"withEnemies":false}]}""",
         "stages[1].withEnemies")]
@@ -701,6 +713,7 @@ public sealed class TrainingsApiTests
                     Amount = EnemyAmount.Fixed(3), Distance = 7, Speed = 5, VisionRadius = -1, Brain = BrainKind.TrainedModel, ModelId = 9,
                 },
                 CaughtPenalty = -3.50m,
+                WallPenalty = -0.0050m,
                 ThresholdPercent = 41,
             },
             Stages =
@@ -721,8 +734,8 @@ public sealed class TrainingsApiTests
             """{"way":"FixedNumber","value":null,"count":3,"distance":7,"speed":5,"visionRadius":-1,"brain":"TrainedModel","modelId":9,"modelName":"Hunter","modelDeleted":true}""",
             root.GetProperty("enemies").GetRawText());
         Assert.AreEqual(
-            ("Hero", "-3.5", "41", "null", "false"),
-            (root.GetProperty("learns").GetString(), GetRaw("caughtPenalty"), GetRaw("thresholdPercent"), GetRaw("modelName"),
+            ("Hero", "-3.5", "-0.005", "41", "null", "false"),
+            (root.GetProperty("learns").GetString(), GetRaw("caughtPenalty"), GetRaw("wallPenalty"), GetRaw("thresholdPercent"), GetRaw("modelName"),
                 GetRaw("modelDeleted")));
         // The threshold of a stage without enemies is not the one of the training.
         Assert.AreSequenceEqual(
@@ -744,7 +757,7 @@ public sealed class TrainingsApiTests
             {
                 ActorBrain = BrainKind.TrainedModel,
                 ModelId = 9,
-                EnemyRewards = new EnemyRewardSettings { CatchReward = 1.50m, CatchBonus = 0.35m, ExitPenalty = -2, Penalty = -0.45m },
+                EnemyRewards = new EnemyRewardSettings { CatchReward = 1.50m, CatchBonus = 0.35m, ExitPenalty = -2, Penalty = -0.45m, WallPenalty = -0.0005m },
             },
             Sides = [new LearningSideProgress(ActorSide.Enemy, 5, HasUsableModel: true)],
             OpponentModel = new UsedModel("Runner", IsDeleted: false),
@@ -753,13 +766,13 @@ public sealed class TrainingsApiTests
         var root = training.RootElement;
         string[] names =
         [
-            "learns", "brain", "modelId", "modelName", "modelDeleted", "exitReward", "caughtPenalty", "penalty", "enemyRewards",
-            "sides", "enemies",
+            "learns", "brain", "modelId", "modelName", "modelDeleted", "exitReward", "caughtPenalty", "penalty", "wallPenalty",
+            "enemyRewards", "sides", "enemies",
         ];
         string[] expected =
         [
-            "\"Enemies\"", "\"TrainedModel\"", "9", "\"Runner\"", "false", "null", "null", "null",
-            """{"catchReward":1.5,"catchBonus":0.35,"exitPenalty":-2,"penalty":-0.45}""",
+            "\"Enemies\"", "\"TrainedModel\"", "9", "\"Runner\"", "false", "null", "null", "null", "null",
+            """{"catchReward":1.5,"catchBonus":0.35,"exitPenalty":-2,"penalty":-0.45,"wallPenalty":-0.0005}""",
             """[{"side":"Enemy","learnings":5,"hasUsableModel":true,"seesEnemies":true}]""",
             """{"way":"FixedNumber","value":null,"count":2,"distance":5,"speed":2,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false}""",
         ];

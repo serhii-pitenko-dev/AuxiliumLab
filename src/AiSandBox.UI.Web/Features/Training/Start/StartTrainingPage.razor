@@ -181,10 +181,18 @@ else
                     }
                     <RewardField Setting="SettingTexts.Penalty" Limits="form.Options.Penalty" Decimals="form.Options.RewardDecimals"
                                  @bind-Value="form.Penalty" GetError="form.GetPenaltyError" />
+                    <div class="row-group" style="flex-wrap: wrap">
+                        <RewardField Setting="SettingTexts.WallPenalty" Limits="form.Options.WallPenalty" Decimals="form.Options.WallPenaltyDecimals"
+                                     @bind-Value="form.WallPenalty" GetError="form.GetWallPenaltyError" Width="5rem" />
+                        @if (form.GetHighestWallCost(ActorSides.Hero) is { } heroCost)
+                        {
+                            <MudText Class="row-text highest-wall-cost" Typo="Typo.body2">@heroCost</MudText>
+                        }
+                    </div>
                 </div>
                 <MudText Typo="Typo.body2">
                     Every step costs its part of the minus. An exit after half of the longest episode gives
-                    <b class="halfway-reward">@Show(form.HalfwayReward)</b>.
+                    <b class="halfway-reward">@Show(form.HalfwayReward)</b>, without hits into a wall.
                 </MudText>
             }
             @if (form.EnemiesLearn)
@@ -202,11 +210,19 @@ else
                                  @bind-Value="form.ExitPenalty" GetError="form.GetExitPenaltyError" />
                     <RewardField Setting="SettingTexts.EnemyPenalty" Limits="form.Options.Penalty" Decimals="form.Options.RewardDecimals"
                                  @bind-Value="form.EnemyPenalty" GetError="form.GetEnemyPenaltyError" />
+                    <div class="row-group" style="flex-wrap: wrap">
+                        <RewardField Setting="SettingTexts.EnemyWallPenalty" Limits="form.Options.WallPenalty" Decimals="form.Options.WallPenaltyDecimals"
+                                     @bind-Value="form.EnemyWallPenalty" GetError="form.GetEnemyWallPenaltyError" Width="5rem" />
+                        @if (form.GetHighestWallCost(ActorSides.Enemy) is { } enemyCost)
+                        {
+                            <MudText Class="row-text highest-wall-cost" Typo="Typo.body2">@enemyCost</MudText>
+                        }
+                    </div>
                 </div>
                 <MudText Typo="Typo.body2">
                     Every step of an enemy costs its part of the minus. A catch after half of the longest episode gives every enemy
                     <b class="halfway-catch-reward">@Show(form.HalfwayCatchReward)</b>, and the one that catches the bonus in
-                    addition.
+                    addition, without hits into a wall.
                 </MudText>
             }
         </MudPaper>

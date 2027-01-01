@@ -47,8 +47,14 @@ public static class TrainingLimits
     public const decimal MinCatchBonus = 0;
     public const decimal MaxCatchBonus = 100;
 
-    /// <summary>Of all rewards and penalties.</summary>
+    /// <summary>Of all rewards and penalties, except for the price of a hit into a wall.</summary>
     public const int MaxRewardDecimals = 2;
+
+    /// <summary>For one hit into a wall. The largest is <see cref="MaxPenalty"/>.</summary>
+    public const decimal MinWallPenalty = -1;
+
+    /// <summary>More than of the others, because it is for one step and not for an episode.</summary>
+    public const int MaxWallPenaltyDecimals = 4;
 
     public const int MinThresholdPercent = 1;
     public const int MaxThresholdPercent = 100;
