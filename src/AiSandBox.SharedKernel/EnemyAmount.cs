@@ -3,8 +3,8 @@ using System.Globalization;
 namespace AiSandBox.SharedKernel;
 
 /// <summary>
-/// How many enemies a map gets: the only calculation of it, for Simulation, Host and the UI. Whole numbers only, so no binary
-/// fraction can change a result. The numbers are exact for every value within the limits and every size of a map.
+/// How many enemies a map gets and has room for: the only calculation of both, for Simulation, Host and the UI. Whole numbers
+/// only, so no binary fraction can change a result. The numbers are exact for every value within the limits and every size of a map.
 /// </summary>
 /// <param name="Way">What <paramref name="Value"/> means.</param>
 /// <param name="Value">
@@ -12,7 +12,7 @@ namespace AiSandBox.SharedKernel;
 /// </param>
 public sealed record EnemyAmount(EnemyWay Way, decimal Value)
 {
-    /// <summary>The most enemies on a map.</summary>
+    /// <summary>The most enemies on a map of any size. Most small maps have room for fewer, see <see cref="GetLimit"/>.</summary>
     public const int MaxCount = 50;
 
     public const decimal MaxValue = 50;

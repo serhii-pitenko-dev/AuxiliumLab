@@ -1,19 +1,19 @@
 # State: 0023-training-settings
 
-stage: implement       # spec | spec-review | preflight | plan | implement | test | review | done
+stage: test            # spec | spec-review | preflight | plan | implement | test | review | done
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0023-training-settings
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit:       # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 61cff9ba86ca3a7b0d70699b95e0db0bbfe1b915
-test round: 0          # max 6
+test round: 1          # max 6
 review round: 0        # max 6
 baseline: 3469 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- Implement T-16, then stage `test`, round 1.
+- Test round 1: the tester (all test tasks, OC-1, OC-3), the Architect OC-2 in the browser.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -40,3 +40,4 @@ updated: 2027-01-01
 - 2027-01-01: T-7 to T-9 done (`reports/implement-3.md`); build, references and 3587 unit tests green. For TT-4, TT-5, TT-6: price 0 against the base commit (AC-15) and both halves of AC-18 have no test yet. To look at with OC-2: long labels of the step penalties and the line of the price in a narrow window.
 - 2027-01-01: T-10 to T-12 done (`reports/implement-4.md`); build, references and 3636 unit tests green. Accepted: `StepRange.Hero` is the id 0; an id that is no actor of the episode is 400 `InvalidEpisodeSetup`. For TT-7, TT-8: the section "Not proven by my tests" of the report.
 - 2027-01-01: T-13 to T-15 done (`reports/implement-5.md`); build, references and 3667 unit tests green. Nothing of part D was tried in the running application yet: OC-2 needs also the keyboard in the dropdown, ring and click on 150x100, Run with enemies and a model.
+- 2027-01-01: T-16 done (`reports/implement-6.md`), all tasks implemented, 3667 unit tests green. Proposed for `.claude/rules` (the user decides at done): `EnemyAmount` also calculates the room (`frontend.md`, `shared-kernel.md`), and where the room is checked (`simulation.md`); texts in the report.

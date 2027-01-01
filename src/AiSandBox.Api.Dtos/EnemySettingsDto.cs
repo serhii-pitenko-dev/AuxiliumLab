@@ -14,14 +14,14 @@ public sealed record EnemySettingsDto
     public string? Way { get; init; }
 
     /// <summary>
-    /// How many, with the way FixedNumber. A map gets fewer when there is no room for them. Must be omitted with another way and
-    /// when the map is not generated, also 0: then the enemies are those of the map.
+    /// How many, with the way FixedNumber. More than the map has room for are refused; a single map can still get fewer, because of
+    /// its blocks. Must be omitted with another way and when the map is not generated, also 0: then the enemies are those of the map.
     /// </summary>
     public int? Count { get; init; }
 
     /// <summary>
-    /// With every other way, and required there. The number for a map follows from it, at most the maximum of
-    /// <see cref="EnemyOptionsDto.Count"/>. Must be omitted with FixedNumber, also 0.
+    /// With every other way, and required there. The number for a map follows from it, and the map must have room for it, as for
+    /// <see cref="Count"/>. Must be omitted with FixedNumber, also 0.
     /// </summary>
     public decimal? Value { get; init; }
 
