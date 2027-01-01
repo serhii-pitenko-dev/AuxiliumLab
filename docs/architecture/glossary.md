@@ -20,6 +20,14 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Observation | What an actor knows before a step: its position, the steps left, its previous result, the grid size and the visible cells; input to a DecisionMaker. | |
 | Setting of the enemies | A way and a value, from which the number of enemies on a map is calculated (`EnemyAmount`), rounded to the nearest whole number and at least 1 when the value is above 0. *Fixed number*: the value, on every map. *% of cells*: this percent of all cells. *Per 10x10, by area*: the value for every 100 cells, the same numbers as *% of cells*. *Per 10x10, by side*: the value on 10x10; twice the width and height gives twice as many. | The number of enemies: at most 50 on a map |
 | Vision radius | How far an actor sees, in cells; a setting of the episode. -1: the whole map, also behind blocks; 0: only its own cell. | |
+| Ability | Something that an actor can use or not at every step, when it is switched on for its side: running, shouting. | Characteristic: a value that always applies, such as speed, vision or stamina |
+| Running | Ability: a move that uses one half-step instead of two, so an actor makes up to twice as many steps in the rest of its turn. Costs stamina. | Speed |
+| Half-step | The unit in which a turn is counted: a turn has 2 x speed of them. | Step |
+| Stamina, stock | What running, and a shout with a price, use up. Comes back in turns without running. An actor has a stock only when something can use it. | |
+| Exhausted | An actor that begins its turn with a stock of 0. It stands for the whole turn; its one *automatic* step has no decision. | *Stay*, which a brain chooses |
+| Shout | Ability of an enemy: every other actor within its radius, which blocks make smaller, hears from which of the eight directions it comes. | |
+| Vision angle | How wide an actor sees around the direction of its last move: 90, 180 or 360 degrees. | Vision radius |
+| Decision, applied step | What the brain chose, and what happened. They differ when a choice was not possible. | |
 | Visible cell | A cell that an actor sees: within its vision radius and not hidden behind an object that is not transparent. | Explored cell |
 | Explored cell | A cell that the hero has seen in the episode up to the shown step. Only for the viewer. | Visible cell; the memory of a brain |
 | Freshness | How long ago an actor was last seen in a cell, as a number for a model: 1 now, 0 after 10 turns. | |

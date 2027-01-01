@@ -27,7 +27,7 @@ Rules:
 | 0023 | Training settings: enemies by hand for every stage, smaller maps, enemies must fit, a penalty for a hit into a wall; one chosen actor with the probabilities of its moves in the player | 0021 |
 | 0024 | Wider use of Codex as a reviewer: where it reviews more than specs, with which triggers and budget; changes the workflow, not the program | |
 | 0022 | Experiments: 2 to 10 trainings in which only the chosen settings differ, started together and compared in one table | 0019, 0021, 0023 |
-| 0017 | A new ability of the actors with stamina (running) | 0014 |
+| 0017 | Abilities: running with stamina, shouts of the enemies that the others hear, a cone of vision; for hero and enemies, also in trainings | 0014, 0022, 0023 |
 | 0018 | The other algorithms of Stable-Baselines3 for discrete actions, chosen for the hero and for the enemies in runs, series and the viewer | 0014, 0017 |
 | 0020 | Saving charts that the user has set up in the statistics (optional, for later; how they are saved is open) | 0019 |
 | 0016 | Ready map in the UI: start a series from a step of a recording or from a map given as JSON (optional, for later) | 0014 |
