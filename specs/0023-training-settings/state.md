@@ -1,7 +1,7 @@
 # State: 0023-training-settings
 
-stage: review          # spec | spec-review | preflight | plan | implement | test | review | done
-status: in progress
+stage: done            # spec | spec-review | preflight | plan | implement | test | review | done
+status: complete
 mode: interactive      # interactive | batch
 branch: feature/0023-training-settings
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -13,7 +13,7 @@ baseline: 3469 tests in 6 projects, all green
 updated: 2027-01-01
 
 ## Next step
-- Manual check AC-32 with the user (first backup and migration of the local database, only after their yes), then done and the merge after their go-ahead.
+- None. Minor left: RV-1. AC-32 was waived by the user, not checked. Proposed texts for `.claude/rules` in `reports/implement-6.md` wait for the answer of the user.
 - In the summary for the user: recordings with probabilities take 2.25 times the bytes in the database (4.2 to 9.4 MB for 100 episodes), 8% more memory; the UI has no dark theme.
 
 ## Findings
@@ -26,7 +26,7 @@ updated: 2027-01-01
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
 |---|---|---|
-| AC-32 | New training with both sides learning: read the labels of the two kinds of penalty. Run with enemies: choose an enemy, read journal and panel | pending |
+| AC-32 | New training with both sides learning: read the labels of the two kinds of penalty. Run with enemies: choose an enemy, read journal and panel | waived 2027-01-01 |
 
 ## Blocker
 - None.
@@ -51,3 +51,4 @@ updated: 2027-01-01
 - 2027-01-01: test round 2: TD-1, TD-2 confirmed, OC-2 complete; affected passed: ec37e595a5e46671b91463eb0195247064451ec7
 - 2027-01-01: review round 1: approve, RV-1 minor.
 - 2027-01-01: full run passed: 4,026 tests on bdf4c5d; `check` exit 0; `spec.md` files equal to `main`.
+- 2027-01-01: local database backed up and migrated on the word of the user; AC-32 waived by the user ("I will not test anything for now"); merge into main on their word.
