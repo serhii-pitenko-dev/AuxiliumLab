@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AiSandBox.Host.Validation;
 using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using FluentValidation;
@@ -32,6 +33,10 @@ internal static class InvalidRequest
     /// </summary>
     public static ValidationProblem ToProblem(InvalidEpisodeSetupException exception) =>
         ToProblem([(exception.Setting, exception.Message)], exception.Code);
+
+    /// <summary>The same for an experiment: every error names its variants, in the fields of the request of an experiment.</summary>
+    public static ValidationProblem ToProblem(InvalidExperimentException exception) =>
+        ToProblem(ExperimentErrors.Get(exception), exception.Code);
 
     private static ValidationProblem ToProblem(IEnumerable<(string Path, string Message)> errors, string code) =>
         TypedResults.ValidationProblem(

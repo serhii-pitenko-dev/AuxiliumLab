@@ -208,6 +208,9 @@ internal sealed partial class InMemorySeriesStore
     {
         Id = training.Id,
         Name = training.Name,
+        Experiment = training.ExperimentId is { } experimentId
+            ? new TrainingExperiment(experimentId, experiments[experimentId].Name, training.Variant!.Value)
+            : null,
         State = training.State,
         Settings = training.Settings,
         Seed = training.Seed,

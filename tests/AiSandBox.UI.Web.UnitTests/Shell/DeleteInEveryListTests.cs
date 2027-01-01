@@ -433,6 +433,7 @@ public sealed class DeleteInEveryListTests
     {
         Id = id,
         Name = $"Training {id}",
+        Experiment = null,
         State = TrainingStates.Completed,
         Sides = [ActorSides.Hero],
         CurrentStage = null,

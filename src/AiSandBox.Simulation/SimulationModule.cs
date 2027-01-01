@@ -21,6 +21,7 @@ using AiSandBox.Simulation.Application.Commands.StopSeries;
 using AiSandBox.Simulation.Application.Experiments;
 using AiSandBox.Simulation.Application.LiveRuns;
 using AiSandBox.Simulation.Application.Queries.GetDefaultThreads;
+using AiSandBox.Simulation.Application.Queries.GetExperiment;
 using AiSandBox.Simulation.Application.Queries.GetLiveRun;
 using AiSandBox.Simulation.Application.Queries.GetLiveRunState;
 using AiSandBox.Simulation.Application.Queries.GetLiveRunSteps;
@@ -31,6 +32,7 @@ using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
 using AiSandBox.Simulation.Application.Queries.GetTrainingPoints;
+using AiSandBox.Simulation.Application.Queries.ListExperiments;
 using AiSandBox.Simulation.Application.Queries.ListModels;
 using AiSandBox.Simulation.Application.Queries.ListPresets;
 using AiSandBox.Simulation.Application.Queries.ListRecordingIds;
@@ -111,6 +113,8 @@ public static class SimulationModule
         services.AddSingleton<IStartExperiment, StartExperimentHandler>();
         services.AddSingleton<IStopExperiment, StopExperimentHandler>();
         services.AddSingleton<IDeleteExperiment, DeleteExperimentHandler>();
+        services.AddSingleton<IGetExperiment, GetExperimentHandler>();
+        services.AddSingleton<IListExperiments, ListExperimentsHandler>();
         services.AddSingleton<IGetTraining, GetTrainingHandler>();
         services.AddSingleton<IListTrainings, ListTrainingsHandler>();
         services.AddSingleton<IListTrainingIds, ListTrainingIdsHandler>();
@@ -137,6 +141,8 @@ public static class SimulationModule
         services.AddSingleton<IStartedTrainingReader, TrainingReader>();
         services.AddSingleton<IModelToPlayReader, TrainingReader>();
         services.AddSingleton<IStartedExperimentReader, ExperimentReader>();
+        services.AddSingleton<IGetExperimentReader, ExperimentReader>();
+        services.AddSingleton<IListExperimentsReader, ExperimentReader>();
 
         // Also registers the context itself as a scoped service, which the migration runner and dotnet ef use.
         services.AddDbContextFactory<SimulationDbContext>(options => options

@@ -23,7 +23,7 @@ internal static class ExperimentValidator
         CheckNumbers(command);
         var varying = command.VaryingSettings;
         CheckEnemyValues(command);
-        ForEachVariant(command.Variants, variant =>
+        ForEachVariant(varying, command.Variants, variant =>
         {
             TrainingSettingsValidator.CheckCommon(variant.Settings);
             return true;
@@ -34,9 +34,10 @@ internal static class ExperimentValidator
 
         // Once, so that the variants have the same ones. An error belongs to the variant that they are made from.
         var stages = command.Stages ?? ForEachVariant(
+            varying,
             settings.Take(1),
             first => ProposedStages.Create(TrainingLimits.DefaultWidth, TrainingLimits.DefaultHeight, first))[0];
-        ForEachVariant(settings, item =>
+        ForEachVariant(varying, settings, item =>
         {
             TrainingSettingsValidator.CheckStages(item, stages);
             return true;
@@ -48,11 +49,12 @@ internal static class ExperimentValidator
     /// Does the same for every variant. Of each the first error counts; those at the same setting are one error with all their
     /// variants.
     /// </summary>
+    /// <param name="varying">Those of the command.</param>
     /// <param name="variants">From the first one on.</param>
     /// <param name="get">Throws an <see cref="InvalidEpisodeSetupException"/> when the variant is not valid.</param>
     /// <exception cref="InvalidExperimentException">At least one is not valid.</exception>
     public static IReadOnlyList<TResult> ForEachVariant<TVariant, TResult>(
-        IEnumerable<TVariant> variants, Func<TVariant, TResult> get)
+        IReadOnlyList<VaryingSetting> varying, IEnumerable<TVariant> variants, Func<TVariant, TResult> get)
     {
         var results = new List<TResult>();
         var errors = new List<(int Variant, InvalidEpisodeSetupException Error)>();
@@ -76,35 +78,37 @@ internal static class ExperimentValidator
                     group.Key,
                     string.Join(' ', group.Select(item => item.Error.Message).Distinct()),
                     [.. group.Select(item => item.Variant)])),
-            ]);
+            ],
+            varying);
     }
 
     private static void CheckNumbers(StartExperimentCommand command)
     {
+        var varying = command.VaryingSettings;
         if (command.Variants.Count is < ExperimentLimits.MinVariants or > ExperimentLimits.MaxVariants)
         {
             throw Invalid(
+                varying,
                 nameof(command.Variants),
                 $"has {command.Variants.Count} variants, but must have from {ExperimentLimits.MinVariants} to "
                 + $"{ExperimentLimits.MaxVariants}");
         }
 
-        var varying = command.VaryingSettings;
         if (varying.Count == 0)
         {
-            throw Invalid(nameof(command.VaryingSettings), "is empty, but at least one setting must vary");
+            throw Invalid(varying, nameof(command.VaryingSettings), "is empty, but at least one setting must vary");
         }
 
         foreach (var setting in varying)
         {
             if (!Enum.IsDefined(setting))
             {
-                throw Invalid(nameof(command.VaryingSettings), $"has the unknown setting {setting}");
+                throw Invalid(varying, nameof(command.VaryingSettings), $"has the unknown setting {setting}");
             }
 
             if (varying.Count(other => other == setting) > 1)
             {
-                throw Invalid(nameof(command.VaryingSettings), $"has {setting} more than once");
+                throw Invalid(varying, nameof(command.VaryingSettings), $"has {setting} more than once");
             }
         }
     }
@@ -112,9 +116,10 @@ internal static class ExperimentValidator
     /// <summary>Before the other checks: a variant without enemies would have other settings than those with them.</summary>
     private static void CheckEnemyValues(StartExperimentCommand command)
     {
-        if (command.VaryingSettings.Contains(VaryingSetting.EnemyValue))
+        var varying = command.VaryingSettings;
+        if (varying.Contains(VaryingSetting.EnemyValue))
         {
-            ForEachVariant(command.Variants, variant =>
+            ForEachVariant(varying, command.Variants, variant =>
             {
                 var amount = variant.Settings.Enemies.Amount;
                 var setting = EnemyRules.GetSettingOfValue(amount);
@@ -142,7 +147,8 @@ internal static class ExperimentValidator
             };
             if (!possible.Contains(setting) || !hasEffect)
             {
-                throw Invalid(nameof(StartExperimentCommand.VaryingSettings), $"has {setting}, which has no meaning in these trainings");
+                throw Invalid(
+                    varying, nameof(StartExperimentCommand.VaryingSettings), $"has {setting}, which has no meaning in these trainings");
             }
         }
     }
@@ -162,7 +168,8 @@ internal static class ExperimentValidator
                     nameof(StartExperimentCommand.Variants),
                     "Variants differ in a setting that is not one of those that vary.",
                     others),
-            ]);
+            ],
+            varying);
         }
 
         // That of a model follows from the model.
@@ -209,6 +216,7 @@ internal static class ExperimentValidator
         };
     }
 
-    private static InvalidExperimentException Invalid(string setting, string problem) =>
-        new([new ExperimentError(setting, $"{setting} {problem}.", [])]);
+    private static InvalidExperimentException Invalid(
+        IReadOnlyList<VaryingSetting> varying, string setting, string problem) =>
+        new([new ExperimentError(setting, $"{setting} {problem}.", [])], varying);
 }

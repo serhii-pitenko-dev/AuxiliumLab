@@ -25,4 +25,10 @@ public sealed record TrainingDefaultsDto
     public required EnemyRewardsDto? EnemyRewards { get; init; }
 
     public required int? ThresholdPercent { get; init; }
+
+    /// <summary>
+    /// The names of all settings that can have another value in every variant of an experiment of such trainings, in the order in
+    /// which they are offered.
+    /// </summary>
+    public required IReadOnlyList<string> VaryingSettings { get; init; }
 }

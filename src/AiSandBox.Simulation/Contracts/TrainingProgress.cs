@@ -7,6 +7,9 @@ public sealed record TrainingProgress
 
     public required string Name { get; init; }
 
+    /// <summary>Null when it was started alone.</summary>
+    public required TrainingExperiment? Experiment { get; init; }
+
     public required TrainingState State { get; init; }
 
     public required TrainingSettings Settings { get; init; }

@@ -1,12 +1,14 @@
 using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Commands.StartExperiment;
+using AiSandBox.Simulation.Application.Queries.GetExperiment;
+using AiSandBox.Simulation.Application.Queries.ListExperiments;
 using AiSandBox.Simulation.Contracts;
 using AiSandBox.Simulation.Domain;
 
 namespace AiSandBox.Simulation.UnitTests;
 
 /// <summary>The experiments. They never change, so they are not copied.</summary>
-internal sealed partial class InMemorySeriesStore : IStartedExperimentReader
+internal sealed partial class InMemorySeriesStore : IStartedExperimentReader, IGetExperimentReader, IListExperimentsReader
 {
     private readonly Dictionary<long, Experiment> experiments = [];
     private long lastExperimentId;
@@ -49,6 +51,54 @@ internal sealed partial class InMemorySeriesStore : IStartedExperimentReader
     {
         CheckAvailable();
         return Task.FromResult(FindStartedExperiment(requestKey));
+    }
+
+    Task<SavedExperiment?> IGetExperimentReader.FindAsync(long id, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            return Task.FromResult(experiments.GetValueOrDefault(id) is { } found
+                ? new SavedExperiment(
+                    found.Id,
+                    found.Name,
+                    found.VariantCount,
+                    found.VaryingSettings,
+                    found.Created,
+                    [
+                        .. trainings.Values.Where(training => training.ExperimentId == id)
+                            .OrderBy(training => training.Variant).Select(ToSavedTraining),
+                    ])
+                : null);
+        }
+    }
+
+    Task<ExperimentList> IListExperimentsReader.ListAsync(int skip, int take, CancellationToken cancellationToken)
+    {
+        CheckAvailable();
+        lock (gate)
+        {
+            return Task.FromResult(new ExperimentList(
+                [
+                    .. experiments.Values
+                        .OrderByDescending(item => item.Created).ThenByDescending(item => item.Id).Skip(skip).Take(take)
+                        .Select(item => new ExperimentSummary(
+                            item.Id,
+                            item.Name,
+                            item.VaryingSettings,
+                            item.Created,
+                            new ExperimentStatus(
+                                item.VariantCount,
+                                Count(item.Id, TrainingState.Queued),
+                                Count(item.Id, TrainingState.Running),
+                                Count(item.Id, TrainingState.Completed),
+                                Count(item.Id, TrainingState.Failed)))),
+                ],
+                experiments.Count));
+        }
+
+        int Count(long id, TrainingState state) =>
+            trainings.Values.Count(training => training.ExperimentId == id && training.State == state);
     }
 
     private StartedExperiment? FindStartedExperiment(string requestKey)

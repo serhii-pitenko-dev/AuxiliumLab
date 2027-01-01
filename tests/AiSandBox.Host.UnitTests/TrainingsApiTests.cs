@@ -18,6 +18,7 @@ public sealed class TrainingsApiTests
     {
         Id = 7,
         Name = "Mine",
+        Experiment = null,
         State = TrainingState.Failed,
         // As the database gives them back.
         Settings = new TrainingSettings { ExitReward = 2.50m, Penalty = -1.00m, WallPenalty = 0.0000m, ThresholdPercent = 80 },
@@ -71,7 +72,7 @@ public sealed class TrainingsApiTests
 
         Assert.AreEqual(
             """
-            {"id":7,"name":"Mine","state":"Failed","learns":"Hero","learningsPerPhase":null,
+            {"id":7,"name":"Mine","experiment":null,"state":"Failed","learns":"Hero","learningsPerPhase":null,
             "sides":[{"side":"Hero","learnings":3,"hasUsableModel":false,"seesEnemies":false}],
             "blockSharePercent":20,"actorSpeed":3,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false,
             "enemies":{"way":"FixedNumber","value":null,"count":0,"distance":5,"speed":2,"visionRadius":5,"brain":null,"modelId":null,"modelName":null,"modelDeleted":false},
@@ -91,7 +92,7 @@ public sealed class TrainingsApiTests
             await host.GetAsync($"{Path}/7", TestContext.CancellationToken));
         Assert.AreEqual(
             """
-            {"items":[{"id":8,"name":"Next","state":"Queued","sides":["Hero"],"currentStage":null,"created":"2026-12-22T10:00:00+00:00",
+            {"items":[{"id":8,"name":"Next","experiment":{"id":3,"name":"Exits","variant":2},"state":"Queued","sides":["Hero"],"currentStage":null,"created":"2026-12-22T10:00:00+00:00",
             "runningSeconds":0,"points":4,"queue":{"before":2,"heldBy":{"kind":"Series","id":3,"name":null,"state":"Interrupted"}}}],"total":9}
             """.ReplaceLineEndings(""),
             await host.GetAsync($"{Path}?skip=1&take=2", TestContext.CancellationToken));
@@ -917,6 +918,7 @@ public sealed class TrainingsApiTests
                     {
                         Id = 8,
                         Name = "Next",
+                        Experiment = new TrainingExperiment(3, "Exits", 2),
                         State = TrainingState.Queued,
                         Settings = new TrainingSettings(),
                         CurrentStage = null,

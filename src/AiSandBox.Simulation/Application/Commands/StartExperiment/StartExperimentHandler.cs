@@ -99,6 +99,7 @@ internal sealed class StartExperimentHandler(
         var used = await ModelsToUse.FindAsync(
             unitOfWork, [.. valid.Settings.Select(item => (item.ModelId, item.Enemies.ModelId))], cancellationToken);
         var settings = ExperimentValidator.ForEachVariant(
+            command.VaryingSettings,
             valid.Settings.Zip(used, command.Variants),
             variant => variant.Second.AddRadiusTo(variant.First, variant.Third.UseRadiusOfModel));
 

@@ -4,10 +4,15 @@ namespace AiSandBox.Simulation.Contracts;
 
 /// <summary>An experiment cannot be started like this.</summary>
 /// <param name="errors">At least one, and at most one for a setting.</param>
-public sealed class InvalidExperimentException(IReadOnlyList<ExperimentError> errors)
+/// <param name="varyingSettings">Those of the command: an error of one of them belongs to its values in the variants.</param>
+public sealed class InvalidExperimentException(
+    IReadOnlyList<ExperimentError> errors, IReadOnlyList<VaryingSetting> varyingSettings)
     : AppException(ErrorCodes.InvalidEpisodeSetup, string.Join(' ', errors.Select(Describe)))
 {
     public IReadOnlyList<ExperimentError> Errors { get; } = errors;
+
+    /// <summary>In the order of the command.</summary>
+    public IReadOnlyList<VaryingSetting> VaryingSettings { get; } = varyingSettings;
 
     private static string Describe(ExperimentError error) => error.Variants.Count == 0
         ? error.Message

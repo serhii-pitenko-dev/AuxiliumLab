@@ -125,6 +125,7 @@ public sealed class TrainingsPageTests
     {
         Id = id,
         Name = $"Training {id}",
+        Experiment = null,
         State = state,
         Sides = [ActorSides.Hero],
         CurrentStage = null,

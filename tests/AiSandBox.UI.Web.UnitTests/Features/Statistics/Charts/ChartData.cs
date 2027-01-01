@@ -35,6 +35,7 @@ internal static class ChartData
     {
         Id = id,
         Name = $"Training number {id}",
+        Experiment = null,
         State = state,
         Sides = sides is [] ? [ActorSides.Hero] : sides,
         CurrentStage = null,

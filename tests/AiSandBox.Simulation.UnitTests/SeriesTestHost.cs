@@ -3,11 +3,13 @@ using AiSandBox.Simulation.Application.Commands.StartExperiment;
 using AiSandBox.Simulation.Application.Commands.StartLiveRun;
 using AiSandBox.Simulation.Application.Commands.StartTraining;
 using AiSandBox.Simulation.Application.LiveRuns;
+using AiSandBox.Simulation.Application.Queries.GetExperiment;
 using AiSandBox.Simulation.Application.Queries.GetRecording;
 using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
 using AiSandBox.Simulation.Application.Queries.GetTrainingPoints;
+using AiSandBox.Simulation.Application.Queries.ListExperiments;
 using AiSandBox.Simulation.Application.Queries.ListModels;
 using AiSandBox.Simulation.Application.Queries.ListPresets;
 using AiSandBox.Simulation.Application.Queries.ListRecordingIds;
@@ -82,6 +84,8 @@ internal sealed class SeriesTestHost : IAsyncDisposable
             .AddSingleton<IStartedTrainingReader>(Store)
             .AddSingleton<IModelToPlayReader>(Store)
             .AddSingleton<IStartedExperimentReader>(Store)
+            .AddSingleton<IGetExperimentReader>(Store)
+            .AddSingleton<IListExperimentsReader>(Store)
             .AddSingleton(provider =>
             {
                 IEpisodeRunner real = ActivatorUtilities.CreateInstance<EpisodeRunner>(provider);
@@ -158,6 +162,12 @@ internal sealed class SeriesTestHost : IAsyncDisposable
     public Task StopExperimentAsync(long id) => Limit(Get<IStopExperiment>().ExecuteAsync(id, CancellationToken.None));
 
     public Task DeleteExperimentAsync(long id) => Limit(Get<IDeleteExperiment>().ExecuteAsync(id, CancellationToken.None));
+
+    public Task<ExperimentProgress> GetExperimentAsync(long id) =>
+        Limit(Get<IGetExperiment>().ExecuteAsync(id, CancellationToken.None));
+
+    public Task<ExperimentList> ListExperimentsAsync(int skip = 0, int take = 100) =>
+        Limit(Get<IListExperiments>().ExecuteAsync(skip, take, CancellationToken.None));
 
     public Task<TrainingProgress> GetTrainingAsync(long id) =>
         Limit(Get<IGetTraining>().ExecuteAsync(id, CancellationToken.None));
