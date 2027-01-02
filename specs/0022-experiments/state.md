@@ -1,11 +1,11 @@
 # State: 0022-experiments
 
-stage: review
-status: in progress
+stage: done
+status: waiting for user
 mode: interactive      # interactive | batch
 branch: feature/0022-experiments
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
-reviewed commit: 4e3b5f6 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
+reviewed commit: 294d320 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 4e9eab5b9b16a85c4fc12c99db505371aaceb264   # HEAD after the dependency merges; the reviewer diffs against it
 test round: 4          # max 6
 review round: 3        # max 6
@@ -13,7 +13,7 @@ baseline: 3702 tests in 6 projects, all green
 updated: 2027-01-02
 
 ## Next step
-- Full run and review round 3 (only TD-5, tests only) at the same time, then done, merge and push.
+- AC-28 by the user, after the holiday period; then `status: complete`. It needs the migration of the local database (backup and a yes of the user first).
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -66,3 +66,4 @@ updated: 2027-01-02
 - 2027-01-02: full run on cdfa75a: 14 of 4480 failed, all on the count of applied migrations (TD-5), log in `.git/full-tests/`. The affected runs had not included these classes (`-Classes TrainingStorageTests`). Numbers raised by one by the Architect
 - 2027-01-02: TD-5: the columns are added to the shared list `SavedRows.LaterColumnsOfTrainings` (renamed). Affected tests, base 4e3b5f6, `MigrationRunnerTests` and the 9 changed classes: exit 0, 28 passed; after it only a comment changed
 - 2027-01-02, the user again in the project chat, on merge and push of 0022: "1-й и 2-й пункт я подтверждаю сразу все. Заранее."
+- 2027-01-02: review round 3: approve. Full run on 294d320: exit 0. Done except for AC-28, which the user has postponed; merge and push as approved by the user
