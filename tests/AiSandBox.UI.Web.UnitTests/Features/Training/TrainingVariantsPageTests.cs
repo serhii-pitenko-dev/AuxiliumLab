@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
@@ -9,6 +10,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
 
 namespace AiSandBox.UI.Web.UnitTests.Features.Training;
 
@@ -136,6 +138,54 @@ public sealed class TrainingVariantsPageTests
         Assert.AreSequenceEqual([1, 5, 10], experiment.Settings!.Single()!.Numbers!);
         Assert.IsNull(experiment.Training!.ExitReward);
         Assert.Contains("Experiment Exits is started with 3 trainings.", page.Markup);
+    }
+
+    /// <summary>
+    /// AC-1 and AC-4: the common value of the enemies was emptied, or set to 0, between off and on. It does not count while the value
+    /// varies, so the page has the same fields and sends the same as without this detour.
+    /// </summary>
+    [TestMethod]
+    [DataRow("Hero", "")]
+    [DataRow("Enemies", "")]
+    [DataRow("Enemies", "0")]
+    [DataRow("BothInTurns", "")]
+    public async Task CommonValueOfTheEnemiesDoesNotCountWhileItVaries(string learns, string common)
+    {
+        var (expectedFields, expected) = await StartAsync(hasDetour: false);
+        var (fields, experiment) = await StartAsync(hasDetour: true);
+
+        Assert.AreSequenceEqual(expectedFields, fields);
+        Assert.AreEqual(expected, experiment);
+        Assert.AreEqual((7, 1), (sent[1].Experiment.Training!.Enemies!.Distance, sent[1].Experiment.Training!.Enemies!.Speed));
+
+        async Task<(List<string?> Fields, string Experiment)> StartAsync(bool hasDetour)
+        {
+            await using var context = CreateContext();
+            var page = context.RenderPage<StartTrainingPage>();
+            await page.SetAsync(Count, "3");
+            var mode = page.FindComponents<MudSelect<string>>()
+                .Single(select => select.FindAll("input[aria-label='Who learns']").Count == 1);
+            await page.InvokeAsync(() => mode.Instance.SelectOption(learns));
+            await page.SetAsync("Min distance to hero at start", "7");
+            await page.SetAsync("Enemy speed", "1");
+            await SwitchAsync(page, true);
+            await AddAsync(page, Count);
+            await page.SetAsync(Cell(Count, 1), "1");
+            await page.SetAsync(Cell(Count, 2), "2");
+            await page.SetAsync("Enemies of stage 2", "4");
+            if (hasDetour)
+            {
+                await SwitchAsync(page, false);
+                await page.SetAsync(Count, common);
+                await SwitchAsync(page, true);
+            }
+
+            var fields = page.FindAll("input[aria-label]").Select(input => input.GetAttribute("aria-label")).ToList();
+            var starts = sent.Count;
+            page.Click("Start 2 trainings");
+            page.WaitForAssertion(() => Assert.HasCount(starts + 1, sent));
+            return (fields, JsonSerializer.Serialize(sent[^1].Experiment));
+        }
     }
 
     /// <summary>AC-2: the field has its value from before when the row goes.</summary>

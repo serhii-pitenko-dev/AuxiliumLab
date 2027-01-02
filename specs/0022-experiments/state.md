@@ -1,19 +1,19 @@
 # State: 0022-experiments
 
-stage: implement
+stage: test
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0022-experiments
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit: d026760 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 4e9eab5b9b16a85c4fc12c99db505371aaceb264   # HEAD after the dependency merges; the reviewer diffs against it
-test round: 2          # max 6
+test round: 3          # max 6
 review round: 1        # max 6
 baseline: 3702 tests in 6 projects, all green
 updated: 2027-01-02
 
 ## Next step
-- RV-1 (implementer), then test round 3 (affected tests, base 9fbb378), review round 2 (changes since d026760), full run, done, merge and push.
+- Test round 3 (tester, base 9fbb378), then review round 2 (changes since d026760), full run, done, merge and push.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -22,7 +22,7 @@ updated: 2027-01-02
 | TD-2 | test 1 | minor | Requirement 7: the text *One start seed for all variants* wraps away from the seed field | fixed |
 | TD-3 | test 1 | minor | Looks: state and time left run together, 1 px trace left of the fixed column, *Add setting* lower than its neighbour | fixed |
 | TD-4 | test 2 | minor | A wrong text in *Seed* disappears when *Several variants* is switched (caused by the fix of TD-2); fix and test are proposed in `reports/test-2.md` | fixed |
-| RV-1 | review 1 | major | The value of the enemies varies and the common value is emptied: the other settings of the enemies are not shown and not sent, Host takes its defaults (`reports/review-1.md`) | open |
+| RV-1 | review 1 | major | The value of the enemies varies and the common value is emptied: the other settings of the enemies are not shown and not sent, Host takes its defaults (`reports/review-1.md`) | fixed (to verify) |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -57,3 +57,4 @@ updated: 2027-01-02
 - 2027-01-02: the user said to go on ("Продолжаем имплементацию.")
 - 2027-01-02: review round 1: changes required, RV-1 (major)
 - 2027-01-02, the user: no manual tests until the holiday period has ended; AC-28 stays pending and does not hold up the work. Decision card of the coordinator, answered by the user: until Monday 2027-01-04, 01:00, finished specs (0022, 0017, 0018) may be merged and pushed without a separate question, only after an approved review and a full run without errors. Not covered: the migration of the local database
+- 2027-01-02: RV-1 fixed (`reports/implement-10.md`). Accepted: with the value of the enemies in the table a change to *Hero* sets an empty common value to 1, as the other modes do

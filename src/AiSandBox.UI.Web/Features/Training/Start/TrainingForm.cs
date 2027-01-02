@@ -78,8 +78,12 @@ public sealed class TrainingForm
 
     internal SideBrains EnemyBrains { get; }
 
-    /// <summary>The training with the common values, which decide what the form shows.</summary>
-    internal TrainingConditions Conditions => new(allOptions, Mode, EnemyWay, WithoutVaryingModels(), stages);
+    /// <summary>
+    /// The training with the common values, which decide what the form shows. While the value of the enemies varies, there are some,
+    /// whatever the common one is.
+    /// </summary>
+    internal TrainingConditions Conditions => new(
+        allOptions, Mode, EnemyWay, WithoutVaryingModels(), stages, Varies(VaryingSettings.EnemyValue));
 
     /// <summary>Everything that would be started now: the one training, or one for every variant.</summary>
     internal IReadOnlyList<TrainingConditions> Trainings =>
@@ -456,7 +460,10 @@ public sealed class TrainingForm
         BlockSharePercent = options.Training.BlockSharePercent.Default,
     };
 
-    /// <summary>A mode that needs enemies gets one when there is none.</summary>
+    /// <summary>
+    /// A mode that needs enemies gets one when there is none. So does every mode while their value varies: a common 0 from a mode that
+    /// was not possible without enemies would otherwise take away their rows.
+    /// </summary>
     /// <param name="learns">The name of one of <see cref="TrainingOptionsDto.Modes"/>.</param>
     internal void SetMode(string learns)
     {
@@ -1096,12 +1103,16 @@ public sealed class TrainingForm
         return $"{EnemyWay} {values.BlockSharePercent} {values.EnemyDistance}: {GetMaps(ToDto())}";
     }
 
+    /// <summary>
+    /// Only here the common value of the enemies counts also while it varies: without enemies their rows go, that of the value too.
+    /// While it is empty, nobody knows yet whether there will be any.
+    /// </summary>
     private void RemoveRowsThatDoNotFit()
     {
         if (Variants.IsOn)
         {
-            // While the value of the enemies is empty, nobody knows yet whether there will be any.
-            Variants.RemoveWhatDoesNotFit([.. GetPossible(EnemyValue is null ? Mode.WithEnemies : Meaning)], EnemyWay);
+            var meaning = EnemyValue is null or > 0 ? Mode.WithEnemies : Mode.WithoutEnemies ?? Mode.WithEnemies;
+            Variants.RemoveWhatDoesNotFit([.. GetPossible(meaning)], EnemyWay);
         }
     }
 

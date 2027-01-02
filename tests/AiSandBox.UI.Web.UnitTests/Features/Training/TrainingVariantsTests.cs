@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 using AiSandBox.Tests.Shared;
@@ -202,6 +203,103 @@ public sealed class TrainingVariantsTests
         Assert.HasCount(1, form.Variants.Rows);
         form.SetEnemyValue(0);
         AssertRemoved([VaryingSettings.EnemyDistance], []);
+    }
+
+    /// <summary>
+    /// AC-1 and AC-4: the common value of the enemies counts for nothing while it varies, also when it was emptied (or set to 0 where
+    /// it cannot be without enemies) between off and on. So the form shows and sends the same as without this detour.
+    /// </summary>
+    [TestMethod]
+    [DataRow("Hero", null)]
+    [DataRow("Enemies", null)]
+    [DataRow("Enemies", 0)]
+    [DataRow("BothInTurns", null)]
+    [DataRow("BothInTurns", 0)]
+    [DataRow("BothAtOnce", null)]
+    public async Task CommonValueOfTheEnemiesDoesNotCountWhileItVaries(string learns, int? common)
+    {
+        form.SetEnemyValue(3);
+        form.SetMode(learns);
+        (form.EnemyDistance, form.EnemyVisionRadius, form.CaughtPenalty) = (7, 6, -2);
+        form.ChooseForEnemies(new BrainChoice("Random"), models);
+        form.Stages[1].TypedEnemyCount = 2;
+        form.Stages[2].IsMarked = false;
+        Add(VaryingSettings.EnemyValue, 1, 2);
+        Add(VaryingSettings.EnemySpeed, 1, 2);
+        var expected = await ObserveAsync();
+
+        form.SetHasVariants(false);
+        form.SetEnemyValue(common);
+        form.SetHasVariants(true);
+
+        Assert.IsEmpty(form.Variants.Removed);
+        Assert.AreEqual(expected, await ObserveAsync());
+
+        // A new row begins with the common value of a training with enemies.
+        if (learns is "Hero" or "Enemies")
+        {
+            Assert.AreEqual(30, Add(VaryingSettings.ThresholdPercent).Cells[0].Number);
+            form.KeepThreshold();
+            Assert.AreEqual(30, form.Conditions.Values.OwnThresholdPercent);
+        }
+
+        async Task<string> ObserveAsync()
+        {
+            await form.StartAsync();
+            return JsonSerializer.Serialize(new
+            {
+                sent[^1].Experiment,
+                form.Name,
+                form.HasEnemies,
+                form.HasMarks,
+                form.ThresholdWithoutEnemies,
+                form.ThresholdPercent,
+                form.SizeOfExperiment,
+                form.RemarkOfTypedNumbers,
+                form.NeedsProposal,
+                form.CanPropose,
+                Settings = form.AvailableSettings.ToList(),
+                WithEnemies = form.Stages.Select(stage => stage.WithEnemies).ToList(),
+            });
+        }
+    }
+
+    /// <summary>The rules for the marks and the typed numbers hold without a common value too.</summary>
+    [TestMethod]
+    public void MarksAndTypedNumbersAreCheckedWhenOnlyTheVariantsHaveEnemies()
+    {
+        form.SetEnemyValue(3);
+        Add(VaryingSettings.EnemyValue, 1, 2);
+        form.SetHasVariants(false);
+        form.SetEnemyValue(null);
+        form.SetHasVariants(true);
+
+        form.Stages.ToList().ForEach(stage => stage.TypedEnemyCount = 2);
+        Assert.StartsWith("No effect: every stage with enemies has a typed number.", form.GetVariantsError());
+        form.Stages.ToList().ForEach(stage => stage.IsMarked = false);
+        Assert.AreEqual("At least one stage must have enemies.", form.GetMarksError());
+    }
+
+    /// <summary>A common 0 that does not count takes no enemies away when a mode is chosen that is possible without them.</summary>
+    [TestMethod]
+    public void VaryingEnemiesStayWhenOnlyTheHeroLearnsFromNowOn()
+    {
+        form.SetEnemyValue(3);
+        form.SetMode("Enemies");
+        Add(VaryingSettings.EnemyValue, 1, 2);
+        Add(VaryingSettings.EnemyDistance, 3, 4);
+        form.SetHasVariants(false);
+        form.SetEnemyValue(0);
+        form.SetHasVariants(true);
+
+        form.SetMode("Hero");
+        AssertRemoved([], [VaryingSettings.EnemyValue, VaryingSettings.EnemyDistance]);
+        Assert.IsTrue(form.HasEnemies);
+
+        // Nothing has changed in between.
+        form.SetHasVariants(false);
+        form.SetHasVariants(true);
+        AssertRemoved([], [VaryingSettings.EnemyValue, VaryingSettings.EnemyDistance]);
     }
 
     /// <summary>AC-2.</summary>
