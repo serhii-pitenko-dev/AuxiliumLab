@@ -1,7 +1,7 @@
 # State: 0022-experiments
 
 stage: review
-status: paused by the user
+status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0022-experiments
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
@@ -10,10 +10,10 @@ base commit: 4e9eab5b9b16a85c4fc12c99db505371aaceb264   # HEAD after the depende
 test round: 2          # max 6
 review round: 1        # max 6
 baseline: 3702 tests in 6 projects, all green
-updated: 2027-01-01
+updated: 2027-01-02
 
 ## Next step
-- Paused by the user on 2027-01-01 at 23:28; go on only after the user says so. Then: review round 1 (not started yet): reviewer, base 4e9eab5b9b16a85c4fc12c99db505371aaceb264, commit `HEAD`, findings TD-1 to TD-4 to confirm, review focus of the plan. After it the full run, AC-28 by the user, done.
+- Review round 1 (running): reviewer, base 4e9eab5b9b16a85c4fc12c99db505371aaceb264, commit `HEAD`, findings TD-1 to TD-4 to confirm, review focus of the plan. After it the full run, AC-28 by the user, done.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -52,3 +52,4 @@ updated: 2027-01-01
 - 2027-01-01: test round 2 (`reports/test-2.md`): TD-1 to TD-3 fixed, TD-4 (minor) new. affected passed: fd4755ff09a34dbeab92e21620a07fb462773072
 - 2027-01-01: TD-4 fixed (`reports/implement-9.md`) with the test `WrongSeedStaysAfterTheSwitch`, which failed before the fix. affected passed: 9fbb37873a37adeb66eaf4812b0107d1184cc7f6 (base 64bb13b, `TrainingStorageTests`, exit 0, run by the Architect). The scratch Host and its database container are removed
 - To tell the user at the end: games are shown as *2 to 5* (see above); only the light theme was checked; AC-28 needs the migration of the local database (backup and a yes first) or a scratch Host
+- 2027-01-02: the user said to go on ("Продолжаем имплементацию.")
