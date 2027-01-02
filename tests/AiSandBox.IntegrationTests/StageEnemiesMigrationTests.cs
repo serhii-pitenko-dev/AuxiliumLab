@@ -67,7 +67,7 @@ public sealed class StageEnemiesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 3), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 4), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         await using var trainer = await ScriptedTrainer.StartAsync(call => call.PlayAsync(Model, (number, game) => 1 + ((number + game) % 9)));
         await using var scenario = SeriesScenario.StartWithoutWaiting(database, Token, new() { ["Trainer:Address"] = trainer.Address });
         scenario.Brain.Know(SeedOfTraining ^ 0x547261696E696E67, 40_000);

@@ -51,7 +51,7 @@ public sealed class TrainingPhasesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 7), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 8), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         foreach (var (rows, expected, actual) in OldRows.Zip(before, await ReadOldRowsAsync()))
         {
             Assert.AreSequenceEqual(expected, actual, rows);

@@ -1,19 +1,19 @@
 # State: 0022-experiments
 
-stage: review
+stage: test
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0022-experiments
 from: main             # main (plus merged dependency branches) | batch/<yyyy-MM-dd-HHmm>
 reviewed commit: 4e3b5f6 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 4e9eab5b9b16a85c4fc12c99db505371aaceb264   # HEAD after the dependency merges; the reviewer diffs against it
-test round: 3          # max 6
+test round: 4          # max 6
 review round: 2        # max 6
 baseline: 3702 tests in 6 projects, all green
 updated: 2027-01-02
 
 ## Next step
-- Full run (`engineering/full-tests.ps1 run`), then done, merge and push.
+- TD-5: affected tests (base 4e3b5f6), a short review of the fix, the full run again, then done, merge and push.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -24,6 +24,7 @@ updated: 2027-01-02
 | TD-4 | test 2 | minor | A wrong text in *Seed* disappears when *Several variants* is switched (caused by the fix of TD-2); fix and test are proposed in `reports/test-2.md` | fixed |
 | RV-1 | review 1 | major | The value of the enemies varies and the common value is emptied: the other settings of the enemies are not shown and not sent, Host takes its defaults (`reports/review-1.md`) | fixed |
 | RV-2 | review 2 | minor | A negative common value of the enemies, set with the switch off, still removes their rows (`reports/review-2.md`, with a fix) | minor-left |
+| TD-5 | full run | major | 14 older migration tests expect one migration less: their numbers were not raised for the migration of 0022 (only `MigrationRunnerTests` was). Tests only | fixed (to verify) |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |
@@ -62,3 +63,4 @@ updated: 2027-01-02
 - 2027-01-02: test round 3 (`reports/test-3.md`): RV-1 fixed, no new defects. affected passed: d145dc070694b0c29d660dae0b5f9348dd331999
 - Outside this feature, seen by the tester with a standing clock: two equal error notifications with exactly the same time make `NotificationDrawer.razor` throw (`@key="entry"`). Not changed here; tell the user
 - 2027-01-02: review round 2: approve. RV-2 (minor) stays open
+- 2027-01-02: full run on cdfa75a: 14 of 4480 failed, all on the count of applied migrations (TD-5), log in `.git/full-tests/`. The affected runs had not included these classes (`-Classes TrainingStorageTests`). Numbers raised by one by the Architect

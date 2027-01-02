@@ -61,7 +61,7 @@ public sealed class EnemiesMigrationTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 9), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 10), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         var after = await ReadOldRowsAsync();
         foreach (var (rows, expected, actual) in OldRows.Zip(before, after))
         {

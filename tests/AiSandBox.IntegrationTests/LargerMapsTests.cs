@@ -222,7 +222,7 @@ public sealed class LargerMapsTests
 
         var run = await MigrationRunner.RunAsync(database, Token);
 
-        Assert.AreEqual((0, 10), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
+        Assert.AreEqual((0, 11), (run.ExitCode, run.GetApplied("Simulation")), run.Output);
         Assert.AreSequenceEqual(trainings, await ReadAsync("trainings item ORDER BY id", NewTrainingColumns));
         Assert.AreSequenceEqual(stages, await ReadAsync("training_stages item ORDER BY training_id, number", $"width,height,with_enemies,latest_caught,{SavedRows.LaterColumnsOfStages}"));
         Assert.AreSequenceEqual(models, await ReadAsync("trained_models item", "side"));
