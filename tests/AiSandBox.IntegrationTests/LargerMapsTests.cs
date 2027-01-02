@@ -293,7 +293,7 @@ public sealed class LargerMapsTests
     private const string NewTrainingColumns =
         "enemy_way,enemy_value,learns,learnings_per_phase,actor_brain,model_id,enemy_count,enemy_distance,enemy_speed,enemy_vision_radius,enemy_brain,enemy_model_id,"
         + "caught_penalty,enemy_catch_reward,enemy_catch_bonus,enemy_exit_penalty,enemy_penalty,hero_learnings,enemy_learnings,"
-        + "hero_model_stage,enemy_model_stage,deleted_opponent_name," + SavedRows.WallPenaltiesOfTrainings;
+        + "hero_model_stage,enemy_model_stage,deleted_opponent_name," + SavedRows.LaterColumnsOfTrainings;
 
     private const string TrainerJson =
         """{"Versions": {"torch": "2.16.0"}, "LearningParameters": {"gamma": "0.99"}}""";

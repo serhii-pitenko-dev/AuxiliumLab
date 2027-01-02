@@ -19,7 +19,7 @@ public sealed class TrainingPhasesMigrationTests
     /// <summary>With xmin where no migration must write. Trainings, series and presets get the way of the enemies (feature 0021).</summary>
     private static readonly string[] OldRows =
     [
-        $"SELECT (to_jsonb(item) - '{{learnings_per_phase,enemy_way,enemy_value,{SavedRows.WallPenaltiesOfTrainings}}}'::text[])::text FROM simulation.trainings item ORDER BY id",
+        $"SELECT (to_jsonb(item) - '{{learnings_per_phase,enemy_way,enemy_value,{SavedRows.LaterColumnsOfTrainings}}}'::text[])::text FROM simulation.trainings item ORDER BY id",
         $"SELECT concat_ws(' ', to_jsonb(item) - '{{{SavedRows.LaterColumnsOfStages}}}'::text[], xmin) FROM simulation.training_stages item ORDER BY training_id, number",
         "SELECT concat_ws(' ', to_jsonb(item), xmin) FROM simulation.trained_models item ORDER BY training_id",
         $"SELECT (to_jsonb(item) - '{{enemy_way,enemy_value,{SavedRows.ProbabilitiesOfSeries}}}'::text[])::text FROM simulation.series item ORDER BY id",

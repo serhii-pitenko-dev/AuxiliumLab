@@ -18,8 +18,11 @@ internal static class SavedRows
     /// <summary>All columns that the stages of trainings got from feature 0021 on. Null in all rows of before.</summary>
     public const string LaterColumnsOfStages = CollisionsOfStages + ",typed_enemy_count,games_with_fewer_enemies";
 
-    /// <summary>The columns of feature 0023 in trainings. 0 in the rows of before for a side that learns, otherwise null.</summary>
-    public const string WallPenaltiesOfTrainings = "wall_penalty,enemy_wall_penalty";
+    /// <summary>
+    /// All columns that trainings got from feature 0023 on. The penalties are 0 in the rows of before for a side that learns; all
+    /// others are null there.
+    /// </summary>
+    public const string LaterColumnsOfTrainings = "wall_penalty,enemy_wall_penalty,experiment_id,variant";
 
     /// <summary>The column of feature 0023 in series. False in the rows of before that record, otherwise null.</summary>
     public const string ProbabilitiesOfSeries = "recording_with_probabilities";
