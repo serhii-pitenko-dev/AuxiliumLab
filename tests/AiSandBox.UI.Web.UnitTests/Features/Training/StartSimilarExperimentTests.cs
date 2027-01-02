@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AiSandBox.Api.Dtos;
 using AiSandBox.SharedKernel;
 using AiSandBox.UI.Web.Api;
@@ -79,6 +80,40 @@ public sealed class StartSimilarExperimentTests
                 Seed = -7,
             },
             training with { Stages = null });
+    }
+
+    /// <summary>Requirements 1 and 21: the common value of the enemies does not count, also when it is changed with the switch off.</summary>
+    [TestMethod]
+    [DataRow("Enemies", "")]
+    [DataRow("Enemies", "0")]
+    [DataRow("Hero", "")]
+    public async Task ChangedCommonValueOfVaryingEnemiesChangesNothing(string learns, string common)
+    {
+        if (learns == "Hero")
+        {
+            experiment = ExperimentData.Create(
+                [VaryingSettings.EnemyValue, VaryingSettings.CaughtPenalty], [(1, CreateOfHero(11, 1, -2)), (2, CreateOfHero(12, 2, -3))]);
+        }
+
+        var start = $"Start {experiment.Variants.Count} trainings";
+        await using var context = CreateContext();
+        var page = Render(context);
+        page.Click(start);
+        page.WaitForAssertion(() => Assert.HasCount(1, sent));
+
+        await page.Find(".variants input[type=checkbox]").ChangeAsync(false);
+        await page.SetAsync("Enemies: the value", common);
+        await page.Find(".variants input[type=checkbox]").ChangeAsync(true);
+
+        // Two equal refusals at the same moment of the fake clock would be one notification twice.
+        await context.AdvanceAsync(page, 1);
+        page.Click(start);
+
+        page.WaitForAssertion(() => Assert.HasCount(2, sent));
+        Assert.AreEqual(JsonSerializer.Serialize(sent[0]), JsonSerializer.Serialize(sent[1]));
+        Assert.AreEqual((6, 3, 9), (
+            sent[1].Training!.Enemies!.Distance, sent[1].Training!.Enemies!.Speed, sent[1].Training!.Enemies!.VisionRadius));
+        Assert.AreEqual(6, sent[1].Training!.Stages![1]!.EnemyCount);
     }
 
     /// <summary>A radius that varies has none at the model, and the common one is there when another brain is chosen.</summary>
@@ -183,6 +218,22 @@ public sealed class StartSimilarExperimentTests
 
         page.WaitForAssertion(() => Assert.HasCount(3, page.GetRows(Stages)));
         Assert.HasCount(1, page.FindAll("button").Where(button => button.TextContent.Trim() == "Start"));
+    }
+
+    private static TrainingDto CreateOfHero(long id, decimal value, decimal caught)
+    {
+        var training = Create(id, "Random", null, 7, value, 0);
+        return training with
+        {
+            Learns = "Hero",
+            Brain = null,
+            Enemies = training.Enemies with { Brain = "Random" },
+            ExitReward = 2,
+            CaughtPenalty = caught,
+            Penalty = -1,
+            WallPenalty = 0,
+            EnemyRewards = null,
+        };
     }
 
     private static TrainingDto Create(long id, string brain, long? model, int radius, decimal value, decimal bonus) =>

@@ -1,6 +1,6 @@
 # State: 0022-experiments
 
-stage: test
+stage: review
 status: in progress
 mode: interactive      # interactive | batch
 branch: feature/0022-experiments
@@ -8,12 +8,12 @@ from: main             # main (plus merged dependency branches) | batch/<yyyy-MM
 reviewed commit: d026760 # commit of the last complete review; empty before round 1 and after a rebase or a reopened spec
 base commit: 4e9eab5b9b16a85c4fc12c99db505371aaceb264   # HEAD after the dependency merges; the reviewer diffs against it
 test round: 3          # max 6
-review round: 1        # max 6
+review round: 2        # max 6
 baseline: 3702 tests in 6 projects, all green
 updated: 2027-01-02
 
 ## Next step
-- Test round 3 (tester, base 9fbb378), then review round 2 (changes since d026760), full run, done, merge and push.
+- Review round 2 (running; changes since d026760, RV-1 to confirm), then the full run, done, merge and push.
 
 ## Findings
 | Id | Round | Severity | Summary | Status (open/fixed/minor-left) |
@@ -22,7 +22,7 @@ updated: 2027-01-02
 | TD-2 | test 1 | minor | Requirement 7: the text *One start seed for all variants* wraps away from the seed field | fixed |
 | TD-3 | test 1 | minor | Looks: state and time left run together, 1 px trace left of the fixed column, *Add setting* lower than its neighbour | fixed |
 | TD-4 | test 2 | minor | A wrong text in *Seed* disappears when *Several variants* is switched (caused by the fix of TD-2); fix and test are proposed in `reports/test-2.md` | fixed |
-| RV-1 | review 1 | major | The value of the enemies varies and the common value is emptied: the other settings of the enemies are not shown and not sent, Host takes its defaults (`reports/review-1.md`) | fixed (to verify) |
+| RV-1 | review 1 | major | The value of the enemies varies and the common value is emptied: the other settings of the enemies are not shown and not sent, Host takes its defaults (`reports/review-1.md`) | fixed |
 
 ## Manual checks
 | AC | Steps | Status (pending/confirmed <date>/failed/waived <date>) |

@@ -264,6 +264,83 @@ public sealed class TrainingVariantsTests
         }
     }
 
+    /// <summary>AC-1: switched off, an empty common value or 0 is sent as if there were no table, whose row has enemies.</summary>
+    [TestMethod]
+    [DataRow("Hero", null)]
+    [DataRow("Hero", 0)]
+    [DataRow("Enemies", null)]
+    [DataRow("Enemies", 0)]
+    public async Task SwitchedOffTheCommonValueOfTheEnemiesCounts(string learns, int? common)
+    {
+        List<string> trainings = [];
+        api.StartTraining = (training, _, _) =>
+        {
+            trainings.Add(JsonSerializer.Serialize(training));
+            return Task.FromResult(new TrainingStartedDto(3, "Mine", 5));
+        };
+        var plain = new TrainingForm(
+            TestData.Options, TestData.ProposedStages, new CommandSender(api, new FakeTimeProvider(TestData.Now)));
+        foreach (var filled in new[] { plain, form })
+        {
+            filled.SetEnemyValue(3);
+            filled.SetMode(learns);
+            filled.EnemyDistance = 7;
+        }
+
+        Add(VaryingSettings.EnemyValue, 1, 2);
+        Add(VaryingSettings.EnemySpeed, 1, 2);
+        form.SetHasVariants(false);
+        plain.SetEnemyValue(common);
+        form.SetEnemyValue(common);
+        await plain.StartAsync();
+        await form.StartAsync();
+
+        Assert.HasCount(2, trainings);
+        Assert.AreEqual(trainings[0], trainings[1]);
+        Assert.AreEqual(
+            (plain.HasEnemies, plain.HasMarks, plain.NeedsEnemies, plain.ThresholdPercent, plain.Name),
+            (form.HasEnemies, form.HasMarks, form.NeedsEnemies, form.ThresholdPercent, form.Name));
+        Assert.AreEqual(plain.GetEnemyValueError(common), form.GetEnemyValueError(common));
+    }
+
+    /// <summary>AC-6: the last proposal was without enemies, and only the variants have some.</summary>
+    [TestMethod]
+    public async Task ProposalHasTheValuesOfTheFirstVariantWithoutACommonValue()
+    {
+        form.SetEnemyValue(3);
+        Add(VaryingSettings.EnemyValue, 4, 9);
+        form.SetHasVariants(false);
+        form.SetEnemyValue(null);
+        form.SetHasVariants(true);
+        List<ProposedStagesQueryDto> asked = [];
+
+        await form.FollowSettingsAsync(query =>
+        {
+            asked.Add(query);
+            return Task.FromResult(TestData.ProposedStages);
+        });
+
+        Assert.AreEqual(4, asked.Single().EnemyValue);
+        Assert.IsFalse(form.NeedsProposal);
+    }
+
+    /// <summary>AC-7: what Host refuses of the enemies stands at its field, also without a common value.</summary>
+    [TestMethod]
+    public async Task RefusalOfTheEnemiesStandsAtItsFieldWithoutACommonValue()
+    {
+        form.SetEnemyValue(3);
+        Add(VaryingSettings.EnemyValue, 1, 2);
+        form.SetHasVariants(false);
+        form.SetEnemyValue(null);
+        form.SetHasVariants(true);
+        api.StartExperiment = (_, _, _) => throw TestData.Refused("training.enemies.distance", "Not this one.");
+
+        Assert.IsNull(await form.StartAsync());
+
+        Assert.AreEqual("Not this one.", form.GetEnemyDistanceError(form.EnemyDistance));
+        Assert.IsEmpty(form.UnplacedErrors);
+    }
+
     /// <summary>The rules for the marks and the typed numbers hold without a common value too.</summary>
     [TestMethod]
     public void MarksAndTypedNumbersAreCheckedWhenOnlyTheVariantsHaveEnemies()
