@@ -58,3 +58,5 @@ updated: 2027-01-02
 - 2027-01-02: review round 1: changes required, RV-1 (major)
 - 2027-01-02, the user: no manual tests until the holiday period has ended; AC-28 stays pending and does not hold up the work. Decision card of the coordinator, answered by the user: until Monday 2027-01-04, 01:00, finished specs (0022, 0017, 0018) may be merged and pushed without a separate question, only after an approved review and a full run without errors. Not covered: the migration of the local database
 - 2027-01-02: RV-1 fixed (`reports/implement-10.md`). Accepted: with the value of the enemies in the table a change to *Hero* sets an empty common value to 1, as the other modes do
+- 2027-01-02: test round 3 (`reports/test-3.md`): RV-1 fixed, no new defects. affected passed: d145dc070694b0c29d660dae0b5f9348dd331999
+- Outside this feature, seen by the tester with a standing clock: two equal error notifications with exactly the same time make `NotificationDrawer.razor` throw (`@key="entry"`). Not changed here; tell the user
