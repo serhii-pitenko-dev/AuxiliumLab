@@ -40,9 +40,9 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Episode | One run of the world from start to an end condition. | |
 | Series | N episodes run with the same settings, for statistics; each episode has its own seed, and its own generated map unless the series has a ready map. Waits in a queue, one runs at a time. After a restart it is `Interrupted` until the user resumes it; then only the unfinished episodes are run. | Training |
 | Series states | `Queued`, `Running`, `Stopped` (by the user), `Interrupted` (Host or the database went down), `Completed`, `Failed` (because of errors). | State (of the world) |
-| Stop, stop all | The user stops one series, or the running, interrupted and all queued ones; saved results are kept, and a stopped series can be resumed. Of a live run (*Stop simulation*): Host ends the episode, and its steps stay in memory to be watched. | Cancel |
+| Stop, stop all | The user stops one series, or the running, interrupted and all queued ones; saved results are kept, and a stopped series can be resumed. Of a live run (*Stop simulation*): Host ends the episode, and its steps stay in memory to be watched. Of an experiment: deletes its variants that wait or run and keeps those that have ended. | Cancel |
 | Resume | The user puts a stopped or interrupted series back into the queue; only episodes without a saved result are run. | |
-| Cancel | The user deletes a series with all its results and recordings from the database, in any state. Of a live run: Host ends it, if it still plays, and forgets it; a series saved from it stays. Of a training: deletes it with all its data and its models. | Stop |
+| Cancel | The user deletes a series with all its results and recordings from the database, in any state. Of a live run: Host ends it, if it still plays, and forgets it; a series saved from it stays. Of a training: deletes it with all its data and its models. Of an experiment (*Delete experiment*): the same for all its trainings. | Stop |
 | Series seed | The value from which, with the episode number, the seed of every episode of a series is derived. | Seed (of an episode) |
 | Episode number | The position of an episode in its series, from 1. | |
 | Failed episode | An episode ended by an exception; it has no result. | A lost episode (turn limit reached or caught), which is a valid result |
@@ -64,9 +64,9 @@ Living document. Use these terms in specs, plans, code and reviews. When a spec 
 | Executions | The page of the UI with all series, their states and commands. It shows either the *series runs* or the *live runs* (series made by saving a live run). | |
 | Training | A model, or one of each side, learns by playing episodes, in stages. Waits in the same queue as the series. `Queued`, `Running`, `Completed`, `Failed`; never resumed: an interrupted one becomes `Failed`. The user can only cancel it. | Series |
 | Stage | A row in the list of a training: one map size from 2x1 to 150x100, with its own number of episodes and turn limit, and perhaps a typed number of enemies. Sizes can repeat. The model goes on from stage to stage. | |
-| Largest stage | The stage with the most cells, the first of several; it gives a training its default name. | The last stage |
+| Largest stage | The stage with the most cells, the first of several; it gives a training or an experiment its default name. | The last stage |
 | Joint training | A training in which the hero and the enemies both learn, in turns or at once; it makes two models. | |
-| Experiment | 2 to 10 trainings, started together under one name, that differ only in the settings chosen to vary. Each is an ordinary training; they are compared in one table. | Series; *same conditions* |
+| Experiment | 2 to 10 trainings, started together under one name, that differ only in the settings chosen to vary. Each is an ordinary training; they are compared in one table. It is deleted with its last training. | Series; *same conditions* |
 | Variant | One training of an experiment, with its number from 1 and its own values of the settings that vary. The number stays when the training is renamed or another variant is deleted. | Stage |
 | Phase | In a joint training in turns: the time in which one side learns and the other only plays. | Stage |
 | Rollout | The decisions of one side that the trainer has collected since its last learning. The model learns from it once, then it is dropped. | Journal; recording |

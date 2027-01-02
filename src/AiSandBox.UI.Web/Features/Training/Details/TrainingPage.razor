@@ -50,6 +50,10 @@ else
             }
         </MudText>
         <QueuePlace Place="training.Queue" />
+        @if (training.Experiment is { } experiment)
+        {
+            <MudText Typo="Typo.body2">Experiment: <ExperimentLink Experiment="experiment" /></MudText>
+        }
         @if (TrainingTexts.GetReasonNotToRun(training) is { } reason)
         {
             <MudText Typo="Typo.body2">@reason</MudText>

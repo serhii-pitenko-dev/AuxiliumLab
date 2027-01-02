@@ -68,6 +68,23 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
     public Task CancelTrainingAsync(long id, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Delete, $"api/trainings/{id}", body: null, cancellationToken);
 
+    public Task<PagedListDto<ExperimentSummaryDto>> GetExperimentsAsync(
+        int skip, int take, CancellationToken cancellationToken) =>
+        GetAsync<PagedListDto<ExperimentSummaryDto>>($"api/experiments?skip={skip}&take={take}", cancellationToken);
+
+    public Task<ExperimentDto> GetExperimentAsync(long id, CancellationToken cancellationToken) =>
+        GetAsync<ExperimentDto>($"api/experiments/{id}", cancellationToken);
+
+    public Task<ExperimentStartedDto> StartExperimentAsync(
+        StartExperimentDto experiment, string requestKey, CancellationToken cancellationToken) =>
+        StartAsync<ExperimentStartedDto>("api/experiments", experiment, requestKey, cancellationToken);
+
+    public Task StopExperimentAsync(long id, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Post, $"api/experiments/{id}/stop", body: null, cancellationToken);
+
+    public Task DeleteExperimentAsync(long id, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Delete, $"api/experiments/{id}", body: null, cancellationToken);
+
     public Task<IReadOnlyList<ModelDto>> GetModelsAsync(CancellationToken cancellationToken) =>
         GetAsync<IReadOnlyList<ModelDto>>("api/models", cancellationToken);
 
@@ -287,6 +304,10 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
             SeriesIds = problem?.SeriesIds ?? [],
             PresetNames = problem?.PresetNames ?? [],
             TrainingNames = problem?.TrainingNames ?? [],
+            Variants = problem?.Variants ?? [],
+            TakenExperimentName = problem is { Name: { } name, IsOfTraining: { } isOfTraining }
+                ? new TakenExperimentName(name, isOfTraining)
+                : null,
         };
     }
 
@@ -302,5 +323,8 @@ internal sealed class ApiClient(HttpClient http) : IApiClient
         IReadOnlyDictionary<string, string[]>? Errors,
         IReadOnlyList<long>? SeriesIds,
         IReadOnlyList<string>? PresetNames,
-        IReadOnlyList<string>? TrainingNames);
+        IReadOnlyList<string>? TrainingNames,
+        IReadOnlyList<VariantInUseDto>? Variants,
+        string? Name,
+        bool? IsOfTraining);
 }

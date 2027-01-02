@@ -19,6 +19,11 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
     /// <summary>Called for every try to start a training. Returns the exception to throw, null to accept it.</summary>
     public Func<Exception?> OnOpen { get; set; } = () => null;
 
+    /// <summary>Called before <see cref="Status"/> is read for an answer. Can wait.</summary>
+    public Func<Task> OnStatus { get; set; } = () => Task.CompletedTask;
+
+    /// <summary>Called when a training closes its session: what it has saved by itself is saved, but its run has not ended.</summary>
+    public Func<Task> OnClose { get; set; } = () => Task.CompletedTask;
 
     public Func<Turn, ActorAction> Choose { get; set; } = GoToExit;
 
@@ -56,7 +61,11 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
 
     public Task UntilOpenedAsync(int count) => watch.UntilAsync(() => Sessions.Count >= count, $"{count} trainings opened");
 
-    public Task<TrainerStatus> GetStatusAsync(CancellationToken cancellationToken) => Task.FromResult(Status);
+    public async Task<TrainerStatus> GetStatusAsync(CancellationToken cancellationToken)
+    {
+        await OnStatus();
+        return Status;
+    }
 
     public Task<ITrainerSession> OpenAsync(TrainerStart start, CancellationToken cancellationToken)
     {
@@ -184,11 +193,11 @@ internal sealed class TestTrainer(StateWatch watch) : ITrainer
                 learned);
         }
 
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
             IsDisposed = true;
             trainer.Pulse();
-            return ValueTask.CompletedTask;
+            await trainer.OnClose();
         }
 
         private void CountEnds(TrainerStep step)

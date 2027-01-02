@@ -39,6 +39,13 @@ public sealed class SettingTextsTests
     }
 
     [TestMethod]
+    public void UnknownVaryingSettingKeepsItsName()
+    {
+        Assert.AreEqual("NewSetting", SettingTexts.GetVaryingLabel("NewSetting"));
+        Assert.IsNull(SettingTexts.FindVarying("NewSetting"));
+    }
+
+    [TestMethod]
     public void NamesOfTheCodeAreWordsAndOthersStayAsTheyAre()
     {
         Assert.AreEqual("Both in turns", NameTexts.GetMode("BothInTurns"));

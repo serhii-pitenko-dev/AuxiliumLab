@@ -1,0 +1,42 @@
+@* The place of a common field whose setting can vary. While it does, the field gives way to one that only says so: its value does not
+   count then, whatever it is. *@
+@if (IsReplaced)
+{
+    <FieldPlace Setting="Text" Layout="FieldLayout.Row" Width="@Width" MaxWidth="@MaxWidth" IsLocked="true" Hint="@Reason">
+        <MudTextField T="string" @attributes="context" Value="@("varies")" Disabled="true" />
+    </FieldPlace>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public TrainingForm Form { get; set; } = null!;
+
+    /// <summary>One of <see cref="Api.VaryingSettings"/>.</summary>
+    [Parameter, EditorRequired]
+    public string Setting { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public SettingText Text { get; set; } = null!;
+
+    [Parameter]
+    public string Width { get; set; } = "3.75rem";
+
+    [Parameter]
+    public string? MaxWidth { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    private bool IsReplaced => Form.Varies(Setting) || HasOnlyModels;
+
+    private bool HasOnlyModels =>
+        VaryingField.Of(Setting) is { IsVisionRadius: true, Side: { } side } && Form.PlaysOnlyWithModels(side);
+
+    private string Reason => Form.Varies(Setting)
+        ? "The values are in the table of the variants"
+        : "The one of the model of each variant";
+}

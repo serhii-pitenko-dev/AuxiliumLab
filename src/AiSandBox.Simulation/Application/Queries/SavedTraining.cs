@@ -9,6 +9,9 @@ internal sealed record SavedTraining
 
     public required string Name { get; init; }
 
+    /// <summary>Null when it was started alone.</summary>
+    public required TrainingExperiment? Experiment { get; init; }
+
     public required TrainingState State { get; init; }
 
     public required TrainingSettings Settings { get; init; }
@@ -50,12 +53,16 @@ internal sealed record SavedTraining
     /// <summary>Not a column: calculated from the whole queue.</summary>
     public QueuePlace? Queue { get; init; }
 
+    /// <summary>Exact, over all stages.</summary>
+    public TimeSpan RunningTime => new(Stages.Sum(stage => stage.RunningTime.Ticks));
+
     /// <param name="timeLeft">Is not saved.</param>
     public TrainingProgress ToProgress(TimeLeft? timeLeft) => new()
     {
         Id = Id,
         TimeLeft = timeLeft,
         Name = Name,
+        Experiment = Experiment,
         State = State,
         Settings = Settings,
         Seed = Seed,
@@ -65,7 +72,7 @@ internal sealed record SavedTraining
         Started = Started,
         Ended = Ended,
         RunningSeconds = GetRunningSeconds(),
-        SecondsPerEpisode = EpisodeTime.GetSeconds(GetRunningTime(), Stages.Sum(stage => stage.Episodes)),
+        SecondsPerEpisode = EpisodeTime.GetSeconds(RunningTime, Stages.Sum(stage => stage.Episodes)),
         Points = Points,
         ThresholdNotReached = ThresholdNotReached,
         Failure = Failure,
@@ -80,6 +87,7 @@ internal sealed record SavedTraining
     {
         Id = Id,
         Name = Name,
+        Experiment = Experiment,
         State = State,
         Settings = Settings,
         CurrentStage = Stages.LastOrDefault(stage => stage.State != TrainingStageState.Waiting)?.ToProgress(),
@@ -98,9 +106,7 @@ internal sealed record SavedTraining
             side, learnings, State is TrainingState.Completed or TrainingState.Failed && modelStage is not null);
     }
 
-    private long GetRunningSeconds() => GetRunningTime().Ticks / TimeSpan.TicksPerSecond;
-
-    private TimeSpan GetRunningTime() => new(Stages.Sum(stage => stage.RunningTime.Ticks));
+    private long GetRunningSeconds() => RunningTime.Ticks / TimeSpan.TicksPerSecond;
 }
 
 internal sealed record SavedStage

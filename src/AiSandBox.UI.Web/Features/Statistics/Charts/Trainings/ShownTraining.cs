@@ -12,7 +12,9 @@ namespace AiSandBox.UI.Web.Features.Statistics.Charts.Trainings;
 /// <param name="color">A number of <see cref="ChartColors"/>. It stays until the training is removed.</param>
 /// <param name="name">Null when it is not known yet.</param>
 /// <param name="sides">Those that learn, the hero first. Null when they are not known yet.</param>
-public sealed class ShownTraining(long id, int color, string? name = null, IReadOnlyList<string>? sides = null)
+/// <param name="variant">The number in its experiment. Null when it is in none or not known yet.</param>
+public sealed class ShownTraining(
+    long id, int color, string? name = null, IReadOnlyList<string>? sides = null, int? variant = null)
 {
     /// <summary>Not the ones that are shown: when a training is added by its address, its sides are not known yet.</summary>
     private readonly HashSet<string> hidden = [];
@@ -23,6 +25,15 @@ public sealed class ShownTraining(long id, int color, string? name = null, IRead
 
     /// <summary>As it was at the last read.</summary>
     public string Name { get; private set; } = name ?? "Training";
+
+    /// <summary>The saved number in its experiment, which a new name does not change.</summary>
+    public int? Variant { get; private set; } = variant;
+
+    /// <summary>For the legend: <c>Trial v2, variant 10, id 12</c>. Only the name can be shortened.</summary>
+    public string ShortText => ChartTexts.GetShortName(Name, id, Mark);
+
+    /// <summary>The same with the whole name, for the tooltip.</summary>
+    public string FullText => ChartTexts.GetFullName(Name, id, Mark);
 
     /// <summary>Null when they are not known yet.</summary>
     public IReadOnlyList<string>? Sides { get; private set; } = sides;
@@ -44,6 +55,8 @@ public sealed class ShownTraining(long id, int color, string? name = null, IRead
     /// <summary>The sides with a line, the hero first.</summary>
     public IReadOnlyList<string> ShownSides => [.. (Sides ?? []).Where(IsShown)];
 
+    private string Mark => Variant is { } number ? $", variant {number}" : "";
+
     public bool IsShown(string side) => !hidden.Contains(side);
 
     public void Show(string side) => hidden.Remove(side);
@@ -59,6 +72,7 @@ public sealed class ShownTraining(long id, int color, string? name = null, IRead
     public void Take(TrainingDto training, IReadOnlyList<TrainingPointDto> points, int after)
     {
         Name = training.Name;
+        Variant = training.Experiment?.Variant;
         Sides = [.. training.Sides.Select(side => side.Side)];
         Stages = training.Stages;
         if (after == 0)

@@ -13,6 +13,10 @@
     else
     {
         @ChildContent(Attributes)
+        @if (HasHiddenHint)
+        {
+            <span hidden id="@HintId">@Hint</span>
+        }
     }
 </SettingHelp>
 
@@ -62,6 +66,9 @@
     [Parameter, EditorRequired]
     public RenderFragment<IReadOnlyDictionary<string, object?>> ChildContent { get; set; } = null!;
 
+    /// <summary>For screen readers; the tooltip has it too.</summary>
+    private bool HasHiddenHint => Layout == FieldLayout.Cell && !IsHintPinned && Hint is not null;
+
     private string HelpId => $"{id}-help";
 
     private string HintId => $"{id}-hint";
@@ -75,10 +82,11 @@
     {
         FieldLayout.Compact => "compact-field",
         FieldLayout.Row => "compact-field row-field",
+        FieldLayout.Cell => "cell-field",
         _ => null,
     };
 
-    private string? Style => MaxWidth is not null ? $"flex: 1 1 {Width}; max-width: {MaxWidth}"
+    private string? Style => MaxWidth is not null && Layout != FieldLayout.Cell ? $"flex: 1 1 {Width}; max-width: {MaxWidth}"
         : Layout == FieldLayout.Row || Width is null ? null
         : $"width: {Width}";
 
@@ -88,11 +96,11 @@
         ["Label"] = Layout switch
         {
             FieldLayout.Compact => Setting.ShortLabel,
-            FieldLayout.Row => null,
+            FieldLayout.Row or FieldLayout.Cell => null,
             _ => Setting.Label,
         },
         ["Margin"] = Layout == FieldLayout.Wide ? Margin.None : Margin.Dense,
-        ["HelperText"] = Hint,
+        ["HelperText"] = HasHiddenHint ? null : Hint,
         ["HelperTextOnFocus"] = Layout != FieldLayout.Wide && !IsHintPinned,
         ["InputId"] = id,
         ["HelperId"] = HintId,

@@ -1,3 +1,4 @@
+using AiSandBox.Host.Trainings;
 using AiSandBox.SharedKernel;
 using AiSandBox.Simulation.Contracts;
 using FluentValidation;
@@ -49,9 +50,12 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
         }
 
         // Both write application/problem+json whatever the request's Accept header says.
-        IResult problem = exception is InvalidEpisodeSetupException invalidSetup
-            ? InvalidRequest.ToProblem(invalidSetup)
-            : TypedResults.Problem(statusCode: status, extensions: GetExtensions(exception, code));
+        IResult problem = exception switch
+        {
+            InvalidEpisodeSetupException invalidSetup => InvalidRequest.ToProblem(invalidSetup),
+            InvalidExperimentException invalidExperiment => InvalidRequest.ToProblem(invalidExperiment),
+            _ => TypedResults.Problem(statusCode: status, extensions: GetExtensions(exception, code)),
+        };
         await problem.ExecuteAsync(httpContext);
         return true;
     }
@@ -59,12 +63,26 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
     private static Dictionary<string, object?> GetExtensions(Exception exception, string code)
     {
         var extensions = new Dictionary<string, object?> { ["code"] = code };
-        if (exception is ModelInUseException inUse)
+        switch (exception)
         {
             // What the user has to end or delete first.
-            extensions["seriesIds"] = inUse.SeriesIds;
-            extensions["presetNames"] = inUse.PresetNames;
-            extensions["trainingNames"] = inUse.TrainingNames;
+            case ModelInUseException inUse:
+                extensions["seriesIds"] = inUse.SeriesIds;
+                extensions["presetNames"] = inUse.PresetNames;
+                extensions["trainingNames"] = inUse.TrainingNames;
+                break;
+            case ExperimentInUseException inUse:
+                extensions["variants"] = inUse.Variants.Select(variant => variant.ToDto()).ToArray();
+                break;
+            case ExperimentPartlyDeletedException partly:
+                extensions["variants"] = new[] { partly.Left.ToDto() };
+                break;
+
+            // It can be a name that the request does not have: one made from it for a variant.
+            case ExperimentNameTakenException taken:
+                extensions["name"] = taken.Name;
+                extensions["isOfTraining"] = taken.IsOfTraining;
+                break;
         }
 
         return extensions;
@@ -74,10 +92,11 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
     {
         ErrorCodes.SeriesNotFound or ErrorCodes.RecordingNotFound or ErrorCodes.RecordingStepNotFound
             or ErrorCodes.LiveRunNotFound or ErrorCodes.StepNotPlayed or ErrorCodes.PresetNotFound
-            or ErrorCodes.TrainingNotFound => StatusCodes.Status404NotFound,
+            or ErrorCodes.TrainingNotFound or ErrorCodes.ExperimentNotFound => StatusCodes.Status404NotFound,
         ErrorCodes.SeriesStateConflict or ErrorCodes.LiveRunStateConflict or ErrorCodes.PresetNameTaken
             or ErrorCodes.PresetLimitReached or ErrorCodes.LastPreset or ErrorCodes.TrainingNameTaken
-            or ErrorCodes.ModelInUse or ErrorCodes.ModelDeleted => StatusCodes.Status409Conflict,
+            or ErrorCodes.ModelInUse or ErrorCodes.ModelDeleted or ErrorCodes.ExperimentNameTaken
+            or ErrorCodes.ExperimentInUse or ErrorCodes.ExperimentPartlyDeleted => StatusCodes.Status409Conflict,
 
         // The last two are ends of a series, a live run or a training. As the answer to a request they would be our fault.
         ErrorCodes.RecordingUnreadable or ErrorCodes.TrainerFailed or ErrorCodes.ModelUnreadable =>

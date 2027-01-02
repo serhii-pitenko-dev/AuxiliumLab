@@ -2,6 +2,7 @@ using AiSandBox.Simulation.Application;
 using AiSandBox.Simulation.Application.Commands.CancelLiveRun;
 using AiSandBox.Simulation.Application.Commands.CancelSeries;
 using AiSandBox.Simulation.Application.Commands.CancelTraining;
+using AiSandBox.Simulation.Application.Commands.DeleteExperiment;
 using AiSandBox.Simulation.Application.Commands.DeletePreset;
 using AiSandBox.Simulation.Application.Commands.DeleteRecording;
 using AiSandBox.Simulation.Application.Commands.DeleteRecordings;
@@ -9,14 +10,18 @@ using AiSandBox.Simulation.Application.Commands.RenameTraining;
 using AiSandBox.Simulation.Application.Commands.ResumeSeries;
 using AiSandBox.Simulation.Application.Commands.SaveLiveRun;
 using AiSandBox.Simulation.Application.Commands.SavePreset;
+using AiSandBox.Simulation.Application.Commands.StartExperiment;
 using AiSandBox.Simulation.Application.Commands.StartLiveRun;
 using AiSandBox.Simulation.Application.Commands.StartSeries;
 using AiSandBox.Simulation.Application.Commands.StartTraining;
 using AiSandBox.Simulation.Application.Commands.StopAllSeries;
+using AiSandBox.Simulation.Application.Commands.StopExperiment;
 using AiSandBox.Simulation.Application.Commands.StopLiveRun;
 using AiSandBox.Simulation.Application.Commands.StopSeries;
+using AiSandBox.Simulation.Application.Experiments;
 using AiSandBox.Simulation.Application.LiveRuns;
 using AiSandBox.Simulation.Application.Queries.GetDefaultThreads;
+using AiSandBox.Simulation.Application.Queries.GetExperiment;
 using AiSandBox.Simulation.Application.Queries.GetLiveRun;
 using AiSandBox.Simulation.Application.Queries.GetLiveRunState;
 using AiSandBox.Simulation.Application.Queries.GetLiveRunSteps;
@@ -27,6 +32,7 @@ using AiSandBox.Simulation.Application.Queries.GetSeries;
 using AiSandBox.Simulation.Application.Queries.GetSeriesResults;
 using AiSandBox.Simulation.Application.Queries.GetTraining;
 using AiSandBox.Simulation.Application.Queries.GetTrainingPoints;
+using AiSandBox.Simulation.Application.Queries.ListExperiments;
 using AiSandBox.Simulation.Application.Queries.ListModels;
 using AiSandBox.Simulation.Application.Queries.ListPresets;
 using AiSandBox.Simulation.Application.Queries.ListRecordingIds;
@@ -103,6 +109,12 @@ public static class SimulationModule
         services.AddSingleton<IStartTraining, StartTrainingHandler>();
         services.AddSingleton<IRenameTraining, RenameTrainingHandler>();
         services.AddSingleton<ICancelTraining, CancelTrainingHandler>();
+        services.AddSingleton<VariantDeletion>();
+        services.AddSingleton<IStartExperiment, StartExperimentHandler>();
+        services.AddSingleton<IStopExperiment, StopExperimentHandler>();
+        services.AddSingleton<IDeleteExperiment, DeleteExperimentHandler>();
+        services.AddSingleton<IGetExperiment, GetExperimentHandler>();
+        services.AddSingleton<IListExperiments, ListExperimentsHandler>();
         services.AddSingleton<IGetTraining, GetTrainingHandler>();
         services.AddSingleton<IListTrainings, ListTrainingsHandler>();
         services.AddSingleton<IListTrainingIds, ListTrainingIdsHandler>();
@@ -128,6 +140,9 @@ public static class SimulationModule
         services.AddSingleton<IListModelsReader, TrainingReader>();
         services.AddSingleton<IStartedTrainingReader, TrainingReader>();
         services.AddSingleton<IModelToPlayReader, TrainingReader>();
+        services.AddSingleton<IStartedExperimentReader, ExperimentReader>();
+        services.AddSingleton<IGetExperimentReader, ExperimentReader>();
+        services.AddSingleton<IListExperimentsReader, ExperimentReader>();
 
         // Also registers the context itself as a scoped service, which the migration runner and dotnet ef use.
         services.AddDbContextFactory<SimulationDbContext>(options => options

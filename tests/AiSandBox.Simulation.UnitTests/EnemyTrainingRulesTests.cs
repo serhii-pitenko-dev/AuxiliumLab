@@ -357,6 +357,16 @@ public sealed class EnemyTrainingRulesTests
     public void DefaultNameIsMadeFromTheSettings(string key)
     {
         var item = TrainingNameCase.Get(key);
+        var (settings, stages) = GetSettings(item);
+
+        var name = Training.Create(999_999_999, new StartTrainingCommand(settings, 1, stages), 1, Now).Name;
+
+        Assert.AreEqual($"{item.Name} #999999999", name);
+        Assert.IsLessThanOrEqualTo(TrainingNameCase.MaxLength, item.Name.Length);
+    }
+
+    internal static (TrainingSettings Settings, TrainingStageSettings[] Stages) GetSettings(TrainingNameCase item)
+    {
         var settings = TrainingDefaults.Get(Enum.Parse<LearningMode>(item.Learns), new EnemyAmount(item.Way, item.Enemies)) with
         {
             BlockSharePercent = item.BlockSharePercent,
@@ -369,11 +379,7 @@ public sealed class EnemyTrainingRulesTests
         };
         var stages = item.Sizes.Zip(item.TypedEnemies, (size, typed) => new TrainingStageSettings(
             size.Width, size.Height, 100, 1, item.Enemies > 0, typed)).ToArray();
-
-        var name = Training.Create(999_999_999, new StartTrainingCommand(settings, 1, stages), 1, Now).Name;
-
-        Assert.AreEqual($"{item.Name} #999999999", name);
-        Assert.IsLessThanOrEqualTo(TrainingNameCase.MaxLength, item.Name.Length);
+        return (settings, stages);
     }
 
     /// <summary>AC-14: the 80% of a stage without enemies are not the default of a training without them.</summary>

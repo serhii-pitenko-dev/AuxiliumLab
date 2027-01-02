@@ -1,7 +1,7 @@
 @* The value of the way in EnemyWayField. A compact field also shows the number of enemies that follows from it: it is the
    adornment, because the text under the field gives way to an error. *@
 @using AiSandBox.SharedKernel
-<FieldPlace Setting="SettingTexts.EnemyValue" Layout="Layout" Width="@(IsCompact ? "6rem" : "4rem")" Shown="@ShownCount"
+<FieldPlace Setting="Setting" Layout="Layout" Width="@GetWidth()" Shown="@ShownCount"
             Hint="@(Remark ?? HintOfRoom ?? Range)" IsHintPinned="@((Remark ?? HintOfRoom) is not null)"
             Error="@GetError(Value)">
     <MudNumericField T="decimal?" @attributes="context" Value="Value" ValueChanged="ValueChanged" Culture="Format.PointOnly"
@@ -11,6 +11,9 @@
 </FieldPlace>
 
 @code {
+    [Parameter]
+    public SettingText Setting { get; set; } = SettingTexts.EnemyValue;
+
     [Parameter, EditorRequired]
     public EnemyOptionsDto Options { get; set; } = null!;
 
@@ -49,6 +52,8 @@
 
     /// <summary>A fixed number has no other range than this.</summary>
     private string? HintOfRoom => Room?.Hint is { } hint ? Way == EnemyWay.FixedNumber ? hint : $"{hint}; {Range}" : null;
+
+    private string GetWidth() => Layout switch { FieldLayout.Compact => "6rem", FieldLayout.Cell => "7rem", _ => "4rem" };
 
     private bool IsCompact => Layout == FieldLayout.Compact;
 

@@ -1,3 +1,4 @@
+using AiSandBox.UI.Web.Api;
 using AiSandBox.UI.Web.Features.Series;
 using AiSandBox.UI.Web.Shell;
 
@@ -59,6 +60,13 @@ internal static class SettingTexts
         "The start number for everything random. The same seed with the same map settings gives the same maps. Empty: a new number "
         + "is drawn.");
 
+    public static readonly SettingText SeedOfVariants = Seed with
+    {
+        Explanation = Seed.Explanation + " All variants get the same one. Every episode still has a seed of its own, made from the start "
+            + "seed: with the same map settings episode 1, 2, 3... have the same maps in all variants. A later stage can begin with "
+            + "another episode number, so its maps can be shifted. The same seed does not promise the same model.",
+    };
+
     // The enemies.
     public static readonly SettingText EnemyWay = new(
         "Enemies: the way",
@@ -99,10 +107,16 @@ internal static class SettingTexts
         + "place where it saw it last. A trained model: what it has learned.");
 
     // New training.
-    public static readonly SettingText Name = new(
-        "Name",
-        "The name of the training and of its model. It follows the settings until you type your own, and again after the next change "
-        + "of a setting.");
+    private const string AutomaticName =
+        "It follows the settings until you type your own, and again after the next change of a setting.";
+
+    public static readonly SettingText Name = new("Name", "The name of the training and of its model. " + AutomaticName);
+
+    public static readonly SettingText NameOfVariants = Name with
+    {
+        Explanation = "The name of the experiment. Its trainings and their models get it too, with the number of the variant at the "
+            + "end: v1, v2... " + AutomaticName,
+    };
 
     public static readonly SettingText KeepName = new(
         "Keep my name",
@@ -164,6 +178,16 @@ internal static class SettingTexts
     private const string SizeOfProposal =
         "The size of the last and largest map. Propose stages fills the table with maps that grow up to this size and replaces what "
         + "is there.";
+
+    public static readonly SettingText SeveralVariants = new(
+        "Several variants",
+        "Starts several trainings at once that differ only in the settings that you choose with Add setting, one after another in the "
+        + "queue. So you can see which value makes the model learn best. Everything else is the same in all of them.");
+
+    public static readonly SettingText VariantCount = new(
+        "Number of variants",
+        "How many trainings are started. A higher number adds variants at the end with the common values; a lower one takes the last "
+        + "ones away.");
 
     public static readonly SettingText ProposalWidth = new("Width", SizeOfProposal);
 
@@ -299,6 +323,33 @@ internal static class SettingTexts
     private const string Network =
         "The neural network: its kind, the size of its hidden layers, and the function between them.";
 
+    /// <summary>The settings that can vary in an experiment, except the threshold: see <see cref="FindVarying"/>.</summary>
+    private static readonly Dictionary<string, SettingText> Varying = new(StringComparer.Ordinal)
+    {
+        [VaryingSettings.BlockSharePercent] = BlockShare,
+        [VaryingSettings.ActorSpeed] = HeroSpeed,
+        [VaryingSettings.VisionRadius] = VisionRadius,
+        [VaryingSettings.ActorBrain] = BrainOfHero,
+        [VaryingSettings.LearningsPerPhase] = LearningsPerPhase,
+        [VaryingSettings.ExitReward] = ExitReward,
+        [VaryingSettings.CaughtPenalty] = CaughtPenalty,
+        [VaryingSettings.Penalty] = Penalty,
+        [VaryingSettings.WallPenalty] = WallPenalty,
+        [VaryingSettings.EnemyValue] = EnemyValue,
+        [VaryingSettings.EnemyDistance] = EnemyDistance,
+        [VaryingSettings.EnemySpeed] = EnemySpeed,
+        [VaryingSettings.EnemyVisionRadius] = EnemyVisionRadius,
+        [VaryingSettings.EnemyBrain] = EnemyBrain,
+        [VaryingSettings.EnemyCatchReward] = CatchReward,
+        [VaryingSettings.EnemyCatchBonus] = CatchBonus,
+        [VaryingSettings.EnemyExitPenalty] = ExitPenalty,
+        [VaryingSettings.EnemyPenalty] = EnemyPenalty,
+        [VaryingSettings.EnemyWallPenalty] = EnemyWallPenalty,
+    };
+
+    /// <summary>For a place that does not know whose success is meant. Elsewhere that follows it, see <see cref="GetThreshold"/>.</summary>
+    public const string ThresholdLabel = "Threshold, %";
+
     /// <param name="label">Says whose success it is.</param>
     /// <param name="latestEpisodes">The most episodes that the success is calculated from.</param>
     public static SettingText GetThreshold(string label, int latestEpisodes) => new(
@@ -306,6 +357,18 @@ internal static class SettingTexts
         $"How many of the latest episodes (at most {Format.Count(latestEpisodes)}) must be a success for the stage to count as "
         + "reached. After two stages one after another below it the training ends early; stages without enemies in a training with "
         + "enemies do not count for that. It does not change how the model learns.");
+
+    /// <summary>The label and explanation of a setting that varies in an experiment, the same as those of its field.</summary>
+    /// <param name="setting">One of <see cref="VaryingSettings"/>.</param>
+    /// <returns>
+    /// Null for the threshold, whose text depends on the training (<see cref="GetThreshold"/>), and for a setting that is not known.
+    /// </returns>
+    public static SettingText? FindVarying(string setting) => Varying.GetValueOrDefault(setting);
+
+    /// <summary>The full label of a setting that varies in an experiment. One that is not known keeps the name of the API.</summary>
+    /// <param name="setting">One of <see cref="VaryingSettings"/>.</param>
+    public static string GetVaryingLabel(string setting) =>
+        setting == VaryingSettings.ThresholdPercent ? ThresholdLabel : FindVarying(setting)?.Label ?? setting;
 
     /// <summary>Null for a parameter that is not known, for example of a later version of the trainer.</summary>
     public static SettingText? FindLearningParameter(string name) =>

@@ -43,7 +43,7 @@ public sealed class SavedTrainingTests
         Assert.AreEqual(0.11234566, training.SecondsPerEpisode!.Value, 1e-9);
     }
 
-    private static SavedStage Stage(int number, long episodes, double seconds) => new()
+    internal static SavedStage Stage(int number, long episodes, double seconds) => new()
     {
         Number = number,
         Settings = new TrainingStageSettings(10, 10, 100, 200),
@@ -61,10 +61,11 @@ public sealed class SavedTrainingTests
         RunningTime = TimeSpan.FromSeconds(seconds),
     };
 
-    private static SavedTraining Create(params SavedStage[] stages) => new()
+    internal static SavedTraining Create(params SavedStage[] stages) => new()
     {
         Id = 1,
         Name = "Mine",
+        Experiment = null,
         State = TrainingState.Running,
         Settings = new TrainingSettings(),
         Seed = 1,

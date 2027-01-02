@@ -643,6 +643,143 @@ public sealed class TrainingOverGrpcTests
         }
     }
 
+    /// <summary>
+    /// Spec 0022, AC-14 and AC-9: every variant gives the trainer what its own ordinary training gives it, and two variants that
+    /// differ only in the price of a hit differ only by the hits. So they have the same maps, also in the second stage, which
+    /// begins after episodes were dropped at the end of the first one.
+    /// </summary>
+    [TestMethod]
+    public async Task VariantsGiveTheTrainerWhatTheirOrdinaryTrainingsGiveIt()
+    {
+        var common = Create(stages: 2) with { ThresholdPercent = 1 };
+        var (messages, trainings, points) = await TrainVariantsAsync(
+            Model, common, "WallPenalty", [0, -0.005m], price => common with { WallPenalty = price });
+
+        // Both stages have rollouts that end in the middle of episodes.
+        var starts = messages[0].Count(message => message.StartStage is not null);
+        Assert.AreEqual(2, starts);
+        Assert.AreSequenceEqual(messages[0].Select(WithoutRewards), messages[1].Select(WithoutRewards));
+        var stage = 0;
+        var (hits, ofEpisode) = (new long[2], new long[8]);
+        foreach (var (without, with) in messages[0].Zip(messages[1]))
+        {
+            if (without.StartStage is not null)
+            {
+                stage++;
+                Assert.IsTrue(stage == 1 || ofEpisode.Any(count => count > 0), "No hit was in an episode that was dropped.");
+                Array.Clear(ofEpisode);
+                continue;
+            }
+
+            foreach (var (one, other) in (without.Step?.Completed ?? []).Zip(with.Step?.Completed ?? []))
+            {
+                var difference = other.Reward - one.Reward;
+                Assert.IsTrue(difference == 0 || Math.Abs(difference + 0.005) < 1e-6, $"{difference}");
+                ofEpisode[one.Game] += difference == 0 ? 0 : 1;
+                if (one.Ended)
+                {
+                    hits[stage - 1] += ofEpisode[one.Game];
+                    ofEpisode[one.Game] = 0;
+                }
+            }
+        }
+
+        // What the program has counted for its charts, for both variants.
+        foreach (var ofTraining in points.Take(2))
+        {
+            Assert.AreSequenceEqual(
+                hits,
+                ofTraining.GroupBy(point => point.Stage).Select(group => group.Sum(point => point.Collisions!.BlockedSteps)));
+        }
+
+        Assert.IsTrue(hits.All(count => count > 1000), string.Join(", ", hits));
+        Assert.AreSequenceEqual([0m, -0.005m, 0m, -0.005m], trainings.Select(training => training.WallPenalty!.Value));
+    }
+
+    /// <summary>AC-14: the same with a varying number of enemies. The maps are in the inputs.</summary>
+    [TestMethod]
+    public async Task VariantsWithMoreEnemiesHaveTheMapsOfTheirOrdinaryTrainings()
+    {
+        var enemies = new EnemySettingsDto { Count = 1, Distance = 2, Speed = 1, VisionRadius = 3, Brain = "Chaser" };
+        var common = Create(stages: 2) with { ThresholdPercent = 1, Enemies = enemies };
+
+        var (messages, trainings, _) = await TrainVariantsAsync(
+            File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "model-v2-r3.onnx")),
+            common with { Enemies = enemies with { Count = null } },
+            "EnemyValue",
+            [1, 4],
+            count => common with { Enemies = enemies with { Count = (int)count } });
+
+        Assert.AreSequenceEqual([1, 4, 1, 4], trainings.Select(training => training.Stages[1].EnemyCount));
+        Assert.AreNotEqual(MessagesHash.Calculate(messages[0]), MessagesHash.Calculate(messages[1]));
+    }
+
+    /// <summary>
+    /// An experiment of two variants, and then each of them as an ordinary training, all with the same actions. Checks that the
+    /// messages of both kinds are equal.
+    /// </summary>
+    /// <returns>Of variant 1, variant 2 and the two ordinary trainings: the messages, the results and the points.</returns>
+    private async Task<(List<HostMessage>[] Messages, TrainingDto[] Trainings, TrainingPointDto[][] Points)> TrainVariantsAsync(
+        byte[] model, StartTrainingDto common, string setting, decimal?[] values, Func<decimal, StartTrainingDto> create)
+    {
+        var messages = new List<List<HostMessage>>();
+        await using var trainer = await ScriptedTrainer.StartAsync(call =>
+        {
+            var ofCall = new List<HostMessage>();
+            messages.Add(ofCall);
+            return call.PlayAsync(model, ChooseMove, message =>
+            {
+                ofCall.Add(message);
+                return Task.FromResult(false);
+            });
+        });
+        await using var scenario = await StartAsync(trainer.Address);
+        scenario.Brain.Know(SeedOfTheMaps, 40_000);
+
+        var experiment = Read<ExperimentStartedDto>(await scenario.PostAsync("/experiments", new StartExperimentDto
+        {
+            Variants = 2, Training = common, Settings = [new VaryingSettingDto { Setting = setting, Numbers = values }],
+        }));
+        Assert.AreEqual(Seed, experiment.Seed);
+        List<long> ids =
+        [
+            .. (await scenario.ReadAsync<ExperimentDto>($"/experiments/{experiment.Id}")).Variants.Select(variant => variant.Training.Id),
+        ];
+        foreach (var value in values)
+        {
+            ids.Add((await StartTrainingAsync(scenario, create(value!.Value))).Id);
+        }
+
+        var trainings = new List<TrainingDto>();
+        var points = new List<TrainingPointDto[]>();
+        foreach (var id in ids)
+        {
+            trainings.Add(await WaitForEndAsync(scenario, id));
+            points.Add(await scenario.ReadAsync<TrainingPointDto[]>($"/trainings/{id}/points?after=0"));
+        }
+
+        Assert.IsTrue(trainings.All(training => training.State == "Completed"), string.Join(Environment.NewLine, trainings));
+        Assert.HasCount(4, messages);
+        foreach (var variant in new[] { 0, 1 })
+        {
+            Assert.IsGreaterThan(300, messages[variant].Count);
+            Assert.AreEqual(MessagesHash.Calculate(messages[variant + 2]), MessagesHash.Calculate(messages[variant]), $"Variant {variant + 1}");
+        }
+
+        return ([.. messages], [.. trainings], [.. points]);
+    }
+
+    private static HostMessage WithoutRewards(HostMessage message)
+    {
+        var copy = message.Clone();
+        foreach (var completed in copy.Step?.Completed ?? [])
+        {
+            completed.Reward = 0;
+        }
+
+        return copy;
+    }
+
     private static int ChooseMove(int decision, int game) => Moves[((decision * (game + 1)) + (decision / 7) + game) % Moves.Length];
 
     private static byte[] ReadModel(int radius) =>

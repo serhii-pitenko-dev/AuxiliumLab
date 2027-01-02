@@ -1,0 +1,266 @@
+@attribute [Route(Routes.Experiment)]
+@using AiSandBox.SharedKernel
+@using AiSandBox.UI.Web.Features.Training.Details
+@inherits PollingComponent
+@inject IDialogService Dialogs
+@inject NavigationManager Navigation
+
+<PageHeader Title="@(experiment?.Name ?? $"Experiment {Id}")">
+    @if (experiment is not null && !isGone)
+    {
+        @if (experiment.Status.State != ExperimentStates.Ended)
+        {
+            <BusyButton Text="Stop experiment" Color="Color.Error" Busy="@(Command is { IsStop: true })" Disabled="@(Command is not null)"
+                        OnClick="StopAsync" />
+        }
+        <BusyButton Text="Delete experiment" Color="Color.Error" Busy="@(Command is { IsStop: false })"
+                    Disabled="@(Command is not null)" OnClick="DeleteAsync" />
+        <ReasonButton Text="Start similar" Href="@Routes.GetStartTrainingLikeExperiment(Id)" />
+        <ReasonButton Text="Show charts" Reason="@ExperimentTexts.GetReasonForNoCharts(experiment)"
+                      Href="@Routes.GetTrainingCharts(WithPoints)" />
+    }
+    <MudLink Href="@Routes.Experiments">Experiments</MudLink>
+</PageHeader>
+
+@if (isGone)
+{
+    <MudText>
+        @(isStopped
+            ? "The experiment is stopped. No variant had ended, so nothing of it is left."
+            : $"Experiment {Id} does not exist, or no longer.")
+    </MudText>
+}
+else if (experiment is null)
+{
+    <MudText>Reading the experiment...</MudText>
+}
+else
+{
+    <div class="mb-4">
+        @* Not a paragraph: the tooltip is made of divs. *@
+        <MudText Class="experiment-summary" Typo="Typo.h6" HtmlTag="div">
+            @ExperimentTexts.GetStatus(experiment.Status)
+            @if (TimeLeftText.GetExperiment(experiment.TimeLeft) is { } timeLeft)
+            {
+                @(". ")
+                <SettingHelp Setting="TimeLeftText.HelpOfExperiment" IsInline="true">
+                    <span class="experiment-time-left" tabindex="0" aria-describedby="@context">@timeLeft</span>
+                </SettingHelp>
+            }
+        </MudText>
+        <MudText Typo="Typo.body2">What varies: @ExperimentTexts.GetVaryingSettings(experiment.VaryingSettings)</MudText>
+        @if (ExperimentTexts.GetGap(experiment) is { } gap)
+        {
+            <MudText Class="experiment-gap" Typo="Typo.body2">@gap</MudText>
+        }
+    </div>
+
+    @if (ExperimentTexts.GetConditionsRemark(experiment) is { } conditions)
+    {
+        <MudAlert Class="mb-2 experiment-conditions" Severity="Severity.Info" Dense="true">@conditions</MudAlert>
+    }
+    <MudSimpleTable Class="mb-1 experiment-table" Dense="true" Elevation="0" Outlined="true" Hover="true">
+        <thead>
+            <tr>
+                @foreach (var column in table.Columns)
+                {
+                    <SortHeader @key="column.Key" Label="@column.Label" Help="column.Help" IsNumber="column.IsNumber"
+                                Direction="@table.GetDirection(column)" OnClick="@(() => table.SortBy(column.Key))" />
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in table.Rows)
+            {
+                <tr @key="row.Training.Id">
+                    @foreach (var column in table.Columns)
+                    {
+                        if (column.Key == ExperimentTable.VariantKey)
+                        {
+                            <th @key="column.Key" scope="row">
+                                @row.Variant: <MudLink Href="@Routes.GetTraining(row.Training.Id)">@row.Training.Name</MudLink>
+                            </th>
+                        }
+                        else
+                        {
+                            <td @key="column.Key" style="@(column.IsNumber ? "text-align: right" : null)">
+                                @if (table.IsBest(column, row))
+                                {
+                                    <strong class="experiment-best" title="The best of the variants that are completed with all stages">
+                                        @column.GetText(row) (best)
+                                    </strong>
+                                }
+                                else
+                                {
+                                    @column.GetText(row)
+                                }
+                                @if (column.GetNote(row) is { } note)
+                                {
+                                    <div class="variant-note">@note</div>
+                                }
+                            </td>
+                        }
+                    }
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <MudText Class="mb-4" Typo="Typo.body2">@ExperimentTexts.ChanceRemark</MudText>
+
+    <MudPaper Class="pa-4 mb-4 experiment-common" Outlined="true" Elevation="0">
+        <MudText Class="mb-2" Typo="Typo.h6" HtmlTag="h2">Common settings</MudText>
+        <LabeledValues Lines="ExperimentTexts.GetCommonSettings(experiment, Time.LocalTimeZone)" />
+        <CommonStages Experiment="experiment" />
+    </MudPaper>
+}
+
+@code {
+    /// <summary>
+    /// The commands by the id of their experiment, from the click until the page has read what is there after them. So none is given
+    /// twice, also when its result is not known or the address has changed meanwhile.
+    /// </summary>
+    private readonly Dictionary<long, GivenCommand> commands = [];
+
+    private Poller poller = null!;
+
+    /// <summary>The experiment that the fields below belong to.</summary>
+    private long shownId;
+
+    /// <summary>As it was at the last read. Null before the first one.</summary>
+    private ExperimentDto? experiment;
+
+    /// <summary>With the order that the user has chosen.</summary>
+    private ExperimentTable table = new();
+
+    /// <summary>It does not exist. An id is never used again.</summary>
+    private bool isGone;
+
+    /// <summary>It was stopped here, and not read since then.</summary>
+    private bool isStopped;
+
+    [Parameter]
+    public long Id { get; set; }
+
+    private GivenCommand? Command => commands.GetValueOrDefault(Id);
+
+    /// <summary>The trainings for the charts, in the order of the variants.</summary>
+    private IEnumerable<long> WithPoints =>
+        experiment!.Variants.Where(variant => variant.Training.Points > 0).Select(variant => variant.Training.Id);
+
+    protected override void OnInitialized()
+    {
+        shownId = Id;
+        poller = Poll(ReadAsync, isFinal: () => isGone || experiment is { Status.State: ExperimentStates.Ended });
+    }
+
+    /// <summary>The page stays the same component when the address changes to another experiment.</summary>
+    protected override void OnParametersSet()
+    {
+        if (shownId != Id)
+        {
+            shownId = Id;
+            experiment = null;
+            table = new ExperimentTable();
+            (isGone, isStopped) = (false, false);
+            poller.ReadNow();
+        }
+    }
+
+    private async Task<Action> ReadAsync(CancellationToken cancellationToken)
+    {
+        var id = Id;
+        try
+        {
+            var answer = await Reader.ReadAsync(token => Api.GetExperimentAsync(id, token), cancellationToken);
+            return () =>
+            {
+                experiment = answer;
+                table.Show(answer);
+                isStopped = false;
+                ForgetEndedCommand(id);
+            };
+        }
+        catch (ApiException exception) when (exception.Code == ErrorCodes.ExperimentNotFound)
+        {
+            return () =>
+            {
+                isGone = true;
+                ForgetEndedCommand(id);
+            };
+        }
+    }
+
+    private void ForgetEndedCommand(long id)
+    {
+        if (commands.TryGetValue(id, out var command) && command.HasEnded)
+        {
+            commands.Remove(id);
+        }
+    }
+
+    private async Task StopAsync()
+    {
+        var (id, name) = (Id, experiment!.Name);
+        if (await ConfirmDialog.AskAsync(Dialogs, "Stop experiment", ExperimentTexts.GetStopQuestion(experiment), "Stop experiment"))
+        {
+            await SendAsync(id, name, isStop: true, token => Api.StopExperimentAsync(id, token), () =>
+            {
+                Notifications.Success($"Experiment {name} is stopped.");
+                if (Id == id)
+                {
+                    isStopped = true;
+                }
+            });
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var (id, name) = (Id, experiment!.Name);
+        if (await ConfirmDialog.AskAsync(
+            Dialogs, "Delete experiment", ExperimentTexts.GetDeleteQuestion(experiment), "Delete experiment"))
+        {
+            var closing = Closing;
+            await SendAsync(id, name, isStop: false, token => Api.DeleteExperimentAsync(id, token), () =>
+            {
+                Notifications.Success($"Experiment {name} is deleted.");
+                if (!closing.IsCancellationRequested && Id == id)
+                {
+                    Navigation.NavigateTo(Routes.Experiments);
+                }
+            });
+        }
+    }
+
+    /// <summary>Sends a command once. Whatever its answer is, the page reads afterwards what is there.</summary>
+    private async Task SendAsync(
+        long id, string name, bool isStop, Func<CancellationToken, Task> command, Action succeed)
+    {
+        // The address can have changed while the question was open, or the command was given in another way.
+        if (!commands.TryAdd(id, new GivenCommand(isStop, HasEnded: false)))
+        {
+            return;
+        }
+
+        // After the question nothing else draws the buttons before the command has ended.
+        StateHasChanged();
+        try
+        {
+            await Commands.SendAsync(command);
+            succeed();
+        }
+        catch (ApiException exception) when (exception.Code == ErrorCodes.ExperimentNotFound)
+        {
+            // The page says it when it reads again.
+        }
+        catch (ApiException exception)
+        {
+            Notifications.Error(exception, $"Experiment {name}");
+        }
+
+        commands[id] = new GivenCommand(isStop, HasEnded: true);
+        poller.ReadNow();
+    }
+
+    private sealed record GivenCommand(bool IsStop, bool HasEnded);
+}

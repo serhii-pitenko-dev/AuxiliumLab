@@ -22,6 +22,7 @@
         <MudTh>State</MudTh>
         <MudTh>Current stage</MudTh>
         <MudTh Style="text-align: right">Success</MudTh>
+        <MudTh>Experiment</MudTh>
         <MudTh>Created</MudTh>
         <MudTh Style="text-align: right">Running time</MudTh>
         <MudTh></MudTh>
@@ -46,6 +47,15 @@
         </MudTd>
         <MudTd Style="text-align: right">
             @TrainingTexts.GetSuccess(context.Training)
+        </MudTd>
+        <MudTd>
+            @if (context.Training.Experiment is { } experiment)
+            {
+                @* A click on the link does not open the training. *@
+                <span @onclick:stopPropagation="true">
+                    <ExperimentLink Experiment="experiment" />
+                </span>
+            }
         </MudTd>
         <MudTd>@Format.LocalTime(context.Training.Created, Time.LocalTimeZone)</MudTd>
         <MudTd Style="text-align: right">@Format.Duration(context.Training.RunningSeconds)</MudTd>

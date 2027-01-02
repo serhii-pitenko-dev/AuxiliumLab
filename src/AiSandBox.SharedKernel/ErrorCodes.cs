@@ -62,6 +62,18 @@ public static class ErrorCodes
     /// <summary>Another training has the name, ignoring case.</summary>
     public const string TrainingNameTaken = "TrainingNameTaken";
 
+    /// <summary>There is no experiment with the given id.</summary>
+    public const string ExperimentNotFound = "ExperimentNotFound";
+
+    /// <summary>Another experiment has the name, or a training has the name of one of its trainings, ignoring case.</summary>
+    public const string ExperimentNameTaken = "ExperimentNameTaken";
+
+    /// <summary>Models of the experiment are used, so nothing of it was deleted.</summary>
+    public const string ExperimentInUse = "ExperimentInUse";
+
+    /// <summary>The experiment was deleted except for the training that had run: its model is used by now.</summary>
+    public const string ExperimentPartlyDeleted = "ExperimentPartlyDeleted";
+
     /// <summary>A preset or a series that has not ended uses the model, so its training cannot be deleted.</summary>
     public const string ModelInUse = "ModelInUse";
 

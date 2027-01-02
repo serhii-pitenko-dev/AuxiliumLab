@@ -1,0 +1,68 @@
+@* The value of one setting in one variant: the same field as the common one, without its label. *@
+@using AiSandBox.SharedKernel
+@using AiSandBox.UI.Web.Api
+@if (Row.Field.IsBrain)
+{
+    <BrainField Setting="Label" Layout="FieldLayout.Cell" Width="11rem" Value="Cell.Brain"
+                ValueChanged="@(brain => Form.Choose(Row, Variant, brain, Models))" Choices="Brains.GetChoices(Models)"
+                Hint="@Models.Hint" GetText="@(brain => Brains.GetLabel(brain, Models))"
+                GetError="@(brain => Form.GetBrainError(Row, Variant, brain, Models))" />
+    @if (Cell is { Brain.ModelId: not null, RadiusOfModel: { } radius })
+    {
+        <div class="variant-note">Vision radius @radius</div>
+    }
+}
+else if (Row.Setting == VaryingSettings.EnemyValue)
+{
+    <EnemyValueField Setting="Label" Layout="FieldLayout.Cell" Options="Form.EnemyOptions" Way="Form.EnemyWay" Value="Cell.Number"
+                     ValueChanged="@((decimal? value) => Form.SetNumber(Row, Variant, value))" NeedsEnemies="true"
+                     GetError="GetError" Remark="@(Variant == 0 ? Form.ProposalRemark : null)" />
+}
+else if (Row.Field.RewardLimits is not null)
+{
+    <RewardField Setting="Label" Layout="FieldLayout.Cell" Width="@NumberWidth" Limits="Form.Conditions.GetRewardLimits(Row.Setting)"
+                 Value="Cell.Number" ValueChanged="@((decimal? value) => Form.SetNumber(Row, Variant, value))" GetError="GetError" />
+}
+else
+{
+    var isOfModel = Form.IsRadiusOfModel(Row, Variant);
+    @* A new field when it is locked, as the common one. *@
+    <LimitedNumberField @key="isOfModel" Setting="Label" Layout="FieldLayout.Cell" Width="@NumberWidth"
+                        Limits="Form.Conditions.GetLimits(Row.Setting)" Required="true" Disabled="isOfModel"
+                        Reason="@(isOfModel ? "The one of the model" : null)"
+                        Hint="@(Row.Field.IsVisionRadius ? SeriesTexts.GetHintOfVision(Form.Conditions.GetLimits(Row.Setting)) : null)"
+                        Value="@(isOfModel ? (int?)Row.Field.Get(Form.Trainings[Variant]) : (int?)Cell.Number)"
+                        ValueChanged="@((int? value) => Form.SetNumber(Row, Variant, value))"
+                        Check="@(value => isOfModel ? null : GetError(value))" />
+}
+
+@code {
+    private const string NumberWidth = "7rem";
+
+    [Parameter, EditorRequired]
+    public TrainingForm Form { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public VaryingRow Row { get; set; } = null!;
+
+    /// <summary>From 0.</summary>
+    [Parameter, EditorRequired]
+    public int Variant { get; set; }
+
+    /// <summary>Of the setting.</summary>
+    [Parameter, EditorRequired]
+    public SettingText Text { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public ModelList Models { get; set; } = null!;
+
+    private SettingText Label => Text with { Label = $"{Text.Label}, variant {Variant + 1}" };
+
+    private VaryingCell Cell => Row.Cells[Variant];
+
+    private SideBrains Brains => Row.Field.Side == ActorSides.Hero ? Form.HeroBrains : Form.EnemyBrains;
+
+    private string? GetError(decimal? value) => Form.GetNumberError(Row, Variant, value);
+
+    private string? GetError(int? value) => GetError((decimal?)value);
+}

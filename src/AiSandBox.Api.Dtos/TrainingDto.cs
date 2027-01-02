@@ -8,6 +8,9 @@ public sealed record TrainingDto
 
     public required string Name { get; init; }
 
+    /// <summary>Null when it was started alone.</summary>
+    public required TrainingExperimentDto? Experiment { get; init; }
+
     /// <summary>Queued, Running, Completed or Failed.</summary>
     public required string State { get; init; }
 

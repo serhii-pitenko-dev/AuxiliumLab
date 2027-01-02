@@ -22,17 +22,28 @@ internal static class ErrorTexts
         "Could not confirm whether the training was created. "
         + "It is safe to press Try again on the page: that never makes a second training.";
 
-    /// <summary>The text of the code, with the series, presets and trainings that the answer names.</summary>
+    /// <summary>The same for the start of an experiment.</summary>
+    public const string UnconfirmedExperimentStart =
+        "Could not confirm whether the experiment was created. "
+        + "It is safe to press Try again on the page: that never makes a second experiment.";
+
+    /// <summary>The text of the code, with everything that the answer names: what uses a model, or the name that is taken.</summary>
     public static string Get(ApiException exception)
     {
-        string?[] users =
+        if (exception.TakenExperimentName is { } taken)
+        {
+            return $"{(taken.IsOfTraining ? "A training" : "Another experiment")} has the name {taken.Name} already.";
+        }
+
+        var users = GetUsers(exception.SeriesIds, exception.PresetNames, exception.TrainingNames);
+        string[] sentences =
         [
-            exception.SeriesIds.Count == 0 ? null : $"series {string.Join(", ", exception.SeriesIds)}",
-            GetNamed("preset", exception.PresetNames),
-            GetNamed("training", exception.TrainingNames),
+            Get(exception.Code),
+            .. users is "" ? Array.Empty<string>() : [$"Used by: {users}."],
+            .. exception.Variants.Select(variant =>
+                $"{variant.Name} is used by: {GetUsers(variant.SeriesIds, variant.PresetNames, variant.TrainingNames)}."),
         ];
-        var named = string.Join("; ", users.OfType<string>());
-        return named is "" ? Get(exception.Code) : $"{Get(exception.Code)} Used by: {named}.";
+        return string.Join(' ', sentences);
     }
 
     public static string Get(string code) => code switch
@@ -58,6 +69,13 @@ internal static class ErrorTexts
         ErrorCodes.TrainerFailed => "The trainer has failed.",
         ErrorCodes.TrainingNotFound => "The training does not exist, or no longer.",
         ErrorCodes.TrainingNameTaken => "Another training has this name already.",
+        ErrorCodes.ExperimentNotFound => "The experiment does not exist, or no longer.",
+        ErrorCodes.ExperimentNameTaken =>
+            "Another experiment has this name already, or a training has the name of one of the variants.",
+        ErrorCodes.ExperimentInUse =>
+            "Models of the experiment are still used by a preset, or by a series or training that has not ended. Nothing was deleted.",
+        ErrorCodes.ExperimentPartlyDeleted =>
+            "One variant is left: it ended by itself, and its model was taken into use before it could be deleted.",
         ErrorCodes.ModelInUse => "The model is still used by a preset, or by a series or training that has not ended.",
         ErrorCodes.ModelDeleted => "The model of the live run is deleted, so it cannot be saved any more.",
         ErrorCodes.ModelUnreadable => "The model is damaged or does not fit.",
@@ -68,6 +86,19 @@ internal static class ErrorTexts
             "Could not confirm whether it was done: the server did not answer. Check before you try again.",
         _ => Unknown,
     };
+
+    /// <summary><c>series 16; presets Mine, Big; training Next</c>. Empty when there are none.</summary>
+    private static string GetUsers(
+        IReadOnlyList<long> seriesIds, IReadOnlyList<string> presetNames, IReadOnlyList<string> trainingNames)
+    {
+        string?[] users =
+        [
+            seriesIds.Count == 0 ? null : $"series {string.Join(", ", seriesIds)}",
+            GetNamed("preset", presetNames),
+            GetNamed("training", trainingNames),
+        ];
+        return string.Join("; ", users.OfType<string>());
+    }
 
     /// <summary><c>presets Mine, Big</c></summary>
     private static string? GetNamed(string what, IReadOnlyList<string> names) => names.Count switch

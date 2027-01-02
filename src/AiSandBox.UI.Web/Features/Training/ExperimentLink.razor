@@ -1,0 +1,7 @@
+@* The experiment of a training, with the number of the training in it. *@
+<MudLink Href="@Routes.GetExperiment(Experiment.Id)">@($"{Experiment.Name}, variant {Experiment.Variant}")</MudLink>
+
+@code {
+    [Parameter, EditorRequired]
+    public TrainingExperimentDto Experiment { get; set; } = null!;
+}

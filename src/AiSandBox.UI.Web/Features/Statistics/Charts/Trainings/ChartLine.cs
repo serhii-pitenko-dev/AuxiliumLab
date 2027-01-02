@@ -40,8 +40,8 @@ public sealed record ChartLine
     private static ChartLine Create(ShownTraining training, string side, string sideText) => new()
     {
         Key = $"{training.Id} {side}",
-        ShortName = ChartTexts.GetShortName(training.Name, training.Id) + sideText,
-        FullName = ChartTexts.GetFullName(training.Name, training.Id) + sideText,
+        ShortName = training.ShortText + sideText,
+        FullName = training.FullText + sideText,
         Color = training.Color,
         IsDashed = side == ActorSides.Enemy,
         Side = side,

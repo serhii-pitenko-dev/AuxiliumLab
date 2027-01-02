@@ -4,7 +4,7 @@ using AiSandBox.Simulation.Domain;
 namespace AiSandBox.Simulation.Application;
 
 /// <summary>
-/// One transaction on the series, the trainings or the presets: load, change through the domain, save once. Every method throws
+/// One transaction on the series, the trainings, the experiments or the presets: load, change through the domain, save once. Every method throws
 /// <see cref="DatabaseLostException"/> when the database fails, also when a loaded series or training was changed by somebody
 /// else before <see cref="SaveAsync"/>. After an exception the unit is only disposed. Not for several threads.
 /// </summary>
@@ -108,6 +108,44 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
     Task<long> GetNextTrainingIdAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    /// What a repeated start gets: the experiment that was started with this key, with the seed of any training that is left. Null
+    /// when there is none.
+    /// </summary>
+    Task<StartedExperiment?> FindStartedExperimentAsync(string requestKey, CancellationToken cancellationToken);
+
+    /// <summary>Whether another experiment has the name of this new one, ignoring case.</summary>
+    Task<bool> IsNameTakenAsync(Experiment experiment, CancellationToken cancellationToken);
+
+    /// <summary>The first of the names that a training has, ignoring case. Null when all are free.</summary>
+    Task<string?> FindNameOfTrainingAsync(IReadOnlyList<string> names, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="GetNextTrainingIdAsync"/>.</summary>
+    Task<long> GetNextExperimentIdAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The experiment of a training, null when there is no such training or it was started alone. It never changes, so it needs no
+    /// lock. The training is not loaded.
+    /// </summary>
+    Task<long?> FindExperimentIdAsync(long trainingId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The experiment that this unit changes or deletes. Until the unit is disposed nobody else can do that: who asks waits. Called
+    /// after <see cref="LockPresetsAsync"/> and before <see cref="FindTrainingToDeleteAsync"/>, in every command.
+    /// </summary>
+    Task<Experiment?> LockExperimentAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The trainings of an experiment that are there now, by their ids, which is the order of the variants. They are not loaded, so
+    /// a lock afterwards still gets their latest state.
+    /// </summary>
+    Task<IReadOnlyList<VariantState>> GetVariantsAsync(long experimentId, CancellationToken cancellationToken);
+
+    void Add(Experiment experiment);
+
+    /// <summary>Deletes the experiment. All its trainings must be deleted before, or in the same unit.</summary>
+    void Remove(Experiment experiment);
+
+    /// <summary>
     /// All series that were started with a model of this training on one of the sides, whatever their state is, in the order of
     /// their ids.
     /// </summary>
@@ -131,10 +169,13 @@ internal interface ISeriesUnitOfWork : IAsyncDisposable
 
     /// <summary>Saves all changes of this unit in one transaction. Called at most once.</summary>
     /// <exception cref="RequestKeyTakenException">
-    /// Another series or training was saved with the key of the added one. Nothing was saved.
+    /// Another series, training or experiment was saved with the key of the added one. Nothing was saved.
     /// </exception>
     /// <exception cref="TrainingNameTakenException">
     /// Another training was saved with the name. Nothing was saved.
+    /// </exception>
+    /// <exception cref="ExperimentNameRefusedException">
+    /// Another experiment was saved with the name. Nothing was saved.
     /// </exception>
     /// <exception cref="PresetNameTakenException">Another preset was saved with the name. Nothing was saved.</exception>
     Task SaveAsync(CancellationToken cancellationToken);

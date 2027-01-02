@@ -98,7 +98,7 @@ public sealed class DatabaseTemplateTests
         Assert.Contains(line => line.StartsWith("constraint simulation simulation.episode_results", StringComparison.Ordinal), expected);
         Assert.Contains(line => line.StartsWith("index CREATE UNIQUE INDEX", StringComparison.Ordinal), expected);
         Assert.Contains(line => line.StartsWith("simulation.presets:", StringComparison.Ordinal) && line.Contains("\"Default\"", StringComparison.Ordinal), expected);
-        Assert.HasCount(18, expected.Where(line => line.Contains("__EFMigrationsHistory\": ", StringComparison.Ordinal)));
+        Assert.HasCount(19, expected.Where(line => line.Contains("__EFMigrationsHistory\": ", StringComparison.Ordinal)));
         Assert.AreSequenceEqual(expected, await DescribeAsync(copy));
 
         // The next ids, and what the views make of rows.
@@ -151,7 +151,7 @@ public sealed class DatabaseTemplateTests
         foreach (var database in databases)
         {
             var history = await PostgresServer.QueryAsync(database, HistoryWithTransactions, Token);
-            Assert.HasCount(18, history);
+            Assert.HasCount(19, history);
             histories.Add(string.Join('\n', history));
         }
 

@@ -1,0 +1,37 @@
+@* The stages of an experiment: the same for all variants, except for the numbers that follow from a setting that varies. *@
+<MudSimpleTable Class="mt-4 experiment-stages" Dense="true" Elevation="0">
+    <thead>
+        <tr>
+            <th scope="col">Stage</th>
+            <th scope="col" style="text-align: right">Episodes</th>
+            <th scope="col" style="text-align: right">Maximum turns</th>
+            <th scope="col" style="text-align: right">@(HasEnemies ? "Enemies" : "Steps per game in a rollout")</th>
+            <th scope="col" style="text-align: right">Games at the same time</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var (index, stage) in Stages.Index())
+        {
+            <tr @key="stage.Number">
+                <th scope="row">@TrainingTexts.GetStage(stage)</th>
+                <td style="text-align: right">@Format.Count(stage.EpisodesToPlay)</td>
+                <td style="text-align: right">@Format.Count(stage.MaxTurns)</td>
+                <td style="text-align: right">
+                    @(HasEnemies
+                        ? ExperimentTexts.GetEnemyCount(Experiment, index)
+                        : ExperimentTexts.GetStageValue(Experiment, index, item => item.StepsPerGame))
+                </td>
+                <td style="text-align: right">@ExperimentTexts.GetStageValue(Experiment, index, item => item.Games)</td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@code {
+    [Parameter, EditorRequired]
+    public ExperimentDto Experiment { get; set; } = null!;
+
+    private IReadOnlyList<TrainingStageDto> Stages => Experiment.Variants[0].Training.Stages;
+
+    private bool HasEnemies => Stages.Any(stage => stage.WithEnemies);
+}

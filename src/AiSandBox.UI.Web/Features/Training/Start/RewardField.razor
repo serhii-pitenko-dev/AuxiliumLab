@@ -1,6 +1,5 @@
 @* A reward or a penalty with its limits as the hint. *@
-<FieldPlace Setting="Setting" Layout="FieldLayout.Row" Width="@Width"
-            Hint="@($"{LimitTexts.GetHint(Limits)}, at most {Decimals} decimals")" Error="@GetError(Value)">
+<FieldPlace Setting="Setting" Layout="Layout" Width="@Width" Hint="@Limits.Hint" Error="@GetError(Value)">
     <MudNumericField T="decimal?" @attributes="context" Value="Value" ValueChanged="ValueChanged" HideSpinButtons="true"
                      Culture="Format.PointOnly" Validation="GetError" />
 </FieldPlace>
@@ -9,11 +8,11 @@
     [Parameter, EditorRequired]
     public SettingText Setting { get; set; } = null!;
 
-    [Parameter, EditorRequired]
-    public DecimalLimitsDto Limits { get; set; } = null!;
+    [Parameter]
+    public FieldLayout Layout { get; set; } = FieldLayout.Row;
 
     [Parameter, EditorRequired]
-    public int Decimals { get; set; }
+    public RewardLimits Limits { get; set; } = null!;
 
     /// <summary>Of the value, in CSS units.</summary>
     [Parameter]

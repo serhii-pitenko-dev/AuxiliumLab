@@ -59,6 +59,7 @@ builder.Services.AddSingleton<IValidator<StepRangeDto>, StepRangeDtoValidator>()
 builder.Services.AddSingleton<IValidator<MapAfterStepDto>, MapAfterStepDtoValidator>();
 builder.Services.AddSingleton<IValidator<SavePresetDto>, SavePresetDtoValidator>();
 builder.Services.AddSingleton<IValidator<StartTrainingDto>, StartTrainingDtoValidator>();
+builder.Services.AddSingleton<IValidator<StartExperimentDto>, StartExperimentDtoValidator>();
 builder.Services.AddSingleton<IValidator<RenameTrainingDto>, RenameTrainingDtoValidator>();
 builder.Services.AddSingleton<IValidator<ProposedStagesQueryDto>, ProposedStagesQueryDtoValidator>();
 builder.Services.AddSingleton<IValidator<TrainingPointsQueryDto>, TrainingPointsQueryDtoValidator>();

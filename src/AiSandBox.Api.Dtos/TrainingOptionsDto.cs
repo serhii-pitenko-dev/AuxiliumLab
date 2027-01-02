@@ -75,4 +75,10 @@ public sealed record TrainingOptionsDto
     public required RolloutRulesDto Rollout { get; init; }
 
     public required int MaxNameLength { get; init; }
+
+    /// <summary>How many trainings an experiment can have at its start. There is no default.</summary>
+    public required LimitsDto Variants { get; init; }
+
+    /// <summary>Shorter than that of a training, which has the number of the variant too.</summary>
+    public required int MaxExperimentNameLength { get; init; }
 }

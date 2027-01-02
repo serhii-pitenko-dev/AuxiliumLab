@@ -110,6 +110,8 @@ public sealed class OptionsController : ControllerBase
                 RolloutRules.GamesWithEnemies,
                 RolloutRules.DecisionsWithEnemies),
             MaxNameLength = TrainingLimits.MaxNameLength,
+            Variants = new LimitsDto(ExperimentLimits.MinVariants, ExperimentLimits.MaxVariants, Default: null),
+            MaxExperimentNameLength = ExperimentLimits.MaxNameLength,
         };
     }
 }

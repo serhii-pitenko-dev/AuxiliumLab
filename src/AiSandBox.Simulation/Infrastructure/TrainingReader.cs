@@ -23,25 +23,18 @@ internal sealed class TrainingReader(DatabaseReader database)
 {
     public Task<SavedTraining?> FindAsync(long id, CancellationToken cancellationToken) =>
         database.ReadSnapshotAsync(
-            async context =>
-            {
-                var found = await Project(context, context.Trainings.Where(training => training.Id == id))
-                    .SingleOrDefaultAsync(cancellationToken);
-                return found is null ? null : (await AddPlacesAsync(context, [found], cancellationToken))[0];
-            },
+            async context => (await ReadAsync(
+                context, context.Trainings.Where(training => training.Id == id), cancellationToken)).SingleOrDefault(),
             cancellationToken);
 
     public Task<SavedTrainingsPage> ListAsync(int skip, int take, CancellationToken cancellationToken) =>
         database.ReadSnapshotAsync(
-            async context =>
-            {
-                var page = await Project(
-                        context, context.Trainings.OrderByDescending(training => training.Id).Skip(skip).Take(take))
-                    .ToListAsync(cancellationToken);
-                return new SavedTrainingsPage(
-                    await AddPlacesAsync(context, page, cancellationToken),
-                    await context.Trainings.CountAsync(cancellationToken));
-            },
+            async context => new SavedTrainingsPage(
+                await ReadAsync(
+                    context,
+                    context.Trainings.OrderByDescending(training => training.Id).Skip(skip).Take(take),
+                    cancellationToken),
+                await context.Trainings.CountAsync(cancellationToken)),
             cancellationToken);
 
     public Task<IReadOnlyList<ListedTraining>> ListTrainingIdsAsync(CancellationToken cancellationToken) =>
@@ -144,6 +137,11 @@ internal sealed class TrainingReader(DatabaseReader database)
                 : null,
             cancellationToken);
 
+    /// <summary>Everything that the queries know of a training. Called in a snapshot, so that the queue is of the same moment.</summary>
+    internal static async Task<IReadOnlyList<SavedTraining>> ReadAsync(
+        SimulationDbContext context, IQueryable<Training> selected, CancellationToken cancellationToken) =>
+        await AddPlacesAsync(context, await Project(context, selected).ToListAsync(cancellationToken), cancellationToken);
+
     /// <summary>
     /// Only their models can be chosen, those with a stage. The same as those with a radius in <see cref="Training.GetModelRadius"/>.
     /// </summary>
@@ -167,6 +165,10 @@ internal sealed class TrainingReader(DatabaseReader database)
         {
             Id = training.Id,
             Name = training.Name,
+            Experiment = context.Experiments
+                .Where(experiment => experiment.Id == training.ExperimentId)
+                .Select(experiment => new TrainingExperiment(experiment.Id, experiment.Name, training.Variant!.Value))
+                .FirstOrDefault(),
             State = training.State,
             Settings = training.Settings,
             Seed = training.Seed,

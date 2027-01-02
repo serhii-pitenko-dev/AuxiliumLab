@@ -30,6 +30,18 @@ internal static class TimeLeftText
             + $"{(HasWaiting(training) ? GetRoughly(left.TrainingSeconds) : GetRunningStage(left))}."
         : null;
 
+    /// <summary>
+    /// Of an experiment, for the running and all waiting variants: <c>Time left for the whole experiment: roughly 7 min.</c> Null when no
+    /// variant runs.
+    /// </summary>
+    public static string? GetExperiment(ExperimentTimeLeftDto? left) =>
+        left is null ? null : $"Time left for the whole experiment: {GetRoughly(left.Seconds)}.";
+
+    public static readonly SettingText HelpOfExperiment = new(
+        "Time left",
+        "The time left of the running variant, and for every waiting one the average running time of the completed ones. Before one is "
+        + "completed, that of the running one is used. Other trainings and series in the queue are not in it.");
+
     /// <summary>Where the numbers come from, for the tooltips.</summary>
     public static SettingText GetHelp(TrainingDto training)
     {

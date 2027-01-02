@@ -298,6 +298,7 @@ public sealed class DeleteSelectedTests
     {
         Id = id,
         Name = $"Training {id}",
+        Experiment = null,
         State = TrainingStates.Completed,
         Sides = [ActorSides.Hero],
         CurrentStage = null,

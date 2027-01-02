@@ -164,6 +164,80 @@ h1:focus {
     min-width: 4rem;
 }
 
+/*
+ * The variants of an experiment, in the form and on its page. The tables scroll in themselves, and the first column stays. A cell shows its error in full under
+ * its value.
+ */
+.variant-table th:first-child, .experiment-table th:first-child {
+    background: var(--mud-palette-surface);
+    /* Not 0: at a zoom that is not whole, the cells under it would be seen in the pixel left of it. */
+    left: -1px;
+    max-width: 16rem;
+    min-width: 12rem;
+    position: sticky;
+    z-index: 2;
+}
+
+/* What gets the focus is scrolled to beside the first column, not under it: its largest width, and room for the outline. */
+.variant-table .mud-table-container, .experiment-table .mud-table-container {
+    scroll-padding-inline-start: 17rem;
+}
+
+/* On the line of the number beside it. */
+.variant-add {
+    align-self: flex-start;
+    margin-top: 0.1875rem;
+}
+
+/* The cells inherit it. */
+.variant-table.mud-simple-table tbody tr {
+    vertical-align: top;
+}
+
+.variant-setting {
+    align-items: flex-start;
+    display: flex;
+    justify-content: space-between;
+}
+
+.variant-note {
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+/* The header of a column of a table that can be sorted looks like the others. */
+.sort-header {
+    align-items: center;
+    background: none;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    font: inherit;
+    gap: 0.25rem;
+    padding: 0;
+    text-align: inherit;
+}
+
+.sort-header:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.experiment-table tbody th {
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+
+.experiment-table td {
+    white-space: nowrap;
+}
+
+.cell-field .mud-input-helper-text > div {
+    overflow-wrap: anywhere;
+}
+
 /* One tooltip per setting. It never takes the mouse from what is under it. */
 .setting-tooltip {
     font-weight: 400;

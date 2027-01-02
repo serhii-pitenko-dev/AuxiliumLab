@@ -50,6 +50,7 @@ internal static class TrainingMapping
         {
             Id = training.Id,
             Name = training.Name,
+            Experiment = training.Experiment?.ToDto(),
             State = training.State.ToString(),
             Learns = settings.Learns.ToString(),
             LearningsPerPhase = settings.LearningsPerPhase,
@@ -116,6 +117,7 @@ internal static class TrainingMapping
     {
         Id = training.Id,
         Name = training.Name,
+        Experiment = training.Experiment?.ToDto(),
         State = training.State.ToString(),
         Sides = GetSides(training.Settings.Learns),
         CurrentStage = training.CurrentStage is { } stage ? ToDto(stage, training.Settings) : null,
@@ -220,6 +222,9 @@ internal static class TrainingMapping
             dto.EnemyCount);
     }
 
+    private static TrainingExperimentDto ToDto(this TrainingExperiment experiment) =>
+        new(experiment.Id, experiment.Name, experiment.Variant);
+
     private static EnemiesDto ToDto(TrainingEnemySettings enemies, UsedModel? model) => new()
     {
         Way = enemies.Amount.Way.ToString(),
@@ -245,6 +250,7 @@ internal static class TrainingMapping
         WallPenalty = defaults.WallPenalty,
         EnemyRewards = ToDto(defaults.EnemyRewards),
         ThresholdPercent = defaults.ThresholdPercent,
+        VaryingSettings = [.. VaryingSettings.GetAll(defaults.Learns, defaults.HasEnemies).Select(setting => setting.ToString())],
     };
 
     private static EnemyRewardsDto? ToDto(EnemyRewardSettings? rewards) => rewards is null

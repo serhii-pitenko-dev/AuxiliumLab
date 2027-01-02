@@ -37,7 +37,7 @@ public sealed class MainLayoutTests
         await menus[2].Find("button").ClickAsync();
 
         layout.WaitForAssertion(() => Assert.AreSequenceEqual(
-            [("New training", Routes.StartTraining), ("Trainings", Routes.Trainings)],
+            [("New training", Routes.StartTraining), ("Trainings", Routes.Trainings), ("Experiments", Routes.Experiments)],
             layout.FindAll(".mud-popover-open a").Select(item => (item.TextContent.Trim(), item.GetAttribute("href")))));
     }
 

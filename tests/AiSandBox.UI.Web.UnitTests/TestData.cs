@@ -60,12 +60,24 @@ internal static class TestData
                         LearningsPerPhase = null, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = null,
                         Penalty = -1, WallPenalty = 0,
                         EnemyRewards = null, ThresholdPercent = 55,
+                        VaryingSettings =
+                        [
+                            "BlockSharePercent", "ActorSpeed", "VisionRadius",
+                            "ThresholdPercent", "ExitReward", "Penalty", "WallPenalty",
+                        ],
                     },
                     WithEnemies = new TrainingDefaultsDto
                     {
                         LearningsPerPhase = null, Brain = null, EnemyBrain = "Chaser", ExitReward = 1, CaughtPenalty = -1,
                         Penalty = -1, WallPenalty = 0,
                         EnemyRewards = null, ThresholdPercent = 30,
+                        VaryingSettings =
+                        [
+                            "BlockSharePercent", "ActorSpeed", "VisionRadius",
+                            "ThresholdPercent",
+                            "ExitReward", "CaughtPenalty", "Penalty", "WallPenalty",
+                            "EnemyValue", "EnemyDistance", "EnemySpeed", "EnemyVisionRadius", "EnemyBrain",
+                        ],
                     },
                 },
                 new TrainingModeDto
@@ -79,6 +91,13 @@ internal static class TestData
                     {
                         LearningsPerPhase = null, Brain = "GoRight", EnemyBrain = null, ExitReward = null, CaughtPenalty = null,
                         Penalty = null, WallPenalty = null, EnemyRewards = EnemyRewards, ThresholdPercent = 30,
+                        VaryingSettings =
+                        [
+                            "BlockSharePercent", "ActorSpeed", "VisionRadius",
+                            "ActorBrain", "ThresholdPercent",
+                            "EnemyValue", "EnemyDistance", "EnemySpeed", "EnemyVisionRadius",
+                            "EnemyCatchReward", "EnemyCatchBonus", "EnemyExitPenalty", "EnemyPenalty", "EnemyWallPenalty",
+                        ],
                     },
                 },
                 new TrainingModeDto
@@ -93,6 +112,14 @@ internal static class TestData
                         LearningsPerPhase = 3, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = -1,
                         Penalty = -1, WallPenalty = 0,
                         EnemyRewards = EnemyRewards, ThresholdPercent = null,
+                        VaryingSettings =
+                        [
+                            "BlockSharePercent", "ActorSpeed", "VisionRadius",
+                            "LearningsPerPhase",
+                            "ExitReward", "CaughtPenalty", "Penalty", "WallPenalty",
+                            "EnemyValue", "EnemyDistance", "EnemySpeed", "EnemyVisionRadius",
+                            "EnemyCatchReward", "EnemyCatchBonus", "EnemyExitPenalty", "EnemyPenalty", "EnemyWallPenalty",
+                        ],
                     },
                 },
                 new TrainingModeDto
@@ -107,6 +134,13 @@ internal static class TestData
                         LearningsPerPhase = null, Brain = null, EnemyBrain = null, ExitReward = 1, CaughtPenalty = -1,
                         Penalty = -1, WallPenalty = 0,
                         EnemyRewards = EnemyRewards, ThresholdPercent = null,
+                        VaryingSettings =
+                        [
+                            "BlockSharePercent", "ActorSpeed", "VisionRadius",
+                            "ExitReward", "CaughtPenalty", "Penalty", "WallPenalty",
+                            "EnemyValue", "EnemyDistance", "EnemySpeed", "EnemyVisionRadius",
+                            "EnemyCatchReward", "EnemyCatchBonus", "EnemyExitPenalty", "EnemyPenalty", "EnemyWallPenalty",
+                        ],
                     },
                 },
             ],
@@ -133,6 +167,8 @@ internal static class TestData
             MaxEpisodeSteps = 20_000,
             Rollout = new RolloutRulesDto(3, 2048, 16_384, 1, 8, 8, 8192),
             MaxNameLength = 50,
+            Variants = new LimitsDto(2, 10, null),
+            MaxExperimentNameLength = 46,
         },
     };
 
@@ -225,6 +261,7 @@ internal static class TestData
     {
         Id = id,
         Name = $"PPO 30x30 b20 r5 #{id}",
+        Experiment = null,
         State = state,
         Learns = "Hero",
         LearningsPerPhase = null,

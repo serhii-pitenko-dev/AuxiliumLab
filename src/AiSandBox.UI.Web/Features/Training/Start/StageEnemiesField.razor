@@ -1,11 +1,12 @@
 @* The number of enemies of one stage: the calculated one, until the user types another. A typed one has a button that sets it back;
    emptying the field does the same. *@
 @using AiSandBox.UI.Web.Features.EpisodeForms
+@* When the variants have different calculated numbers, the field is empty and shows their range until one is typed. *@
 <FieldPlace Setting="@(SettingTexts.StageEnemies with { Label = $"Enemies of stage {Number}" })" Layout="FieldLayout.Wide"
             Hint="@Hint" Error="@GetError(Shown)" IsHoverable="false">
     <div @onfocusin="KeepFocusAsync">
         <MudNumericField @ref="field" T="decimal?" @attributes="context" Value="Shown" ValueChanged="SetAsync"
-                         Culture="Format.PointOnly" HideSpinButtons="true"
+                         Culture="Format.PointOnly" HideSpinButtons="true" Placeholder="@Range"
                          Adornment="@(IsTyped || isEmptied ? Adornment.End : Adornment.None)"
                          AdornmentIcon="@Icons.Material.Filled.Undo" OnAdornmentClick="ResetAsync"
                          AdornmentAriaLabel="@($"Calculate the enemies of stage {Number} again")"
@@ -40,16 +41,23 @@
 
     private bool IsTyped => isUnreadable || Stage.TypedEnemyCount is not null;
 
-    private decimal? Shown => isUnreadable || isEmptied ? null : Stage.TypedEnemyCount ?? Stage.EnemyCount;
+    private decimal? Shown => isUnreadable || isEmptied ? null : Stage.TypedEnemyCount ?? Calculated;
 
-    private string? Hint => string.Join(", ", new[] { IsTyped ? "typed" : null, Stage.EnemyRoom?.Hint }.OfType<string>());
+    /// <summary>Null also when it is not the same in all variants.</summary>
+    private int? Calculated => Counts is { IsOne: true } counts ? counts.Min : null;
+
+    private ValueRange<int>? Counts => Form.GetRange(training => training.GetEnemyCount(Stage));
+
+    private string? Range => !IsTyped && !isEmptied && Counts is { IsOne: false } counts ? counts.ToText(Format.Count) : null;
+
+    private string? Hint => string.Join(", ", new[] { IsTyped ? "typed" : null, Form.GetHintOfRoom(Stage) }.OfType<string>());
 
     private string? GetError(decimal? value) => IsTyped ? Form.GetEnemyCountError(Stage, value) : null;
 
     /// <summary>The user is typing, perhaps the number that stands there already: that is no new value.</summary>
     private async Task KeepAsync()
     {
-        if (Stage is { TypedEnemyCount: null, EnemyCount: { } count })
+        if (Stage.TypedEnemyCount is null && Calculated is { } count)
         {
             Stage.TypedEnemyCount = count;
             await Changed.InvokeAsync();

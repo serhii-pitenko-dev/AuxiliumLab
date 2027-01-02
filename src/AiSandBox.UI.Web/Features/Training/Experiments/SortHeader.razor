@@ -1,0 +1,42 @@
+@* The header of a column that the table can be sorted by. A button, so that the keyboard reaches it: the one of MudTable is only
+   for the mouse. *@
+<th scope="col" aria-sort="@Direction" style="@(IsNumber ? "text-align: right" : null)">
+    @if (Help is { } help)
+    {
+        <SettingHelp Setting="help" IsInline="true">
+            <button type="button" class="sort-header" aria-describedby="@context" @onclick="OnClick">@Content</button>
+        </SettingHelp>
+    }
+    else
+    {
+        <button type="button" class="sort-header" @onclick="OnClick">@Content</button>
+    }
+</th>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>The value of <c>aria-sort</c>: none, ascending or descending.</summary>
+    [Parameter, EditorRequired]
+    public string Direction { get; set; } = "none";
+
+    [Parameter]
+    public SettingText? Help { get; set; }
+
+    /// <summary>It stands over its numbers.</summary>
+    [Parameter]
+    public bool IsNumber { get; set; }
+
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+
+    private RenderFragment Content => @<text>
+        <span>@Label</span>
+        @if (Direction != "none")
+        {
+            <MudIcon Size="Size.Small" aria-hidden="true"
+                     Icon="@(Direction == "ascending" ? Icons.Material.Filled.ArrowUpward : Icons.Material.Filled.ArrowDownward)" />
+        }
+    </text>;
+}

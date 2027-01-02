@@ -87,7 +87,8 @@ public abstract class FilledFormPage : PollingComponent
             {
                 take = await ReadSourceAsync(source, id, cancellationToken);
             }
-            catch (ApiException exception) when (exception.Code is ErrorCodes.SeriesNotFound or ErrorCodes.TrainingNotFound)
+            catch (ApiException exception) when (
+                exception.Code is ErrorCodes.SeriesNotFound or ErrorCodes.TrainingNotFound or ErrorCodes.ExperimentNotFound)
             {
                 // Only this gives the defaults.
             }

@@ -80,6 +80,38 @@ public sealed class CommandSenderTests
         Assert.AreSequenceEqual(Enumerable.Repeat($"start training {start.RequestKey}", 2), api.Calls);
     }
 
+    /// <summary>AC-12 of spec 0022: a lost answer, then 503, then the same start again.</summary>
+    [TestMethod]
+    public async Task StartOfAnExperimentKeepsItsKeyUntilItIsConfirmed()
+    {
+        var start = new ExperimentStart(new StartExperimentDto { Variants = 2 });
+        List<StartExperimentDto> sent = [];
+        api.StartExperiment = (experiment, _, _) =>
+        {
+            sent.Add(experiment);
+            throw (sent.Count == 1 ? TestData.Lost() : TestData.NotReady());
+        };
+
+        var sending = commands.StartExperimentAsync(start);
+        foreach (var seconds in new[] { 1, 2, 4 })
+        {
+            clock.Advance(TimeSpan.FromSeconds(seconds));
+        }
+
+        var exception = await Assert.ThrowsExactlyAsync<ApiException>(() => sending);
+        Assert.IsTrue(exception.IsUnconfirmed);
+
+        api.StartExperiment = (experiment, _, _) =>
+        {
+            sent.Add(experiment);
+            return Task.FromResult(new ExperimentStartedDto(7, "Exits", 1));
+        };
+        Assert.AreEqual(7, (await commands.StartExperimentAsync(start)).Id);
+        Assert.IsNull(start.Unconfirmed);
+        Assert.AreSequenceEqual(Enumerable.Repeat($"start experiment {start.RequestKey}", 5), api.Calls);
+        Assert.IsTrue(sent.TrueForAll(experiment => ReferenceEquals(experiment, start.Experiment)));
+    }
+
     [TestMethod]
     public async Task StartWithoutTheTrainerIsRefusedAtOnce()
     {

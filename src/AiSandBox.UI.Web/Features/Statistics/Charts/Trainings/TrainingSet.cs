@@ -33,7 +33,9 @@ public sealed class TrainingSet
     /// <param name="name">Of the training.</param>
     /// <param name="sides">All that learn, the hero first.</param>
     /// <param name="chosen">Those that get a line, at least one.</param>
-    public void Add(long id, string name, IReadOnlyList<string> sides, IReadOnlyCollection<string> chosen)
+    /// <param name="variant">The number in its experiment. Null: it is in none.</param>
+    public void Add(
+        long id, string name, IReadOnlyList<string> sides, IReadOnlyCollection<string> chosen, int? variant = null)
     {
         if (Find(id) is { } known)
         {
@@ -50,7 +52,7 @@ public sealed class TrainingSet
             return;
         }
 
-        var training = new ShownTraining(id, GetFreeColor(), name, sides);
+        var training = new ShownTraining(id, GetFreeColor(), name, sides, variant);
         foreach (var side in sides.Except(chosen))
         {
             training.Hide(side);

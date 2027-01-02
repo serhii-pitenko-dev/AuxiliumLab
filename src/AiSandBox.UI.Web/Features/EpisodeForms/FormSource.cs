@@ -4,13 +4,14 @@ using AiSandBox.UI.Web.Shell;
 namespace AiSandBox.UI.Web.Features.EpisodeForms;
 
 /// <summary>
-/// What a new form is filled from, as the address of the page says: a series or a training to repeat, or a stage of a training whose
-/// models play. The texts of the address can be anything.
+/// What a new form is filled from, as the address of the page says: a series, a training or an experiment to repeat, or a stage of a
+/// training whose models play. The texts of the address can be anything.
 /// </summary>
 public sealed class FormSource
 {
     private const string SeriesKind = "Series";
     private const string TrainingKind = "Training";
+    private const string ExperimentKind = "Experiment";
 
     private FormSource(string kind, string id, string? stage, bool isCopy)
     {
@@ -30,6 +31,8 @@ public sealed class FormSource
     internal long? Stage { get; }
 
     internal bool IsSeries => Address.Kind == SeriesKind;
+
+    internal bool IsExperiment => Address.Kind == ExperimentKind;
 
     /// <summary>The form gets all settings, with the seed. Otherwise only those under which a model plays.</summary>
     internal bool IsCopy { get; }
@@ -58,6 +61,8 @@ public sealed class FormSource
     internal static FormSource OfSeries(string id) => new(SeriesKind, id, stage: null, isCopy: true);
 
     internal static FormSource OfTraining(string id) => new(TrainingKind, id, stage: null, isCopy: true);
+
+    internal static FormSource OfExperiment(string id) => new(ExperimentKind, id, stage: null, isCopy: true);
 
     /// <param name="id">Of the training. Null: the address has only the stage.</param>
     /// <param name="stage">Its number.</param>
